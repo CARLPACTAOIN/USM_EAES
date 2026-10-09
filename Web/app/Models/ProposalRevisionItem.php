@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ProposalRevisionItem extends Model
 {
@@ -36,5 +37,10 @@ class ProposalRevisionItem extends Model
     public function workflowTask(): BelongsTo
     {
         return $this->belongsTo(ProposalWorkflowTask::class);
+    }
+
+    public function transitions(): HasMany
+    {
+        return $this->hasMany(ProposalRevisionItemTransition::class, 'revision_item_id')->oldest('occurred_at');
     }
 }

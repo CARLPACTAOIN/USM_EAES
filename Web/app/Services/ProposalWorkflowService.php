@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Exceptions\WorkflowAssignmentResolutionException;
+use App\Models\CanonicalPpaPacket;
 use App\Models\Event;
 use App\Models\EventParticipationScope;
 use App\Models\ProposalProcessStep;
@@ -12,6 +13,7 @@ use App\Models\ProposalProcessTemplateVersion;
 use App\Models\ProposalRevisionChange;
 use App\Models\ProposalRevisionCycle;
 use App\Models\ProposalRevisionItem;
+use App\Models\ProposalRevisionItemTransition;
 use App\Models\ProposalTemplateApplicabilityRule;
 use App\Models\ProposalWorkflowRun;
 use App\Models\ProposalWorkflowTask;
@@ -103,11 +105,11 @@ class ProposalWorkflowService
      * @return Collection<int, ProposalWorkflowTask>
      */
     /** @param array<string, string|null> $revisionResponses */
-    public function reopenReturnedTasksForResubmission(Event $event, array $revisionResponses = [], bool $legacyReturnedTasksAddressed = false): Collection
+    public function reopenReturnedTasksForResubmission(Event $event, array $revisionResponses = [], bool $legacyReturnedTasksAddressed = false, ?EventParticipationScope $scope = null): Collection
     {
         $run = ProposalWorkflowRun::query()
             ->where('event_id', $event->id)
-            ->whereNull('event_participation_scope_id')
+            ->when($scope, fn ($query) => $query->where('event_participation_scope_id', $scope->id), fn ($query) => $query->whereNull('event_participation_scope_id'))
             ->lockForUpdate()
             ->first();
 
@@ -127,13 +129,14 @@ class ProposalWorkflowService
             throw new DomainException('Returned workflow tasks must be addressed before resubmission.');
         }
 
-        $event->loadMissing('canonicalPpaPacket');
+        $run->loadMissing(['event.canonicalPpaPacket', 'participationScope.canonicalPpaPacket']);
+        $packet = $run->participationScope?->canonicalPpaPacket ?: $run->event->canonicalPpaPacket;
         $latestReturnedAt = $returnedTasks
             ->map(fn (ProposalWorkflowTask $task) => $task->decided_at ?? $task->completed_at ?? $task->updated_at)
             ->filter()
             ->sortDesc()
             ->first();
-        $latestPacketCorrectionAt = collect([$event->updated_at, $event->canonicalPpaPacket?->updated_at])
+        $latestPacketCorrectionAt = collect([$packet?->updated_at])
             ->filter()
             ->sortDesc()
             ->first();
@@ -171,7 +174,7 @@ class ProposalWorkflowService
 
         $reactivated = new Collection;
         foreach ($allTasks as $task) {
-            $applicable = $this->taskAppliesToPacket($task, $event);
+            $applicable = $this->taskAppliesToPacket($task, $packet);
             $reopenForReapproval = $task->processStep?->is_required
                 && in_array($task->status, [ProposalWorkflowTask::STATUS_APPROVED, ProposalWorkflowTask::STATUS_REVISION_REQUESTED], true);
             if (! $applicable) {
@@ -191,9 +194,12 @@ class ProposalWorkflowService
         }
 
         $allTasks = $allTasks->map->fresh('processStep')->keyBy('process_step_id');
-        foreach ($reactivated as $task) {
+        foreach ($allTasks->where('status', ProposalWorkflowTask::STATUS_BLOCKED) as $task) {
             if ($this->returnedTaskCanOpen($task, $allTasks, $reactivated->pluck('process_step_id'))) {
                 $task->update(['status' => ProposalWorkflowTask::STATUS_AVAILABLE, 'available_at' => $availableAt]);
+                if (! $reactivated->contains('id', $task->id)) {
+                    $reactivated->push($task);
+                }
             }
         }
 
@@ -698,25 +704,28 @@ class ProposalWorkflowService
                 throw new DomainException("Update the targeted revision item ({$item->target_label}) before resubmitting.");
             }
 
+            $item->update(['status' => ProposalRevisionItem::STATUS_CHANGE_DETECTED, 'addressed_at' => now()]);
+            ProposalRevisionItemTransition::create(['revision_item_id' => $item->id, 'status' => ProposalRevisionItem::STATUS_CHANGE_DETECTED, 'occurred_at' => now()]);
+
             $item->update([
                 'status' => ProposalRevisionItem::STATUS_SUBMITTED_FOR_CONFIRMATION,
                 'addressed_at' => now(),
                 'submitted_at' => now(),
                 'organizer_response' => filled($revisionResponses[$item->id] ?? null) ? trim((string) $revisionResponses[$item->id]) : null,
             ]);
+            ProposalRevisionItemTransition::create(['revision_item_id' => $item->id, 'status' => ProposalRevisionItem::STATUS_SUBMITTED_FOR_CONFIRMATION, 'occurred_at' => now()]);
         }
     }
 
-    private function taskAppliesToPacket(ProposalWorkflowTask $task, Event $event): bool
+    private function taskAppliesToPacket(ProposalWorkflowTask $task, ?CanonicalPpaPacket $packet): bool
     {
         $conditions = $task->processStep?->condition_config ?? [];
-        $packet = $event->canonicalPpaPacket;
         foreach (['location_type', 'activity_role', 'proposal_category'] as $field) {
             if (! array_key_exists($field, $conditions)) {
                 continue;
             }
             $expected = (array) $conditions[$field];
-            $actual = $packet?->{$field} ?? $event->{$field};
+            $actual = $packet?->{$field};
             if (! in_array($actual, $expected, true)) {
                 return false;
             }

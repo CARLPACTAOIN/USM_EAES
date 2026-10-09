@@ -9,6 +9,7 @@ use App\Models\EventParticipationScope;
 use App\Models\User;
 use DomainException;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
@@ -162,7 +163,14 @@ class ParticipantPpaPacketService
         // Strictly assert all participant-specific required fields
         $this->submissionGuard->assertParticipantSubmittable($packet);
 
-        DB::transaction(function () use ($scope, $actor, $packet): void {
+        $reopenedTasks = DB::transaction(function () use ($scope, $actor, $packet): Collection {
+            $reopenedTasks = collect();
+            if ($scope->ppa_status === EventParticipationScope::PPA_REVISION_REQUESTED) {
+                $reopenedTasks = $this->workflows->reopenReturnedTasksForResubmission(
+                    $scope->event,
+                    scope: $scope,
+                );
+            }
             // Single-entry participant submission
             $scope->update([
                 'ppa_status' => EventParticipationScope::PPA_SUBMITTED,
@@ -173,11 +181,17 @@ class ParticipantPpaPacketService
                 'ppa_softcopy_original_name' => $packet->supporting_document_original_name,
             ]);
 
-            $this->workflows->bindParticipantSubmission(
-                $scope->fresh(['event.organization', 'organization']),
-                $actor
-            );
+            if ($reopenedTasks->isEmpty()) {
+                $this->workflows->bindParticipantSubmission(
+                    $scope->fresh(['event.organization', 'organization']),
+                    $actor
+                );
+            }
+
+            return $reopenedTasks;
         });
+
+        $reopenedTasks->each(fn ($task) => $this->notifications->notifyWorkflowTaskResubmitted($task));
 
         $this->notifications->notifyParticipantScopeSubmitted(
             $scope->fresh(['event.organization', 'organization', 'delegatedOrganization'])

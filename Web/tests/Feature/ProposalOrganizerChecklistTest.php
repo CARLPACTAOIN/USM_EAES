@@ -14,6 +14,9 @@ use App\Models\ProposalProcessStep;
 use App\Models\ProposalProcessStepDependency;
 use App\Models\ProposalProcessTemplate;
 use App\Models\ProposalProcessTemplateVersion;
+use App\Models\ProposalRevisionChange;
+use App\Models\ProposalRevisionCycle;
+use App\Models\ProposalRevisionItem;
 use App\Models\ProposalWorkflowRun;
 use App\Models\ProposalWorkflowTask;
 use App\Models\SchoolYear;
@@ -390,11 +393,36 @@ class ProposalOrganizerChecklistTest extends TestCase
             'decided_at' => now()->subHour(),
         ]);
 
+        $target = data_get($returnedTask->metadata, 'revision.target');
+        $cycle = ProposalRevisionCycle::create([
+            'workflow_run_id' => $run->id,
+            'cycle_number' => 1,
+            'status' => ProposalRevisionCycle::STATUS_OPEN,
+            'opened_by_task_id' => $returnedTask->id,
+            'organizer_user_id' => $this->organizer->id,
+            'confirmation_owner_id' => $this->approver->id,
+            'overall_remarks' => 'Correct the participant estimate.',
+            'baseline' => app(ProposalRevisionTargets::class)->packetSnapshotForTask($returnedTask),
+            'opened_at' => now()->subHour(),
+        ]);
+        $item = ProposalRevisionItem::create([
+            'revision_cycle_id' => $cycle->id,
+            'workflow_task_id' => $returnedTask->id,
+            'target_type' => $target['type'],
+            'target_key' => $target['key'],
+            'target_label' => $target['label'],
+            'target_description' => $target['description'],
+            'target_anchor' => $target['anchor'],
+            'baseline' => $cycle->baseline,
+            'target_fingerprint' => data_get($returnedTask->metadata, 'revision.target_fingerprint'),
+            'status' => ProposalRevisionItem::STATUS_NEEDS_CORRECTION,
+        ]);
+
         $event->canonicalPpaPacket->forceFill(['beneficiaries' => 'Updated student participant estimate.'])->save();
 
         $this->actingAs($this->organizer)
             ->post(route('dashboard.events.submit', $event), [
-                'returned_tasks_addressed' => '1',
+                'revision_responses' => [$item->id => 'Updated the participant estimate from the validated organization roster.'],
             ])
             ->assertRedirect();
 
@@ -403,7 +431,20 @@ class ProposalOrganizerChecklistTest extends TestCase
         $this->assertSame(ProposalWorkflowTask::STATUS_AVAILABLE, $returnedTask->fresh()->status);
         $this->assertSame($run->id, $event->fresh()->workflowRun->id);
         $this->assertSame(1, ProposalWorkflowRun::where('event_id', $event->id)->count());
-        $this->assertNotNull(data_get($returnedTask->fresh()->metadata, 'revision.addressed_at'));
+        $this->assertSame(ProposalRevisionCycle::STATUS_SUBMITTED, $cycle->fresh()->status);
+        $this->assertSame(ProposalRevisionItem::STATUS_SUBMITTED_FOR_CONFIRMATION, $item->fresh()->status);
+        $this->assertSame('Updated the participant estimate from the validated organization roster.', $item->fresh()->organizer_response);
+        $this->assertDatabaseHas('proposal_revision_changes', ['revision_cycle_id' => $cycle->id, 'change_type' => ProposalRevisionChange::TYPE_PACKET_FIELD, 'field_key' => 'beneficiaries']);
+        $this->assertDatabaseHas('proposal_revision_item_transitions', ['revision_item_id' => $item->id, 'status' => ProposalRevisionItem::STATUS_CHANGE_DETECTED]);
+        $this->assertDatabaseHas('proposal_revision_item_transitions', ['revision_item_id' => $item->id, 'status' => ProposalRevisionItem::STATUS_SUBMITTED_FOR_CONFIRMATION]);
+
+        $this->actingAs($this->approver)
+            ->post(route('dashboard.workflow-tasks.decide', $returnedTask), ['decision' => ProposalWorkflowTask::DECISION_APPROVED])
+            ->assertRedirect(route('dashboard.workflow-tasks.show', $returnedTask));
+
+        $this->assertSame(ProposalRevisionItem::STATUS_CONFIRMED, $item->fresh()->status);
+        $this->assertSame(ProposalRevisionCycle::STATUS_COMPLETED, $cycle->fresh()->status);
+        $this->assertDatabaseHas('proposal_revision_item_transitions', ['revision_item_id' => $item->id, 'status' => ProposalRevisionItem::STATUS_CONFIRMED]);
 
         Notification::assertSentTo(
             $this->approver,

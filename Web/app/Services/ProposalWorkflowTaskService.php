@@ -10,6 +10,7 @@ use App\Models\EventParticipationScope;
 use App\Models\ProposalProcessStepDependency;
 use App\Models\ProposalRevisionCycle;
 use App\Models\ProposalRevisionItem;
+use App\Models\ProposalRevisionItemTransition;
 use App\Models\ProposalWorkflowRun;
 use App\Models\ProposalWorkflowTask;
 use App\Models\User;
@@ -625,7 +626,8 @@ class ProposalWorkflowTaskService
             'confirmation_owner_id' => $actor->id, 'overall_remarks' => $remarks, 'baseline' => $this->revisionTargets->packetSnapshotForTask($task), 'opened_at' => $openedAt,
         ]);
         foreach ($targets as $target) {
-            ProposalRevisionItem::create(['revision_cycle_id' => $cycle->id, 'workflow_task_id' => $task->id, 'target_type' => $target['type'], 'target_key' => $target['key'], 'target_label' => $target['label'], 'target_description' => $target['description'], 'target_anchor' => $target['anchor'], 'item_note' => $target['note'] ?? null, 'baseline' => $this->revisionTargets->packetSnapshotForTask($task), 'target_fingerprint' => $this->revisionTargets->targetFingerprintForTask($task, $target), 'status' => ProposalRevisionItem::STATUS_NEEDS_CORRECTION]);
+            $item = ProposalRevisionItem::create(['revision_cycle_id' => $cycle->id, 'workflow_task_id' => $task->id, 'target_type' => $target['type'], 'target_key' => $target['key'], 'target_label' => $target['label'], 'target_description' => $target['description'], 'target_anchor' => $target['anchor'], 'item_note' => $target['note'] ?? null, 'baseline' => $this->revisionTargets->packetSnapshotForTask($task), 'target_fingerprint' => $this->revisionTargets->targetFingerprintForTask($task, $target), 'status' => ProposalRevisionItem::STATUS_NEEDS_CORRECTION]);
+            ProposalRevisionItemTransition::create(['revision_item_id' => $item->id, 'status' => ProposalRevisionItem::STATUS_NEEDS_CORRECTION, 'occurred_at' => $openedAt]);
         }
         ProposalWorkflowTask::query()->where('workflow_run_id', $run->id)->whereKeyNot($task->id)->whereIn('status', [ProposalWorkflowTask::STATUS_AVAILABLE, ProposalWorkflowTask::STATUS_IN_PROGRESS])->update(['status' => ProposalWorkflowTask::STATUS_PAUSED]);
     }
@@ -651,7 +653,10 @@ class ProposalWorkflowTaskService
         $cycle->items
             ->where('workflow_task_id', $task->id)
             ->where('status', ProposalRevisionItem::STATUS_SUBMITTED_FOR_CONFIRMATION)
-            ->each(fn (ProposalRevisionItem $item) => $item->update(['status' => ProposalRevisionItem::STATUS_CONFIRMED, 'confirmed_at' => $confirmedAt]));
+            ->each(function (ProposalRevisionItem $item) use ($confirmedAt): void {
+                $item->update(['status' => ProposalRevisionItem::STATUS_CONFIRMED, 'confirmed_at' => $confirmedAt]);
+                ProposalRevisionItemTransition::create(['revision_item_id' => $item->id, 'status' => ProposalRevisionItem::STATUS_CONFIRMED, 'occurred_at' => $confirmedAt]);
+            });
 
         if ($cycle->items->every(fn (ProposalRevisionItem $item): bool => $item->fresh()->status === ProposalRevisionItem::STATUS_CONFIRMED)) {
             $cycle->update(['status' => ProposalRevisionCycle::STATUS_COMPLETED, 'completed_at' => $confirmedAt]);
