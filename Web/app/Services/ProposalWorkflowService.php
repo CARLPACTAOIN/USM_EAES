@@ -9,6 +9,8 @@ use App\Models\ProposalProcessStep;
 use App\Models\ProposalProcessStepDependency;
 use App\Models\ProposalProcessTemplate;
 use App\Models\ProposalProcessTemplateVersion;
+use App\Models\ProposalRevisionCycle;
+use App\Models\ProposalRevisionItem;
 use App\Models\ProposalTemplateApplicabilityRule;
 use App\Models\ProposalWorkflowRun;
 use App\Models\ProposalWorkflowTask;
@@ -181,6 +183,16 @@ class ProposalWorkflowService
                 'metadata' => $metadata,
             ]);
         });
+
+        ProposalRevisionCycle::query()
+            ->where('workflow_run_id', $run->id)
+            ->where('status', ProposalRevisionCycle::STATUS_OPEN)
+            ->update(['status' => ProposalRevisionCycle::STATUS_CLOSED, 'closed_at' => $availableAt]);
+
+        ProposalWorkflowTask::query()
+            ->where('workflow_run_id', $run->id)
+            ->where('status', ProposalWorkflowTask::STATUS_PAUSED)
+            ->update(['status' => ProposalWorkflowTask::STATUS_BLOCKED]);
 
         return $returnedTasks->map->fresh(['assignedUser', 'workflowRun.event.organization']);
     }
@@ -655,33 +667,61 @@ class ProposalWorkflowService
      */
     private function assertTargetedRevisionItemsAddressed(Collection $returnedTasks): void
     {
-        foreach ($returnedTasks as $task) {
-            if (! data_get($task->metadata, 'revision.target')) {
+        $items = ProposalRevisionItem::query()
+            ->whereIn('workflow_task_id', $returnedTasks->pluck('id'))
+            ->whereHas('revisionCycle', fn ($query) => $query->where('status', ProposalRevisionCycle::STATUS_OPEN))
+            ->get();
+
+        if ($items->isEmpty()) {
+            $this->assertLegacyTargetedRevisionItemsAddressed($returnedTasks);
+
+            return;
+        }
+
+        foreach ($items as $item) {
+            $task = $returnedTasks->firstWhere('id', $item->workflow_task_id);
+            if (! $task) {
                 continue;
             }
 
             $returnedAt = $task->decided_at ?? $task->completed_at ?? $task->updated_at;
-            $target = data_get($task->metadata, 'revision.target');
-            $targetType = is_array($target) ? ($target['type'] ?? null) : null;
-            $addressedAt = $this->revisionTargets->targetAddressedAt($task);
-            $previousFingerprint = data_get($task->metadata, 'revision.target_fingerprint');
-            $currentFingerprint = is_array($target)
-                ? $this->revisionTargets->targetFingerprintForTask($task, $target)
-                : null;
-            $sectionChanged = $previousFingerprint !== null
+            $target = ['type' => $item->target_type, 'key' => $item->target_key, 'label' => $item->target_label];
+            $addressedAt = $this->revisionTargets->targetAddressedAtForTarget($task, $target);
+            $currentFingerprint = $this->revisionTargets->targetFingerprintForTask($task, $target);
+            $sectionChanged = $item->target_fingerprint !== null
                 && $currentFingerprint !== null
-                && $previousFingerprint !== $currentFingerprint;
+                && $item->target_fingerprint !== $currentFingerprint;
             $attachmentUpdated = $addressedAt !== null && $returnedAt !== null && $addressedAt->greaterThan($returnedAt);
-            $targetAddressed = match ($targetType) {
+            $targetAddressed = match ($item->target_type) {
                 ProposalRevisionTargets::TYPE_PACKET_SECTION => $sectionChanged,
                 ProposalRevisionTargets::TYPE_ATTACHMENT_REQUIREMENT => $attachmentUpdated,
                 default => false,
             };
 
             if (! $targetAddressed) {
-                $targetLabel = $this->revisionTargets->labelForMetadata($target) ?: 'targeted packet content';
+                $targetLabel = $item->target_label;
 
                 throw new DomainException("Update the targeted revision item ({$targetLabel}) before resubmitting.");
+            }
+
+            $item->update(['status' => ProposalRevisionItem::STATUS_ADDRESSED, 'addressed_at' => now()]);
+        }
+    }
+
+    /** @param Collection<int, ProposalWorkflowTask> $returnedTasks */
+    private function assertLegacyTargetedRevisionItemsAddressed(Collection $returnedTasks): void
+    {
+        foreach ($returnedTasks as $task) {
+            $target = data_get($task->metadata, 'revision.target');
+            if (! is_array($target)) {
+                continue;
+            }
+            $addressedAt = $this->revisionTargets->targetAddressedAtForTarget($task, $target);
+            $currentFingerprint = $this->revisionTargets->targetFingerprintForTask($task, $target);
+            $changed = data_get($task->metadata, 'revision.target_fingerprint') !== null && $currentFingerprint !== null && data_get($task->metadata, 'revision.target_fingerprint') !== $currentFingerprint;
+            $updated = $addressedAt !== null && $addressedAt->greaterThan($task->decided_at ?? $task->updated_at);
+            if (($target['type'] === ProposalRevisionTargets::TYPE_PACKET_SECTION && ! $changed) || ($target['type'] === ProposalRevisionTargets::TYPE_ATTACHMENT_REQUIREMENT && ! $updated)) {
+                throw new DomainException('Update the targeted revision item ('.($target['label'] ?? 'targeted packet content').') before resubmitting.');
             }
         }
     }

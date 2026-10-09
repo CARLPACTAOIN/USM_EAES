@@ -773,3 +773,6 @@
   - Confirmed notification routing opens the specific assigned task workspace (`route('dashboard.workflow-tasks.show', $task)`) for task assignment, advancement, and prerequisite unblocking.
   - Added comprehensive feature test suite `ProposalWorkflowTaskWorkspaceTest` (9 passed, 99 assertions) with zero regressions across the workflow and checklist test suites (45 passed, 356 assertions).
 
+- **2026-10-10 (Issue #72 - First-class revision-cycle storage):**
+  - Added numbered `proposal_revision_cycles` and target-level `proposal_revision_items` with immutable packet baselines, per-item notes, returning-approver and organizer ownership, and a PostgreSQL partial unique index that permits only one open cycle per Workflow Run.
+  - Workflow Task revision decisions now accept distinct valid multi-target instructions, create the cycle atomically with the existing Approval Trail, and pause other actionable tasks without changing their assignments. Resubmission closes the active cycle and returns paused tasks to prerequisite-gated workflow state.

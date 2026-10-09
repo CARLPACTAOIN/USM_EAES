@@ -52,6 +52,9 @@ class DecideWorkflowTaskRequest extends FormRequest
             'revision_target' => ['nullable', 'string', 'max:150'],
             'revision_target_type' => ['nullable', 'string', 'in:packet_section,attachment_requirement'],
             'revision_target_key' => ['nullable', 'string', 'max:100'],
+            'revision_targets' => ['nullable', 'array', 'min:1'],
+            'revision_targets.*.target' => ['nullable', 'string', 'max:150'],
+            'revision_targets.*.note' => ['nullable', 'string', 'max:2000'],
         ];
     }
 
@@ -59,7 +62,7 @@ class DecideWorkflowTaskRequest extends FormRequest
     {
         $validator->after(function ($validator): void {
             if ($this->input('decision') === ProposalWorkflowTask::DECISION_REVISION_REQUESTED) {
-                if (blank($this->input('revision_target_key')) && blank($this->input('revision_target'))) {
+                if (blank($this->input('revision_target_key')) && blank($this->input('revision_target')) && empty($this->input('revision_targets'))) {
                     $validator->errors()->add('revision_target_key', 'Select the packet section or attachment requirement that needs revision.');
                     $validator->errors()->add('revision_target', 'Select the packet section or attachment requirement that needs revision.');
                 }

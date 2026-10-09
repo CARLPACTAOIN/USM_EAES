@@ -82,4 +82,9 @@ class ProposalWorkflowRun extends Model
     {
         return $this->belongsTo(User::class, 'started_by');
     }
+
+    public function revisionCycles(): HasMany
+    {
+        return $this->hasMany(ProposalRevisionCycle::class, 'workflow_run_id')->orderByDesc('cycle_number');
+    }
 }

@@ -60,14 +60,14 @@ class WorkflowTaskController extends Controller
     public function decide(DecideWorkflowTaskRequest $request, ProposalWorkflowTask $task): RedirectResponse
     {
         $validated = $request->validated();
-        $revisionTarget = $this->revisionTargetInput($validated);
+        $revisionTargets = $this->revisionTargetInputs($validated);
 
         $this->tasks->decide(
             $task,
             $request->user(),
             $validated['decision'],
             $validated['remarks'] ?? null,
-            $revisionTarget
+            $revisionTargets
         );
 
         return redirect()
@@ -79,20 +79,28 @@ class WorkflowTaskController extends Controller
      * @param  array<string, mixed>  $validated
      * @return array{type: string|null, key: string|null}
      */
-    private function revisionTargetInput(array $validated): array
+    private function revisionTargetInputs(array $validated): array
     {
+        if (! empty($validated['revision_targets'])) {
+            return collect($validated['revision_targets'])->filter(fn (array $target): bool => filled($target['target'] ?? null))->map(function (array $target): array {
+                [$type, $key] = array_pad(explode(':', $target['target'], 2), 2, null);
+
+                return ['type' => $type, 'key' => $key, 'note' => $target['note'] ?? null];
+            })->all();
+        }
+
         if (filled($validated['revision_target'] ?? null)) {
             [$type, $key] = array_pad(explode(':', (string) $validated['revision_target'], 2), 2, null);
 
-            return [
+            return [[
                 'type' => $type,
                 'key' => $key,
-            ];
+            ]];
         }
 
-        return [
+        return [[
             'type' => $validated['revision_target_type'] ?? null,
             'key' => $validated['revision_target_key'] ?? null,
-        ];
+        ]];
     }
 }

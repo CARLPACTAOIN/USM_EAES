@@ -8,6 +8,8 @@ use App\Models\AuditLog;
 use App\Models\Event;
 use App\Models\EventParticipationScope;
 use App\Models\ProposalProcessStepDependency;
+use App\Models\ProposalRevisionCycle;
+use App\Models\ProposalRevisionItem;
 use App\Models\ProposalWorkflowRun;
 use App\Models\ProposalWorkflowTask;
 use App\Models\User;
@@ -186,21 +188,23 @@ class ProposalWorkflowTaskService
     }
 
     /**
-     * @param  array{type?: string|null, key?: string|null}|null  $revisionTarget
+     * @param  array<int, array{type?: string|null, key?: string|null, note?: string|null}>  $revisionTargets
      */
-    public function decide(ProposalWorkflowTask $task, User $actor, string $decision, ?string $remarks = null, ?array $revisionTarget = null): ApprovalTrail
+    public function decide(ProposalWorkflowTask $task, User $actor, string $decision, ?string $remarks = null, array $revisionTargets = []): ApprovalTrail
     {
         $remarks = filled($remarks) ? trim((string) $remarks) : null;
-        $normalizedRevisionTarget = $this->normalizeRevisionTarget($task, $decision, $revisionTarget);
+        $normalizedRevisionTargets = $this->normalizeRevisionTargets($task, $decision, $revisionTargets);
+        $normalizedRevisionTarget = $normalizedRevisionTargets[0] ?? null;
 
         $this->validateDecisionInput($task, $actor, $decision, $remarks, $normalizedRevisionTarget);
 
-        $trail = DB::transaction(function () use ($task, $actor, $decision, $remarks, $revisionTarget): ApprovalTrail {
+        $trail = DB::transaction(function () use ($task, $actor, $decision, $remarks, $revisionTargets): ApprovalTrail {
             $lockedTask = ProposalWorkflowTask::with(['workflowRun.event', 'workflowRun.participationScope', 'processStep'])
                 ->whereKey($task->id)
                 ->lockForUpdate()
                 ->firstOrFail();
-            $normalizedRevisionTarget = $this->normalizeRevisionTarget($lockedTask, $decision, $revisionTarget);
+            $normalizedRevisionTargets = $this->normalizeRevisionTargets($lockedTask, $decision, $revisionTargets);
+            $normalizedRevisionTarget = $normalizedRevisionTargets[0] ?? null;
 
             $this->validateDecisionInput($lockedTask, $actor, $decision, $remarks, $normalizedRevisionTarget);
 
@@ -286,6 +290,7 @@ class ProposalWorkflowTaskService
                 $this->markRunAndProposalRejected($lockedTask->workflowRun, $event, $decidedAt, $actor, $remarks);
             } elseif ($resultingStatus === ProposalWorkflowTask::STATUS_REVISION_REQUESTED) {
                 $this->markRunAndProposalRevisionRequested($lockedTask->workflowRun, $event, $actor, $remarks);
+                $this->openRevisionCycle($lockedTask, $actor, $remarks, $normalizedRevisionTargets, $decidedAt);
             }
 
             $freshTask = $lockedTask->fresh(['workflowRun.event.organization', 'assignedUser']);
@@ -573,6 +578,53 @@ class ProposalWorkflowTaskService
         }
 
         return $normalized;
+    }
+
+    /** @return array<int, array{type: string, key: string, label: string, description: string, anchor: string, note?: string|null}> */
+    private function normalizeRevisionTargets(ProposalWorkflowTask $task, string $decision, array $revisionTargets): array
+    {
+        if ($decision !== ProposalWorkflowTask::DECISION_REVISION_REQUESTED) {
+            return [];
+        }
+
+        if (array_key_exists('type', $revisionTargets) || array_key_exists('key', $revisionTargets)) {
+            $revisionTargets = [$revisionTargets];
+        }
+
+        $targets = collect($revisionTargets)->map(function (array $target) use ($task): array {
+            $normalized = $this->normalizeRevisionTarget($task, ProposalWorkflowTask::DECISION_REVISION_REQUESTED, $target);
+            if ($normalized === null) {
+                throw ValidationException::withMessages(['revision_targets' => 'Select at least one valid packet revision target.']);
+            }
+            $normalized['note'] = filled($target['note'] ?? null) ? trim($target['note']) : null;
+
+            return $normalized;
+        });
+
+        if ($targets->isEmpty() || $targets->duplicates(fn (array $target): string => $target['type'].':'.$target['key'])->isNotEmpty()) {
+            throw ValidationException::withMessages(['revision_targets' => 'Select one or more distinct valid packet revision targets.']);
+        }
+
+        return $targets->values()->all();
+    }
+
+    /** @param array<int, array{type: string, key: string, label: string, description: string, anchor: string, note?: string|null}> $targets */
+    private function openRevisionCycle(ProposalWorkflowTask $task, User $actor, string $remarks, array $targets, \DateTimeInterface $openedAt): void
+    {
+        $run = $task->workflowRun;
+        $openCycle = ProposalRevisionCycle::query()->where('workflow_run_id', $run->id)->where('status', ProposalRevisionCycle::STATUS_OPEN)->lockForUpdate()->first();
+        if ($openCycle) {
+            throw ValidationException::withMessages(['task' => 'This workflow run already has an open revision cycle.']);
+        }
+        $cycle = ProposalRevisionCycle::create([
+            'workflow_run_id' => $run->id, 'cycle_number' => ((int) ProposalRevisionCycle::where('workflow_run_id', $run->id)->max('cycle_number')) + 1,
+            'status' => ProposalRevisionCycle::STATUS_OPEN, 'opened_by_task_id' => $task->id, 'organizer_user_id' => $run->started_by,
+            'confirmation_owner_id' => $actor->id, 'overall_remarks' => $remarks, 'baseline' => $this->revisionTargets->packetSnapshotForTask($task), 'opened_at' => $openedAt,
+        ]);
+        foreach ($targets as $target) {
+            ProposalRevisionItem::create(['revision_cycle_id' => $cycle->id, 'workflow_task_id' => $task->id, 'target_type' => $target['type'], 'target_key' => $target['key'], 'target_label' => $target['label'], 'target_description' => $target['description'], 'target_anchor' => $target['anchor'], 'item_note' => $target['note'] ?? null, 'baseline' => $this->revisionTargets->packetSnapshotForTask($task), 'target_fingerprint' => $this->revisionTargets->targetFingerprintForTask($task, $target)]);
+        }
+        ProposalWorkflowTask::query()->where('workflow_run_id', $run->id)->whereKeyNot($task->id)->whereIn('status', [ProposalWorkflowTask::STATUS_AVAILABLE, ProposalWorkflowTask::STATUS_IN_PROGRESS])->update(['status' => ProposalWorkflowTask::STATUS_PAUSED]);
     }
 
     private function referenceId(ProposalWorkflowTask $task): string

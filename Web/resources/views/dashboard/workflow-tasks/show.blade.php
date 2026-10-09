@@ -402,19 +402,27 @@
                             </div>
 
                             <div>
-                                <label class="form-label" for="revision-target">Revision Target</label>
-                                <select id="revision-target" name="revision_target" class="form-input @error('revision_target_key') form-input-error @enderror @error('revision_target') form-input-error @enderror">
-                                    <option value="">Select target for revision requests</option>
-                                    @foreach($revisionTargetGroups as $groupLabel => $revisionTargets)
-                                        <optgroup label="{{ $groupLabel }}">
-                                            @foreach($revisionTargets as $revisionTarget)
-                                                @php($revisionTargetValue = $revisionTarget['type'].':'.$revisionTarget['key'])
-                                                <option value="{{ $revisionTargetValue }}" @selected($oldRevisionTarget === $revisionTargetValue)>{{ $revisionTarget['label'] }}</option>
-                                            @endforeach
-                                        </optgroup>
-                                    @endforeach
-                                </select>
-                                <p class="mt-1 text-xs text-(--color-text-tertiary)">Required only when requesting revisions.</p>
+                                <label class="form-label">Revision Target(s)</label>
+                                <div class="space-y-3">
+                                    @for($revisionIndex = 0; $revisionIndex < 3; $revisionIndex++)
+                                        <div class="rounded-md border border-slate-200 p-3">
+                                            <select name="revision_targets[{{ $revisionIndex }}][target]" class="form-input">
+                                                <option value="">Select target for revision requests</option>
+                                                @foreach($revisionTargetGroups as $groupLabel => $revisionTargets)
+                                                    <optgroup label="{{ $groupLabel }}">
+                                                        @foreach($revisionTargets as $revisionTarget)
+                                                            @php($revisionTargetValue = $revisionTarget['type'].':'.$revisionTarget['key'])
+                                                            <option value="{{ $revisionTargetValue }}" @selected(old("revision_targets.{$revisionIndex}.target", $revisionIndex === 0 ? $oldRevisionTarget : '') === $revisionTargetValue)>{{ $revisionTarget['label'] }}</option>
+                                                        @endforeach
+                                                    </optgroup>
+                                                @endforeach
+                                            </select>
+                                            <label class="mt-2 block text-xs font-semibold text-(--color-text-secondary)" for="revision-note-{{ $revisionIndex }}">Item instruction (optional)</label>
+                                            <textarea id="revision-note-{{ $revisionIndex }}" name="revision_targets[{{ $revisionIndex }}][note]" class="form-input mt-1" rows="2" maxlength="2000">{{ old("revision_targets.{$revisionIndex}.note") }}</textarea>
+                                        </div>
+                                    @endfor
+                                </div>
+                                <p class="mt-1 text-xs text-(--color-text-tertiary)">Select every correction needed and add item-specific instructions. At least one is required for a revision request.</p>
                                 @error('revision_target_key') <p class="form-error">{{ $message }}</p> @enderror
                                 @error('revision_target') <p class="form-error">{{ $message }}</p> @enderror
                             </div>

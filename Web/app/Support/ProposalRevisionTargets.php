@@ -51,9 +51,12 @@ class ProposalRevisionTargets
     {
         $target = data_get($task->metadata, 'revision.target');
 
-        if (! is_array($target)) {
-            return null;
-        }
+        return is_array($target) ? $this->targetAddressedAtForTarget($task, $target) : null;
+    }
+
+    /** @param array{type?: string|null, key?: string|null} $target */
+    public function targetAddressedAtForTarget(ProposalWorkflowTask $task, array $target): ?Carbon
+    {
 
         $packet = $this->packetForTask($task);
 
@@ -112,6 +115,12 @@ class ProposalRevisionTargets
         }
 
         return filled($target['label'] ?? null) ? (string) $target['label'] : null;
+    }
+
+    /** @return array<string, mixed>|null */
+    public function packetSnapshotForTask(ProposalWorkflowTask $task): ?array
+    {
+        return $this->packetForTask($task)?->toArray();
     }
 
     private function packetForTask(ProposalWorkflowTask $task): ?CanonicalPpaPacket
