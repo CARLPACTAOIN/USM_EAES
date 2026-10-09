@@ -4,7 +4,6 @@ namespace Database\Factories;
 
 use App\Models\ProposalRevisionCycle;
 use App\Models\ProposalRevisionItem;
-use App\Models\ProposalRevisionItem;
 use App\Models\ProposalWorkflowTask;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -31,10 +30,13 @@ class ProposalRevisionItemFactory extends Factory
             'target_description' => 'Correct the proposal objectives.',
             'target_anchor' => 'packet-objectives',
             'item_note' => null,
+            'organizer_response' => null,
             'baseline' => [],
             'target_fingerprint' => fake()->sha1(),
-            'status' => ProposalRevisionItem::STATUS_OPEN,
+            'status' => ProposalRevisionItem::STATUS_NEEDS_CORRECTION,
             'addressed_at' => null,
+            'submitted_at' => null,
+            'confirmed_at' => null,
         ];
     }
 }

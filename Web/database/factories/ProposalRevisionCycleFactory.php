@@ -3,7 +3,6 @@
 namespace Database\Factories;
 
 use App\Models\ProposalRevisionCycle;
-use App\Models\ProposalRevisionCycle;
 use App\Models\ProposalWorkflowRun;
 use App\Models\ProposalWorkflowTask;
 use App\Models\User;
@@ -33,7 +32,9 @@ class ProposalRevisionCycleFactory extends Factory
             'overall_remarks' => fake()->sentence(),
             'baseline' => [],
             'opened_at' => now(),
+            'resubmitted_at' => null,
             'closed_at' => null,
+            'completed_at' => null,
             'metadata' => [],
         ];
     }

@@ -9,6 +9,7 @@ use App\Models\ProposalProcessStep;
 use App\Models\ProposalProcessStepDependency;
 use App\Models\ProposalProcessTemplate;
 use App\Models\ProposalProcessTemplateVersion;
+use App\Models\ProposalRevisionChange;
 use App\Models\ProposalRevisionCycle;
 use App\Models\ProposalRevisionItem;
 use App\Models\ProposalTemplateApplicabilityRule;
@@ -101,7 +102,8 @@ class ProposalWorkflowService
     /**
      * @return Collection<int, ProposalWorkflowTask>
      */
-    public function reopenReturnedTasksForResubmission(Event $event, bool $returnedTasksAddressed): Collection
+    /** @param array<string, string|null> $revisionResponses */
+    public function reopenReturnedTasksForResubmission(Event $event, array $revisionResponses = [], bool $legacyReturnedTasksAddressed = false): Collection
     {
         $run = ProposalWorkflowRun::query()
             ->where('event_id', $event->id)
@@ -125,10 +127,6 @@ class ProposalWorkflowService
             throw new DomainException('Returned workflow tasks must be addressed before resubmission.');
         }
 
-        if (! $returnedTasksAddressed) {
-            throw new DomainException('Confirm that returned workflow tasks and packet corrections were addressed before resubmitting.');
-        }
-
         $event->loadMissing('canonicalPpaPacket');
         $latestReturnedAt = $returnedTasks
             ->map(fn (ProposalWorkflowTask $task) => $task->decided_at ?? $task->completed_at ?? $task->updated_at)
@@ -144,7 +142,18 @@ class ProposalWorkflowService
             throw new DomainException('Edit the returned proposal packet before resubmitting the workflow task.');
         }
 
-        $this->assertTargetedRevisionItemsAddressed($returnedTasks);
+        $cycle = ProposalRevisionCycle::query()
+            ->where('workflow_run_id', $run->id)
+            ->where('status', ProposalRevisionCycle::STATUS_OPEN)
+            ->with('items')
+            ->lockForUpdate()
+            ->first();
+
+        if (! $cycle) {
+            return $this->reopenLegacyReturnedTasks($returnedTasks, $legacyReturnedTasksAddressed, $run);
+        }
+
+        $this->recordRevisionChanges($cycle, $returnedTasks, $revisionResponses);
 
         $availableAt = now();
         $run->update([
@@ -160,41 +169,37 @@ class ProposalWorkflowService
             ->get()
             ->keyBy('process_step_id');
 
-        $returnedStepIds = $returnedTasks->pluck('process_step_id')->values();
+        $reactivated = new Collection;
+        foreach ($allTasks as $task) {
+            $applicable = $this->taskAppliesToPacket($task, $event);
+            $reopenForReapproval = $task->processStep?->is_required
+                && in_array($task->status, [ProposalWorkflowTask::STATUS_APPROVED, ProposalWorkflowTask::STATUS_REVISION_REQUESTED], true);
+            if (! $applicable) {
+                $task->update(['status' => ProposalWorkflowTask::STATUS_NOT_REQUIRED, 'decision' => ProposalWorkflowTask::DECISION_NOT_REQUIRED, 'completed_at' => $availableAt]);
 
-        $returnedTasks->each(function (ProposalWorkflowTask $task) use ($allTasks, $availableAt, $returnedStepIds): void {
-            $canOpen = $this->returnedTaskCanOpen($task, $allTasks, $returnedStepIds);
-            $metadata = $task->metadata ?? [];
-
-            if (data_get($metadata, 'revision.target')) {
-                data_set($metadata, 'revision.addressed_at', $availableAt->toIso8601String());
+                continue;
             }
+            if ($reopenForReapproval) {
+                $metadata = $task->metadata ?? [];
+                data_set($metadata, 'revision.reopened_at', $availableAt->toIso8601String());
+                $task->update(['status' => ProposalWorkflowTask::STATUS_BLOCKED, 'decision' => null, 'remarks' => null, 'decided_by' => null, 'decided_at' => null, 'completed_at' => null, 'available_at' => null, 'metadata' => $metadata]);
+                $reactivated->push($task);
+            }
+            if ($task->status === ProposalWorkflowTask::STATUS_PAUSED) {
+                $task->update(['status' => ProposalWorkflowTask::STATUS_BLOCKED, 'available_at' => null]);
+            }
+        }
 
-            $task->update([
-                'status' => $canOpen
-                    ? ProposalWorkflowTask::STATUS_AVAILABLE
-                    : ProposalWorkflowTask::STATUS_BLOCKED,
-                'decision' => null,
-                'remarks' => null,
-                'decided_by' => null,
-                'decided_at' => null,
-                'completed_at' => null,
-                'available_at' => $canOpen ? $availableAt : null,
-                'metadata' => $metadata,
-            ]);
-        });
+        $allTasks = $allTasks->map->fresh('processStep')->keyBy('process_step_id');
+        foreach ($reactivated as $task) {
+            if ($this->returnedTaskCanOpen($task, $allTasks, $reactivated->pluck('process_step_id'))) {
+                $task->update(['status' => ProposalWorkflowTask::STATUS_AVAILABLE, 'available_at' => $availableAt]);
+            }
+        }
 
-        ProposalRevisionCycle::query()
-            ->where('workflow_run_id', $run->id)
-            ->where('status', ProposalRevisionCycle::STATUS_OPEN)
-            ->update(['status' => ProposalRevisionCycle::STATUS_CLOSED, 'closed_at' => $availableAt]);
+        $cycle->update(['status' => ProposalRevisionCycle::STATUS_SUBMITTED, 'resubmitted_at' => $availableAt, 'closed_at' => $availableAt]);
 
-        ProposalWorkflowTask::query()
-            ->where('workflow_run_id', $run->id)
-            ->where('status', ProposalWorkflowTask::STATUS_PAUSED)
-            ->update(['status' => ProposalWorkflowTask::STATUS_BLOCKED]);
-
-        return $returnedTasks->map->fresh(['assignedUser', 'workflowRun.event.organization']);
+        return $reactivated->map->fresh(['assignedUser', 'workflowRun.event.organization']);
     }
 
     /**
@@ -664,66 +669,83 @@ class ProposalWorkflowService
 
     /**
      * @param  Collection<int, ProposalWorkflowTask>  $returnedTasks
+     * @param  array<string, string|null>  $revisionResponses
      */
-    private function assertTargetedRevisionItemsAddressed(Collection $returnedTasks): void
+    private function recordRevisionChanges(ProposalRevisionCycle $cycle, Collection $returnedTasks, array $revisionResponses): void
     {
-        $items = ProposalRevisionItem::query()
-            ->whereIn('workflow_task_id', $returnedTasks->pluck('id'))
-            ->whereHas('revisionCycle', fn ($query) => $query->where('status', ProposalRevisionCycle::STATUS_OPEN))
-            ->get();
-
-        if ($items->isEmpty()) {
-            $this->assertLegacyTargetedRevisionItemsAddressed($returnedTasks);
-
-            return;
+        $task = $returnedTasks->first();
+        if (! $task) {
+            throw new DomainException('Returned workflow tasks must be addressed before resubmission.');
         }
 
-        foreach ($items as $item) {
-            $task = $returnedTasks->firstWhere('id', $item->workflow_task_id);
-            if (! $task) {
-                continue;
+        $changes = $this->revisionTargets->changesSinceBaseline($task, $cycle->baseline ?? []);
+        if ($changes === []) {
+            throw new DomainException('Edit the returned proposal packet before resubmitting the workflow task.');
+        }
+
+        if (array_diff(array_keys($revisionResponses), $cycle->items->pluck('id')->all()) !== []) {
+            throw new DomainException('A revision response must belong to the active revision cycle.');
+        }
+
+        foreach ($changes as $change) {
+            ProposalRevisionChange::create(['revision_cycle_id' => $cycle->id] + $change);
+        }
+
+        foreach ($cycle->items as $item) {
+            $target = ['type' => $item->target_type, 'key' => $item->target_key];
+            $changed = $this->revisionTargets->targetChangedSinceBaseline($task, $target, $item->target_fingerprint, $item->baseline ?? []);
+            if (! $changed) {
+                throw new DomainException("Update the targeted revision item ({$item->target_label}) before resubmitting.");
             }
 
-            $returnedAt = $task->decided_at ?? $task->completed_at ?? $task->updated_at;
-            $target = ['type' => $item->target_type, 'key' => $item->target_key, 'label' => $item->target_label];
-            $addressedAt = $this->revisionTargets->targetAddressedAtForTarget($task, $target);
-            $currentFingerprint = $this->revisionTargets->targetFingerprintForTask($task, $target);
-            $sectionChanged = $item->target_fingerprint !== null
-                && $currentFingerprint !== null
-                && $item->target_fingerprint !== $currentFingerprint;
-            $attachmentUpdated = $addressedAt !== null && $returnedAt !== null && $addressedAt->greaterThan($returnedAt);
-            $targetAddressed = match ($item->target_type) {
-                ProposalRevisionTargets::TYPE_PACKET_SECTION => $sectionChanged,
-                ProposalRevisionTargets::TYPE_ATTACHMENT_REQUIREMENT => $attachmentUpdated,
-                default => false,
-            };
-
-            if (! $targetAddressed) {
-                $targetLabel = $item->target_label;
-
-                throw new DomainException("Update the targeted revision item ({$targetLabel}) before resubmitting.");
-            }
-
-            $item->update(['status' => ProposalRevisionItem::STATUS_ADDRESSED, 'addressed_at' => now()]);
+            $item->update([
+                'status' => ProposalRevisionItem::STATUS_SUBMITTED_FOR_CONFIRMATION,
+                'addressed_at' => now(),
+                'submitted_at' => now(),
+                'organizer_response' => filled($revisionResponses[$item->id] ?? null) ? trim((string) $revisionResponses[$item->id]) : null,
+            ]);
         }
     }
 
-    /** @param Collection<int, ProposalWorkflowTask> $returnedTasks */
-    private function assertLegacyTargetedRevisionItemsAddressed(Collection $returnedTasks): void
+    private function taskAppliesToPacket(ProposalWorkflowTask $task, Event $event): bool
     {
-        foreach ($returnedTasks as $task) {
-            $target = data_get($task->metadata, 'revision.target');
-            if (! is_array($target)) {
+        $conditions = $task->processStep?->condition_config ?? [];
+        $packet = $event->canonicalPpaPacket;
+        foreach (['location_type', 'activity_role', 'proposal_category'] as $field) {
+            if (! array_key_exists($field, $conditions)) {
                 continue;
             }
-            $addressedAt = $this->revisionTargets->targetAddressedAtForTarget($task, $target);
-            $currentFingerprint = $this->revisionTargets->targetFingerprintForTask($task, $target);
-            $changed = data_get($task->metadata, 'revision.target_fingerprint') !== null && $currentFingerprint !== null && data_get($task->metadata, 'revision.target_fingerprint') !== $currentFingerprint;
-            $updated = $addressedAt !== null && $addressedAt->greaterThan($task->decided_at ?? $task->updated_at);
-            if (($target['type'] === ProposalRevisionTargets::TYPE_PACKET_SECTION && ! $changed) || ($target['type'] === ProposalRevisionTargets::TYPE_ATTACHMENT_REQUIREMENT && ! $updated)) {
+            $expected = (array) $conditions[$field];
+            $actual = $packet?->{$field} ?? $event->{$field};
+            if (! in_array($actual, $expected, true)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /** @param Collection<int, ProposalWorkflowTask> $returnedTasks */
+    private function reopenLegacyReturnedTasks(Collection $returnedTasks, bool $addressed, ProposalWorkflowRun $run): Collection
+    {
+        if (! $addressed) {
+            throw new DomainException('Confirm that returned workflow tasks and packet corrections were addressed before resubmitting.');
+        }
+        foreach ($returnedTasks as $task) {
+            $target = data_get($task->metadata, 'revision.target');
+            if (is_array($target) && ! $this->revisionTargets->targetChangedSinceBaseline($task, $target, data_get($task->metadata, 'revision.target_fingerprint'))) {
                 throw new DomainException('Update the targeted revision item ('.($target['label'] ?? 'targeted packet content').') before resubmitting.');
             }
         }
+        $availableAt = now();
+        $run->update(['status' => ProposalWorkflowRun::STATUS_IN_PROGRESS, 'submitted_at' => $availableAt, 'completed_at' => null]);
+        $returnedTasks->each(function (ProposalWorkflowTask $task) use ($availableAt): void {
+            $metadata = $task->metadata ?? [];
+            data_set($metadata, 'revision.addressed_at', $availableAt->toIso8601String());
+            $task->update(['status' => ProposalWorkflowTask::STATUS_AVAILABLE, 'decision' => null, 'remarks' => null, 'decided_by' => null, 'decided_at' => null, 'completed_at' => null, 'available_at' => $availableAt, 'metadata' => $metadata]);
+        });
+
+        return $returnedTasks->map->fresh(['assignedUser', 'workflowRun.event.organization']);
     }
 
     private function isVenueDependentTask(ProposalWorkflowTask $task): bool

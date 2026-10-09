@@ -13,15 +13,19 @@ class ProposalRevisionItem extends Model
     /** @use HasFactory<ProposalRevisionItemFactory> */
     use HasFactory, HasUuids;
 
-    public const STATUS_OPEN = 'open';
+    public const STATUS_NEEDS_CORRECTION = 'needs_correction';
 
-    public const STATUS_ADDRESSED = 'addressed';
+    public const STATUS_CHANGE_DETECTED = 'change_detected';
 
-    protected $fillable = ['revision_cycle_id', 'workflow_task_id', 'target_type', 'target_key', 'target_label', 'target_description', 'target_anchor', 'item_note', 'baseline', 'target_fingerprint', 'status', 'addressed_at'];
+    public const STATUS_SUBMITTED_FOR_CONFIRMATION = 'submitted_for_confirmation';
+
+    public const STATUS_CONFIRMED = 'confirmed';
+
+    protected $fillable = ['revision_cycle_id', 'workflow_task_id', 'target_type', 'target_key', 'target_label', 'target_description', 'target_anchor', 'item_note', 'organizer_response', 'baseline', 'target_fingerprint', 'status', 'addressed_at', 'submitted_at', 'confirmed_at'];
 
     protected function casts(): array
     {
-        return ['baseline' => 'array', 'addressed_at' => 'datetime'];
+        return ['baseline' => 'array', 'addressed_at' => 'datetime', 'submitted_at' => 'datetime', 'confirmed_at' => 'datetime'];
     }
 
     public function revisionCycle(): BelongsTo

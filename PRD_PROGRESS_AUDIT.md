@@ -776,3 +776,8 @@
 - **2026-10-10 (Issue #72 - First-class revision-cycle storage):**
   - Added numbered `proposal_revision_cycles` and target-level `proposal_revision_items` with immutable packet baselines, per-item notes, returning-approver and organizer ownership, and a PostgreSQL partial unique index that permits only one open cycle per Workflow Run.
   - Workflow Task revision decisions now accept distinct valid multi-target instructions, create the cycle atomically with the existing Approval Trail, and pause other actionable tasks without changing their assignments. Resubmission closes the active cycle and returns paused tasks to prerequisite-gated workflow state.
+
+- **2026-10-10 (Issue #73 - Revision change detection and same-run resubmission):**
+  - Added immutable per-cycle `proposal_revision_changes` records for packet fields and attachments, including off-target edits, additions, replacements, and removals, together with item-level organizer responses and correction/confirmation timestamps.
+  - Organizer resubmission now replaces the generic acknowledgement checkbox with per-item optional responses, reruns packet validation, detects target changes without treating them as approved, reevaluates conditional steps on the bound template, and reopens applicable previously approved required tasks on the same Workflow Run.
+  - The task workspace now gives the returning approver revision items, organizer responses, and a before/after packet and attachment change set alongside normal decision controls; confirmation completes the revision cycle without altering immutable Approval Trails.

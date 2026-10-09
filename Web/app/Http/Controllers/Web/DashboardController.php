@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\SaveParticipantPacketDraftRequest;
+use App\Http\Requests\SubmitEventProposalRequest;
 use App\Http\Requests\SubmitParticipantPacketRequest;
 use App\Jobs\ResolveAttendanceJob;
 use App\Models\AuditLog;
@@ -514,16 +515,19 @@ class DashboardController extends Controller
     /**
      * Submit a draft event for review.
      */
-    public function submitEvent(Request $request, $eventId)
+    public function submitEvent(SubmitEventProposalRequest $request, $eventId)
     {
         $event = Event::findOrFail($eventId);
         $this->authorizeEventAccess($event, $request->user());
+
+        $validated = $request->validated();
 
         try {
             $event = $this->eventPermits->submit(
                 $event,
                 $request->user(),
-                $request->boolean('returned_tasks_addressed')
+                $validated['revision_responses'] ?? [],
+                (bool) ($validated['returned_tasks_addressed'] ?? false)
             );
             $this->eventNotifications->notifyPendingInvitationsForEvent($event->fresh(['organization', 'participationScopes.organization', 'participationScopes.delegatedOrganization']));
         } catch (DomainException $exception) {

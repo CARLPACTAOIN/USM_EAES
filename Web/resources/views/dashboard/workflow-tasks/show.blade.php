@@ -36,6 +36,7 @@
             };
         };
         $canonicalAttachments = $packet?->attachments ?? collect();
+        $revisionCycle = $task->workflowRun->revisionCycles->first();
     @endphp
 
     <div class="space-y-6">
@@ -79,6 +80,35 @@
         <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
             <!-- Main Content Area: Proposal identity, packet sections, attachments, and trail -->
             <div class="space-y-6">
+                @if($revisionCycle)
+                    <section class="card p-5" aria-labelledby="revision-context-heading">
+                        <h2 id="revision-context-heading" class="font-semibold text-(--color-text-primary)">Revision cycle {{ $revisionCycle->cycle_number }} context</h2>
+                        <p class="mt-2 text-sm text-(--color-text-secondary)">{{ $revisionCycle->overall_remarks }}</p>
+                        <div class="mt-4 space-y-3">
+                            @foreach($revisionCycle->items as $item)
+                                <article class="rounded-md border border-rose-100 bg-rose-50/50 p-3 text-sm">
+                                    <p class="font-semibold text-rose-900">{{ $item->target_label }} · {{ str($item->status)->replace('_', ' ')->title() }}</p>
+                                    @if($item->item_note)<p class="mt-1 text-rose-800">Requested: {{ $item->item_note }}</p>@endif
+                                    @if($item->organizer_response)<p class="mt-1 text-slate-700">Organizer response: {{ $item->organizer_response }}</p>@endif
+                                </article>
+                            @endforeach
+                        </div>
+                        @if($revisionCycle->changes->isNotEmpty())
+                            <details class="mt-4 rounded-md border border-slate-200 p-3">
+                                <summary class="cursor-pointer font-semibold text-sm">Packet and attachment changes ({{ $revisionCycle->changes->count() }})</summary>
+                                <div class="mt-3 space-y-2 text-xs text-slate-700">
+                                    @foreach($revisionCycle->changes as $change)
+                                        <article class="rounded border border-slate-200 p-2">
+                                            <p class="font-semibold">{{ str($change->change_type)->replace('_', ' ')->title() }}: {{ $change->field_key }}</p>
+                                            <p class="mt-1 break-all">Before: {{ json_encode($change->before_value) }}</p>
+                                            <p class="break-all">After: {{ json_encode($change->after_value) }}</p>
+                                        </article>
+                                    @endforeach
+                                </div>
+                            </details>
+                        @endif
+                    </section>
+                @endif
                 <!-- Proposal Identity & Summary -->
                 <section class="card p-5" aria-labelledby="proposal-identity-heading">
                     <div class="flex items-center justify-between border-b border-(--color-border) pb-3">

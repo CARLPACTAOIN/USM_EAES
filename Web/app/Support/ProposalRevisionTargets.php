@@ -123,6 +123,62 @@ class ProposalRevisionTargets
         return $this->packetForTask($task)?->toArray();
     }
 
+    /**
+     * @param  array<string, mixed>  $baseline
+     * @return list<array{change_type: string, field_key: string, before_value: array<string, mixed>|null, after_value: array<string, mixed>|null}>
+     */
+    public function changesSinceBaseline(ProposalWorkflowTask $task, array $baseline): array
+    {
+        $current = $this->packetSnapshotForTask($task) ?? [];
+        $changes = [];
+
+        foreach (collect(array_keys($baseline))->merge(array_keys($current))->unique() as $field) {
+            if (in_array($field, ['id', 'created_at', 'updated_at', 'attachments'], true)) {
+                continue;
+            }
+            $before = $this->normalizeValue($baseline[$field] ?? null);
+            $after = $this->normalizeValue($current[$field] ?? null);
+            if ($before !== $after) {
+                $changes[] = ['change_type' => 'packet_field', 'field_key' => $field, 'before_value' => ['value' => $before], 'after_value' => ['value' => $after]];
+            }
+        }
+
+        $beforeAttachments = collect($baseline['attachments'] ?? [])->keyBy(fn (array $attachment): string => (string) ($attachment['id'] ?? $attachment['attachment_type']));
+        $afterAttachments = collect($current['attachments'] ?? [])->keyBy(fn (array $attachment): string => (string) ($attachment['id'] ?? $attachment['attachment_type']));
+        foreach ($beforeAttachments->keys()->merge($afterAttachments->keys())->unique() as $key) {
+            $before = $this->normalizeAttachment($beforeAttachments->get($key));
+            $after = $this->normalizeAttachment($afterAttachments->get($key));
+            if ($before !== $after) {
+                $changes[] = ['change_type' => 'attachment', 'field_key' => (string) $key, 'before_value' => $before, 'after_value' => $after];
+            }
+        }
+
+        return $changes;
+    }
+
+    /** @param array{type?: string|null, key?: string|null} $target */
+    public function targetChangedSinceBaseline(ProposalWorkflowTask $task, array $target, ?string $fingerprint, array $baseline = []): bool
+    {
+        if (($target['type'] ?? null) === self::TYPE_PACKET_SECTION) {
+            $currentFingerprint = $this->targetFingerprintForTask($task, $target);
+
+            return $fingerprint !== null && $currentFingerprint !== null && $fingerprint !== $currentFingerprint;
+        }
+
+        if (($target['type'] ?? null) === self::TYPE_ATTACHMENT_REQUIREMENT) {
+            $attachmentType = $this->attachmentTypeForKey($target['key'] ?? null);
+            $current = $this->packetSnapshotForTask($task) ?? [];
+            $before = collect($baseline['attachments'] ?? [])
+                ->firstWhere('attachment_type', $attachmentType);
+            $after = collect($current['attachments'] ?? [])
+                ->firstWhere('attachment_type', $attachmentType);
+
+            return $this->normalizeAttachment($before) !== $this->normalizeAttachment($after);
+        }
+
+        return false;
+    }
+
     private function packetForTask(ProposalWorkflowTask $task): ?CanonicalPpaPacket
     {
         $task->loadMissing([
@@ -274,5 +330,18 @@ class ProposalRevisionTargets
         }
 
         return $value;
+    }
+
+    /** @return array<string, mixed>|null */
+    private function normalizeAttachment(mixed $attachment): ?array
+    {
+        if (! is_array($attachment)) {
+            return null;
+        }
+
+        return collect($attachment)
+            ->except(['id', 'canonical_ppa_packet_id', 'created_at', 'updated_at'])
+            ->map(fn (mixed $value): mixed => $this->normalizeValue($value))
+            ->all();
     }
 }

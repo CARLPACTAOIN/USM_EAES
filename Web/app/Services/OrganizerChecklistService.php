@@ -37,6 +37,7 @@ class OrganizerChecklistService
             'venue',
             'organizerParticipationScope',
             'workflowRun.approvalTrails.actor',
+            'workflowRun.revisionCycles.items',
             'workflowRun.tasks.assignedUser',
             'workflowRun.tasks.processStep.dependencies.prerequisiteStep',
             'workflowRun.tasks.approvalTrails.actor',

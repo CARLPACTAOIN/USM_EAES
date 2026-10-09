@@ -207,23 +207,23 @@
                             @if($event->status === \App\Models\Event::STATUS_REVISION_REQUESTED && $returnedTasks->isNotEmpty())
                                 <form method="POST" action="{{ route('dashboard.events.submit', $event) }}" class="space-y-3">
                                     @csrf
-                                    @if($returnedTasks->contains(fn ($task) => (bool) data_get($task->metadata, 'revision.target.label')))
+                                    @php($revisionCycle = $workflowRun?->revisionCycles->first())
+                                    @if($revisionCycle)
                                         <div class="max-w-xl rounded-md border border-rose-100 bg-rose-50/70 p-3 text-sm text-rose-900">
-                                            <p class="font-semibold">Targeted corrections</p>
+                                            <p class="font-semibold">Revision cycle {{ $revisionCycle->cycle_number }} corrections</p>
+                                            <p class="mt-1">{{ $revisionCycle->overall_remarks }}</p>
                                             <ul class="mt-2 space-y-1">
-                                                @foreach($returnedTasks as $returnedTask)
-                                                    @if(data_get($returnedTask->metadata, 'revision.target.label'))
-                                                        @php($target = data_get($returnedTask->metadata, 'revision.target'))
-                                                        <li><a class="font-medium underline decoration-rose-300 underline-offset-2" href="{{ $targetPreviewUrl($target) }}" target="_blank" rel="noopener">{{ $target['label'] }}</a> <span class="text-rose-700">for {{ $returnedTask->title }}</span></li>
-                                                    @endif
+                                                @foreach($revisionCycle->items as $item)
+                                                    <li>
+                                                        <a class="font-medium underline decoration-rose-300 underline-offset-2" href="{{ route('dashboard.events.proposal-preview', $event) }}#{{ $item->target_anchor }}" target="_blank" rel="noopener">{{ $item->target_label }}</a>
+                                                        @if($item->item_note)<span class="text-rose-700">— {{ $item->item_note }}</span>@endif
+                                                        <label class="mt-2 block text-xs font-semibold" for="revision-response-{{ $item->id }}">Your response (optional)</label>
+                                                        <textarea id="revision-response-{{ $item->id }}" name="revision_responses[{{ $item->id }}]" class="form-input mt-1" rows="2" maxlength="2000">{{ old('revision_responses.'.$item->id) }}</textarea>
+                                                    </li>
                                                 @endforeach
                                             </ul>
                                         </div>
                                     @endif
-                                    <label class="flex max-w-xl items-start gap-2 text-sm text-(--color-text-secondary)">
-                                        <input type="checkbox" name="returned_tasks_addressed" value="1" class="mt-1" required>
-                                        <span>Returned tasks and packet corrections have been addressed.</span>
-                                    </label>
                                     <button type="submit" class="btn btn-primary">Resubmit proposal</button>
                                 </form>
                             @elseif($event->status === \App\Models\Event::STATUS_DRAFT)

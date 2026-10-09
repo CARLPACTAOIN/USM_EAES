@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\SubmitEventProposalRequest;
 use App\Models\Event;
 use App\Services\AdminScopeService;
 use App\Services\EventNotificationService;
@@ -338,15 +339,16 @@ class EventProposalController extends Controller
      * Submit PPA proposal for review.
      *
      * @param  string  $id
-     * @return JsonResponse
      */
-    public function submit($id)
+    public function submit(SubmitEventProposalRequest $request, $id): JsonResponse
     {
         $event = Event::findOrFail($id);
         EventTenantScope::authorize($event, request()->user());
 
+        $validated = $request->validated();
+
         try {
-            $event = $this->eventPermits->submit($event, request()->user(), request()->boolean('returned_tasks_addressed'));
+            $event = $this->eventPermits->submit($event, $request->user(), $validated['revision_responses'] ?? [], (bool) ($validated['returned_tasks_addressed'] ?? false));
             $this->eventNotifications->notifyPendingInvitationsForEvent($event->fresh(['organization', 'participationScopes.organization', 'participationScopes.delegatedOrganization']));
         } catch (DomainException $exception) {
             return response()->json(['success' => false, 'message' => $exception->getMessage()], 422);

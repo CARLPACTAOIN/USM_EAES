@@ -28,13 +28,14 @@ class EventPermitService
         private readonly ProposalWorkflowService $proposalWorkflows,
     ) {}
 
-    public function submit(Event $event, User $actor, bool $returnedTasksAddressed = false): Event
+    /** @param array<string, string|null> $revisionResponses */
+    public function submit(Event $event, User $actor, array $revisionResponses = [], bool $legacyReturnedTasksAddressed = false): Event
     {
         $this->authorizeOrganizer($event, $actor);
         $reopenedTasks = collect();
         $submitted = false;
 
-        $submittedEvent = DB::transaction(function () use ($event, $actor, $returnedTasksAddressed, &$reopenedTasks, &$submitted): Event {
+        $submittedEvent = DB::transaction(function () use ($event, $actor, $revisionResponses, $legacyReturnedTasksAddressed, &$reopenedTasks, &$submitted): Event {
             $event = Event::query()->lockForUpdate()->findOrFail($event->id);
 
             if (in_array($event->status, [Event::STATUS_SUBMITTED, Event::STATUS_UNDER_REVIEW], true)) {
@@ -51,7 +52,7 @@ class EventPermitService
             $isRevisionResubmission = $event->status === Event::STATUS_REVISION_REQUESTED;
 
             if ($isRevisionResubmission) {
-                $reopenedTasks = $this->proposalWorkflows->reopenReturnedTasksForResubmission($event, $returnedTasksAddressed);
+                $reopenedTasks = $this->proposalWorkflows->reopenReturnedTasksForResubmission($event, $revisionResponses, $legacyReturnedTasksAddressed);
             }
 
             $event->update(['status' => Event::STATUS_SUBMITTED]);

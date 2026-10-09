@@ -282,6 +282,7 @@ class ProposalWorkflowTaskService
 
             $unblockedTasks = new Collection;
             if (in_array($resultingStatus, self::SATISFIED_PREREQUISITE_STATUSES, true)) {
+                $this->confirmRevisionItems($lockedTask, $actor, $decidedAt);
                 $unblockedTasks = $this->unblockSatisfiedDependents($lockedTask, $decidedAt);
                 $this->markRunApprovedWhenComplete($lockedTask->workflowRun, $decidedAt, $actor);
                 $lockedTask->workflowRun->refresh();
@@ -389,6 +390,8 @@ class ProposalWorkflowTaskService
             'workflowRun.approvalTrails.actor',
             'workflowRun.tasks.assignedUser',
             'workflowRun.tasks.processStep',
+            'workflowRun.revisionCycles.items',
+            'workflowRun.revisionCycles.changes',
             'workflowRun.event.canonicalPpaPacket.attachments.uploadedBy',
             'workflowRun.event.organization',
             'workflowRun.event.department',
@@ -612,7 +615,7 @@ class ProposalWorkflowTaskService
     private function openRevisionCycle(ProposalWorkflowTask $task, User $actor, string $remarks, array $targets, \DateTimeInterface $openedAt): void
     {
         $run = $task->workflowRun;
-        $openCycle = ProposalRevisionCycle::query()->where('workflow_run_id', $run->id)->where('status', ProposalRevisionCycle::STATUS_OPEN)->lockForUpdate()->first();
+        $openCycle = ProposalRevisionCycle::query()->where('workflow_run_id', $run->id)->whereIn('status', [ProposalRevisionCycle::STATUS_OPEN, ProposalRevisionCycle::STATUS_SUBMITTED])->lockForUpdate()->first();
         if ($openCycle) {
             throw ValidationException::withMessages(['task' => 'This workflow run already has an open revision cycle.']);
         }
@@ -622,7 +625,7 @@ class ProposalWorkflowTaskService
             'confirmation_owner_id' => $actor->id, 'overall_remarks' => $remarks, 'baseline' => $this->revisionTargets->packetSnapshotForTask($task), 'opened_at' => $openedAt,
         ]);
         foreach ($targets as $target) {
-            ProposalRevisionItem::create(['revision_cycle_id' => $cycle->id, 'workflow_task_id' => $task->id, 'target_type' => $target['type'], 'target_key' => $target['key'], 'target_label' => $target['label'], 'target_description' => $target['description'], 'target_anchor' => $target['anchor'], 'item_note' => $target['note'] ?? null, 'baseline' => $this->revisionTargets->packetSnapshotForTask($task), 'target_fingerprint' => $this->revisionTargets->targetFingerprintForTask($task, $target)]);
+            ProposalRevisionItem::create(['revision_cycle_id' => $cycle->id, 'workflow_task_id' => $task->id, 'target_type' => $target['type'], 'target_key' => $target['key'], 'target_label' => $target['label'], 'target_description' => $target['description'], 'target_anchor' => $target['anchor'], 'item_note' => $target['note'] ?? null, 'baseline' => $this->revisionTargets->packetSnapshotForTask($task), 'target_fingerprint' => $this->revisionTargets->targetFingerprintForTask($task, $target), 'status' => ProposalRevisionItem::STATUS_NEEDS_CORRECTION]);
         }
         ProposalWorkflowTask::query()->where('workflow_run_id', $run->id)->whereKeyNot($task->id)->whereIn('status', [ProposalWorkflowTask::STATUS_AVAILABLE, ProposalWorkflowTask::STATUS_IN_PROGRESS])->update(['status' => ProposalWorkflowTask::STATUS_PAUSED]);
     }
@@ -630,6 +633,29 @@ class ProposalWorkflowTaskService
     private function referenceId(ProposalWorkflowTask $task): string
     {
         return 'AT-'.$task->id.'-'.Str::upper(Str::random(8));
+    }
+
+    private function confirmRevisionItems(ProposalWorkflowTask $task, User $actor, \DateTimeInterface $confirmedAt): void
+    {
+        $cycle = ProposalRevisionCycle::query()
+            ->where('workflow_run_id', $task->workflow_run_id)
+            ->where('confirmation_owner_id', $actor->id)
+            ->where('status', ProposalRevisionCycle::STATUS_SUBMITTED)
+            ->with('items')
+            ->lockForUpdate()
+            ->first();
+        if (! $cycle) {
+            return;
+        }
+
+        $cycle->items
+            ->where('workflow_task_id', $task->id)
+            ->where('status', ProposalRevisionItem::STATUS_SUBMITTED_FOR_CONFIRMATION)
+            ->each(fn (ProposalRevisionItem $item) => $item->update(['status' => ProposalRevisionItem::STATUS_CONFIRMED, 'confirmed_at' => $confirmedAt]));
+
+        if ($cycle->items->every(fn (ProposalRevisionItem $item): bool => $item->fresh()->status === ProposalRevisionItem::STATUS_CONFIRMED)) {
+            $cycle->update(['status' => ProposalRevisionCycle::STATUS_COMPLETED, 'completed_at' => $confirmedAt]);
+        }
     }
 
     /**
