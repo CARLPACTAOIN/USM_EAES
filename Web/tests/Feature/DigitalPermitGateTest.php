@@ -12,6 +12,7 @@ use App\Models\Organization;
 use App\Models\ProposalProcessStep;
 use App\Models\ProposalProcessTemplate;
 use App\Models\ProposalProcessTemplateVersion;
+use App\Models\ProposalRevisionCycle;
 use App\Models\ProposalWorkflowRun;
 use App\Models\ProposalWorkflowTask;
 use App\Models\SchoolYear;
@@ -238,6 +239,122 @@ class DigitalPermitGateTest extends TestCase
         $this->assertStringContainsString('application/pdf', $response->headers->get('content-type'));
     }
 
+    public function test_open_revision_cycle_blocks_final_permit_issuance(): void
+    {
+        $osa = $this->osaUser();
+        $event = $this->eventReadyForApproval($osa);
+        $run = $this->workflowRun($event, $osa, ProposalWorkflowRun::STATUS_APPROVED);
+        $osaTask = $this->workflowTask(
+            $run,
+            $this->step($run, 'osa_final_approval', 'OSA Final Permit Approval', 1, isGate: true),
+            $osa,
+            ProposalWorkflowTask::STATUS_APPROVED,
+            ProposalWorkflowTask::DECISION_APPROVED
+        );
+        $this->approvalTrail($event, $run, $osaTask, $osa, 'AT-OSA-OPEN-CYCLE');
+        ProposalRevisionCycle::create([
+            'workflow_run_id' => $run->id,
+            'cycle_number' => 1,
+            'status' => ProposalRevisionCycle::STATUS_OPEN,
+            'opened_by_task_id' => $osaTask->id,
+            'organizer_user_id' => $osa->id,
+            'confirmation_owner_id' => $osa->id,
+            'overall_remarks' => 'Correct the venue evidence.',
+            'baseline' => [],
+            'opened_at' => now(),
+        ]);
+
+        try {
+            app(EventPermitService::class)->issueIfCompletedOrganizerOsaPermitGateDecision($osaTask, $osa);
+            $this->fail('Final permit issuance should be blocked by an open revision cycle.');
+        } catch (DomainException $exception) {
+            $this->assertStringContainsString('revision cycle', $exception->getMessage());
+        }
+
+        $this->assertDatabaseCount('event_permit_versions', 0);
+    }
+
+    public function test_stale_approval_trail_does_not_satisfy_a_reopened_required_task(): void
+    {
+        $osa = $this->osaUser();
+        $event = $this->eventReadyForApproval($osa);
+        $run = $this->workflowRun($event, $osa, ProposalWorkflowRun::STATUS_APPROVED);
+        $reopenedTask = $this->workflowTask(
+            $run,
+            $this->step($run, 'security_clearance', 'Security Clearance', 1, isGate: false, role: 'chief_security'),
+            $osa,
+            ProposalWorkflowTask::STATUS_AVAILABLE
+        );
+        $osaTask = $this->workflowTask(
+            $run,
+            $this->step($run, 'osa_final_approval', 'OSA Final Permit Approval', 2, isGate: true),
+            $osa,
+            ProposalWorkflowTask::STATUS_APPROVED,
+            ProposalWorkflowTask::DECISION_APPROVED
+        );
+        $this->approvalTrail($event, $run, $reopenedTask, $osa, 'AT-SECURITY-STALE');
+        $this->approvalTrail($event, $run, $osaTask, $osa, 'AT-OSA-REOPENED');
+
+        try {
+            app(EventPermitService::class)->issueIfCompletedOrganizerOsaPermitGateDecision($osaTask, $osa);
+            $this->fail('A stale Approval Trail should not satisfy a reopened required task.');
+        } catch (DomainException $exception) {
+            $this->assertStringContainsString('Digital Permit is locked', $exception->getMessage());
+        }
+
+        $this->assertDatabaseCount('event_permit_versions', 0);
+    }
+
+    public function test_currently_applicable_required_task_validly_marked_not_required_satisfies_final_permit_gate(): void
+    {
+        $osa = $this->osaUser();
+        $event = $this->eventReadyForApproval($osa);
+        $run = $this->workflowRun($event, $osa, ProposalWorkflowRun::STATUS_APPROVED);
+        $conditionalTask = $this->workflowTask(
+            $run,
+            $this->step($run, 'venue_clearance', 'Venue Clearance', 1, isGate: false, role: 'venue_admin', allowNotRequired: true),
+            $osa,
+            ProposalWorkflowTask::STATUS_NOT_REQUIRED,
+            ProposalWorkflowTask::DECISION_NOT_REQUIRED
+        );
+        $osaTask = $this->workflowTask(
+            $run,
+            $this->step($run, 'osa_final_approval', 'OSA Final Permit Approval', 2, isGate: true),
+            $osa,
+            ProposalWorkflowTask::STATUS_APPROVED,
+            ProposalWorkflowTask::DECISION_APPROVED
+        );
+        $this->approvalTrail($event, $run, $conditionalTask, $osa, 'AT-VENUE-NOT-REQUIRED');
+        $this->approvalTrail($event, $run, $osaTask, $osa, 'AT-OSA-NOT-REQUIRED');
+
+        $issued = app(EventPermitService::class)->issueIfCompletedOrganizerOsaPermitGateDecision($osaTask, $osa);
+
+        $this->assertSame(Event::STATUS_APPROVED, $issued?->status);
+        $this->assertDatabaseCount('event_permit_versions', 1);
+    }
+
+    public function test_repeated_finalization_returns_existing_permit_without_duplicate_versions_or_copy_owners(): void
+    {
+        $osa = $this->osaUser();
+        $event = $this->eventReadyForApproval($osa);
+        $run = $this->workflowRun($event, $osa, ProposalWorkflowRun::STATUS_APPROVED);
+        $osaTask = $this->workflowTask(
+            $run,
+            $this->step($run, 'osa_final_approval', 'OSA Final Permit Approval', 1, isGate: true),
+            $osa,
+            ProposalWorkflowTask::STATUS_APPROVED,
+            ProposalWorkflowTask::DECISION_APPROVED
+        );
+        $this->approvalTrail($event, $run, $osaTask, $osa, 'AT-OSA-IDEMPOTENT');
+
+        $issued = app(EventPermitService::class)->issueIfCompletedOrganizerOsaPermitGateDecision($osaTask, $osa);
+        $retried = app(EventPermitService::class)->issueIfCompletedOrganizerOsaPermitGateDecision($osaTask->fresh(), $osa);
+
+        $this->assertSame($issued?->id, $retried?->id);
+        $this->assertDatabaseCount('event_permit_versions', 1);
+        $this->assertDatabaseCount('permit_copy_owners', 3);
+    }
+
     public function test_permit_certificate_download_is_locked_until_active_version_exists(): void
     {
         $organizer = $this->organizerUser();
@@ -380,8 +497,15 @@ class DigitalPermitGateTest extends TestCase
         ]);
     }
 
-    private function step(ProposalWorkflowRun $run, string $key, string $title, int $order, bool $isGate, string $role = 'osa'): ProposalProcessStep
-    {
+    private function step(
+        ProposalWorkflowRun $run,
+        string $key,
+        string $title,
+        int $order,
+        bool $isGate,
+        string $role = 'osa',
+        bool $allowNotRequired = false,
+    ): ProposalProcessStep {
         return ProposalProcessStep::create([
             'template_version_id' => $run->template_version_id,
             'step_key' => $key,
@@ -394,6 +518,7 @@ class DigitalPermitGateTest extends TestCase
             'condition_config' => [
                 'assigned_role' => $role,
                 'assigned_scope' => 'university',
+                'allow_not_required' => $allowNotRequired,
             ],
         ]);
     }

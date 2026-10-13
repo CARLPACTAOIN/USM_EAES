@@ -8,6 +8,7 @@ use App\Models\Event;
 use App\Models\EventParticipationScope;
 use App\Models\EventPermitVersion;
 use App\Models\PermitCopyOwner;
+use App\Models\ProposalRevisionCycle;
 use App\Models\ProposalWorkflowRun;
 use App\Models\ProposalWorkflowTask;
 use App\Models\ScannerSession;
@@ -92,7 +93,7 @@ class EventPermitService
 
         $event = $task->workflowRun->event;
 
-        if (! in_array($event->status, [Event::STATUS_SUBMITTED, Event::STATUS_UNDER_REVIEW], true)) {
+        if (! in_array($event->status, [Event::STATUS_SUBMITTED, Event::STATUS_UNDER_REVIEW, Event::STATUS_APPROVED], true)) {
             throw new DomainException('Proposal must be submitted or under review before permit issuance.');
         }
 
@@ -112,6 +113,10 @@ class EventPermitService
             }
 
             $lockedEvent = Event::whereKey($event->id)->lockForUpdate()->firstOrFail();
+            if ($lockedEvent->status === Event::STATUS_APPROVED && $lockedEvent->currentPermitVersion()->exists()) {
+                return $lockedEvent->fresh(['venue', 'permitVersions']);
+            }
+
             if (! in_array($lockedEvent->status, [Event::STATUS_SUBMITTED, Event::STATUS_UNDER_REVIEW], true)) {
                 throw new DomainException('Proposal was already processed by another workflow decision.');
             }
@@ -256,18 +261,36 @@ class EventPermitService
             return;
         }
 
-        $openGateTasks = ProposalWorkflowTask::query()
-            ->where('workflow_run_id', $run->id)
-            ->whereHas('processStep', fn ($query) => $query->where('is_required', true)->where('is_gate', true))
-            ->whereNotIn('status', [
-                ProposalWorkflowTask::STATUS_APPROVED,
-                ProposalWorkflowTask::STATUS_NOT_REQUIRED,
+        $hasOpenRevisionCycle = $run->revisionCycles()
+            ->whereIn('status', [
+                ProposalRevisionCycle::STATUS_OPEN,
+                ProposalRevisionCycle::STATUS_SUBMITTED,
             ])
             ->lockForUpdate()
-            ->get(['id']);
+            ->exists();
 
-        if ($openGateTasks->isNotEmpty()) {
-            throw new DomainException('Digital Permit is locked until all required permit-gating workflow tasks are approved or marked Not Required.');
+        if ($hasOpenRevisionCycle) {
+            throw new DomainException('Digital Permit is locked while a revision cycle remains open.');
+        }
+
+        $requiredTasks = ProposalWorkflowTask::query()
+            ->where('workflow_run_id', $run->id)
+            ->whereHas('processStep', fn ($query) => $query->where('is_required', true))
+            ->with('processStep')
+            ->lockForUpdate()
+            ->get();
+
+        $hasUnsatisfiedRequiredTask = $requiredTasks->contains(function (ProposalWorkflowTask $workflowTask): bool {
+            if ($workflowTask->status === ProposalWorkflowTask::STATUS_APPROVED) {
+                return false;
+            }
+
+            return $workflowTask->status !== ProposalWorkflowTask::STATUS_NOT_REQUIRED
+                || ! (bool) data_get($workflowTask->processStep?->condition_config, 'allow_not_required', false);
+        });
+
+        if ($hasUnsatisfiedRequiredTask) {
+            throw new DomainException('Digital Permit is locked until all latest applicable required workflow tasks are approved or validly marked Not Required.');
         }
     }
 
