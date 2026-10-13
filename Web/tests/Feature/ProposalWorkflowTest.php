@@ -16,6 +16,7 @@ use App\Models\ProposalProcessStep;
 use App\Models\ProposalProcessStepDependency;
 use App\Models\ProposalProcessTemplate;
 use App\Models\ProposalProcessTemplateVersion;
+use App\Models\ProposalRevisionCycle;
 use App\Models\ProposalTemplateApplicabilityRule;
 use App\Models\ProposalWorkflowRun;
 use App\Models\ProposalWorkflowTask;
@@ -25,6 +26,7 @@ use App\Models\Venue;
 use App\Services\AdminAssignmentService;
 use App\Services\EventPermitService;
 use App\Services\ProposalWorkflowService;
+use App\Services\ProposalWorkflowTaskService;
 use Database\Seeders\RolePermissionSeeder;
 use DomainException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -105,6 +107,131 @@ class ProposalWorkflowTest extends TestCase
         $this->assertSame(5, $osaTask->display_order);
         $this->assertSame(ProposalProcessStep::TYPE_APPROVAL, $osaTask->step_type);
         $this->assertNull($osaTask->available_at);
+    }
+
+    public function test_organizer_can_complete_the_draft_to_revision_to_permit_journey(): void
+    {
+        [$organization, $organizer] = $this->setupOrganizationWithOrganizer();
+        $venue = Venue::factory()->create(['is_active' => true]);
+
+        $this->actingAs($organizer)
+            ->post(route('dashboard.proposal-drafts.start'))
+            ->assertRedirect();
+
+        $event = Event::sole();
+
+        $this->actingAs($organizer)
+            ->get(route('dashboard.proposal-drafts.edit', $event))
+            ->assertOk()
+            ->assertSee('Basics')
+            ->assertSee('Schedule &amp; venue', false)
+            ->assertSee('Program &amp; beneficiaries', false)
+            ->assertSee('Budget')
+            ->assertSee('Evaluation &amp; files', false)
+            ->assertSee('Review &amp; submit', false);
+
+        $this->actingAs($organizer)
+            ->patchJson(route('dashboard.proposal-drafts.save', $event), [
+                'title' => 'End-to-end Proposal Journey',
+                'proposal_category' => 'activity',
+                'location_type' => 'on-campus',
+                'venue_id' => $venue->id,
+                'start_date' => today()->addMonth()->toDateString(),
+                'end_date' => today()->addMonth()->toDateString(),
+                'event_days' => [[
+                    'date' => today()->addMonth()->toDateString(),
+                    'start_time' => '08:00',
+                    'end_time' => '17:00',
+                ]],
+                'evaluation_questions' => [[
+                    'label' => 'How would you rate this activity?',
+                    'description' => 'Rate the overall delivery of the activity.',
+                    'required' => true,
+                ]],
+                'canonical_packet' => [
+                    'proponent_position' => 'President',
+                    'proponent_contact_number' => '09123456789',
+                    'implementing_office' => $organization->name,
+                    'rationale' => 'Provide students with practical systems development experience.',
+                    'general_objective' => 'Build the participants\' systems delivery skills.',
+                    'specific_objectives' => ['Deliver a workshop', 'Present completed prototypes'],
+                    'methodology' => 'Facilitated workshops and project presentations.',
+                    'expected_output' => 'Completed student prototypes and workshop materials.',
+                    'beneficiaries' => 'Information systems students',
+                    'delegate_count' => 120,
+                    'source_of_fund' => 'Student Development Fund',
+                    'budget_cost' => 15000,
+                    'resolution_number' => 'RES-2026-E2E',
+                    'budget_breakdown' => [['item' => 'Workshop materials', 'amount' => 15000]],
+                    'major_activities' => ['Workshop', 'Prototype presentation'],
+                    'program_activities' => [[
+                        'time' => '08:00 AM',
+                        'activity' => 'Workshop',
+                        'persons_involved' => 'Organizing committee',
+                    ]],
+                ],
+            ])
+            ->assertOk()
+            ->assertJsonPath('readiness.submittable', true);
+
+        $event->refresh();
+        $this->actingAs($organizer)
+            ->get(route('dashboard.events.proposal-preview', $event))
+            ->assertOk()
+            ->assertSee('End-to-end Proposal Journey');
+
+        app(EventPermitService::class)->submit($event, $organizer);
+        $run = $event->fresh()->workflowRun()->firstOrFail();
+        $adviserTask = $run->tasks()->where('step_key', 'adviser_endorsement')->firstOrFail();
+
+        app(ProposalWorkflowTaskService::class)->decide(
+            $adviserTask,
+            $adviserTask->assignedUser()->firstOrFail(),
+            ProposalWorkflowTask::DECISION_REVISION_REQUESTED,
+            'Please clarify the intended beneficiaries.',
+            [['type' => 'packet_section', 'key' => 'beneficiaries', 'note' => 'State the intended student cohort.']],
+        );
+
+        $cycle = $run->revisionCycles()->firstOrFail();
+        $item = $cycle->items()->sole();
+        $this->assertSame(ProposalRevisionCycle::STATUS_OPEN, $cycle->status);
+
+        $this->actingAs($organizer)
+            ->patchJson(route('dashboard.proposal-drafts.save', $event), [
+                'canonical_packet' => ['beneficiaries' => 'Information systems students in their second through fourth years'],
+            ])
+            ->assertOk();
+
+        app(EventPermitService::class)->submit(
+            $event->fresh(),
+            $organizer,
+            [$item->id => 'Clarified the intended student cohort.'],
+        );
+
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $availableTasks = $run->tasks()
+                ->where('status', ProposalWorkflowTask::STATUS_AVAILABLE)
+                ->with('assignedUser')
+                ->get();
+
+            if ($availableTasks->isEmpty()) {
+                break;
+            }
+
+            foreach ($availableTasks as $availableTask) {
+                app(ProposalWorkflowTaskService::class)->decide(
+                    $availableTask,
+                    $availableTask->assignedUser,
+                    ProposalWorkflowTask::DECISION_APPROVED,
+                    'Approved in the end-to-end proposal journey.',
+                );
+            }
+        }
+
+        $this->assertSame(ProposalWorkflowRun::STATUS_APPROVED, $run->fresh()->status);
+        $this->assertSame(ProposalRevisionCycle::STATUS_COMPLETED, $cycle->fresh()->status);
+        $this->assertSame(Event::STATUS_APPROVED, $event->fresh()->status);
+        $this->assertDatabaseHas('event_permit_versions', ['event_id' => $event->id, 'version_number' => 1]);
     }
 
     public function test_subsequent_submissions_are_idempotent_and_do_not_duplicate_runs_or_tasks(): void

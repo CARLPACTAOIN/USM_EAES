@@ -131,20 +131,6 @@ class ProposalWorkflowService
 
         $run->loadMissing(['event.canonicalPpaPacket', 'participationScope.canonicalPpaPacket']);
         $packet = $run->participationScope?->canonicalPpaPacket ?: $run->event->canonicalPpaPacket;
-        $latestReturnedAt = $returnedTasks
-            ->map(fn (ProposalWorkflowTask $task) => $task->decided_at ?? $task->completed_at ?? $task->updated_at)
-            ->filter()
-            ->sortDesc()
-            ->first();
-        $latestPacketCorrectionAt = collect([$packet?->updated_at])
-            ->filter()
-            ->sortDesc()
-            ->first();
-
-        if (! $latestReturnedAt || ! $latestPacketCorrectionAt || $latestPacketCorrectionAt->lessThanOrEqualTo($latestReturnedAt)) {
-            throw new DomainException('Edit the returned proposal packet before resubmitting the workflow task.');
-        }
-
         $cycle = ProposalRevisionCycle::query()
             ->where('workflow_run_id', $run->id)
             ->where('status', ProposalRevisionCycle::STATUS_OPEN)
@@ -153,6 +139,20 @@ class ProposalWorkflowService
             ->first();
 
         if (! $cycle) {
+            $latestReturnedAt = $returnedTasks
+                ->map(fn (ProposalWorkflowTask $task) => $task->decided_at ?? $task->completed_at ?? $task->updated_at)
+                ->filter()
+                ->sortDesc()
+                ->first();
+            $latestPacketCorrectionAt = collect([$packet?->updated_at])
+                ->filter()
+                ->sortDesc()
+                ->first();
+
+            if (! $latestReturnedAt || ! $latestPacketCorrectionAt || $latestPacketCorrectionAt->lessThanOrEqualTo($latestReturnedAt)) {
+                throw new DomainException('Edit the returned proposal packet before resubmitting the workflow task.');
+            }
+
             return $this->reopenLegacyReturnedTasks($returnedTasks, $legacyReturnedTasksAddressed, $run);
         }
 

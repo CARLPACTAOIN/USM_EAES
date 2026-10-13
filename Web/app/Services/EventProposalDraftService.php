@@ -114,12 +114,14 @@ class EventProposalDraftService
                 $packet = $this->syncCanonicalPacket($event, $actor, $data);
                 $this->syncCanonicalAttachments($packet, $event, $actor);
 
-                EventEvaluationForm::createForEvent(
-                    $event,
-                    $actor,
-                    $data['evaluation_questions'],
-                    'Evaluation - '.$event->title
-                );
+                if ($data['evaluation_questions'] !== []) {
+                    EventEvaluationForm::createForEvent(
+                        $event,
+                        $actor,
+                        $data['evaluation_questions'],
+                        'Evaluation - '.$event->title
+                    );
+                }
 
                 $this->participationScopes->ensureOrganizerScope($event->fresh(['organization']));
 
@@ -209,12 +211,14 @@ class EventProposalDraftService
                 $packet = $this->syncCanonicalPacket($event, $actor, $data);
                 $this->syncCanonicalAttachments($packet, $event, $actor);
 
-                EventEvaluationForm::createForEvent(
-                    $event->fresh(),
-                    $actor,
-                    $data['evaluation_questions'],
-                    'Evaluation - '.$event->title
-                );
+                if ($data['evaluation_questions'] !== []) {
+                    EventEvaluationForm::createForEvent(
+                        $event->fresh(),
+                        $actor,
+                        $data['evaluation_questions'],
+                        'Evaluation - '.$event->title
+                    );
+                }
 
                 $this->participationScopes->ensureOrganizerScope($event->fresh(['organization']))->update([
                     'ppa_status' => $this->participationScopes->ppaStatusFromEventStatus($event->status),

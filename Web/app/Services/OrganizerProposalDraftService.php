@@ -8,6 +8,7 @@ use App\Models\Event;
 use App\Models\Organization;
 use App\Models\User;
 use App\Models\Venue;
+use App\Support\EventEvaluationForm;
 use DomainException;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\UploadedFile;
@@ -132,8 +133,8 @@ class OrganizerProposalDraftService
     {
         $this->authorize($event, $actor);
 
-        if ($event->status !== Event::STATUS_DRAFT) {
-            throw new DomainException('Only a draft proposal can be autosaved.');
+        if (! in_array($event->status, [Event::STATUS_DRAFT, Event::STATUS_REVISION_REQUESTED], true)) {
+            throw new DomainException('Only draft or revision-requested proposals can be autosaved.');
         }
 
         return DB::transaction(function () use ($actor, $data, $event): Event {
@@ -223,6 +224,15 @@ class OrganizerProposalDraftService
 
             if ($packetUpdates !== []) {
                 $packet->update($packetUpdates);
+            }
+
+            if (Arr::has($data, 'evaluation_questions') && $data['evaluation_questions'] !== []) {
+                EventEvaluationForm::createForEvent(
+                    $event,
+                    $actor,
+                    $data['evaluation_questions'],
+                    'Evaluation - '.$event->title,
+                );
             }
 
             $this->syncCanonicalAttachments($packet, $event, $actor);
