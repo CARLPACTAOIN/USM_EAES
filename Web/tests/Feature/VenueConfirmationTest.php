@@ -17,6 +17,7 @@ use App\Models\OrganizationOfficerRoster;
 use App\Models\ProposalProcessStep;
 use App\Models\ProposalProcessTemplate;
 use App\Models\ProposalProcessTemplateVersion;
+use App\Models\ProposalRevisionCycle;
 use App\Models\ProposalWorkflowRun;
 use App\Models\ProposalWorkflowTask;
 use App\Models\ScannerSession;
@@ -212,7 +213,6 @@ class VenueConfirmationTest extends TestCase
         $organizer = $this->admin('Society Admin', $organization);
         $osa = $this->admin('Super Admin (OSA)');
         $oldVenue = Venue::factory()->create();
-        $newVenue = Venue::factory()->create();
         $event = $this->confirmedEvent($organization, $oldVenue);
         EventEvaluationForm::createForEvent($event, $organizer, EvaluationQuestions::defaultSchema(), 'Evaluation');
         $this->approveThroughAssignedOsaTask($event, $osa);
@@ -229,19 +229,26 @@ class VenueConfirmationTest extends TestCase
         Storage::assertExists($oldPermit->confirmation_document_path);
 
         $this->travel(1)->seconds();
+        $replacementData = $this->proposalData($organization);
+        $replacementData['location_type'] = 'off-campus';
+        $replacementData['location_details'] = 'USM Convention Center Annex';
+        $replacementData['venue_confirmation_office'] = 'Convention Center Administration';
+        $replacementData['venue_confirmation_date'] = today()->toDateString();
+        $replacementData['venue_confirmation_reference_number'] = 'VC-200';
         $updated = app(EventProposalDraftService::class)->update(
             $event->fresh(),
             $organizer,
-            $this->proposalData($organization, $newVenue),
+            $replacementData,
             UploadedFile::fake()->create('replacement.pdf', 100, 'application/pdf'),
             UploadedFile::fake()->create('replacement-confirmation.pdf', 100, 'application/pdf')
         );
-        app(EventPermitService::class)->submit($updated->fresh(), $organizer, returnedTasksAddressed: true);
+        app(EventPermitService::class)->submit($updated->fresh(), $organizer);
         $approved = $this->approveAvailableWorkflowTasks($updated->fresh());
 
         $this->assertSame(2, $approved->permit_version);
         $this->assertNull($approved->pending_venue_amendment_reason);
         $this->assertCount(2, $approved->permitVersions);
+        $this->assertTrue($approved->workflowRun()->firstOrFail()->revisionCycles()->sole()->changes()->where('change_type', 'attachment')->exists());
     }
 
     public function test_venue_amendment_reuses_workflow_run_and_requires_returned_task_reapproval(): void
@@ -252,9 +259,15 @@ class VenueConfirmationTest extends TestCase
         $oldVenue = Venue::factory()->create();
         $newVenue = Venue::factory()->create();
 
+        $oldVenueData = $this->proposalData($organization, $oldVenue);
+        $oldVenueData['location_type'] = 'off-campus';
+        $oldVenueData['venue_id'] = null;
+        $oldVenueData['location_details'] = 'Original off-campus hall';
+        $oldVenueData['venue_confirmation_office'] = 'Original venue office';
+        $oldVenueData['venue_confirmation_reference_number'] = 'VC-099';
         $event = app(EventProposalDraftService::class)->create(
             $organizer,
-            $this->proposalData($organization, $oldVenue),
+            $oldVenueData,
             UploadedFile::fake()->create('proposal.pdf', 100, 'application/pdf'),
             UploadedFile::fake()->create('confirmation.jpg', 100, 'image/jpeg')
         );
@@ -296,10 +309,17 @@ class VenueConfirmationTest extends TestCase
 
         app(EventPermitService::class)->beginVenueAmendment($approved->fresh(), $organizer, 'Campus hall unavailable.');
 
+        $cycle = $run->revisionCycles()->sole();
         $this->assertSame(ScannerSession::STATUS_REVOKED, $session->fresh()->status);
         $this->assertNotNull($oldPermit->fresh()->superseded_at);
         $this->assertSame($initialTrailIds, ApprovalTrail::where('workflow_run_id', $run->id)->orderBy('created_at')->pluck('id')->all());
         $this->assertSame('revision_requested', $run->fresh()->status);
+        $this->assertSame(ProposalRevisionCycle::STATUS_OPEN, $cycle->status);
+        $this->assertSame(1, $cycle->cycle_number);
+        $this->assertSame('venue_amendment', data_get($cycle->metadata, 'kind'));
+        $this->assertNull(data_get($cycle->baseline, 'venue_id'));
+        $this->assertSame('confirmation.jpg', data_get($cycle->baseline, 'venue_confirmation_document_original_name'));
+        $this->assertSame('venue', $cycle->items()->sole()->target_key);
         $this->assertSame(ProposalWorkflowTask::STATUS_APPROVED, $this->workflowTask($run, 'adviser_endorsement')->status);
         $this->assertSame(ProposalWorkflowTask::STATUS_REVISION_REQUESTED, $this->workflowTask($run, 'security_clearance')->status);
         $this->assertSame(ProposalWorkflowTask::STATUS_REVISION_REQUESTED, $this->workflowTask($run, 'osa_review_and_approval')->status);
@@ -321,10 +341,13 @@ class VenueConfirmationTest extends TestCase
             UploadedFile::fake()->create('replacement-proposal.pdf', 100, 'application/pdf'),
             UploadedFile::fake()->create('replacement-confirmation.pdf', 100, 'application/pdf')
         );
-        app(EventPermitService::class)->submit($updated->fresh(), $organizer, returnedTasksAddressed: true);
+        app(EventPermitService::class)->submit($updated->fresh(), $organizer);
 
         $this->assertSame(ProposalWorkflowTask::STATUS_AVAILABLE, $this->workflowTask($run, 'security_clearance')->status);
         $this->assertSame(ProposalWorkflowTask::STATUS_BLOCKED, $this->workflowTask($run, 'osa_review_and_approval')->status);
+        $this->assertSame(ProposalWorkflowTask::STATUS_APPROVED, $this->workflowTask($run, 'adviser_endorsement')->status);
+        $this->assertSame(ProposalRevisionCycle::STATUS_SUBMITTED, $cycle->fresh()->status);
+        $this->assertTrue($cycle->changes()->where('field_key', 'venue_id')->exists());
 
         $replacement = $this->approveAvailableWorkflowTasks($updated->fresh());
 
@@ -364,6 +387,50 @@ class VenueConfirmationTest extends TestCase
         app(EventPermitService::class)->beginVenueAmendment($event->fresh(), $organizer, 'Same-day venue change.');
     }
 
+    public function test_amendment_rolls_back_permit_supersession_and_session_revocation_when_a_cycle_is_already_open(): void
+    {
+        [, $organization] = $this->hierarchy();
+        $organizer = $this->admin('Society Admin', $organization);
+        $osa = $this->admin('Super Admin (OSA)');
+        $event = $this->confirmedEvent($organization, Venue::factory()->create());
+        EventEvaluationForm::createForEvent($event, $organizer, EvaluationQuestions::defaultSchema(), 'Evaluation');
+        $approved = $this->approveThroughAssignedOsaTask($event, $osa);
+        $permit = $approved->permitVersions()->sole();
+        $run = $approved->workflowRun()->firstOrFail();
+        $task = $run->tasks()->sole();
+        $session = ScannerSession::create([
+            'event_id' => $approved->id,
+            'scanner_user_id' => $organizer->id,
+            'token_id' => 'amendment-rollback-session',
+            'issued_by' => $organizer->id,
+            'status' => ScannerSession::STATUS_ACTIVE,
+            'issued_at' => now(),
+            'expires_at' => now()->addDay(),
+        ]);
+        ProposalRevisionCycle::create([
+            'workflow_run_id' => $run->id,
+            'cycle_number' => 1,
+            'status' => ProposalRevisionCycle::STATUS_OPEN,
+            'opened_by_task_id' => $task->id,
+            'organizer_user_id' => $organizer->id,
+            'confirmation_owner_id' => $osa->id,
+            'overall_remarks' => 'Existing cycle blocks amendment.',
+            'baseline' => [],
+            'opened_at' => now(),
+        ]);
+
+        try {
+            app(EventPermitService::class)->beginVenueAmendment($approved, $organizer, 'Try a replacement hall.');
+            $this->fail('The existing revision cycle should block a new venue amendment.');
+        } catch (DomainException $exception) {
+            $this->assertSame('This workflow run already has an open revision cycle.', $exception->getMessage());
+        }
+
+        $this->assertSame(Event::STATUS_APPROVED, $approved->fresh()->status);
+        $this->assertNull($permit->fresh()->superseded_at);
+        $this->assertSame(ScannerSession::STATUS_ACTIVE, $session->fresh()->status);
+    }
+
     public function test_rejected_amendment_does_not_reactivate_the_superseded_permit(): void
     {
         [, $organization] = $this->hierarchy();
@@ -384,7 +451,7 @@ class VenueConfirmationTest extends TestCase
             UploadedFile::fake()->create('rejected-replacement.pdf', 100, 'application/pdf'),
             UploadedFile::fake()->create('rejected-replacement-evidence.pdf', 100, 'application/pdf')
         );
-        app(EventPermitService::class)->submit($updated->fresh(), $organizer, returnedTasksAddressed: true);
+        app(EventPermitService::class)->submit($updated->fresh(), $organizer);
         $returnedTask = ProposalWorkflowTask::query()
             ->where('workflow_run_id', $event->workflowRun()->firstOrFail()->id)
             ->where('status', ProposalWorkflowTask::STATUS_AVAILABLE)

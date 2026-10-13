@@ -787,3 +787,8 @@
   - Permit issuance now remains locked for open or submitted Revision Cycles, while preserving the existing immutable snapshots, approval metadata, verification reference, and permit copy-owner records.
   - Made repeated finalization idempotent: after a valid permit is issued, a retry returns that issued permit without creating another version or duplicate copy owners.
   - Added focused `DigitalPermitGateTest` coverage for open revision cycles, reopened non-gate required tasks with stale trails, conditional Not Required, and repeated finalization.
+
+- **2026-10-14 (Issue #75 - Venue amendments through Revision Cycles):**
+  - Routed an approved organizer event's pre-event venue amendment through a numbered Revision Cycle in its existing Workflow Run, with immutable packet and venue/evidence baseline data, a venue Revision Item, and the normal change-set and confirmation lifecycle.
+  - Preserved permit supersession, scanner-session revocation, assignment retention, same-run task reapproval, immutable historical Approval Trails, and sequential replacement permit issuance; only venue-dependent tasks reopen for an amendment while unrelated completed tasks remain current.
+  - Added amendment-cycle assertions and transactional rollback coverage to `VenueConfirmationTest`, including cycle creation, change recording, unrelated-task preservation, and reverting permit/session mutations when an amendment cannot open.

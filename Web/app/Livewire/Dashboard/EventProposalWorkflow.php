@@ -50,7 +50,7 @@ class EventProposalWorkflow extends Component
         $this->authorizeEventAccess($event);
 
         try {
-            $event = $permits->submit($event, auth()->user(), $event->status === Event::STATUS_REVISION_REQUESTED);
+            $event = $permits->submit($event, auth()->user());
         } catch (DomainException $exception) {
             $this->errorNotice = $exception->getMessage();
 

@@ -172,11 +172,14 @@ class ProposalWorkflowService
             ->get()
             ->keyBy('process_step_id');
 
+        $isVenueAmendment = data_get($cycle->metadata, 'kind') === 'venue_amendment';
         $reactivated = new Collection;
         foreach ($allTasks as $task) {
             $applicable = $this->taskAppliesToPacket($task, $packet);
-            $reopenForReapproval = $task->processStep?->is_required
-                && in_array($task->status, [ProposalWorkflowTask::STATUS_APPROVED, ProposalWorkflowTask::STATUS_REVISION_REQUESTED], true);
+            $reopenForReapproval = $task->status === ProposalWorkflowTask::STATUS_REVISION_REQUESTED
+                || (! $isVenueAmendment
+                    && $task->processStep?->is_required
+                    && $task->status === ProposalWorkflowTask::STATUS_APPROVED);
             if (! $applicable) {
                 $task->update(['status' => ProposalWorkflowTask::STATUS_NOT_REQUIRED, 'decision' => ProposalWorkflowTask::DECISION_NOT_REQUIRED, 'completed_at' => $availableAt]);
 
@@ -241,6 +244,8 @@ class ProposalWorkflowService
         if ($returnedTasks->isEmpty()) {
             return collect();
         }
+
+        $this->openVenueAmendmentRevisionCycle($run, $returnedTasks, $event, $actor, $reason, $returnedAt);
 
         $runMetadata = $run->metadata ?? [];
         data_set($runMetadata, 'venue_amendment', [
@@ -768,6 +773,77 @@ class ProposalWorkflowService
         return in_array($role, ['venue_admin', 'chief_security', 'osa'], true)
             || Str::contains($stepKey, ['venue', 'security', 'permit'])
             || in_array($phase, ['venue', 'venue_use', 'permit', 'clearance'], true);
+    }
+
+    /**
+     * @param  Collection<int, ProposalWorkflowTask>  $returnedTasks
+     */
+    private function openVenueAmendmentRevisionCycle(
+        ProposalWorkflowRun $run,
+        Collection $returnedTasks,
+        Event $event,
+        User $actor,
+        string $reason,
+        \DateTimeInterface $openedAt,
+    ): void {
+        $openCycle = ProposalRevisionCycle::query()
+            ->where('workflow_run_id', $run->id)
+            ->whereIn('status', [ProposalRevisionCycle::STATUS_OPEN, ProposalRevisionCycle::STATUS_SUBMITTED])
+            ->lockForUpdate()
+            ->first();
+
+        if ($openCycle) {
+            throw new DomainException('This workflow run already has an open revision cycle.');
+        }
+
+        $confirmationTask = $returnedTasks->firstWhere('assigned_role', 'osa') ?? $returnedTasks->last();
+
+        if (! $confirmationTask) {
+            throw new DomainException('Venue amendments require a venue-dependent workflow task.');
+        }
+
+        $venueTarget = [
+            'type' => ProposalRevisionTargets::TYPE_PACKET_SECTION,
+            'key' => 'venue',
+            'label' => 'Venue or platform details',
+            'description' => 'Replacement venue details and any required confirmation evidence.',
+            'anchor' => 'packet-section-venue',
+        ];
+        $baseline = $this->revisionTargets->packetSnapshotForTask($confirmationTask) ?? [];
+        $cycle = ProposalRevisionCycle::create([
+            'workflow_run_id' => $run->id,
+            'cycle_number' => ((int) ProposalRevisionCycle::where('workflow_run_id', $run->id)->max('cycle_number')) + 1,
+            'status' => ProposalRevisionCycle::STATUS_OPEN,
+            'opened_by_task_id' => $confirmationTask->id,
+            'organizer_user_id' => $run->started_by,
+            'confirmation_owner_id' => $confirmationTask->assigned_user_id,
+            'overall_remarks' => 'Venue amendment: '.trim($reason),
+            'baseline' => $baseline,
+            'opened_at' => $openedAt,
+            'metadata' => [
+                'kind' => 'venue_amendment',
+                'reason' => trim($reason),
+                'permit_version' => $event->permit_version,
+            ],
+        ]);
+        $item = ProposalRevisionItem::create([
+            'revision_cycle_id' => $cycle->id,
+            'workflow_task_id' => $confirmationTask->id,
+            'target_type' => $venueTarget['type'],
+            'target_key' => $venueTarget['key'],
+            'target_label' => $venueTarget['label'],
+            'target_description' => $venueTarget['description'],
+            'target_anchor' => $venueTarget['anchor'],
+            'item_note' => trim($reason),
+            'baseline' => $baseline,
+            'target_fingerprint' => $this->revisionTargets->targetFingerprintForTask($confirmationTask, $venueTarget),
+            'status' => ProposalRevisionItem::STATUS_NEEDS_CORRECTION,
+        ]);
+        ProposalRevisionItemTransition::create([
+            'revision_item_id' => $item->id,
+            'status' => ProposalRevisionItem::STATUS_NEEDS_CORRECTION,
+            'occurred_at' => $openedAt,
+        ]);
     }
 
     private function alertOsaAboutAssignmentFailure(Event $event, WorkflowAssignmentResolutionException $exception): void
