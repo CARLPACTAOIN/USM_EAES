@@ -7,9 +7,7 @@ graphify-out/
 /.cursor/skills/ui-ux-pro-max/data/
 /.cursor/skills/ui-ux-pro-max/scripts/
 
-# Capstone chapter documents
-/chapters/
-/chapter*/
+
 # Python cache
 __pycache__/
 *.py[cod]

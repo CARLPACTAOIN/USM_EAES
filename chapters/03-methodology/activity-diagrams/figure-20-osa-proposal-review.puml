@@ -1,0 +1,49 @@
+@startuml
+!pragma useVerticalIf on
+title Figure 20. OSA Proposal Review
+
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam ArrowColor Black
+skinparam ActivityBackgroundColor White
+skinparam ActivityBorderColor Black
+skinparam ActivityDiamondBackgroundColor White
+skinparam ActivityDiamondBorderColor Black
+skinparam SwimlaneBorderColor Black
+skinparam SwimlaneTitleBackgroundColor White
+skinparam SwimlaneTitleFontStyle bold
+
+|OSA Personnel|
+start
+:Open submitted proposal;
+:Review event details;
+:Check supporting documents;
+:Enter review decision;
+
+|System|
+:Validate reviewer authority;
+:Record review remarks;
+
+if (Is proposal approved?) then (Yes)
+  :Create permit version;
+  :Set proposal as approved;
+  :Unlock event setup;
+else (No)
+  if (Needs revision?) then (Yes)
+    :Return proposal with remarks;
+    :Set status to revision requested;
+    |OSA Personnel|
+    :Notify organizer;
+  else (No)
+    :Reject proposal;
+    :Set status to rejected;
+    |OSA Personnel|
+    :Notify organizer;
+  endif
+endif
+
+stop
+
+@enduml

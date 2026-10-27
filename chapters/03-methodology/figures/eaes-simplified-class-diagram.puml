@@ -1,0 +1,162 @@
+@startuml EAES_Simplified_Class_Diagram
+
+title USM EAES - Simplified UML Class Diagram
+
+top to bottom direction
+
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam classAttributeIconSize 0
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam classFontSize 13
+skinparam classAttributeFontSize 12
+skinparam classBackgroundColor white
+skinparam classBorderColor black
+skinparam ArrowColor black
+skinparam linetype ortho
+skinparam nodesep 25
+skinparam ranksep 30
+skinparam padding 2
+skinparam roundcorner 0
+
+hide circle
+hide stereotype
+
+together {
+  class Organization {
+    # id : UUID
+    # name : String
+    # type : String
+    # status : String
+    --
+    + isActive() : Boolean
+    + canOrganizeEvents() : Boolean
+  }
+
+  class Event {
+    # id : UUID
+    # title : String
+    # status : String
+    # lifecyclePhase : String
+    --
+    + requiresVenueConfirmation() : Boolean
+    + isEvaluationOpen(now : DateTime) : Boolean
+    + lateCutoffMinutes(scopeCutoff : Int) : Int
+  }
+
+  class Venue {
+    # id : UUID
+    # name : String
+    # campusLocation : String
+    # isActive : Boolean
+    --
+    + displayName() : String
+    + isAvailableForUse() : Boolean
+  }
+}
+
+together {
+  class User {
+    # id : UUID
+    # email : String
+    # userType : String
+    # qrCodeValue : String
+    --
+    + hasRegisteredQr() : Boolean
+    + canSubmitEvaluation(eventId : UUID) : Boolean
+  }
+
+  class EventParticipationScope {
+    # id : UUID
+    # participationRole : String
+    # ppaStatus : String
+    # captureMode : String
+    --
+    + isApprovedForRuntime() : Boolean
+    + displayName() : String
+  }
+
+  class EvaluationFormVersion {
+    # id : UUID
+    # title : String
+    # questions : Array
+    # lockedAt : DateTime
+    --
+    + isLocked() : Boolean
+    + questionCount() : Int
+  }
+}
+
+class EventDay {
+  # id : UUID
+  # dayNumber : Int
+  # date : Date
+  # startTime : Time
+  --
+  + contains(time : Time) : Boolean
+}
+
+class EventDaySession {
+  # id : UUID
+  # sessionNumber : Int
+  # name : String
+  # requiredForAttendance : Boolean
+  --
+  + contains(time : Time) : Boolean
+  + requiresAttendance() : Boolean
+}
+
+class AttendanceRecord {
+  # id : UUID
+  # timeIn : DateTime
+  # timeOut : DateTime
+  # valid : Boolean
+  --
+  + isComplete() : Boolean
+  + markEvaluated() : void
+  + forceValidate(byUserId : UUID) : void
+}
+
+class Evaluation {
+  # id : UUID
+  # sectionScores : Array
+  # sentiment : String
+  # submittedAt : DateTime
+  --
+  + averageScore() : Float
+  + needsSentimentReview() : Boolean
+}
+
+Organization "1" o-- "0..*" Event
+Venue "0..1" <-- "0..*" Event
+Organization "1" o-- "0..*" User
+Organization "0..1" <-- "0..*" EventParticipationScope
+
+Event "1" *-- "1..*" EventDay
+Event "1" *-- "1..*" EventParticipationScope
+Event "1" *-- "1..*" EvaluationFormVersion
+
+EventDay "1" *-- "0..*" EventDaySession
+EventDaySession "0..1" <-- "0..*" AttendanceRecord
+EventParticipationScope "0..1" <-- "0..*" AttendanceRecord
+Event "1" o-- "0..*" AttendanceRecord
+AttendanceRecord "0..*" --> "1" User
+
+EvaluationFormVersion "0..1" <-- "0..*" Evaluation
+Evaluation "0..*" --> "1" User
+Evaluation "0..*" --> "1" Event
+
+Organization -[hidden]right- Event
+Event -[hidden]right- Venue
+User -[hidden]right- EventParticipationScope
+EventParticipationScope -[hidden]right- EvaluationFormVersion
+EventDay -[hidden]down- EventDaySession
+EventDaySession -[hidden]right- AttendanceRecord
+AttendanceRecord -[hidden]right- Evaluation
+Event -[hidden]down- EventParticipationScope
+EventParticipationScope -[hidden]down- AttendanceRecord
+EvaluationFormVersion -[hidden]down- Evaluation
+
+@enduml

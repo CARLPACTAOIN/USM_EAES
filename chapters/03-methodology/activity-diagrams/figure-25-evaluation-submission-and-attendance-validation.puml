@@ -1,0 +1,50 @@
+@startuml
+!pragma useVerticalIf on
+title Figure 25. Evaluation Submission and Attendance Validation
+
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam ArrowColor Black
+skinparam ActivityBackgroundColor White
+skinparam ActivityBorderColor Black
+skinparam ActivityDiamondBackgroundColor White
+skinparam ActivityDiamondBorderColor Black
+skinparam SwimlaneBorderColor Black
+skinparam SwimlaneTitleBackgroundColor White
+skinparam SwimlaneTitleFontStyle bold
+
+|Student|
+start
+:Open event evaluation;
+:Answer rating questions;
+:Enter comment;
+:Submit evaluation;
+
+|System|
+:Validate evaluation eligibility;
+:Check submission window;
+:Check required answers;
+
+if (Is submission valid?) then (Yes)
+  :Store evaluation response;
+  :Update attendance validity;
+  :Display submission confirmation;
+  |Student|
+  :Review confirmation;
+else (No)
+  :Display validation message;
+  |Student|
+  :Review message;
+  :Correct evaluation form;
+  |System|
+  :Revalidate submission;
+  :Store evaluation response;
+  :Update attendance validity;
+  :Display submission confirmation;
+endif
+
+stop
+
+@enduml

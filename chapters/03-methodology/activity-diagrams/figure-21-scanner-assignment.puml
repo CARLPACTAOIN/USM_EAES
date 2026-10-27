@@ -1,0 +1,45 @@
+@startuml
+!pragma useVerticalIf on
+title Figure 21. Scanner Assignment
+
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam ArrowColor Black
+skinparam ActivityBackgroundColor White
+skinparam ActivityBorderColor Black
+skinparam ActivityDiamondBackgroundColor White
+skinparam ActivityDiamondBorderColor Black
+skinparam SwimlaneBorderColor Black
+skinparam SwimlaneTitleBackgroundColor White
+skinparam SwimlaneTitleFontStyle bold
+
+|Authorized Administrator|
+start
+:Open scanner assignment;
+:Select approved event;
+:Select participation scope;
+:Choose scanner account;
+:Submit assignment;
+
+|System|
+:Validate administrator authority;
+:Check event and scope status;
+:Verify scanner eligibility;
+
+if (Is assignment valid?) then (Yes)
+  :Create scanner assignment;
+  :Display assignment confirmation;
+  |Authorized Administrator|
+  :Review confirmation;
+else (No)
+  :Reject assignment request;
+  :Display validation message;
+  |Authorized Administrator|
+  :Review validation message;
+endif
+
+stop
+
+@enduml

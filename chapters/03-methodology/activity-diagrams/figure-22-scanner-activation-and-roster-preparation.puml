@@ -1,0 +1,55 @@
+@startuml
+!pragma useVerticalIf on
+title Figure 22. Scanner Activation and Roster Preparation
+
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam ArrowColor Black
+skinparam ActivityBackgroundColor White
+skinparam ActivityBorderColor Black
+skinparam ActivityDiamondBackgroundColor White
+skinparam ActivityDiamondBorderColor Black
+skinparam SwimlaneBorderColor Black
+skinparam SwimlaneTitleBackgroundColor White
+skinparam SwimlaneTitleFontStyle bold
+
+|Assigned Scanner|
+start
+:Open mobile scanner app;
+:Sign in with USM account;
+
+|System|
+:Authenticate scanner account;
+:Fetch active assignments;
+
+if (Has active assignment?) then (Yes)
+  |Assigned Scanner|
+  :Select event assignment;
+  :Activate scanner session;
+
+  |System|
+  :Validate assignment and device;
+  :Create device-bound session;
+  :Download authorized roster;
+
+  if (Roster downloaded?) then (Yes)
+    :Store roster locally;
+    :Display ready status;
+    |Assigned Scanner|
+    :Begin scanning preparation;
+  else (No)
+    :Display offline-ready status;
+    |Assigned Scanner|
+    :Proceed with available local data;
+  endif
+else (No)
+  :Display no assignment message;
+  |Assigned Scanner|
+  :Review message;
+endif
+
+stop
+
+@enduml

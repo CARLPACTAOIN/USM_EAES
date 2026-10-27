@@ -1,0 +1,50 @@
+@startuml
+!pragma useVerticalIf on
+title Figure 18. User Authentication and Onboarding
+
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam ArrowColor Black
+skinparam ActivityBackgroundColor White
+skinparam ActivityBorderColor Black
+skinparam ActivityDiamondBackgroundColor White
+skinparam ActivityDiamondBorderColor Black
+skinparam SwimlaneBorderColor Black
+skinparam SwimlaneTitleBackgroundColor White
+skinparam SwimlaneTitleFontStyle bold
+
+|User|
+start
+:Open Eventia login;
+:Sign in with USM account;
+
+|System|
+:Validate institutional account;
+
+if (Is account valid?) then (Yes)
+  :Determine user role;
+  if (Needs student onboarding?) then (Yes)
+    :Display onboarding form;
+    |User|
+    :Complete profile details;
+    :Register ID QR data;
+    |System|
+    :Validate profile and QR data;
+    :Save onboarding record;
+  else (No)
+    :Keep existing profile record;
+  endif
+  :Redirect to assigned portal;
+  |User|
+  :Access assigned portal;
+else (No)
+  :Display login error;
+  |User|
+  :Review error message;
+endif
+
+stop
+
+@enduml

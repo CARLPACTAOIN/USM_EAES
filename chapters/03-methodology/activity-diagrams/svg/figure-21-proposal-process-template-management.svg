@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1080" viewBox="0 0 900 1080" role="img" aria-labelledby="title desc">
+  <title id="title">Figure 21. Proposal Process Template Management</title>
+  <desc id="desc">Simplified activity diagram showing OSA template draft creation, configuration, validation, publication, and optional retirement.</desc>
+  <style>
+    text { font-family: Arial, sans-serif; font-size: 14px; fill: #000; }
+    .title { font-size: 18px; font-weight: 700; }
+    .lane-title { font-size: 14px; font-weight: 700; }
+    .box { fill: #fff; stroke: #000; stroke-width: 1.2; }
+    .decision { fill: #fff; stroke: #000; stroke-width: 1.2; }
+    .line { stroke: #000; stroke-width: 1.2; fill: none; marker-end: url(#arrow); }
+    .lane { fill: #fff; stroke: #000; stroke-width: 1.4; }
+    .start-end { fill: #222; stroke: #222; stroke-width: 1; }
+  </style>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#000"/>
+    </marker>
+  </defs>
+
+  <text x="450" y="34" text-anchor="middle" class="title">Figure 21. Proposal Process Template Management</text>
+
+  <rect x="40" y="60" width="390" height="1000" class="lane"/>
+  <rect x="470" y="60" width="390" height="1000" class="lane"/>
+  <text x="235" y="86" text-anchor="middle" class="lane-title">Authorized OSA User</text>
+  <text x="665" y="86" text-anchor="middle" class="lane-title">System</text>
+
+  <circle cx="235" cy="120" r="10" class="start-end"/>
+  <line x1="235" y1="130" x2="235" y2="160" class="line"/>
+
+  <rect x="95" y="160" width="280" height="48" rx="12" class="box"/>
+  <text x="235" y="189" text-anchor="middle">Open Workflow Templates workspace</text>
+  <line x1="235" y1="208" x2="235" y2="245" class="line"/>
+
+  <polygon points="235,245 345,295 235,345 125,295" class="decision"/>
+  <text x="235" y="291" text-anchor="middle">Need new</text>
+  <text x="235" y="309" text-anchor="middle">version?</text>
+
+  <path d="M 235 345 L 235 375" class="line"/>
+  <text x="252" y="363">No</text>
+  <rect x="95" y="375" width="280" height="48" rx="12" class="box"/>
+  <text x="235" y="404" text-anchor="middle">Open existing draft</text>
+
+  <path d="M 345 295 L 520 295 L 520 330" class="line"/>
+  <text x="365" y="287">Yes</text>
+  <rect x="520" y="330" width="290" height="48" rx="12" class="box"/>
+  <text x="665" y="359" text-anchor="middle">Create editable draft version</text>
+
+  <path d="M 235 423 L 235 455" class="line"/>
+  <path d="M 665 378 L 665 455 L 235 455" class="line"/>
+
+  <rect x="95" y="455" width="280" height="62" rx="12" class="box"/>
+  <text x="235" y="481" text-anchor="middle">Configure steps, rules,</text>
+  <text x="235" y="499" text-anchor="middle">and applicability</text>
+  <line x1="235" y1="517" x2="235" y2="552" class="line"/>
+
+  <rect x="95" y="552" width="280" height="48" rx="12" class="box"/>
+  <text x="235" y="581" text-anchor="middle">Save draft or publish template</text>
+  <path d="M 235 600 L 665 600 L 665 635" class="line"/>
+
+  <rect x="520" y="635" width="290" height="48" rx="12" class="box"/>
+  <text x="665" y="664" text-anchor="middle">Validate template configuration</text>
+  <line x1="665" y1="683" x2="665" y2="720" class="line"/>
+
+  <polygon points="665,720 790,775 665,830 540,775" class="decision"/>
+  <text x="665" y="771" text-anchor="middle">Valid for</text>
+  <text x="665" y="789" text-anchor="middle">publishing?</text>
+
+  <path d="M 665 830 L 665 858" class="line"/>
+  <text x="682" y="849">Yes</text>
+  <rect x="520" y="858" width="290" height="48" rx="12" class="box"/>
+  <text x="665" y="887" text-anchor="middle">Publish immutable version</text>
+  <line x1="665" y1="906" x2="665" y2="940" class="line"/>
+
+  <rect x="520" y="940" width="290" height="48" rx="12" class="box"/>
+  <text x="665" y="969" text-anchor="middle">Record audit log</text>
+  <path d="M 665 988 L 665 1010 L 235 1010 L 235 975" class="line"/>
+
+  <rect x="95" y="927" width="280" height="48" rx="12" class="box"/>
+  <text x="235" y="956" text-anchor="middle">View published template</text>
+
+  <path d="M 540 775 L 235 775 L 235 800" class="line"/>
+  <text x="500" y="767">No</text>
+  <rect x="95" y="800" width="280" height="62" rx="12" class="box"/>
+  <text x="235" y="826" text-anchor="middle">Review validation errors</text>
+  <text x="235" y="844" text-anchor="middle">and revise draft</text>
+  <path d="M 235 800 L 235 752 L 95 752 L 95 486 L 95 486" class="line"/>
+
+  <path d="M 235 975 L 235 1010" class="line"/>
+  <polygon points="235,1010 345,1010 345,1010 235,1010" fill="none"/>
+  <line x1="235" y1="1010" x2="235" y2="1035" class="line"/>
+  <circle cx="235" cy="1050" r="11" fill="#fff" stroke="#222" stroke-width="1.4"/>
+  <circle cx="235" cy="1050" r="6" class="start-end"/>
+
+  <rect x="520" y="1010" width="290" height="46" class="box"/>
+  <text x="665" y="1028" text-anchor="middle">Optional: retire old published versions</text>
+  <text x="665" y="1046" text-anchor="middle">for future submissions only.</text>
+</svg>

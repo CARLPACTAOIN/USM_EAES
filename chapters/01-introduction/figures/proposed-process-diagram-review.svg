@@ -1,0 +1,227 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2200" height="1600" viewBox="0 0 2200 1600" role="img" aria-labelledby="title desc">
+  <title id="title">Proposed Eventia event attendance and evaluation process</title>
+  <desc id="desc">A five-lane process diagram covering pre-event governance, event attendance, and post-event evaluation and reporting.</desc>
+  <defs>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#0f172a" flood-opacity="0.12"/>
+    </filter>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8.4" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#334155"/>
+    </marker>
+    <marker id="arrow-orange" viewBox="0 0 10 10" refX="8.4" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#c2410c"/>
+    </marker>
+    <style>
+      .canvas { fill: #ffffff; }
+      .outer { fill: none; stroke: #334155; stroke-width: 3; }
+      .lane-line { stroke: #94a3b8; stroke-width: 2; }
+      .phase-line { stroke: #cbd5e1; stroke-width: 3; }
+      .lane-title { font: 700 25px 'Segoe UI', Arial, sans-serif; fill: #0f172a; text-anchor: middle; }
+      .phase-title { font: 700 20px 'Segoe UI', Arial, sans-serif; fill: #ffffff; letter-spacing: 1px; }
+      .phase-subtitle { font: 500 16px 'Segoe UI', Arial, sans-serif; fill: #475569; }
+      .node { stroke-width: 3; rx: 16; ry: 16; filter: url(#shadow); }
+      .organizer { fill: #e8f1ff; stroke: #2563eb; }
+      .approver { fill: #e8f7f4; stroke: #0f766e; }
+      .scanner { fill: #eeebff; stroke: #6d5bd0; }
+      .participant { fill: #fdebf5; stroke: #be3b82; }
+      .system { fill: #eaf7ec; stroke: #2f855a; }
+      .neutral { fill: #f8fafc; stroke: #64748b; }
+      .warning { fill: #fff7ed; stroke: #c2410c; }
+      .node-title { font: 700 20px 'Segoe UI', Arial, sans-serif; fill: #0f172a; text-anchor: middle; }
+      .node-copy { font: 500 17px 'Segoe UI', Arial, sans-serif; fill: #334155; text-anchor: middle; }
+      .decision { fill: #ffffff; stroke: #0f766e; stroke-width: 3; filter: url(#shadow); }
+      .flow { fill: none; stroke: #334155; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; marker-end: url(#arrow); }
+      .loop { fill: none; stroke: #c2410c; stroke-width: 3; stroke-dasharray: 10 8; stroke-linecap: round; stroke-linejoin: round; marker-end: url(#arrow-orange); }
+      .label { font: 700 16px 'Segoe UI', Arial, sans-serif; fill: #334155; paint-order: stroke; stroke: #ffffff; stroke-width: 7px; stroke-linejoin: round; }
+      .label-orange { font: 700 16px 'Segoe UI', Arial, sans-serif; fill: #c2410c; paint-order: stroke; stroke: #ffffff; stroke-width: 7px; stroke-linejoin: round; }
+      .small { font: 500 15px 'Segoe UI', Arial, sans-serif; fill: #475569; }
+      .badge { fill: #ffffff; stroke-width: 2; rx: 11; ry: 11; }
+      .badge-text { font: 700 14px 'Segoe UI', Arial, sans-serif; text-anchor: middle; }
+      .legend-title { font: 700 20px 'Segoe UI', Arial, sans-serif; fill: #0f172a; }
+    </style>
+  </defs>
+
+  <rect class="canvas" x="0" y="0" width="2200" height="1600"/>
+  <rect x="26" y="26" width="2148" height="1548" rx="24" fill="#ffffff" class="outer"/>
+
+  <!-- Lane headers -->
+  <path d="M26 50 Q26 26 50 26 H420 V104 H26 Z" fill="#dbeafe"/>
+  <rect x="420" y="26" width="440" height="78" fill="#ccfbf1"/>
+  <rect x="860" y="26" width="420" height="78" fill="#e4e0ff"/>
+  <rect x="1280" y="26" width="380" height="78" fill="#fce7f3"/>
+  <path d="M1660 26 H2150 Q2174 26 2174 50 V104 H1660 Z" fill="#dcfce7"/>
+  <text class="lane-title" x="223" y="75">Organizer</text>
+  <text class="lane-title" x="640" y="75">Institutional Approvers and OSA</text>
+  <text class="lane-title" x="1070" y="75">Assigned Scanner</text>
+  <text class="lane-title" x="1470" y="75">Participant</text>
+  <text class="lane-title" x="1917" y="75">Eventia System</text>
+
+  <!-- Lane and phase structure -->
+  <line class="lane-line" x1="420" y1="26" x2="420" y2="1574"/>
+  <line class="lane-line" x1="860" y1="26" x2="860" y2="1574"/>
+  <line class="lane-line" x1="1280" y1="26" x2="1280" y2="1574"/>
+  <line class="lane-line" x1="1660" y1="26" x2="1660" y2="1574"/>
+  <rect x="26" y="104" width="2148" height="500" fill="#f8fbff"/>
+  <rect x="26" y="604" width="2148" height="570" fill="#ffffff"/>
+  <rect x="26" y="1174" width="2148" height="400" fill="#fafcff"/>
+  <line class="phase-line" x1="26" y1="604" x2="2174" y2="604"/>
+  <line class="phase-line" x1="26" y1="1174" x2="2174" y2="1174"/>
+
+  <!-- Phase labels -->
+  <rect x="48" y="122" width="332" height="38" rx="19" fill="#1e3a5f"/>
+  <text class="phase-title" x="72" y="148">1  PRE-EVENT GOVERNANCE</text>
+  <text class="phase-subtitle" x="400" y="147">Prepare, review, approve, and configure the event</text>
+
+  <rect x="48" y="622" width="296" height="38" rx="19" fill="#1e3a5f"/>
+  <text class="phase-title" x="72" y="648">2  EVENT ATTENDANCE</text>
+  <text class="phase-subtitle" x="364" y="647">Capture safely offline, synchronize, and resolve official records</text>
+
+  <rect x="48" y="1192" width="398" height="38" rx="19" fill="#1e3a5f"/>
+  <text class="phase-title" x="72" y="1218">3  EVALUATION AND REPORTING</text>
+  <text class="phase-subtitle" x="466" y="1217">Apply the evaluation gate and produce authorized outputs</text>
+
+  <!-- Start -->
+  <circle cx="92" cy="202" r="22" fill="#0f172a"/>
+
+  <!-- Pre-event nodes -->
+  <rect class="node organizer" x="70" y="246" width="306" height="112"/>
+  <text class="node-title" x="223" y="280">Prepare and submit</text>
+  <text class="node-copy" x="223" y="309">Canonical PPA Packet, venue</text>
+  <text class="node-copy" x="223" y="334">evidence, and evaluation form</text>
+
+  <rect class="node system" x="1710" y="188" width="414" height="112"/>
+  <text class="node-title" x="1917" y="224">Validate the submission</text>
+  <text class="node-copy" x="1917" y="253">Bind a published workflow and</text>
+  <text class="node-copy" x="1917" y="278">assign institutional review tasks</text>
+
+  <rect class="node approver" x="485" y="188" width="310" height="104"/>
+  <text class="node-title" x="640" y="226">Review assigned tasks</text>
+  <text class="node-copy" x="640" y="257">Record decisions and remarks</text>
+
+  <polygon class="decision" points="640,326 760,402 640,478 520,402"/>
+  <text class="node-title" x="640" y="392">Required approvals</text>
+  <text class="node-title" x="640" y="418">completed?</text>
+
+  <rect class="node warning" x="80" y="430" width="286" height="92"/>
+  <text class="node-title" x="223" y="467">Revise and resubmit</text>
+  <text class="node-copy" x="223" y="496">within the same workflow run</text>
+
+  <rect class="node neutral" x="505" y="504" width="270" height="70"/>
+  <text class="node-title" x="640" y="546">Proposal rejected</text>
+
+  <rect class="node system" x="1720" y="354" width="394" height="100"/>
+  <text class="node-title" x="1917" y="390">Record final approval</text>
+  <text class="node-copy" x="1917" y="421">Issue a versioned Digital Permit</text>
+
+  <rect class="node organizer" x="52" y="536" width="342" height="56"/>
+  <text class="node-title" x="223" y="570">Configure attendance operations</text>
+
+  <!-- Pre-event connectors -->
+  <path class="flow" d="M92 224 V246"/>
+  <path class="flow" d="M376 302 H1640 Q1660 302 1660 282 V244 H1710"/>
+  <path class="flow" d="M1710 244 H820 Q800 244 795 240"/>
+  <path class="flow" d="M640 292 V326"/>
+  <path class="loop" d="M520 402 H405 Q386 402 386 421 V476 H366"/>
+  <text class="label-orange" x="236" y="391">REVISION REQUESTED</text>
+  <path class="loop" d="M223 430 V382 Q223 370 237 370 H454 Q470 370 470 353 V240 H485"/>
+  <path class="flow" d="M640 478 V504"/>
+  <text class="label" x="655" y="497">REJECTED</text>
+  <path class="flow" d="M760 402 H1720"/>
+  <text class="label" x="803" y="390">APPROVED OR NOT REQUIRED FOR EVERY GATING TASK</text>
+  <path class="flow" d="M1917 454 V500 Q1917 518 1899 518 H425 Q405 518 405 564 H394"/>
+
+  <!-- Event attendance nodes -->
+  <rect class="node scanner" x="902" y="684" width="336" height="88"/>
+  <text class="node-title" x="1070" y="720">Activate assigned session</text>
+  <text class="node-copy" x="1070" y="749">Download the scoped roster</text>
+
+  <rect class="node system" x="1722" y="684" width="390" height="88"/>
+  <text class="node-title" x="1917" y="720">Authorize the scanner</text>
+  <text class="node-copy" x="1917" y="749">Provide event schedule and roster</text>
+
+  <rect class="node participant" x="1328" y="810" width="284" height="82"/>
+  <text class="node-title" x="1470" y="844">Present USM ID QR</text>
+  <text class="node-copy" x="1470" y="871">for Time-In or Time-Out</text>
+
+  <rect class="node scanner" x="912" y="808" width="316" height="86"/>
+  <text class="node-title" x="1070" y="843">Capture the scan</text>
+  <text class="node-copy" x="1070" y="870">Save it locally first</text>
+
+  <polygon class="decision" points="1070,925 1180,986 1070,1047 960,986"/>
+  <text class="node-title" x="1070" y="980">Connection</text>
+  <text class="node-title" x="1070" y="1006">available?</text>
+
+  <rect class="node scanner" x="888" y="1066" width="364" height="78"/>
+  <text class="node-title" x="1070" y="1098">Keep scan pending locally</text>
+  <text class="node-copy" x="1070" y="1126">Retry automatically when connected</text>
+
+  <rect class="node system" x="1708" y="814" width="418" height="88"/>
+  <text class="node-title" x="1917" y="850">Ingest synchronized scans</text>
+  <text class="node-copy" x="1917" y="879">Idempotent bulk upload and validation</text>
+
+  <rect class="node system" x="1708" y="964" width="418" height="106"/>
+  <text class="node-title" x="1917" y="999">Resolve attendance</text>
+  <text class="node-copy" x="1917" y="1028">Known or unresolved participant</text>
+  <text class="node-copy" x="1917" y="1053">Earliest-In and Latest-Out</text>
+
+  <rect class="badge" x="1764" y="1092" width="306" height="44" stroke="#2f855a"/>
+  <text class="badge-text" x="1917" y="1120" fill="#276749">ATTENDANCE PENDING EVALUATION</text>
+
+  <!-- Event connectors -->
+  <path class="flow" d="M223 592 V630 Q223 646 240 646 H1070 V684"/>
+  <path class="flow" d="M1238 728 H1722"/>
+  <path class="flow" d="M1722 748 H1264 Q1244 748 1244 770 V790 Q1244 808 1228 808"/>
+  <path class="flow" d="M1328 851 H1228"/>
+  <path class="flow" d="M1070 894 V925"/>
+  <path class="flow" d="M1180 986 H1586 Q1604 986 1604 858 H1708"/>
+  <text class="label" x="1212" y="974">YES</text>
+  <path class="loop" d="M1070 1047 V1066"/>
+  <text class="label-orange" x="1086" y="1061">NO</text>
+  <path class="loop" d="M1252 1105 H1600 Q1620 1105 1620 884 H1708"/>
+  <text class="label-orange" x="1320" y="1092">SYNC WHEN CONNECTION RETURNS</text>
+  <path class="flow" d="M1917 902 V964"/>
+  <path class="flow" d="M1917 1070 V1092"/>
+
+  <!-- Post-event nodes -->
+  <rect class="node system" x="1712" y="1250" width="410" height="82"/>
+  <text class="node-title" x="1917" y="1283">Open evaluation window</text>
+  <text class="node-copy" x="1917" y="1310">Until 24 hours after the event ends</text>
+
+  <rect class="node participant" x="1324" y="1250" width="292" height="82"/>
+  <text class="node-title" x="1470" y="1283">Submit event evaluation</text>
+  <text class="node-copy" x="1470" y="1310">Ratings and open comment</text>
+
+  <rect class="node system" x="1722" y="1370" width="390" height="82"/>
+  <text class="node-title" x="1917" y="1403">Apply evaluation gate</text>
+  <text class="node-copy" x="1917" y="1430">Mark eligible attendance as valid</text>
+
+  <rect class="node system" x="1696" y="1480" width="442" height="70"/>
+  <text class="node-title" x="1917" y="1510">Analytics and authorized exports</text>
+  <text class="node-copy" x="1917" y="1536">Attendance and evaluation PDF or Excel</text>
+
+  <rect class="node approver" x="477" y="1448" width="326" height="86"/>
+  <text class="node-title" x="640" y="1482">Review verified results</text>
+  <text class="node-copy" x="640" y="1511">Monitor and download reports</text>
+
+  <circle cx="390" cy="1491" r="24" fill="#ffffff" stroke="#0f172a" stroke-width="5"/>
+  <circle cx="390" cy="1491" r="14" fill="#0f172a"/>
+
+  <!-- Post-event connectors -->
+  <path class="flow" d="M1917 1136 V1250"/>
+  <path class="flow" d="M1712 1291 H1616"/>
+  <path class="flow" d="M1470 1332 V1350 Q1470 1364 1486 1364 H1698 Q1722 1364 1722 1388"/>
+  <path class="flow" d="M1917 1452 V1480"/>
+  <path class="flow" d="M1696 1515 H803"/>
+  <path class="flow" d="M477 1491 H414"/>
+
+  <!-- Legend -->
+  <rect x="54" y="1254" width="720" height="126" rx="16" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+  <text class="legend-title" x="86" y="1288">Reading guide</text>
+  <path class="flow" d="M88 1323 H158"/>
+  <text class="small" x="176" y="1329">Primary process flow</text>
+  <path class="loop" d="M380 1323 H450"/>
+  <text class="small" x="468" y="1329">Revision or offline retry loop</text>
+  <rect x="88" y="1348" width="22" height="22" rx="5" fill="#eaf7ec" stroke="#2f855a" stroke-width="2"/>
+  <text class="small" x="122" y="1365">Automated Eventia action</text>
+  <text class="small" x="380" y="1365">Access remains role- and scope-controlled throughout.</text>
+</svg>

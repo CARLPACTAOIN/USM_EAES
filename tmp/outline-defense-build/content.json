@@ -1,0 +1,132 @@
+{
+  "slides": [
+    {
+      "title": "EVENTIA",
+      "subtitle": "USM Event Attendance\nand Evaluation System",
+      "script": "Good day, respected panel members. I am Carl John H. Pactao-in, a Bachelor of Science in Information Systems student. My proposed project is Eventia: USM Event Attendance and Evaluation System. Eventia connects event proposals and permits, QR attendance, participant evaluations, and administrative reports through a web portal and a mobile scanner application. The central concern is the continuity of event records: information created before an event should remain connected to what happens during and after it. Today, I will present the problem, objectives, scope, development approach, and functional testing plan.",
+      "cue": "Greet the panel, introduce yourself, and state the full project title. Keep this opening calm and brief.",
+      "source": "chapters/Official_Document/Outline_Scope_Revised.docx; PRD_V1.md §1",
+      "seconds": 45
+    },
+    {
+      "title": "Current attendance situation",
+      "script": "This slide illustrates the attendance situation that motivates the project. Participants may need to line up at entry or exit points to record their attendance. In a paper-based process, officers must later consolidate the sheets and encode the information. The concern extends beyond the queue itself because the records must remain readable, complete, and connected to the correct event. These photographs provide context for the observed situation. They do not establish an average waiting time or prove that Eventia will shorten queues. Measuring such an improvement would require a separate comparative study.",
+      "cue": "Insert your two actual photos before rehearsing. Identify the event, venue, and date only if verified. Describe only what the photos show.",
+      "source": "chapters/01-introduction/02-statement-of-the-problem.md. Photo evidence to be supplied by the presenter.",
+      "seconds": 45
+    },
+    {
+      "title": "Problem and project rationale",
+      "left": ["Separate event records", "Proposals, attendance, and evaluations\nrequire manual consolidation."],
+      "right": ["Interrupted connectivity", "An online-only attendance process\ncannot cover every venue condition."],
+      "bottom": "Proposed contribution: one event record across the full workflow",
+      "script": "The problem statement identifies fragmented event documentation based on requirements-gathering interviews with the Head of the Office of Student Affairs. Proposals, attendance sheets, and evaluation summaries may exist in separate files. This creates repeated encoding and makes it difficult to trace a summary back to the records behind it. Intermittent connectivity also limits an attendance process that requires a continuous connection. Eventia responds by connecting these stages to the same event and allowing prepared scanner devices to capture attendance offline. Its contribution is the integration of institutional workflows, scoped access, offline attendance, and evaluation-linked validation for the USM context.",
+      "cue": "Attribute the interview basis to your manuscript. Do not invent interview dates, quotations, or measured delays.",
+      "source": "chapters/01-introduction/02-statement-of-the-problem.md; PRD_V1.md §§1, 3 and Epics 2–6",
+      "seconds": 55
+    },
+    {
+      "title": "Project objectives",
+      "lead": "Design, develop, and functionally test\nan integrated web and mobile system",
+      "items": [
+        "Manage scoped proposals, approvals, and Digital Permits",
+        "Capture QR attendance offline and resolve synchronized scans",
+        "Connect evaluations with attendance validation",
+        "Provide notifications, reports, and scoped AI assistance"
+      ],
+      "script": "The general objective is to design, develop, and conduct requirements-based functional testing of Eventia. The specific objectives are grouped here for readability. First, the web portal will support role-based access, proposal processing, institutional decisions, participation scopes, and Digital Permits. Second, the mobile application will capture Time-In and Time-Out and synchronize stored scans using the defined attendance rules. Third, participants will submit event-specific evaluations linked to attendance validation. Fourth, authorized users will receive relevant notifications and access analytics, exports, and AI-assisted functions. Each group will be checked against documented requirements rather than judged only by whether its interface is present.",
+      "cue": "These are presentation groupings of the nine written objectives, not a replacement for the manuscript's full objective list.",
+      "source": "chapters/01-introduction/04-project-objectives.md; PRD_V1.md §1.3 and Epics 1–6",
+      "seconds": 55
+    },
+    {
+      "title": "Scope and boundaries",
+      "left": ["Included", "Student-affairs event workflows\nAuthorized web and mobile users\nAttendance, evaluations, and reports\nAI support for authorized records"],
+      "right": ["Outside this project", "Full accomplishment reports\nOfficial facility reservations\nBiometrics or continuous tracking\nA respondent-based impact study"],
+      "bottom": "Offline scanning requires prior activation and downloaded event data",
+      "script": "The thesis focuses on student-affairs event documentation at USM. It covers organizers, institutional approvers, OSA personnel, assigned scanners, and eligible participants within their authorized roles and scopes. The system supports proposal and permit records, attendance, evaluations, analytics, reports, and AI assistance. It does not generate the complete semestral accomplishment report or act as the official facility reservation authority. It also does not use biometrics or continuous location tracking. Offline support applies to attendance capture on a prepared device. Login, activation, roster preparation, and later synchronization still require connectivity. The study evaluates functional behavior and does not claim to measure satisfaction, adoption, or operational impact.",
+      "cue": "The broader product specification includes other domains. Keep the defense focused on the student-affairs study scope described in the manuscript.",
+      "source": "chapters/01-introduction/05-scope-and-limitations-of-the-project.md; PRD_V1.md §§1.2, 3 and Epic 2",
+      "seconds": 60
+    },
+    {
+      "title": "Proposed event workflow",
+      "steps": [
+        ["01", "Before the event", "PPA packet, institutional review,\nand versioned Digital Permit"],
+        ["02", "During the event", "Assigned scanners capture QR\nTime-In and Time-Out, including offline"],
+        ["03", "After the event", "Sync and resolve attendance,\ncollect evaluations, export summaries"]
+      ],
+      "bottom": "Evaluation deadline: 24 hours after the event concludes",
+      "script": "Before an event, the organizer prepares a Program, Project, or Activity packet. Assigned institutional reviewers process the required tasks, and the system issues a Digital Permit after the required approvals. During the event, an authorized scanner activates an assignment and downloads the needed data. The Flutter application stores offline scans in SQLite. When connectivity returns, it sends the records to the Laravel API for processing in PostgreSQL. Duplicate submissions should not create duplicate attendance. Earliest-In and Latest-Out rules consolidate valid scans within the relevant scope and session. After the event, eligible participants have a 24-hour evaluation window. Under the evaluation gate, attendance remains invalid until the required evaluation is submitted. Authorized users can then review and export the resulting records.",
+      "cue": "Explain the workflow in order. QR capture, server-confirmed attendance, and evaluation-based validity are distinct stages.",
+      "source": "PRD_V1.md §3, Epics 2–6 and §5.1; chapters/01-introduction/02-statement-of-the-problem.md",
+      "seconds": 75
+    },
+    {
+      "title": "Conceptual framework",
+      "steps": [
+        ["INPUT", "Problems and requirements", "Institutional rules, user roles,\ndata needs, and connectivity limits"],
+        ["PROCESS", "Development and testing", "Analyze, design, implement,\ntest, correct, and refine"],
+        ["OUTPUT", "Eventia", "Web portal, mobile scanner,\ndocumentation, and test evidence"]
+      ],
+      "bottom": "Intended outcome: connected, traceable event documentation",
+      "script": "The conceptual framework follows the Input-Process-Output-Outcome model. Inputs include the identified documentation problems, institutional rules, user roles, data needs, and connectivity constraints. The process covers requirements analysis, design, implementation, testing, and refinement. The primary output is Eventia, together with its documentation and functional test evidence. The intended outcome is more connected and traceable event documentation. That outcome expresses the project's direction. The proposed functional tests will establish whether specified functions work under recorded conditions, rather than prove that institutional efficiency or decision-making has improved.",
+      "cue": "Emphasize the difference between a delivered output and an intended outcome.",
+      "source": "chapters/01-introduction/08-conceptual-framework.md",
+      "seconds": 45
+    },
+    {
+      "title": "Proposed methodology",
+      "lead": "Developmental research\nwith a Modified Waterfall Model",
+      "items": [
+        "Requirements analysis",
+        "System design",
+        "Implementation",
+        "Testing and refinement"
+      ],
+      "bottom": "Findings may return to an earlier phase for correction",
+      "script": "The project will use a developmental research design supported by requirements-based functional testing. Development follows a Modified Waterfall Model. Requirements analysis defines the expected functions and institutional rules. System design translates those requirements into architecture, data structures, interfaces, and access boundaries. Implementation produces the integrated web and mobile build. Testing and refinement identify defects, correct them, and verify the affected functions again. The modified approach permits a return to an earlier phase when a requirement or design needs correction. This is suitable for the project because the web portal, API, database, and scanner application depend on consistent rules across their boundaries.",
+      "cue": "Use future tense for the proposed assessment. Do not describe planned test execution as completed.",
+      "source": "chapters/03-methodology/chapter-3-methodology-and-project-development.md; chapters/revision/revised-methodology-development-and-functional-test-plan.md",
+      "seconds": 55
+    },
+    {
+      "title": "Functional testing plan",
+      "left": ["Testing sequence", "Smoke tests: essential functions\nFunctional tests: expected behavior\nRegression tests: affected functions"],
+      "right": ["Evidence for each case", "Requirement and preconditions\nSteps, expected and actual results\nStatus, evidence, and retest result"],
+      "bottom": "Passed / Failed / Needs Revision",
+      "script": "Testing will begin with smoke tests to confirm that essential functions are available. Functional tests will then compare actual behavior with documented expected results. Regression tests will repeat affected cases after corrections. Cases will cover normal workflows, validation failures, unauthorized access, offline capture, duplicate synchronization, and evaluation rules. For example, submitting the same scan batch twice should not create duplicate attendance records. Each case will record its requirement, preconditions, steps, expected and actual results, status, and supporting evidence. The proponents will execute the cases, and authorized reviewers may examine them. A respondent sample is not required because this procedure checks software behavior rather than collecting user ratings.",
+      "cue": "Give one concrete test example. Explain Passed, Failed, and Needs Revision only if asked.",
+      "source": "chapters/03-methodology/chapter-3-methodology-and-project-development.md; chapters/revision/revised-methodology-development-and-functional-test-plan.md",
+      "seconds": 65
+    },
+    {
+      "title": "Expected outputs",
+      "items": [
+        "Integrated web portal and offline-capable scanner",
+        "Connected permit, attendance, and evaluation records",
+        "Scoped dashboards, report exports, and AI assistance",
+        "Technical documentation and functional test evidence"
+      ],
+      "bottom": "Thank you. I welcome your questions and recommendations.",
+      "script": "The expected outputs are an integrated web portal and mobile scanner, connected event records, authorized dashboards and report exports, AI-assisted functions, and technical documentation supported by functional testing evidence. The project is intended to help students, organization officers, and OSA work with records associated with the same event. At this outline stage, the requested consideration is the project's scope, development approach, and testing plan. I will keep conclusions within what the completed tests can establish and identify any unavailable or incomplete functions honestly. Thank you for listening. I welcome your questions and recommendations.",
+      "cue": "Stop after inviting questions. Keep this slide visible during the defense.",
+      "source": "chapters/01-introduction/06-expected-outputs-of-the-study.md; chapters/01-introduction/03-significance-of-the-study.md",
+      "seconds": 45
+    }
+  ],
+  "qa": [
+    ["What is the main contribution of Eventia?", "The contribution is an integrated workflow adapted to USM: proposal governance, offline-capable attendance, evaluation-linked validation, and scoped reporting use related event records. I do not claim that QR attendance itself is a new invention or that no other integrated system exists."],
+    ["Why use Modified Waterfall?", "The project has documented institutional rules and connected web and mobile components. Ordered development phases help keep those rules consistent, while controlled returns to earlier phases allow requirements, design, or software corrections."],
+    ["Why are there no survey respondents?", "The proposed assessment is requirements-based functional testing. Testers compare actual behavior with expected behavior using prepared cases. It is not a survey of perceived quality or user acceptance. A usability or satisfaction study would require a separate method and participant plan."],
+    ["Will the system reduce attendance queues?", "It is intended to address dependence on handwritten capture and repeated encoding. Functional tests can verify that QR capture and synchronization work. They cannot establish a reduction in waiting time. That claim would require a separate comparison under measured event conditions."],
+    ["What happens when the internet is unavailable?", "The scanner must first authenticate, activate an authorized assignment, and download the needed event and roster data. It can then save scans locally within allowed scan windows and synchronize later. Offline capture does not mean every system function works without connectivity."],
+    ["What if two devices scan the same participant?", "The server processes authorized scans within the correct participation scope and session. Earliest-In and Latest-Out resolution consolidates the valid times, while idempotent ingest prevents repeated delivery of the same scan from creating duplicate records."],
+    ["Can a student share a QR code?", "A QR value identifies a registered record but does not independently prove physical identity. Authorized scanner supervision and checking displayed participant information remain important. The project does not include biometric verification, so I cannot claim that it eliminates proxy attendance."],
+    ["Why link evaluation to attendance validity?", "The product requirements link event participation with post-event feedback. The system preserves captured attendance, while the validity flag depends on the required evaluation within the 24-hour window. This is a workflow rule, not proof that the answers are sincere or that the event was effective."],
+    ["What happens if AI gives an incorrect answer?", "AI supports comment classification and retrieval of authorized information. Original comments and source records remain authoritative, and authorized people make administrative decisions. Successful API integration alone does not establish sentiment accuracy or dependable interpretation of every comment."],
+    ["How will access and privacy be handled?", "The design restricts access by account, role, organization, School Year, event scope, and assigned workflow task. Test evidence should use synthetic or non-identifying data and avoid exposing QR values, tokens, or private attachments. I will describe implemented controls rather than claim blanket compliance."],
+    ["Does Eventia reserve venues or replace accomplishment reports?", "No. Venue confirmation remains with the responsible office. Eventia records the relevant details and evidence. It exports supporting attendance and evaluation summaries but does not generate the complete semestral accomplishment report."],
+    ["How will you decide whether testing is complete?", "I will trace principal functions to documented cases, record outcomes and evidence, correct failures, and retest affected functions. Any unresolved or unavailable function will remain visible in the report. Passing tested cases does not prove the absence of all defects or establish production readiness."]
+  ]
+}

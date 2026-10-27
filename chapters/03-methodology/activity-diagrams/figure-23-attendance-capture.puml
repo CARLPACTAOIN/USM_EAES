@@ -1,0 +1,56 @@
+@startuml
+!pragma useVerticalIf on
+title Figure 23. Attendance Capture
+
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam ArrowColor Black
+skinparam ActivityBackgroundColor White
+skinparam ActivityBorderColor Black
+skinparam ActivityDiamondBackgroundColor White
+skinparam ActivityDiamondBorderColor Black
+skinparam SwimlaneBorderColor Black
+skinparam SwimlaneTitleBackgroundColor White
+skinparam SwimlaneTitleFontStyle bold
+
+|Assigned Scanner|
+start
+:Open active scanner session;
+:Select Time-In or Time-Out;
+:Scan QR code or enter ID;
+
+|System|
+:Read attendance identifier;
+:Check event scan window;
+
+if (Is scan allowed?) then (Yes)
+  :Check duplicate status;
+  if (Is duplicate scan?) then (Yes)
+    :Display duplicate warning;
+    |Assigned Scanner|
+    :Review warning;
+  else (No)
+    :Match identifier with local roster;
+    if (Is participant recognized?) then (Yes)
+      :Save recognized scan locally;
+      :Display success message;
+      |Assigned Scanner|
+      :Confirm scan result;
+    else (No)
+      :Save unresolved scan locally;
+      :Display pending lookup warning;
+      |Assigned Scanner|
+      :Confirm pending result;
+    endif
+  endif
+else (No)
+  :Display scan window error;
+  |Assigned Scanner|
+  :Review error message;
+endif
+
+stop
+
+@enduml

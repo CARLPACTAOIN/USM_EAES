@@ -1,0 +1,52 @@
+@startuml
+!pragma useVerticalIf on
+title Figure 27. Analytics Review and Report Export
+
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam ArrowColor Black
+skinparam ActivityBackgroundColor White
+skinparam ActivityBorderColor Black
+skinparam ActivityDiamondBackgroundColor White
+skinparam ActivityDiamondBorderColor Black
+skinparam SwimlaneBorderColor Black
+skinparam SwimlaneTitleBackgroundColor White
+skinparam SwimlaneTitleFontStyle bold
+
+|Authorized Administrator|
+start
+:Open analytics dashboard;
+:Select event or organization scope;
+:Apply analytics filters;
+
+|System|
+:Validate access scope;
+:Retrieve scoped records;
+:Aggregate attendance metrics;
+:Aggregate evaluation results;
+:Display analytics summary;
+
+|Authorized Administrator|
+:Review analytics summary;
+:Select export format;
+:Request report export;
+
+|System|
+:Validate export authority;
+:Generate report file;
+
+if (Is export generated?) then (Yes)
+  :Provide report download;
+  |Authorized Administrator|
+  :Download report;
+else (No)
+  :Display export error;
+  |Authorized Administrator|
+  :Review export error;
+endif
+
+stop
+
+@enduml

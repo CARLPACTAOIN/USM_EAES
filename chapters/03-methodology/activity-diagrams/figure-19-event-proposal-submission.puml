@@ -1,0 +1,46 @@
+@startuml
+!pragma useVerticalIf on
+title Figure 19. Event Proposal Submission
+
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam ArrowColor Black
+skinparam ActivityBackgroundColor White
+skinparam ActivityBorderColor Black
+skinparam ActivityDiamondBackgroundColor White
+skinparam ActivityDiamondBorderColor Black
+skinparam SwimlaneBorderColor Black
+skinparam SwimlaneTitleBackgroundColor White
+skinparam SwimlaneTitleFontStyle bold
+
+|Authorized Organizer|
+start
+:Open proposal workspace;
+:Create or update proposal;
+:Enter event details;
+:Provide venue confirmation;
+:Add evaluation questions;
+:Upload supporting documents;
+
+|System|
+:Validate proposal requirements;
+
+if (Is proposal complete?) then (Yes)
+  |Authorized Organizer|
+  :Submit proposal for review;
+  |System|
+  :Route proposal to OSA;
+  :Set status to submitted;
+else (No)
+  |Authorized Organizer|
+  :Save proposal as draft;
+  |System|
+  :Store draft proposal;
+  :Display missing requirements;
+endif
+
+stop
+
+@enduml
