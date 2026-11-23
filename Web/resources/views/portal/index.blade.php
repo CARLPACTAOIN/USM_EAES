@@ -63,8 +63,8 @@
                 @forelse($recentAttendance as $record)
                 <div class="flex items-center gap-4 px-6 py-4 border-b border-(--color-border) last:border-b-0">
                     <div class="w-10 h-10 rounded-lg flex items-center justify-center shrink-0
-                        {{ $record->valid ? 'bg-green-50' : 'bg-amber-50' }}">
-                        @if($record->valid)
+                        {{ $record->completion_status === 'complete' ? 'bg-green-50' : 'bg-amber-50' }}">
+                        @if($record->completion_status === 'complete')
                         <svg class="w-5 h-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                         @else
                         <svg class="w-5 h-5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
@@ -76,8 +76,8 @@
                             {{ $record->time_in ? \Carbon\Carbon::parse($record->time_in)->format('M d, g:i A') : 'No time-in' }}
                         </p>
                     </div>
-                    <span class="badge {{ $record->valid ? 'badge-approved' : 'badge-pending' }}">
-                        {{ $record->valid ? 'Valid' : 'Pending' }}
+                    <span class="badge {{ $record->completion_status === 'complete' ? 'badge-approved' : 'badge-pending' }}">
+                        {{ $record->completion_status === 'complete' ? 'Complete' : 'Partial' }}
                     </span>
                 </div>
                 @empty

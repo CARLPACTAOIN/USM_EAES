@@ -182,15 +182,11 @@ class EventLifecycleService
             ->whereNull('processed_at')
             ->exists();
 
-        $unprocessedSentiments = $event->evaluations()
-            ->pendingSentimentComments()
-            ->exists();
-
         $activeSessions = $event->scannerSessions()
             ->where('status', ScannerSession::STATUS_ACTIVE)
             ->exists();
 
-        return ! $pendingLinks && ! $unresolvedScans && ! $unprocessedScans && ! $unprocessedSentiments && ! $activeSessions;
+        return ! $pendingLinks && ! $unresolvedScans && ! $unprocessedScans && ! $activeSessions;
     }
 
     private function isWithinAnyEventDay(Collection $days, Carbon $now): bool

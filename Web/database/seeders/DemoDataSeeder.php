@@ -494,7 +494,7 @@ class DemoDataSeeder extends Seeder
             'JPIA' => 'CBDEM',
         ];
 
-        $sentimentComments = [
+        $feedbackExamples = [
             'positive' => [
                 'The speakers were very clear and engaging. Great event!',
                 'Maganda ang topic at marami akong natutunan sa event na ito.',
@@ -617,7 +617,7 @@ class DemoDataSeeder extends Seeder
                         'time_out' => $timeOut,
                         'society_status' => $societyStatus,
                         'competition_status' => $compStatus,
-                        'valid' => true,
+                        'completion_status' => 'complete',
                     ]
                 );
 
@@ -649,10 +649,8 @@ class DemoDataSeeder extends Seeder
                 );
 
                 // Evaluation
-                $sentiment = $faker->randomElement(['positive', 'positive', 'neutral', 'negative']); // weight positive
-                $comment = $faker->randomElement($sentimentComments[$sentiment]);
-                $score = ($sentiment === 'positive') ? $faker->randomFloat(2, 0.7, 0.99) :
-                         (($sentiment === 'neutral') ? $faker->randomFloat(2, 0.4, 0.69) : $faker->randomFloat(2, 0.1, 0.39));
+                $feedbackGroup = $faker->randomElement(['positive', 'positive', 'neutral', 'negative']);
+                $comment = $faker->randomElement($feedbackExamples[$feedbackGroup]);
 
                 Evaluation::firstOrCreate(
                     ['event_id' => $completedEvent->id, 'student_id' => $student->id],
@@ -666,8 +664,6 @@ class DemoDataSeeder extends Seeder
                             'time_management' => $faker->numberBetween(3, 5),
                         ],
                         'open_comment' => $comment,
-                        'sentiment' => $sentiment,
-                        'sentiment_score' => $score,
                         'submitted_at' => Carbon::today()->subDays(3),
                     ]
                 );

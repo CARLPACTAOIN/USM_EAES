@@ -29,7 +29,7 @@
             <div>
                 <p class="portal-page-kicker">Evaluation center</p>
                 <h1>My Evaluations</h1>
-                <p>Required event evaluations appear here after your attendance is recorded. Submit open evaluations before the deadline to validate attendance.</p>
+                <p>Optional event evaluations appear here after your attendance is recorded. Submit feedback before the deadline.</p>
                 <div class="portal-page-meta">
                     <span class="portal-meta-chip portal-meta-chip--status">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" d="M9 5h6m-7 4h8m-9 4h5m-6 8h12a2 2 0 0 0 2-2V7.5L14.5 2H6a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2Z"/></svg>
@@ -103,8 +103,8 @@
                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m5 13 4 4L19 7"/></svg>
                         </span>
                         <span>
-                            <span class="portal-check-label">Validated attendance</span>
-                            <span class="portal-check-note">Attendance becomes valid after submission.</span>
+                            <span class="portal-check-label">Feedback submitted</span>
+                            <span class="portal-check-note">Evaluation responses are optional.</span>
                         </span>
                     </div>
                     <div class="portal-check-item {{ $missedCount === 0 ? 'is-complete' : '' }}">
@@ -139,7 +139,7 @@
                             <span>{{ $evaluation->event ? $eventSchedule($evaluation->event) : 'Event record unavailable' }}</span>
                             <small>Submitted {{ $evaluation->submitted_at?->format('M d, Y g:i A') ?? 'recently' }}</small>
                         </span>
-                        <span class="portal-evaluations-row-action portal-evaluations-row-action--done">Validated</span>
+                        <span class="portal-evaluations-row-action portal-evaluations-row-action--done">Submitted</span>
                     </div>
                 @empty
                     <div class="empty-state py-8">

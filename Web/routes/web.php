@@ -3,7 +3,6 @@
 use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\Dev\DevLoginController;
 use App\Http\Controllers\Web\AdminAccessController;
-use App\Http\Controllers\Web\AiInsightsController;
 use App\Http\Controllers\Web\AnalyticsOverviewController;
 use App\Http\Controllers\Web\AuthController;
 use App\Http\Controllers\Web\AuthorityContextController;
@@ -62,8 +61,6 @@ Route::middleware(['auth'])->group(function () {
         ->prefix('dashboard')
         ->group(function () {
             Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
-            Route::get('/ai', [AiInsightsController::class, 'index'])->name('dashboard.ai');
-            Route::post('/ai/query', [AiInsightsController::class, 'query'])->name('dashboard.ai.query');
             Route::get('/organization-profile', [OrganizationProfileController::class, 'show'])->name('dashboard.organization-profile');
             Route::put('/organization-profile/logo', [OrganizationProfileController::class, 'updateLogo'])->name('dashboard.organization-profile.logo.update');
             Route::delete('/organization-profile/logo', [OrganizationProfileController::class, 'destroyLogo'])->name('dashboard.organization-profile.logo.destroy');
@@ -112,7 +109,6 @@ Route::middleware(['auth'])->group(function () {
             Route::post('/events/{event}/scanner-assignments', [DashboardController::class, 'assignEventScanner'])->name('dashboard.events.scanner-assignments.store');
             Route::post('/events/{event}/scanner-assignments/{assignment}/revoke', [DashboardController::class, 'revokeEventScannerAssignment'])->name('dashboard.events.scanner-assignments.revoke');
             Route::post('/events/{event}/scanner-sessions/{scannerSession}/revoke', [DashboardController::class, 'revokeScannerSession'])->name('dashboard.events.scanner-sessions.revoke');
-            Route::post('/events/{event}/sentiments/analyze', [AiInsightsController::class, 'analyzeEventSentiments'])->name('dashboard.events.sentiments.analyze');
             Route::get('/events/{event}/exports/attendance.pdf', [EventExportController::class, 'attendancePdf'])->name('dashboard.events.exports.attendance.pdf');
             Route::get('/events/{event}/exports/attendance.xlsx', [EventExportController::class, 'attendanceExcel'])->name('dashboard.events.exports.attendance.excel');
             Route::get('/events/{event}/exports/evaluations.pdf', [EventExportController::class, 'evaluationsPdf'])->name('dashboard.events.exports.evaluations.pdf');

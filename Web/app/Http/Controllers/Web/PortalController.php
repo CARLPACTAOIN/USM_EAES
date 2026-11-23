@@ -164,7 +164,7 @@ class PortalController extends Controller
     }
 
     /**
-     * Submit evaluation (delegates to existing evaluation gate logic).
+     * Submit an optional event evaluation.
      */
     public function submitEvaluation(Request $request)
     {
@@ -230,17 +230,11 @@ class PortalController extends Controller
             'evaluation_form_version_id' => $event->evaluation_form_version_id,
             'section_scores' => collect($request->input('section_scores'))->only(array_keys($questionMap))->all(),
             'open_comment' => $request->input('open_comment'),
-            'sentiment' => 'unprocessed',
             'submitted_at' => Carbon::now(),
         ]);
 
-        // Evaluation Gate: validate attendance
-        AttendanceRecord::where('event_id', $eventId)
-            ->where('student_id', $user->id)
-            ->update(['valid' => true]);
-
         return redirect()->route('portal')
-            ->with('success', 'Evaluation submitted successfully. Your attendance has been validated.');
+            ->with('success', 'Evaluation submitted successfully.');
     }
 
     private function evaluationCollections(User $user): array

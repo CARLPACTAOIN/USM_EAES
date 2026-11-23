@@ -124,6 +124,6 @@
         </tbody>
     </table>
 
-    <p class="footer">This export is generated from EAES attendance and evaluation gate records.</p>
+    <p class="footer">This export is generated from EAES attendance records and evaluation response status.</p>
 </body>
 </html>

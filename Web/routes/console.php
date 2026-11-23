@@ -1,10 +1,8 @@
 <?php
 
-use App\Jobs\AnalyzeEventSentimentsJob;
 use App\Models\Event;
 use App\Services\EventLifecycleService;
 use App\Services\EventNotificationService;
-use App\Support\EvaluationWindow;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Redis;
@@ -14,31 +12,6 @@ use Predis\Client;
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
-
-Artisan::command('eaes:analyze-closed-evaluations', function () {
-    $events = Event::query()
-        ->with('eventDays')
-        ->whereIn('status', ['approved', 'completed'])
-        ->whereHas('evaluations', function ($query): void {
-            $query->where('sentiment', 'unprocessed')
-                ->whereNotNull('open_comment')
-                ->whereRaw("trim(coalesce(open_comment, '')) <> ''");
-        })
-        ->get();
-
-    $dispatched = 0;
-
-    foreach ($events as $event) {
-        if (! EvaluationWindow::isClosed($event)) {
-            continue;
-        }
-
-        AnalyzeEventSentimentsJob::dispatch($event->id);
-        $dispatched++;
-    }
-
-    $this->info("Dispatched {$dispatched} sentiment analysis job(s).");
-})->purpose('Dispatch sentiment analysis jobs for events whose evaluation windows have closed');
 
 Artisan::command('eaes:update-event-lifecycles', function (EventLifecycleService $lifecycles) {
     $updated = 0;
@@ -164,12 +137,7 @@ Artisan::command('eaes:deployment-check {--profile= : demo or production}', func
         $isProduction ? $errors[] = $message : $warnings[] = $message;
     }
 
-    if (empty(config('services.gemini.api_key'))) {
-        $message = 'GEMINI_API_KEY is empty; AI sentiment/NLP calls will use fallback behavior or fail gracefully.';
-        $isProduction ? $errors[] = $message : $warnings[] = $message;
-    }
-
-    $warnings[] = 'Use the EAES Supervisor configuration for attendance, default, AI, and scheduler processes.';
+    $warnings[] = 'Use the EAES Supervisor configuration for attendance, default, and scheduler processes.';
 
     foreach ($warnings as $warning) {
         $this->warn('[warn] '.$warning);
@@ -190,7 +158,6 @@ Artisan::command('eaes:deployment-check {--profile= : demo or production}', func
     return 0;
 })->purpose('Validate EAES demo/production deployment readiness');
 
-Schedule::command('eaes:analyze-closed-evaluations')->hourly();
 Schedule::command('eaes:update-event-lifecycles')->everyFifteenMinutes();
 Schedule::command('eaes:send-participant-scope-reminders')->dailyAt('08:00');
 Schedule::command('eaes:dispatch-queue-outbox')->everyMinute()->withoutOverlapping()->onOneServer();

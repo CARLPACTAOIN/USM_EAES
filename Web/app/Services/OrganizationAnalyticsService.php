@@ -38,11 +38,9 @@ class OrganizationAnalyticsService
      *     active_members: int,
      *     active_member_ratio: float,
      *     avg_attendance_rate: float,
-     *     avg_valid_attendance: float,
+     *     avg_students_with_complete_session: float,
      *     avg_evaluation_score: float,
      *     eval_response_rate: float,
-     *     sentiment_positive: float,
-     *     sentiment_negative: float,
      *     total_late: int,
      *     total_absent: int,
      *     total_left_early: int,
@@ -104,11 +102,10 @@ class OrganizationAnalyticsService
             ->groupBy('event_id');
 
         $attendanceRateSum = 0.0;
-        $validAttendanceRateSum = 0.0;
+        $completeSessionRateSum = 0.0;
         $evaluationScores = collect();
         $totalEvaluationResponses = 0;
         $totalPossibleEvaluations = 0;
-        $sentimentCounts = ['positive' => 0, 'neutral' => 0, 'negative' => 0];
         $totalLate = 0;
         $totalAbsent = 0;
         $totalLeftEarly = 0;
@@ -127,31 +124,25 @@ class OrganizationAnalyticsService
                 ->filter()
                 ->unique()
                 ->count();
-            $validCount = $records
-                ->where('valid', true)
+            $completeCount = $records
+                ->where('completion_status', 'complete')
                 ->pluck('student_id')
                 ->filter()
                 ->unique()
                 ->count();
             $eventAttendanceRate = $this->rate($attendedCount, $audienceCount);
-            $eventValidAttendanceRate = $this->rate($validCount, $audienceCount);
+            $eventCompleteSessionRate = $this->rate($completeCount, $audienceCount);
             $eventScores = $this->numericEvaluationScores($event, $evaluations);
             $eventEvaluationScore = $eventScores->isNotEmpty() ? round((float) $eventScores->avg(), 2) : 0.0;
 
             $attendanceRateSum += $eventAttendanceRate;
-            $validAttendanceRateSum += $eventValidAttendanceRate;
+            $completeSessionRateSum += $eventCompleteSessionRate;
             $evaluationScores = $evaluationScores->merge($eventScores);
             $totalEvaluationResponses += $evaluations->count();
             $totalPossibleEvaluations += $audienceCount;
             $totalLate += $records->whereIn('society_status', ['late', 'late_cutoff'])->count();
             $totalAbsent += $records->where('society_status', 'absent')->count();
             $totalLeftEarly += $records->where('left_early', true)->count();
-
-            foreach ($evaluations as $evaluation) {
-                if (is_string($evaluation->sentiment) && array_key_exists($evaluation->sentiment, $sentimentCounts)) {
-                    $sentimentCounts[$evaluation->sentiment]++;
-                }
-            }
 
             $eventBreakdown[] = [
                 'id' => $event->id,
@@ -174,7 +165,6 @@ class OrganizationAnalyticsService
             ->unique()
             ->intersect($memberIds)
             ->count();
-        $totalSentiments = array_sum($sentimentCounts);
         $linkedProgramsMetrics = [];
 
         if ($programId === null) {
@@ -206,11 +196,9 @@ class OrganizationAnalyticsService
             'active_members' => $activeMembers,
             'active_member_ratio' => $this->rate($activeMembers, $totalMembers),
             'avg_attendance_rate' => $totalEvents > 0 ? round($attendanceRateSum / $totalEvents, 2) : 0.0,
-            'avg_valid_attendance' => $totalEvents > 0 ? round($validAttendanceRateSum / $totalEvents, 2) : 0.0,
+            'avg_students_with_complete_session' => $totalEvents > 0 ? round($completeSessionRateSum / $totalEvents, 2) : 0.0,
             'avg_evaluation_score' => $evaluationScores->isNotEmpty() ? round((float) $evaluationScores->avg(), 2) : 0.0,
             'eval_response_rate' => $this->rate($totalEvaluationResponses, $totalPossibleEvaluations),
-            'sentiment_positive' => $this->rate($sentimentCounts['positive'], $totalSentiments, 1),
-            'sentiment_negative' => $this->rate($sentimentCounts['negative'], $totalSentiments, 1),
             'total_late' => $totalLate,
             'total_absent' => $totalAbsent,
             'total_left_early' => $totalLeftEarly,
@@ -225,11 +213,9 @@ class OrganizationAnalyticsService
      *     total_events: int,
      *     total_members: int,
      *     avg_attendance_rate: float,
-     *     avg_valid_attendance: float,
+     *     avg_students_with_complete_session: float,
      *     avg_evaluation_score: float,
      *     eval_response_rate: float,
-     *     sentiment_positive: float,
-     *     sentiment_negative: float,
      *     total_late: int,
      *     total_absent: int,
      *     total_left_early: int,
@@ -308,11 +294,10 @@ class OrganizationAnalyticsService
         $participatingEventIds = $attendanceByEvent->keys();
         $matchedEvents = $events->whereIn('id', $participatingEventIds);
         $attendanceRateSum = 0.0;
-        $validAttendanceRateSum = 0.0;
+        $completeSessionRateSum = 0.0;
         $evaluationScores = collect();
         $totalEvaluationResponses = 0;
         $totalPossibleEvaluations = 0;
-        $sentimentCounts = ['positive' => 0, 'neutral' => 0, 'negative' => 0];
         $totalLate = 0;
         $totalAbsent = 0;
         $totalLeftEarly = 0;
@@ -324,8 +309,8 @@ class OrganizationAnalyticsService
                 $records->whereNotNull('time_in')->pluck('student_id')->filter()->unique()->count(),
                 $totalMembers,
             );
-            $validAttendanceRateSum += $this->rate(
-                $records->where('valid', true)->pluck('student_id')->filter()->unique()->count(),
+            $completeSessionRateSum += $this->rate(
+                $records->where('completion_status', 'complete')->pluck('student_id')->filter()->unique()->count(),
                 $totalMembers,
             );
             $evaluationScores = $evaluationScores->merge($this->numericEvaluationScores($event, $evaluations));
@@ -335,17 +320,11 @@ class OrganizationAnalyticsService
             $totalAbsent += $records->where('society_status', 'absent')->count();
             $totalLeftEarly += $records->where('left_early', true)->count();
 
-            foreach ($evaluations as $evaluation) {
-                if (is_string($evaluation->sentiment) && array_key_exists($evaluation->sentiment, $sentimentCounts)) {
-                    $sentimentCounts[$evaluation->sentiment]++;
-                }
-            }
         }
 
         $totalEvents = $matchedEvents->count();
         $averageAttendanceRate = $totalEvents > 0 ? round($attendanceRateSum / $totalEvents, 2) : 0.0;
         $averageEvaluationScore = $evaluationScores->isNotEmpty() ? round((float) $evaluationScores->avg(), 2) : 0.0;
-        $totalSentiments = array_sum($sentimentCounts);
         $compositeScore = ($averageAttendanceRate * 0.5)
             + ($averageEvaluationScore > 0 ? ($averageEvaluationScore / 5.0 * 100 * 0.5) : 0);
 
@@ -354,11 +333,9 @@ class OrganizationAnalyticsService
             'total_events' => $totalEvents,
             'total_members' => $totalMembers,
             'avg_attendance_rate' => $averageAttendanceRate,
-            'avg_valid_attendance' => $totalEvents > 0 ? round($validAttendanceRateSum / $totalEvents, 2) : 0.0,
+            'avg_students_with_complete_session' => $totalEvents > 0 ? round($completeSessionRateSum / $totalEvents, 2) : 0.0,
             'avg_evaluation_score' => $averageEvaluationScore,
             'eval_response_rate' => $this->rate($totalEvaluationResponses, $totalPossibleEvaluations),
-            'sentiment_positive' => $this->rate($sentimentCounts['positive'], $totalSentiments, 1),
-            'sentiment_negative' => $this->rate($sentimentCounts['negative'], $totalSentiments, 1),
             'total_late' => $totalLate,
             'total_absent' => $totalAbsent,
             'total_left_early' => $totalLeftEarly,

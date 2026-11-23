@@ -104,14 +104,11 @@ class ResolveAttendanceJob implements ShouldQueue
             }
 
             // Acquire locks on affected rows to avoid write collisions
-            $existingRecords = AttendanceRecord::where('event_id', $eventId)
+            AttendanceRecord::where('event_id', $eventId)
                 ->whereIn('student_id', $studentIds)
                 ->when($eventParticipationScopeId, fn ($query) => $query->where('event_participation_scope_id', $eventParticipationScopeId))
                 ->lockForUpdate()
-                ->get()
-                ->groupBy(function ($record) {
-                    return $record->student_id.'_'.$record->event_day_id.'_'.($record->event_day_session_id ?? '').'_'.($record->event_participation_scope_id ?? '');
-                });
+                ->get();
 
             // Fetch all raw scans for these students on this event
             $rawScans = RawScan::where('event_id', $eventId)
@@ -199,11 +196,6 @@ class ResolveAttendanceJob implements ShouldQueue
                                 continue;
                             }
 
-                            // Key to search existing record
-                            $recordKey = $studentId.'_'.$day->id.'_'.($session->id ?? '').'_'.($scopeId ?? '');
-                            $existingGroup = $existingRecords->get($recordKey);
-                            $existingRecord = $existingGroup ? $existingGroup->first() : null;
-
                             // 1. Calculate official punctuality status from organizer policy, or scope fallback.
                             $attendanceStatus = 'absent';
                             $scope = $scopeId ? $participationScopes->get($scopeId) : null;
@@ -255,9 +247,6 @@ class ResolveAttendanceJob implements ShouldQueue
                                     'competition_status' => $attendanceStatus,
                                     'left_early' => $leftEarly,
                                     'completion_status' => $completionStatus,
-                                    'valid' => $existingRecord ? $existingRecord->valid : false, // Preserve evaluation gate validation state
-                                    'force_validated' => $existingRecord ? $existingRecord->force_validated : false,
-                                    'validated_by' => $existingRecord ? $existingRecord->validated_by : null,
                                 ]
                             );
 

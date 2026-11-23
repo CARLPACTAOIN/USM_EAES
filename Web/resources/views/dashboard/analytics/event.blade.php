@@ -5,7 +5,7 @@
     $dailyAttendance = collect($analytics['daily_attendance']);
     $scopeRollups = collect($analytics['participant_scopes']);
     $scannerSync = $analytics['scanner_sync'];
-    $comments = collect($analytics['sentiment_comments']);
+    $comments = collect($analytics['comments']);
     $demographics = collect($analytics['demographics']);
     $yearLevels = collect($analytics['year_levels'] ?? []);
     $categoryAverages = collect($evaluations['category_averages']);
@@ -24,13 +24,11 @@
         'overview' => ['label' => 'Overview', 'icon' => 'grid'],
         'attendance' => ['label' => 'Attendance', 'icon' => 'check'],
         'evaluations' => ['label' => 'Evaluations', 'icon' => 'star'],
-        'sentiment' => ['label' => 'Sentiment', 'icon' => 'chat'],
+        'comments' => ['label' => 'Comments', 'icon' => 'chat'],
         'scopes' => ['label' => 'Participant Scopes', 'icon' => 'layers'],
         'scanner' => ['label' => 'Scanner & Sync', 'icon' => 'device'],
         'exports' => ['label' => 'Exports', 'icon' => 'download'],
     ];
-    $sentimentCounts = collect(['positive', 'neutral', 'negative', 'unprocessed'])
-        ->mapWithKeys(fn ($key) => [$key => (int) ($evaluations['sentiments'][$key] ?? 0)]);
     $chartPayload = [
         'demographics' => [
             'labels' => $demographics->pluck('program_code')->values(),
@@ -43,7 +41,7 @@
         'attendanceTrend' => [
             'labels' => $dailyAttendance->pluck('label')->values(),
             'attendance' => $dailyAttendance->pluck('attendance_rate')->map(fn ($value) => (float) $value)->values(),
-            'valid' => $dailyAttendance->pluck('valid_attendance_rate')->map(fn ($value) => (float) $value)->values(),
+            'complete' => $dailyAttendance->pluck('students_with_complete_session_rate')->map(fn ($value) => (float) $value)->values(),
         ],
         'evaluationRate' => [(float) $rate($evaluations['response_rate_attended'])],
         'categoryAverages' => [
@@ -57,11 +55,6 @@
                 'data' => $categoryAverages->map(fn ($category) => (int) ($category['distribution'][$score] ?? 0))->values(),
             ])->values(),
         ],
-        'sentiments' => [
-            'labels' => ['Positive', 'Neutral', 'Negative', 'Unprocessed'],
-            'series' => $sentimentCounts->values(),
-        ],
-        'sentimentHealth' => [(float) $rate(100 - ($evaluations['sentiment_health']['negative_rate'] ?? 0))],
     ];
 @endphp
 
@@ -671,7 +664,7 @@
 @push('scripts')
 <script>
     window.eventAnalyticsPage = function () {
-        const validTabs = ['overview', 'attendance', 'evaluations', 'sentiment', 'scopes', 'scanner', 'exports'];
+        const validTabs = ['overview', 'attendance', 'evaluations', 'comments', 'scopes', 'scanner', 'exports'];
 
         return {
             activeTab: 'overview',
@@ -832,7 +825,7 @@
             attendance: () => renderChart('attendanceTrendChart', {
                 series: [
                     { name: 'Attendance rate', data: payload.attendanceTrend.attendance },
-                    { name: 'Valid attendance rate', data: payload.attendanceTrend.valid }
+                    { name: 'Students with a complete session', data: payload.attendanceTrend.complete }
                 ],
                 chart: { ...baseOptions().chart, type: 'area', height: 300 },
                 colors: [palette.green, palette.blue],
@@ -870,31 +863,12 @@
                     legend: { position: 'top' },
                 });
             },
-            sentiment: () => {
-                renderChart('sentimentChart', {
-                    series: payload.sentiments.series,
-                    chart: { ...baseOptions().chart, type: 'donut', height: 300 },
-                    labels: payload.sentiments.labels,
-                    colors: [palette.green, palette.amber, palette.red, palette.slate],
-                    dataLabels: { enabled: true },
-                    legend: { position: 'bottom' },
-                });
-
-                renderChart('sentimentHealthChart', {
-                    series: payload.sentimentHealth,
-                    chart: { ...baseOptions().chart, type: 'radialBar', height: 260 },
-                    colors: [palette.indigo],
-                    plotOptions: { radialBar: { hollow: { size: '64%' }, dataLabels: { name: { show: true }, value: { formatter: (value) => value + '%' } } } },
-                    labels: ['Health'],
-                });
-            }
         };
 
         const chartIdsByTab = {
             overview: ['demographicsChart', 'yearLevelChart'],
             attendance: ['attendanceTrendChart'],
             evaluations: ['evaluationRateChart', 'categoryAverageChart', 'scoreDistributionChart'],
-            sentiment: ['sentimentChart', 'sentimentHealthChart']
         };
 
         function loadApexCharts() {
@@ -1043,17 +1017,17 @@
         <div class="analytics-stat-card" style="--accent: #2563eb;">
             <div class="analytics-stat-body">
                 <div class="analytics-stat-top">
-                    <p class="analytics-stat-label">Valid Attendance</p>
+                    <p class="analytics-stat-label">Students with a Complete Session</p>
                     <span class="analytics-stat-icon" aria-hidden="true"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 3l7 4v5c0 4-2.7 7.7-7 9-4.3-1.3-7-5-7-9V7l7-4zM9 12l2 2 4-4"/></svg></span>
                 </div>
                 <div class="analytics-stat-value">
-                    <span class="analytics-stat-number">{{ $attendance['valid_attendance_rate'] }}%</span>
-                    <span class="analytics-stat-support">{{ $attendance['valid_unique_attended'] }} / {{ $attendance['expected_audience'] }}</span>
+                    <span class="analytics-stat-number">{{ $attendance['students_with_complete_session_rate'] }}%</span>
+                    <span class="analytics-stat-support">{{ $attendance['students_with_complete_session'] }} / {{ $attendance['expected_audience'] }}</span>
                 </div>
-                <div class="analytics-progress" aria-label="Valid attendance rate {{ $attendance['valid_attendance_rate'] }}%">
-                    <div class="analytics-progress-fill" style="--bar-width: {{ $rate($attendance['valid_attendance_rate']) }}%;"></div>
+                <div class="analytics-progress" aria-label="Students with a complete session {{ $attendance['students_with_complete_session_rate'] }}%">
+                    <div class="analytics-progress-fill" style="--bar-width: {{ $rate($attendance['students_with_complete_session_rate']) }}%;"></div>
                 </div>
-                <p class="analytics-stat-support">{{ $attendance['invalid_or_pending_unique'] }} attended but not valid yet</p>
+                <p class="analytics-stat-support">{{ $attendance['students_without_complete_session'] }} attended without a complete session</p>
             </div>
         </div>
         <div class="analytics-stat-card" style="--accent: #d97706;">
@@ -1070,21 +1044,6 @@
                     <div class="analytics-progress-fill" style="--bar-width: {{ $rate($evaluations['response_rate_attended']) }}%;"></div>
                 </div>
                 <p class="analytics-stat-support">Attended-to-evaluated funnel</p>
-            </div>
-        </div>
-        <div class="analytics-stat-card" style="--accent: #4f46e5;">
-            <div class="analytics-stat-body">
-                <div class="analytics-stat-top">
-                    <p class="analytics-stat-label">Sentiment Health</p>
-                    <span class="analytics-stat-icon" aria-hidden="true"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M7 8h10M7 12h7m-9 8l3-3h9a4 4 0 004-4V8a4 4 0 00-4-4H7a4 4 0 00-4 4v5a4 4 0 004 4"/></svg></span>
-                </div>
-                <div class="analytics-stat-value">
-                    <span class="analytics-stat-number text-xl">{{ $evaluations['sentiment_health']['label'] }}</span>
-                </div>
-                <div class="analytics-progress" aria-label="Negative sentiment rate {{ $evaluations['sentiment_health']['negative_rate'] ?? 0 }}%">
-                    <div class="analytics-progress-fill" style="--bar-width: {{ $rate(100 - ($evaluations['sentiment_health']['negative_rate'] ?? 0)) }}%;"></div>
-                </div>
-                <p class="analytics-stat-support">{{ $evaluations['sentiments']['negative'] }} negative / {{ $evaluations['total_submitted'] }} submitted</p>
             </div>
         </div>
     </div>
@@ -1237,7 +1196,7 @@
                         <tr>
                             <th>Day</th>
                             <th>Attendance</th>
-                            <th>Valid</th>
+                            <th>Students with a complete session</th>
                             <th class="text-right">Time In / Out</th>
                             <th>Status Mix</th>
                             <th class="text-right">Left Early</th>
@@ -1258,8 +1217,8 @@
                                 </td>
                                 <td>
                                     <div class="analytics-mini-bar">
-                                        <div class="analytics-mini-bar-top"><span>{{ $day['valid_unique_attended'] }} / {{ $day['expected_audience'] }}</span><span class="font-data">{{ $day['valid_attendance_rate'] }}%</span></div>
-                                        <div class="analytics-progress"><div class="analytics-progress-fill" style="--accent: #2563eb; --bar-width: {{ $rate($day['valid_attendance_rate']) }}%;"></div></div>
+                                        <div class="analytics-mini-bar-top"><span>{{ $day['students_with_complete_session'] }} / {{ $day['expected_audience'] }}</span><span class="font-data">{{ $day['students_with_complete_session_rate'] }}%</span></div>
+                                        <div class="analytics-progress"><div class="analytics-progress-fill" style="--accent: #2563eb; --bar-width: {{ $rate($day['students_with_complete_session_rate']) }}%;"></div></div>
                                     </div>
                                 </td>
                                 <td class="text-right font-data">{{ $day['time_in_records'] }} / {{ $day['time_out_records'] }}</td>
@@ -1350,66 +1309,19 @@
         </div>
     </section>
 
-    <section x-show="activeTab === 'sentiment'" x-cloak class="space-y-5">
-        <div class="analytics-panel-grid analytics-panel-grid-2">
-            <div class="analytics-card">
-                <div class="analytics-card-header">
-                    <h2 class="analytics-card-title">Sentiment Distribution</h2>
-                    <span class="analytics-card-kicker">{{ $evaluations['total_submitted'] }} submitted</span>
-                </div>
-                <div class="analytics-card-body">
-                    <div id="sentimentChart" class="analytics-chart" aria-label="Sentiment distribution chart"></div>
-                </div>
-            </div>
-            <div class="analytics-card">
-                <div class="analytics-card-header">
-                    <h2 class="analytics-card-title">Sentiment Health Score</h2>
-                    <span class="analytics-card-kicker">Confidence avg {{ $evaluations['sentiment_confidence']['average'] }}</span>
-                </div>
-                <div class="analytics-card-body">
-                    <div id="sentimentHealthChart" class="analytics-chart" aria-label="Sentiment health score gauge"></div>
-                    <div class="grid grid-cols-2 gap-2">
-                        @foreach(['positive' => 'Positive', 'neutral' => 'Neutral', 'negative' => 'Negative', 'unprocessed' => 'Unprocessed'] as $key => $text)
-                            <div class="rounded-lg border border-(--color-border) bg-(--color-surface-raised) p-3">
-                                <p class="text-xs font-bold uppercase text-(--color-text-tertiary)">{{ $text }}</p>
-                                <p class="mt-1 font-data text-xl font-bold text-(--color-text-primary)">{{ $evaluations['sentiments'][$key] }}</p>
-                                <p class="text-xs text-(--color-text-secondary)">{{ $evaluations['total_submitted'] ? round(($evaluations['sentiments'][$key] / $evaluations['total_submitted']) * 100, 2) : 0 }}%</p>
-                            </div>
-                        @endforeach
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="analytics-card">
-            <div class="analytics-card-header">
-                <h2 class="analytics-card-title">Comment Review Queue</h2>
-                <span class="analytics-card-kicker">Negative and unprocessed comments surface first</span>
-            </div>
-            <div class="analytics-table-wrap">
-                <table class="analytics-table">
-                    <thead>
-                        <tr>
-                            <th>Comment</th>
-                            <th>Student</th>
-                            <th>Sentiment</th>
-                            <th class="text-right">Confidence</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse($comments as $comment)
-                            <tr>
-                                <td class="max-w-xl text-(--color-text-primary)">{{ $comment['comment'] }}</td>
-                                <td class="text-xs text-(--color-text-secondary)">{{ $comment['student_name'] ?: 'Unknown' }}<br>{{ $comment['program_code'] ?: 'N/A' }}</td>
-                                <td><span class="analytics-chip {{ $toneClass($comment['sentiment']) }}"><span class="analytics-chip-dot"></span>{{ $label($comment['sentiment']) }}</span></td>
-                                <td class="text-right font-data">{{ $comment['confidence'] !== null ? number_format($comment['confidence'], 3) : 'N/A' }}</td>
-                            </tr>
-                        @empty
-                            <tr><td colspan="4" class="analytics-empty">No written comments yet.</td></tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
+    <section x-show="activeTab === 'comments'" x-cloak class="analytics-card">
+        <div class="analytics-card-header"><h2 class="analytics-card-title">Evaluation comments</h2></div>
+        <div class="analytics-table-wrap">
+            <table class="analytics-table">
+                <thead><tr><th>Comment</th><th>Student</th></tr></thead>
+                <tbody>
+                    @forelse($comments as $comment)
+                        <tr><td>{{ $comment['comment'] }}</td><td>{{ $comment['student_name'] ?: 'Unknown' }}</td></tr>
+                    @empty
+                        <tr><td colspan="2" class="analytics-empty">No written comments yet.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
         </div>
     </section>
 
@@ -1515,10 +1427,10 @@
         <div class="analytics-card-body">
             <div class="analytics-export-grid">
                 @foreach([
-                    ['title' => 'Attendance PDF', 'type' => 'PDF', 'accent' => '#dc2626', 'url' => route('dashboard.events.exports.attendance.pdf', $event), 'copy' => 'Validated attendance summary, including who was expected to attend.'],
+                    ['title' => 'Attendance PDF', 'type' => 'PDF', 'accent' => '#dc2626', 'url' => route('dashboard.events.exports.attendance.pdf', $event), 'copy' => 'Attendance summary, including who was expected to attend.'],
                     ['title' => 'Attendance XLSX', 'type' => 'XLSX', 'accent' => '#0e5d36', 'url' => route('dashboard.events.exports.attendance.excel', $event), 'copy' => 'Spreadsheet attendance records and EILO timestamps.'],
                     ['title' => 'Evaluations PDF', 'type' => 'PDF', 'accent' => '#d97706', 'url' => route('dashboard.events.exports.evaluations.pdf', $event), 'copy' => 'Evaluation response summary and submitted feedback evidence.'],
-                    ['title' => 'Evaluations XLSX', 'type' => 'XLSX', 'accent' => '#2563eb', 'url' => route('dashboard.events.exports.evaluations.excel', $event), 'copy' => 'Raw evaluation scores, comments, and sentiment fields.'],
+                    ['title' => 'Evaluations XLSX', 'type' => 'XLSX', 'accent' => '#2563eb', 'url' => route('dashboard.events.exports.evaluations.excel', $event), 'copy' => 'Aggregate evaluation scores.'],
                 ] as $export)
                     <a href="{{ $export['url'] }}" class="analytics-export-card">
                         <span class="analytics-export-icon" style="--accent: {{ $export['accent'] }};" aria-hidden="true">

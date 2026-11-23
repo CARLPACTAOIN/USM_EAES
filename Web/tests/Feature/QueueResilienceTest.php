@@ -6,7 +6,6 @@ use App\Jobs\AnalyzeEventSentimentsJob;
 use App\Jobs\ResolveAttendanceJob;
 use App\Services\QueueOutboxService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Queue\Middleware\WithoutOverlapping;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Route;
@@ -63,15 +62,9 @@ class QueueResilienceTest extends TestCase
     {
         $attendanceJob = new ResolveAttendanceJob('event-id', ['student-id'], 'scope-id');
         $sentimentJob = new AnalyzeEventSentimentsJob('event-id');
-        $middleware = $sentimentJob->middleware();
-
         $this->assertSame('attendance', $attendanceJob->queue);
-        $this->assertSame('ai', $sentimentJob->queue);
-        $this->assertSame(3, $sentimentJob->tries);
-        $this->assertSame(180, $sentimentJob->timeout);
-        $this->assertSame([30, 120, 300], $sentimentJob->backoff);
-        $this->assertInstanceOf(WithoutOverlapping::class, $middleware[0]);
-        $this->assertSame('event-sentiment-analysis:event-id', $middleware[0]->key);
+        $sentimentJob->handle();
+        $this->assertNull($sentimentJob->queue);
     }
 
     public function test_redis_connection_failures_have_a_retryable_api_response(): void

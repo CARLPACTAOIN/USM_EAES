@@ -393,7 +393,7 @@ class OrganizationAnalyticsTest extends TestCase
             'society_status' => 'present_on_time',
             'competition_status' => 'present_on_time',
             'left_early' => false,
-            'valid' => true,
+
         ]);
     }
 
@@ -405,7 +405,7 @@ class OrganizationAnalyticsTest extends TestCase
             'evaluation_form_version_id' => $event->evaluation_form_version_id,
             'section_scores' => ['quality' => $score],
             'open_comment' => null,
-            'sentiment' => 'positive',
+
             'submitted_at' => $event->end_date->copy()->setTime(13, 0),
         ]);
     }

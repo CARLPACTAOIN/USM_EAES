@@ -25,7 +25,6 @@ class RolePermissionSeeder extends Seeder
             'approve-proposals',
             'approve-security-clearance',
             'view-all-analytics',
-            'force-validate-any',
             'manage-global-settings',
 
             // Organizational administrative
@@ -36,7 +35,6 @@ class RolePermissionSeeder extends Seeder
             'view-own-analytics',
             'view-college-analytics',
             'view-constituent-data',
-            'force-validate-own',
             'invite-participant-scopes',
             'create-hr-events',
             'manage-faculty-roster',
@@ -68,7 +66,6 @@ class RolePermissionSeeder extends Seeder
             'manage-venues',
             'approve-proposals',
             'view-all-analytics',
-            'force-validate-any',
             'manage-global-settings',
             'invite-participant-scopes',
             'create-hr-events',
@@ -83,7 +80,6 @@ class RolePermissionSeeder extends Seeder
             'manage-venues',
             'approve-proposals',
             'view-all-analytics',
-            'force-validate-any',
             'manage-global-settings',
             'invite-participant-scopes',
             'create-hr-events',
@@ -145,7 +141,6 @@ class RolePermissionSeeder extends Seeder
             'set-attendance-policy',
             'set-late-threshold',
             'view-own-analytics',
-            'force-validate-own',
         ]);
         $societyAdminApi = Role::firstOrCreate(['name' => 'Society Admin', 'guard_name' => 'api']);
         $societyAdminApi->syncPermissions([
@@ -154,7 +149,6 @@ class RolePermissionSeeder extends Seeder
             'set-attendance-policy',
             'set-late-threshold',
             'view-own-analytics',
-            'force-validate-own',
         ]);
 
         // Academic Unit Admin
@@ -166,7 +160,6 @@ class RolePermissionSeeder extends Seeder
             'invite-participant-scopes',
             'view-college-analytics',
             'view-constituent-data',
-            'force-validate-own',
         ]);
         $academicUnitAdminApi = Role::firstOrCreate(['name' => 'Academic Unit Admin', 'guard_name' => 'api']);
         $academicUnitAdminApi->syncPermissions([
@@ -176,7 +169,6 @@ class RolePermissionSeeder extends Seeder
             'invite-participant-scopes',
             'view-college-analytics',
             'view-constituent-data',
-            'force-validate-own',
         ]);
 
         // Office Event Admin
@@ -187,7 +179,6 @@ class RolePermissionSeeder extends Seeder
             'set-attendance-policy',
             'invite-participant-scopes',
             'view-own-analytics',
-            'force-validate-own',
         ]);
         $officeEventAdminApi = Role::firstOrCreate(['name' => 'Office Event Admin', 'guard_name' => 'api']);
         $officeEventAdminApi->syncPermissions([
@@ -196,7 +187,6 @@ class RolePermissionSeeder extends Seeder
             'set-attendance-policy',
             'invite-participant-scopes',
             'view-own-analytics',
-            'force-validate-own',
         ]);
 
         // HR Admin
@@ -211,7 +201,6 @@ class RolePermissionSeeder extends Seeder
             'view-hr-analytics',
             'export-hr-attendance',
             'view-own-analytics',
-            'force-validate-own',
         ]);
         $hrAdminApi = Role::firstOrCreate(['name' => 'HR Admin', 'guard_name' => 'api']);
         $hrAdminApi->syncPermissions([
@@ -224,7 +213,6 @@ class RolePermissionSeeder extends Seeder
             'view-hr-analytics',
             'export-hr-attendance',
             'view-own-analytics',
-            'force-validate-own',
         ]);
 
         // Scanner

@@ -112,7 +112,7 @@
                 </div>
 
                 <div class="analytics-filter-field">
-                    <label class="analytics-filter-label" for="event-participant-validation">Validation</label>
+                    <label class="analytics-filter-label" for="event-participant-validation">Session or evaluation</label>
                     <select id="event-participant-validation" name="validation" wire:model="validation" class="form-select analytics-filter-control">
                         @foreach($validationOptions as $value => $text)
                             <option value="{{ $value }}" @selected($validation === (string) $value)>{{ $text }}</option>
@@ -211,10 +211,7 @@
                         <td class="text-xs text-(--color-text-secondary)">{{ $row['scope_names']->isNotEmpty() ? $row['scope_names']->join(', ') : 'No scope' }}</td>
                         <td><span class="analytics-chip {{ $toneClass($effectiveStatus) }}"><span class="analytics-chip-dot"></span>{{ $label($effectiveStatus) }}</span></td>
                         <td>
-                            <span class="analytics-chip {{ $row['valid'] ? 'analytics-tone-good' : 'analytics-tone-warn' }}"><span class="analytics-chip-dot"></span>{{ $row['valid'] ? 'Valid' : 'Invalid or pending' }}</span>
-                            @if($row['force_validated'])
-                                <span class="block mt-1 text-[11px] text-(--color-text-tertiary)">Force validated</span>
-                            @endif
+                            <span class="analytics-chip {{ $row['has_complete_session'] ? 'analytics-tone-good' : 'analytics-tone-warn' }}"><span class="analytics-chip-dot"></span>{{ $row['has_complete_session'] ? 'Has complete session' : 'No complete session' }}</span>
                         </td>
                         <td><span class="analytics-chip {{ $row['evaluation_submitted'] ? 'analytics-tone-good' : 'analytics-tone-neutral' }}"><span class="analytics-chip-dot"></span>{{ $row['evaluation_submitted'] ? 'Submitted' : 'Missing' }}</span></td>
                         <td class="text-right text-xs font-data text-(--color-text-secondary)">{{ $row['time_in'] ?: 'None' }} / {{ $row['time_out'] ?: 'None' }}</td>

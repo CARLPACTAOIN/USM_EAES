@@ -29,10 +29,8 @@ use App\Models\University;
 use App\Models\User;
 use App\Models\Venue;
 use App\Services\AdminAssignmentService;
-use App\Services\Contracts\AiServiceInterface;
 use App\Services\EventAnalyticsCache;
 use App\Services\EventLifecycleService;
-use App\Services\GeminiService;
 use App\Services\ParticipationScopeService;
 use App\Services\ScannerAssignmentService;
 use App\Services\ScannerSessionService;
@@ -41,9 +39,8 @@ use Carbon\Carbon;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Bus;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
@@ -227,9 +224,11 @@ class UsmEaesTest extends TestCase
         $this->assertEquals('present_on_time', $record->society_status);
         $this->assertEquals('present_on_time', $record->competition_status);
         $this->assertFalse($record->left_early);
-        $this->assertFalse($record->valid); // Locked under the evaluation gate!
+        $attendanceBeforeEvaluation = $record->only([
+            'time_in', 'time_out', 'society_status', 'competition_status', 'left_early', 'completion_status',
+        ]);
 
-        // 9. Submit Evaluation (unlocks gate)
+        // 9. Submit an optional evaluation.
         Auth::forgetGuards();
         $studentToken = $student->createToken('Student Phone')->plainTextToken;
 
@@ -247,9 +246,9 @@ class UsmEaesTest extends TestCase
 
         $evalResponse->assertStatus(201);
 
-        // Assert the gate is unlocked (Attendance record status valid is updated to true)
+        // Evaluation submission leaves the attendance evidence and outcomes unchanged.
         $record->refresh();
-        $this->assertTrue($record->valid);
+        $this->assertEquals($attendanceBeforeEvaluation, $record->only(array_keys($attendanceBeforeEvaluation)));
     }
 
     public function test_unapproved_events_lock_scanner_endpoints()
@@ -1901,359 +1900,44 @@ class UsmEaesTest extends TestCase
         $this->assertSame(1, $rollups->firstWhere('id', $secondScope->id)['attended']);
     }
 
-    public function test_nlp_query_is_scoped_to_the_requesting_admin_organization()
+    public function test_retired_nlp_api_returns_not_found_for_an_admin(): void
     {
-        [$ownOrg, $societyAdmin] = $this->createOrganizationWithScanner();
-        [$otherOrg] = $this->createOrganizationWithScanner('College of Agriculture', 'COA', 'Aggies Society', 'AGS');
-
-        $ownStudent = User::create([
-            'name' => 'Own Student',
-            'email' => 'own.student@usm.edu.ph',
-            'organization_id' => $ownOrg->id,
-            'student_id_number' => '24-1001',
-            'qr_code_value' => 'QR_OWN',
-            'program_code' => 'BSIS',
-        ]);
-        $ownStudent->assignRole('Student');
-
-        $otherStudent = User::create([
-            'name' => 'Other Student',
-            'email' => 'other.student@usm.edu.ph',
-            'organization_id' => $otherOrg->id,
-            'student_id_number' => '24-2002',
-            'qr_code_value' => 'QR_OTHER',
-            'program_code' => 'BSA',
-        ]);
-        $otherStudent->assignRole('Student');
-
-        $ownEvent = Event::create([
-            'organization_id' => $ownOrg->id,
-            'title' => 'Own Event',
-            'status' => 'completed',
-            'start_date' => Carbon::today(),
-            'end_date' => Carbon::today(),
-        ]);
-        $otherEvent = Event::create([
-            'organization_id' => $otherOrg->id,
-            'title' => 'Other Event',
-            'status' => 'completed',
-            'start_date' => Carbon::today(),
-            'end_date' => Carbon::today(),
-        ]);
-
-        $ownRecord = AttendanceRecord::create([
-            'event_id' => $ownEvent->id,
-            'student_id' => $ownStudent->id,
-            'time_in' => Carbon::today()->setTime(8, 0),
-            'society_status' => 'present_on_time',
-            'competition_status' => 'present_on_time',
-        ]);
-
-        AttendanceRecord::create([
-            'event_id' => $otherEvent->id,
-            'student_id' => $otherStudent->id,
-            'time_in' => Carbon::today()->setTime(8, 0),
-            'society_status' => 'present_on_time',
-            'competition_status' => 'present_on_time',
-        ]);
-
-        $this->app->instance(AiServiceInterface::class, new class extends GeminiService
-        {
-            public function __construct() {}
-
-            public function parseNaturalLanguageQuery(string $query, User $user): array
-            {
-                return [
-                    'target_table' => 'attendance_records',
-                    'filters' => [
-                        [
-                            'field' => 'organization_id',
-                            'operator' => '=',
-                            'value' => 'malicious-cross-tenant-filter',
-                        ],
-                    ],
-                ];
-            }
-        });
-
-        $token = $societyAdmin->createToken('Admin')->plainTextToken;
-
-        $response = $this->withHeaders(['Authorization' => 'Bearer '.$token])
-            ->postJson('/api/v1/admin/nlp-query', [
-                'query' => 'Show all attendance records.',
-            ])
-            ->assertStatus(200)
-            ->assertJsonPath('target_table', 'attendance_records')
-            ->assertJsonCount(1, 'ignored_filters')
-            ->assertJsonCount(1, 'results');
-
-        $this->assertSame($ownRecord->id, $response->json('results.0.id'));
+        [, $admin] = $this->createOrganizationWithScanner();
+        $this->actingAs($admin)->postJson('/api/v1/admin/nlp-query', ['query' => 'events'])->assertNotFound();
     }
 
-    public function test_gemini_sentiment_primary_success_is_sanitized()
+    public function test_retired_gemini_service_is_unavailable(): void
     {
-        config([
-            'services.gemini.api_key' => 'test-key',
-            'services.gemini.model' => 'gemini-1.5-pro',
-            'services.gemini.fallback_model' => 'gemini-2.0-flash',
-        ]);
-
-        Http::fake([
-            '*gemini-1.5-pro*' => Http::response([
-                'candidates' => [[
-                    'content' => [
-                        'parts' => [[
-                            'text' => json_encode([
-                                'results' => [
-                                    ['id' => 'eval-1', 'sentiment' => 'excited', 'score' => 1.4],
-                                    ['id' => 'eval-2', 'sentiment' => 'negative', 'score' => -0.2],
-                                ],
-                            ]),
-                        ]],
-                    ],
-                ]],
-            ], 200),
-        ]);
-
-        $results = (new GeminiService)->analyzeSentiments([
-            ['id' => 'eval-1', 'comment' => 'Great event.'],
-            ['id' => 'eval-2', 'comment' => 'Venue was hot.'],
-        ]);
-
-        $this->assertSame('eval-1', $results[0]['id']);
-        $this->assertSame('neutral', $results[0]['sentiment']);
-        $this->assertSame(1.0, $results[0]['score']);
-        $this->assertSame('negative', $results[1]['sentiment']);
-        $this->assertSame(0.0, $results[1]['score']);
+        $this->assertFalse(class_exists('App\\Services\\GeminiService'));
     }
 
-    public function test_gemini_sentiment_falls_back_to_flash()
+    public function test_retired_ollama_service_is_unavailable(): void
     {
-        config([
-            'services.gemini.api_key' => 'test-key',
-            'services.gemini.model' => 'gemini-1.5-pro',
-            'services.gemini.fallback_model' => 'gemini-2.0-flash',
-        ]);
-
-        Http::fake([
-            '*gemini-1.5-pro*' => Http::response('rate limit', 429),
-            '*gemini-2.0-flash*' => Http::response([
-                'candidates' => [[
-                    'content' => [
-                        'parts' => [[
-                            'text' => json_encode([
-                                'results' => [
-                                    ['id' => 'eval-1', 'sentiment' => 'positive', 'score' => 0.91],
-                                ],
-                            ]),
-                        ]],
-                    ],
-                ]],
-            ], 200),
-        ]);
-
-        $results = (new GeminiService)->analyzeSentiments([
-            ['id' => 'eval-1', 'comment' => 'Very useful.'],
-        ]);
-
-        $this->assertSame('positive', $results[0]['sentiment']);
-        $this->assertSame(0.91, $results[0]['score']);
+        $this->assertFalse(class_exists('App\\Services\\OllamaService'));
     }
 
-    public function test_gemini_sentiment_returns_empty_when_models_fail_or_return_malformed_json()
+    public function test_gemini_configuration_is_not_required(): void
     {
-        config([
-            'services.gemini.api_key' => 'test-key',
-            'services.gemini.model' => 'gemini-1.5-pro',
-            'services.gemini.fallback_model' => 'gemini-2.0-flash',
-        ]);
-
-        Http::fake([
-            '*gemini-1.5-pro*' => Http::response([
-                'candidates' => [[
-                    'content' => [
-                        'parts' => [['text' => 'not-json']],
-                    ],
-                ]],
-            ], 200),
-            '*gemini-2.0-flash*' => Http::response('server error', 500),
-        ]);
-
-        $results = (new GeminiService)->analyzeSentiments([
-            ['id' => 'eval-1', 'comment' => 'Comment.'],
-        ]);
-
-        $this->assertSame([], $results);
+        $this->assertNull(config('services.gemini'));
     }
 
-    public function test_gemini_sentiment_missing_api_key_returns_neutral_fallback()
+    public function test_ollama_configuration_is_not_required(): void
     {
-        config(['services.gemini.api_key' => null]);
-
-        $results = (new GeminiService)->analyzeSentiments([
-            ['id' => 'eval-1', 'comment' => 'Comment.'],
-        ]);
-
-        $this->assertSame([
-            ['id' => 'eval-1', 'sentiment' => 'neutral', 'score' => 0.5],
-        ], $results);
+        $this->assertNull(config('services.ollama'));
     }
 
-    public function test_sentiment_job_updates_only_unprocessed_non_blank_comments()
+    public function test_legacy_sentiment_job_does_not_change_feedback(): void
     {
-        [$org] = $this->createOrganizationWithScanner();
-        $student = User::create([
-            'name' => 'Sentiment Student',
-            'email' => 'sentiment.student@usm.edu.ph',
-            'organization_id' => $org->id,
-            'student_id_number' => '24-3001',
-            'qr_code_value' => 'QR_SENTIMENT',
-            'program_code' => 'BSIS',
-        ]);
-        $student->assignRole('Student');
-
-        $event = Event::create([
-            'organization_id' => $org->id,
-            'title' => 'Sentiment Event',
-            'status' => 'completed',
-            'start_date' => Carbon::today()->subDays(3),
-            'end_date' => Carbon::today()->subDays(3),
-        ]);
-
-        $target = Evaluation::create([
-            'event_id' => $event->id,
-            'student_id' => $student->id,
-            'section_scores' => ['speaker_mastery' => 5],
-            'open_comment' => 'Helpful and clear.',
-            'sentiment' => 'unprocessed',
-            'submitted_at' => now(),
-        ]);
-
-        $blank = Evaluation::create([
-            'event_id' => $event->id,
-            'student_id' => $student->id,
-            'section_scores' => ['speaker_mastery' => 3],
-            'open_comment' => '   ',
-            'sentiment' => 'unprocessed',
-            'submitted_at' => now(),
-        ]);
-
-        $existing = Evaluation::create([
-            'event_id' => $event->id,
-            'student_id' => $student->id,
-            'section_scores' => ['speaker_mastery' => 4],
-            'open_comment' => 'Already processed.',
-            'sentiment' => 'positive',
-            'sentiment_score' => 0.8,
-            'submitted_at' => now(),
-        ]);
-
-        $this->app->instance(AiServiceInterface::class, new class extends GeminiService
-        {
-            public function __construct() {}
-
-            public function analyzeSentiments(array $comments): array
-            {
-                return array_map(fn ($comment) => [
-                    'id' => $comment['id'],
-                    'sentiment' => 'negative',
-                    'score' => 0.22,
-                ], $comments);
-            }
-        });
-        $cache = app(EventAnalyticsCache::class);
-        $summaryCalls = 0;
-
-        $cache->remember($event, function () use (&$summaryCalls): array {
-            $summaryCalls++;
-
-            return ['calls' => $summaryCalls];
-        });
-
-        (new AnalyzeEventSentimentsJob($event->id))->handle(
-            app(AiServiceInterface::class),
-            $cache,
-        );
-
-        $summary = $cache->remember($event, function () use (&$summaryCalls): array {
-            $summaryCalls++;
-
-            return ['calls' => $summaryCalls];
-        });
-
-        $this->assertSame('negative', $target->fresh()->sentiment);
-        $this->assertSame(0.22, $target->fresh()->sentiment_score);
-        $this->assertSame('unprocessed', $blank->fresh()->sentiment);
-        $this->assertSame('positive', $existing->fresh()->sentiment);
-        $this->assertSame(['calls' => 2], $summary);
+        [$org, $student] = $this->createOrganizationWithScanner();
+        $event = Event::create(['organization_id' => $org->id, 'title' => 'Feedback', 'status' => 'completed', 'start_date' => today(), 'end_date' => today()]);
+        $evaluation = Evaluation::create(['event_id' => $event->id, 'student_id' => $student->id, 'section_scores' => ['speaker_mastery' => 4], 'open_comment' => 'Private feedback', 'submitted_at' => now()]);
+        (new AnalyzeEventSentimentsJob($event->id))->handle();
+        $this->assertSame('Private feedback', $evaluation->fresh()->open_comment);
     }
 
-    public function test_closed_evaluation_command_dispatches_only_closed_events_with_unprocessed_comments()
+    public function test_retired_sentiment_command_is_unavailable(): void
     {
-        Bus::fake([AnalyzeEventSentimentsJob::class]);
-
-        [$org] = $this->createOrganizationWithScanner();
-        $student = User::create([
-            'name' => 'Command Student',
-            'email' => 'command.student@usm.edu.ph',
-            'organization_id' => $org->id,
-            'student_id_number' => '24-3002',
-            'qr_code_value' => 'QR_COMMAND',
-            'program_code' => 'BSIS',
-        ]);
-        $student->assignRole('Student');
-
-        $closedEvent = Event::create([
-            'organization_id' => $org->id,
-            'title' => 'Closed Evaluation Event',
-            'status' => 'completed',
-            'start_date' => Carbon::today()->subDays(3),
-            'end_date' => Carbon::today()->subDays(3),
-        ]);
-        EventDay::create([
-            'event_id' => $closedEvent->id,
-            'day_number' => 1,
-            'date' => Carbon::today()->subDays(3),
-            'start_time' => '08:00',
-            'end_time' => '12:00',
-        ]);
-        Evaluation::create([
-            'event_id' => $closedEvent->id,
-            'student_id' => $student->id,
-            'section_scores' => ['speaker_mastery' => 5],
-            'open_comment' => 'Ready to process.',
-            'sentiment' => 'unprocessed',
-            'submitted_at' => now(),
-        ]);
-
-        $openEvent = Event::create([
-            'organization_id' => $org->id,
-            'title' => 'Open Evaluation Event',
-            'status' => 'completed',
-            'start_date' => Carbon::today(),
-            'end_date' => Carbon::today(),
-        ]);
-        EventDay::create([
-            'event_id' => $openEvent->id,
-            'day_number' => 1,
-            'date' => Carbon::today(),
-            'start_time' => '08:00',
-            'end_time' => '23:00',
-        ]);
-        Evaluation::create([
-            'event_id' => $openEvent->id,
-            'student_id' => $student->id,
-            'section_scores' => ['speaker_mastery' => 5],
-            'open_comment' => 'Still open.',
-            'sentiment' => 'unprocessed',
-            'submitted_at' => now(),
-        ]);
-
-        $this->artisan('eaes:analyze-closed-evaluations')
-            ->expectsOutput('Dispatched 1 sentiment analysis job(s).')
-            ->assertSuccessful();
-
-        Bus::assertDispatched(AnalyzeEventSentimentsJob::class, 1);
+        $this->assertArrayNotHasKey('eaes:analyze-closed-evaluations', Artisan::all());
     }
 
     public function test_organizer_event_late_cutoff_overrides_participant_scope_cutoff(): void

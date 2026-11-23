@@ -450,16 +450,6 @@
                                     </button>
                                     @endif
 
-                                    {{-- AI Sentiment --}}
-                                    @if(!$isParticipatingWorkspace && ($event->unprocessed_comment_count ?? 0) > 0)
-                                    <button type="button"
-                                            class="btn btn-sm btn-secondary"
-                                            title="Queue sentiment analysis"
-                                            wire:click="openModal('sentiment', '{{ $event->id }}')">
-                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 3.75L8.25 7.5 4.5 9l3.75 1.5 1.5 3.75 1.5-3.75L15 9l-3.75-1.5-1.5-3.75z"/></svg>
-                                        AI
-                                    </button>
-                                    @endif
                                         </div>
                                     </div>
                                 </details>
@@ -519,12 +509,11 @@
                 'attendance-rules' => 'attendance-rules-modal-'.$activeEvent->id,
                 'scanner-access' => 'scanner-session-modal-'.$activeEvent->id,
                 'workflow' => 'event-workflow-modal-'.$activeEvent->id,
-                'sentiment' => 'event-sentiment-modal-'.$activeEvent->id,
             };
         @endphp
         <dialog id="{{ $activeModalId }}"
                 wire:key="events-workspace-modal-{{ $activeModal }}-{{ $activeEvent->id }}"
-                class="proposal-modal {{ in_array($activeModal, ['participant-scopes', 'attendance-rules', 'scanner-access', 'workflow', 'sentiment'], true) ? 'modal-md' : '' }}"
+                class="proposal-modal {{ in_array($activeModal, ['participant-scopes', 'attendance-rules', 'scanner-access', 'workflow'], true) ? 'modal-md' : '' }}"
                 x-init="$nextTick(() => $el.showModal())"
                 x-on:close="$wire.closeModal()"
                 onclick="if (event.target === this) this.close()">
@@ -549,26 +538,6 @@
                                 ? $activeEvent->participationScopes->first()?->id
                                 : null,
                         ], key('event-proposal-workflow-' . $activeEvent->id . '-' . $workspace))
-                    </div>
-                </div>
-            @elseif($activeModal === 'sentiment')
-                <div class="proposal-modal-form">
-                    <div class="proposal-modal-header">
-                        <div>
-                            <p class="proposal-modal-kicker">{{ $activeEvent->title }}</p>
-                            <h2 class="proposal-modal-title">Sentiment Analysis</h2>
-                        </div>
-                        <button type="button" class="btn-icon btn-ghost" aria-label="Close sentiment analysis" onclick="this.closest('dialog')?.close()">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                        </button>
-                    </div>
-                    <div class="proposal-modal-body">
-                        @livewire('dashboard.event-sentiment-action', [
-                            'eventId' => $activeEvent->id,
-                            'pendingComments' => $activeEvent->unprocessed_comment_count,
-                            'buttonLabel' => 'Queue sentiment analysis',
-                            'fullWidth' => true,
-                        ], key('event-sentiment-action-' . $activeEvent->id . '-' . $workspace))
                     </div>
                 </div>
             @else

@@ -14,10 +14,7 @@ use App\Models\User;
 use App\Observers\EventAnalyticsAudienceInvalidationObserver;
 use App\Observers\EventAnalyticsCacheInvalidationObserver;
 use App\Services\AdminScopeService;
-use App\Services\Contracts\AiServiceInterface;
 use App\Services\EventNotificationService;
-use App\Services\GeminiService;
-use App\Services\OllamaService;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -31,19 +28,7 @@ class AppServiceProvider extends ServiceProvider
     /**
      * Register any application services.
      */
-    public function register(): void
-    {
-        // Bind the active AI provider based on AI_PROVIDER env variable.
-        // Switch between 'gemini' and 'ollama' without changing any controller code.
-        $this->app->bind(AiServiceInterface::class, function ($app) {
-            $provider = config('services.ai.provider', 'gemini');
-
-            return match ($provider) {
-                'ollama' => $app->make(OllamaService::class),
-                default => $app->make(GeminiService::class),
-            };
-        });
-    }
+    public function register(): void {}
 
     /**
      * Bootstrap any application services.
@@ -82,11 +67,6 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('api-write', function (Request $request): Limit {
             return Limit::perMinute(config('services.eaes.rate_limits.write_per_minute'))
-                ->by($this->apiRateLimitKey($request));
-        });
-
-        RateLimiter::for('api-nlp', function (Request $request): Limit {
-            return Limit::perMinute(config('services.eaes.rate_limits.nlp_per_minute'))
                 ->by($this->apiRateLimitKey($request));
         });
 

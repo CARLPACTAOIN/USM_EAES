@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\AttendanceRecord;
 use App\Models\Evaluation;
 use App\Models\Event;
 use App\Support\EvaluationWindow;
@@ -97,25 +96,19 @@ class EvaluationController extends Controller
             ], 422);
         }
 
-        // 3. Create Evaluation record (sentiment left as "unprocessed")
+        // 3. Create the optional evaluation.
         $evaluation = Evaluation::create([
             'event_id' => $eventId,
             'student_id' => $user->id,
             'evaluation_form_version_id' => $event->evaluation_form_version_id,
             'section_scores' => collect($request->input('section_scores'))->only(array_keys($questionMap))->all(),
             'open_comment' => $request->input('open_comment'),
-            'sentiment' => 'unprocessed',
             'submitted_at' => Carbon::now(),
         ]);
 
-        // 4. Evaluation Gate Logic: Unlock and validate all daily attendance records for this student/event
-        AttendanceRecord::where('event_id', $eventId)
-            ->where('student_id', $user->id)
-            ->update(['valid' => true]);
-
         return response()->json([
             'success' => true,
-            'message' => 'Evaluation submitted successfully. Your attendance has been validated.',
+            'message' => 'Evaluation submitted successfully.',
             'evaluation' => $evaluation,
         ], 201);
     }

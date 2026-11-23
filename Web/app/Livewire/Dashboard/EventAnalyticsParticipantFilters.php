@@ -205,9 +205,9 @@ class EventAnalyticsParticipantFilters extends Component
     private function validationOptions(): array
     {
         return [
-            'all' => 'All validation',
-            'valid' => 'Valid',
-            'invalid' => 'Invalid or pending',
+            'all' => 'All responses and sessions',
+            'complete' => 'Has a complete session',
+            'partial' => 'No complete session',
             'evaluated' => 'Evaluated',
             'not_evaluated' => 'Missing evaluation',
         ];

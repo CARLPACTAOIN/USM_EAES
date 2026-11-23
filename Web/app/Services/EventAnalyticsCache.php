@@ -32,7 +32,7 @@ class EventAnalyticsCache
     private function summaryKey(string $eventId): string
     {
         return sprintf(
-            'eaes:event-analytics:v1:event:%s:%d:audience:%d',
+            'eaes:event-analytics:v2:event:%s:%d:audience:%d',
             $eventId,
             $this->version($this->eventVersionKey($eventId)),
             $this->version($this->audienceVersionKey()),

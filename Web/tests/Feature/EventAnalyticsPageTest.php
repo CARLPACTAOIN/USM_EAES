@@ -9,6 +9,7 @@ use App\Models\Department;
 use App\Models\Evaluation;
 use App\Models\Event;
 use App\Models\EventDay;
+use App\Models\EventDaySession;
 use App\Models\EventParticipationScope;
 use App\Models\EventScannerAssignment;
 use App\Models\Organization;
@@ -25,6 +26,8 @@ use App\Services\ParticipationScopeService;
 use App\Support\EventEvaluationForm;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Laravel\Sanctum\Sanctum;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
@@ -39,6 +42,99 @@ class EventAnalyticsPageTest extends TestCase
     {
         parent::setUp();
         $this->seedRolesAndPermissions();
+    }
+
+    public function test_cutover_preserves_existing_attendance_and_feedback(): void
+    {
+        $fixture = $this->createAnalyticsFixture();
+        $eventId = $fixture['event']->id;
+        $attendanceBefore = AttendanceRecord::where('event_id', $eventId)
+            ->orderBy('id')->get(['id', 'time_in', 'time_out', 'completion_status', 'society_status'])->toArray();
+        $feedbackBefore = Evaluation::where('event_id', $eventId)
+            ->orderBy('id')->get(['id', 'section_scores', 'open_comment'])->toArray();
+        $scansBefore = RawScan::where('event_id', $eventId)
+            ->orderBy('id')->get(['id', 'scanned_at', 'dedup_key'])->toArray();
+
+        $migration = require database_path('migrations/2026_11_23_173206_retire_evaluation_gate_and_sentiment_fields.php');
+        $migration->down();
+        DB::table('attendance_records')->where('event_id', $eventId)->update(['valid' => true]);
+        DB::table('attendance_records')->where('event_id', $eventId)
+            ->where('completion_status', 'complete')->update(['completion_status' => 'partial', 'valid' => false]);
+        DB::table('evaluations')->where('event_id', $eventId)->update(['sentiment' => 'positive']);
+        $migration->up();
+
+        $this->assertSame($attendanceBefore, AttendanceRecord::where('event_id', $eventId)
+            ->orderBy('id')->get(['id', 'time_in', 'time_out', 'completion_status', 'society_status'])->toArray());
+        $this->assertSame($feedbackBefore, Evaluation::where('event_id', $eventId)
+            ->orderBy('id')->get(['id', 'section_scores', 'open_comment'])->toArray());
+        $this->assertSame($scansBefore, RawScan::where('event_id', $eventId)
+            ->orderBy('id')->get(['id', 'scanned_at', 'dedup_key'])->toArray());
+        $this->assertFalse(Schema::hasColumn('attendance_records', 'valid'));
+        $this->assertFalse(Schema::hasColumn('evaluations', 'sentiment'));
+
+        if (DB::getDriverName() === 'sqlite') {
+            $index = DB::selectOne("SELECT sql FROM sqlite_master WHERE name = 'eaes_attendance_scoped_day_identity_unique'");
+            $this->assertStringContainsString('WHERE', strtoupper($index->sql));
+        }
+    }
+
+    public function test_authorized_event_view_exposes_all_feedback_without_putting_comments_in_aggregate_api(): void
+    {
+        $fixture = $this->createAnalyticsFixture();
+        $eventId = $fixture['event']->id;
+        $studentId = Evaluation::where('event_id', $eventId)->value('student_id');
+
+        foreach (range(1, 45) as $number) {
+            Evaluation::create([
+                'event_id' => $eventId,
+                'student_id' => $studentId,
+                'section_scores' => ['activity_relevance' => 4],
+                'open_comment' => 'Feedback item '.$number,
+                'submitted_at' => now()->subMinutes($number),
+            ]);
+        }
+
+        $this->actingAs($fixture['admin'])
+            ->get(route('dashboard.events.analytics', $fixture['event']))
+            ->assertOk()
+            ->assertSee('Feedback item 45');
+        $this->actingAs($fixture['admin'])
+            ->getJson(route('dashboard.events.analytics.data', $fixture['event']))
+            ->assertOk()
+            ->assertDontSee('Feedback item 45');
+    }
+
+    public function test_day_filter_recognizes_an_earlier_complete_session(): void
+    {
+        $fixture = $this->createAnalyticsFixture();
+        $first = AttendanceRecord::where('event_id', $fixture['event']->id)
+            ->where('student_id', $fixture['organizerStudent']->id)
+            ->where('completion_status', 'complete')->firstOrFail();
+        $session = EventDaySession::create([
+            'event_day_id' => $first->event_day_id,
+            'session_number' => 2,
+            'name' => 'Afternoon',
+            'start_time' => '13:00',
+            'end_time' => '17:00',
+        ]);
+        AttendanceRecord::create([
+            'event_id' => $first->event_id,
+            'event_participation_scope_id' => $first->event_participation_scope_id,
+            'event_day_id' => $first->event_day_id,
+            'event_day_session_id' => $session->id,
+            'student_id' => $first->student_id,
+            'time_in' => $first->time_in->copy()->addHours(5),
+            'society_status' => 'present_on_time',
+            'competition_status' => 'present_on_time',
+            'completion_status' => 'partial',
+        ]);
+
+        $rows = app(EventAnalyticsService::class)->participantRows($fixture['event'], [
+            'day_id' => $first->event_day_id,
+            'validation' => 'complete',
+        ]);
+
+        $this->assertTrue(collect($rows->items())->contains('student_id', $first->student_id));
     }
 
     public function test_authorized_admin_can_view_event_analytics_page(): void
@@ -111,11 +207,11 @@ class EventAnalyticsPageTest extends TestCase
             ->assertJsonPath('success', true)
             ->assertJsonPath('attendance.total_demographic', 3)
             ->assertJsonPath('attendance.attended', 2)
-            ->assertJsonPath('attendance.valid_unique_attended', 1)
+            ->assertJsonPath('attendance.students_with_complete_session', 1)
             ->assertJsonPath('daily_attendance.0.status_counts.late', 1)
             ->assertJsonPath('daily_attendance.1.left_early_records', 1)
-            ->assertJsonPath('evaluations.sentiments.positive', 1)
-            ->assertJsonPath('evaluations.sentiments.negative', 1)
+            ->assertJsonMissingPath('evaluations.sentiments')
+            ->assertJsonMissingPath('comments')
             ->assertJsonPath('scanner_sync.pending_links.pending', 1)
             ->assertJsonPath('scanner_sync.raw_scans.manual_entries', 1)
             ->assertJsonPath('year_levels.0.label', '2nd Year')
@@ -132,11 +228,13 @@ class EventAnalyticsPageTest extends TestCase
             ->assertJsonStructure([
                 'event',
                 'attendance' => ['participant_scopes'],
-                'evaluations' => ['sentiments', 'category_averages'],
+                'evaluations' => ['category_averages'],
                 'scanner_sync',
                 'demographics',
                 'year_levels',
-            ]);
+            ])
+            ->assertJsonMissingPath('evaluations.sentiments')
+            ->assertJsonMissingPath('comments');
     }
 
     public function test_participant_drilldown_can_filter_by_year_level(): void
@@ -163,7 +261,7 @@ class EventAnalyticsPageTest extends TestCase
                 'tab' => 'attendance',
                 'year_level' => '2nd_year',
                 'status' => 'late',
-                'validation' => 'invalid',
+                'validation' => 'partial',
                 'q' => 'Participant',
                 'per_page' => 10,
             ]))
@@ -176,7 +274,7 @@ class EventAnalyticsPageTest extends TestCase
             ->assertSee('name="status"', false)
             ->assertSee('value="late" selected', false)
             ->assertSee('name="validation"', false)
-            ->assertSee('value="invalid" selected', false)
+            ->assertSee('value="partial" selected', false)
             ->assertSee('name="q"', false)
             ->assertSee('value="Participant"', false)
             ->assertSee('name="per_page"', false)
@@ -196,12 +294,12 @@ class EventAnalyticsPageTest extends TestCase
             ])
             ->set('yearLevel', '2nd_year')
             ->set('status', 'late')
-            ->set('validation', 'invalid')
+            ->set('validation', 'partial')
             ->set('search', 'Participant')
             ->call('applyFilters')
             ->assertSet('yearLevel', '2nd_year')
             ->assertSet('status', 'late')
-            ->assertSet('validation', 'invalid')
+            ->assertSet('validation', 'partial')
             ->assertSee('Participant Attendee')
             ->assertDontSee('Participant Missing');
     }
@@ -373,7 +471,7 @@ class EventAnalyticsPageTest extends TestCase
             'time_out' => Carbon::parse($dayOne->date->toDateString().' 12:05:00'),
             'society_status' => 'present_on_time',
             'competition_status' => 'present_on_time',
-            'valid' => true,
+            'completion_status' => 'complete',
         ]);
         AttendanceRecord::create([
             'event_id' => $event->id,
@@ -383,7 +481,7 @@ class EventAnalyticsPageTest extends TestCase
             'time_in' => Carbon::parse($dayOne->date->toDateString().' 08:22:00'),
             'society_status' => 'late',
             'competition_status' => 'present_on_time',
-            'valid' => false,
+
         ]);
         AttendanceRecord::create([
             'event_id' => $event->id,
@@ -395,7 +493,7 @@ class EventAnalyticsPageTest extends TestCase
             'society_status' => 'present_on_time',
             'competition_status' => 'present_on_time',
             'left_early' => true,
-            'valid' => true,
+
         ]);
 
         Evaluation::create([
@@ -408,8 +506,7 @@ class EventAnalyticsPageTest extends TestCase
                 'venue_readiness' => 4,
             ],
             'open_comment' => 'Clear program flow and useful activity.',
-            'sentiment' => 'positive',
-            'sentiment_score' => 0.92,
+
             'submitted_at' => now()->subHours(5),
         ]);
         Evaluation::create([
@@ -422,8 +519,7 @@ class EventAnalyticsPageTest extends TestCase
                 'venue_readiness' => 2,
             ],
             'open_comment' => 'The venue was crowded and the second activity started late.',
-            'sentiment' => 'negative',
-            'sentiment_score' => 0.78,
+
             'submitted_at' => now()->subHours(4),
         ]);
 
@@ -525,7 +621,7 @@ class EventAnalyticsPageTest extends TestCase
         $program = Program::create([
             'department_id' => $department->id,
             'name' => 'BS '.$orgAcronym,
-            'code' => 'BS'.$orgAcronym,
+            'code' => substr('BS'.$orgAcronym, 0, 6),
         ]);
         $org->programs()->attach($program->id);
 

@@ -351,9 +351,8 @@
                                             <th class="text-left px-5 py-3 text-xs font-semibold text-text-tertiary uppercase tracking-wider">Organization</th>
                                             <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary uppercase tracking-wider">Events</th>
                                             <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary uppercase tracking-wider">Avg Attend.</th>
-                                            <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary uppercase tracking-wider">Valid Rate</th>
+                                            <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary uppercase tracking-wider">Complete Session Rate</th>
                                             <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary uppercase tracking-wider">Avg Eval</th>
-                                            <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary uppercase tracking-wider">Sentiment</th>
                                             <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary uppercase tracking-wider">Composite</th>
                                         </tr>
                                     </thead>
@@ -394,8 +393,8 @@
                                                 </span>
                                             </td>
                                             <td class="px-5 py-3 text-right font-data text-xs">
-                                                <span class="font-semibold {{ $row['avg_valid_attendance'] >= 75 ? 'text-emerald-400' : ($row['avg_valid_attendance'] >= 50 ? 'text-amber-400' : 'text-red-400') }}">
-                                                    {{ $row['avg_valid_attendance'] }}%
+                                                <span class="font-semibold {{ $row['avg_students_with_complete_session'] >= 75 ? 'text-emerald-400' : ($row['avg_students_with_complete_session'] >= 50 ? 'text-amber-400' : 'text-red-400') }}">
+                                                    {{ $row['avg_students_with_complete_session'] }}%
                                                 </span>
                                             </td>
                                             <td class="px-5 py-3 text-right font-data text-xs">
@@ -404,15 +403,6 @@
                                                         {{ number_format($row['avg_evaluation_score'], 2) }}
                                                     </span>
                                                     <span class="text-[10px] text-text-tertiary"> /5</span>
-                                                @else
-                                                    <span class="text-text-tertiary">—</span>
-                                                @endif
-                                            </td>
-                                            <td class="px-5 py-3 text-right text-xs">
-                                                @if($row['sentiment_positive'] > 0)
-                                                    <span class="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full {{ $row['sentiment_positive'] >= 70 ? 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20' : ($row['sentiment_positive'] >= 50 ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' : 'bg-red-500/10 text-red-400 border border-red-500/20') }}">
-                                                        {{ $row['sentiment_positive'] }}% Pos
-                                                    </span>
                                                 @else
                                                     <span class="text-text-tertiary">—</span>
                                                 @endif
@@ -546,19 +536,19 @@
                                     </div>
                                     <div>
                                         <div class="flex justify-between items-center mb-1.5">
-                                            <span class="text-xs font-medium text-text-secondary">Valid (Eval Gate)</span>
-                                            <span class="text-xs font-bold font-data {{ $m['avg_valid_attendance'] >= 75 ? 'text-emerald-400' : ($m['avg_valid_attendance'] >= 50 ? 'text-amber-400' : 'text-red-400') }}">{{ $m['avg_valid_attendance'] }}%</span>
+                                            <span class="text-xs font-medium text-text-secondary">Students with a Complete Session</span>
+                                            <span class="text-xs font-bold font-data {{ $m['avg_students_with_complete_session'] >= 75 ? 'text-emerald-400' : ($m['avg_students_with_complete_session'] >= 50 ? 'text-amber-400' : 'text-red-400') }}">{{ $m['avg_students_with_complete_session'] }}%</span>
                                         </div>
-                                        <div class="h-2 rounded-full bg-(--color-surface-raised) overflow-hidden" title="Valid attendance rate: {{ $m['avg_valid_attendance'] }}%">
+                                        <div class="h-2 rounded-full bg-(--color-surface-raised) overflow-hidden" title="Students with a complete session: {{ $m['avg_students_with_complete_session'] }}%">
                                             <div class="h-full rounded-full transition-all duration-700
-                                                {{ $m['avg_valid_attendance'] >= 75 ? 'bg-emerald-500' : ($m['avg_valid_attendance'] >= 50 ? 'bg-amber-500' : 'bg-red-500') }}"
-                                                 style="width: {{ min($m['avg_valid_attendance'], 100) }}%"></div>
+                                                {{ $m['avg_students_with_complete_session'] >= 75 ? 'bg-emerald-500' : ($m['avg_students_with_complete_session'] >= 50 ? 'bg-amber-500' : 'bg-red-500') }}"
+                                                 style="width: {{ min($m['avg_students_with_complete_session'], 100) }}%"></div>
                                         </div>
                                     </div>
                                 </div>
 
                                 {{-- Quick stats row --}}
-                                <div class="analytics-quick-stats grid grid-cols-4 gap-2 bg-(--color-surface-raised) border border-(--color-border) p-3 rounded-xl">
+                                <div class="analytics-quick-stats grid grid-cols-3 gap-2 bg-(--color-surface-raised) border border-(--color-border) p-3 rounded-xl">
                                     <div class="text-center">
                                         <p class="text-sm font-data font-semibold text-text-primary">{{ $m['total_members'] }}</p>
                                         <p class="text-[10px] text-text-tertiary uppercase tracking-wider mt-0.5">Enrolled</p>
@@ -571,35 +561,7 @@
                                         <p class="text-sm font-data font-semibold {{ $es >= 4 ? 'text-emerald-400' : ($es >= 3 ? 'text-amber-400' : 'text-red-400') }}">{{ $es > 0 ? number_format($es, 2) : '—' }}</p>
                                         <p class="text-[10px] text-text-tertiary uppercase tracking-wider mt-0.5">Eval Score</p>
                                     </div>
-                                    <div class="text-center border-l border-(--color-border)">
-                                        <p class="text-sm font-data font-semibold text-text-primary">{{ $m['sentiment_positive'] }}%</p>
-                                        <p class="text-[10px] text-text-tertiary uppercase tracking-wider mt-0.5">Positive</p>
-                                    </div>
                                 </div>
-
-                                {{-- Sentiment Stacked Bar --}}
-                                @php
-                                    $neutralPct = max(0, 100 - $m['sentiment_positive'] - $m['sentiment_negative']);
-                                @endphp
-                                @if($m['total_events'] > 0)
-                                <div class="space-y-1.5">
-                                    <div class="flex justify-between items-center text-[11px]">
-                                        <span class="text-text-secondary font-medium">Comment Sentiments ({{ config('services.ai.provider') === 'ollama' ? 'Ollama' : 'Gemini' }} NLP)</span>
-                                        <span class="font-semibold text-emerald-500 font-data">{{ $m['sentiment_positive'] }}% Positive</span>
-                                    </div>
-                                    <div class="h-2 w-full rounded-full bg-(--color-surface-inset) overflow-hidden flex gap-px"
-                                         title="Positive: {{ $m['sentiment_positive'] }}% · Neutral: {{ $neutralPct }}% · Negative: {{ $m['sentiment_negative'] }}%">
-                                        <div class="h-full bg-emerald-500 transition-all duration-500" style="width: {{ $m['sentiment_positive'] }}%"></div>
-                                        <div class="h-full bg-slate-400/50 transition-all duration-500" style="width: {{ $neutralPct }}%"></div>
-                                        <div class="h-full bg-rose-500 transition-all duration-500" style="width: {{ $m['sentiment_negative'] }}%"></div>
-                                    </div>
-                                    <div class="flex items-center gap-3 text-[10px] text-text-tertiary">
-                                        <span class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block"></span>Positive</span>
-                                        <span class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-slate-400 inline-block"></span>Neutral</span>
-                                        <span class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-rose-500 inline-block"></span>Negative</span>
-                                    </div>
-                                </div>
-                                @endif
 
                                 {{-- Punctuality Aggregates --}}
                                 <div class="grid grid-cols-3 gap-2 border border-(--color-border) p-3 rounded-xl text-center text-xs">
@@ -748,7 +710,7 @@
                                         <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary uppercase tracking-wider">Students</th>
                                         <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary uppercase tracking-wider">Events</th>
                                         <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary uppercase tracking-wider">Avg Attend.</th>
-                                        <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary uppercase tracking-wider">Valid Rate</th>
+                                        <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary uppercase tracking-wider">Complete Session Rate</th>
                                         <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary uppercase tracking-wider">Avg Eval</th>
                                         <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary uppercase tracking-wider">Late/Abs/Left-E</th>
                                         <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary uppercase tracking-wider">Composite</th>
@@ -785,8 +747,8 @@
                                             </span>
                                         </td>
                                         <td class="px-5 py-3 text-right font-data text-xs">
-                                            <span class="font-semibold {{ $progMetrics['avg_valid_attendance'] >= 75 ? 'text-emerald-400' : ($progMetrics['avg_valid_attendance'] >= 50 ? 'text-amber-400' : 'text-red-400') }}">
-                                                {{ $progMetrics['avg_valid_attendance'] }}%
+                                            <span class="font-semibold {{ $progMetrics['avg_students_with_complete_session'] >= 75 ? 'text-emerald-400' : ($progMetrics['avg_students_with_complete_session'] >= 50 ? 'text-amber-400' : 'text-red-400') }}">
+                                                {{ $progMetrics['avg_students_with_complete_session'] }}%
                                             </span>
                                         </td>
                                         <td class="px-5 py-3 text-right font-data text-xs">
@@ -844,7 +806,7 @@
                 <div>
                     <p class="proposal-modal-kicker" x-text="eventTitle || 'Event Analytics'"></p>
                     <h2 id="analytics-modal-title" class="proposal-modal-title">Real-Time Event Analytics</h2>
-                    <p id="analytics-modal-description" class="proposal-modal-subtitle">Aggregated evaluation rates, sentiment scores, and participant demographics.</p>
+                    <p id="analytics-modal-description" class="proposal-modal-subtitle">Aggregated evaluation rates and participant demographics.</p>
                 </div>
             </div>
             <button type="button" @click="closeModal()" class="btn-icon btn-ghost" aria-label="Close analytics modal">
@@ -887,53 +849,6 @@
                             <span class="text-xs text-text-tertiary">/ 5.00 average</span>
                         </div>
                         <p class="text-xs text-text-tertiary mt-1" x-text="'Total evaluations: ' + (evaluations.total_submitted || 0)"></p>
-                    </div>
-                </div>
-
-                {{-- Comment Sentiments --}}
-                <div class="proposal-modal-section">
-                    <h3 class="font-semibold text-sm text-text-primary mb-3 flex items-center gap-2">
-                        <svg class="w-4 h-4 text-(--color-accent)" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg>
-                        Comment Sentiments
-                        <span class="ml-auto text-[10px] font-normal text-text-tertiary inline-flex items-center gap-1">
-                            <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 3.75L8.25 7.5 4.5 9l3.75 1.5 1.5 3.75 1.5-3.75L15 9l-3.75-1.5-1.5-3.75z"/></svg>
-                            {{ config('services.ai.provider') === 'ollama' ? 'Ollama' : 'Gemini' }} NLP
-                        </span>
-                    </h3>
-                    <div class="space-y-2.5">
-                        <div>
-                            <div class="flex justify-between text-xs text-text-secondary mb-1.5">
-                                <span class="font-medium text-emerald-500 flex items-center gap-1">
-                                    <span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span>Positive
-                                </span>
-                                <span x-text="evaluations.sentiments.positive + ' comment(s) · ' + getPercentage(evaluations.sentiments.positive, evaluations.total_submitted) + '%'"></span>
-                            </div>
-                            <div class="w-full bg-(--color-surface-raised) h-2 rounded-full overflow-hidden">
-                                <div class="bg-emerald-500 h-full transition-all duration-500" :style="'width: ' + getPercentage(evaluations.sentiments.positive, evaluations.total_submitted) + '%'"></div>
-                            </div>
-                        </div>
-                        <div>
-                            <div class="flex justify-between text-xs text-text-secondary mb-1.5">
-                                <span class="font-medium text-slate-400 flex items-center gap-1">
-                                    <span class="w-2 h-2 rounded-full bg-slate-400 inline-block"></span>Neutral
-                                </span>
-                                <span x-text="evaluations.sentiments.neutral + ' comment(s) · ' + getPercentage(evaluations.sentiments.neutral, evaluations.total_submitted) + '%'"></span>
-                            </div>
-                            <div class="w-full bg-(--color-surface-raised) h-2 rounded-full overflow-hidden">
-                                <div class="bg-slate-400 h-full transition-all duration-500" :style="'width: ' + getPercentage(evaluations.sentiments.neutral, evaluations.total_submitted) + '%'"></div>
-                            </div>
-                        </div>
-                        <div>
-                            <div class="flex justify-between text-xs text-text-secondary mb-1.5">
-                                <span class="font-medium text-rose-400 flex items-center gap-1">
-                                    <span class="w-2 h-2 rounded-full bg-rose-500 inline-block"></span>Negative
-                                </span>
-                                <span x-text="evaluations.sentiments.negative + ' comment(s) · ' + getPercentage(evaluations.sentiments.negative, evaluations.total_submitted) + '%'"></span>
-                            </div>
-                            <div class="w-full bg-(--color-surface-raised) h-2 rounded-full overflow-hidden">
-                                <div class="bg-rose-500 h-full transition-all duration-500" :style="'width: ' + getPercentage(evaluations.sentiments.negative, evaluations.total_submitted) + '%'"></div>
-                            </div>
-                        </div>
                     </div>
                 </div>
 
@@ -982,7 +897,7 @@
             eventTitle: '',
             analyticsUrl: '',
             attendance: { total_demographic: 0, attended: 0, attendance_rate: 0 },
-            evaluations: { total_submitted: 0, average_rating: 0, sentiments: { positive: 0, neutral: 0, negative: 0 } },
+            evaluations: { total_submitted: 0, average_rating: 0 },
             demographics: [],
 
             async openModal(detail) {

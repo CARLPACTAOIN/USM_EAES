@@ -494,7 +494,7 @@ class CascadingAnalyticsHierarchyTest extends TestCase
             'society_status' => 'present_on_time',
             'competition_status' => 'present_on_time',
             'left_early' => false,
-            'valid' => true,
+
         ]);
     }
 }

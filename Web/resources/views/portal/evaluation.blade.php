@@ -45,7 +45,7 @@
     }
 
     $questionCount = count($categories);
-    $validationState = $existing ? 'Attendance validated' : ($windowOpen ? 'Pending evaluation' : 'Window closed');
+    $validationState = $existing ? 'Evaluation submitted' : ($windowOpen ? 'Pending evaluation' : 'Window closed');
 @endphp
 
 <x-layouts.app :title="'Evaluation — ' . $event->title . ' — EAES'">
@@ -142,7 +142,7 @@
             <div>
                 <p class="portal-page-kicker">Student evaluation</p>
                 <h1>{{ $event->title }}</h1>
-                <p>Complete the locked event form to validate your attendance record.</p>
+                <p>Share optional feedback using the approved event form.</p>
                 <div class="portal-page-meta">
                     <span class="portal-meta-chip">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" d="M9 5h6m-7 4h8m-9 4h5m-6 8h12a2 2 0 0 0 2-2V7.5L14.5 2H6a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2Z"/></svg>
@@ -182,7 +182,7 @@
                             <h2>Evaluation Submitted</h2>
                             <p>
                                 You submitted your evaluation on {{ $existing->submitted_at?->format('M d, Y g:i A') ?? 'recorded submission time' }}.
-                                Your attendance has been validated.
+                                Thank you for your feedback.
                             </p>
                             <a href="{{ route('portal') }}" class="btn btn-secondary">Return to Portal</a>
                         </div>
@@ -358,8 +358,8 @@
                 <section class="portal-info-callout portal-evaluation-callout">
                     <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 6v6l3 3m6-3a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
                     <div>
-                        <strong>{{ $existing ? 'Attendance is already validated.' : ($windowOpen ? 'Submit before the deadline.' : 'The deadline has passed.') }}</strong>
-                        <span>{{ $existing ? 'No further action is needed for this event.' : ($windowOpen ? 'Your attendance becomes valid after this evaluation is submitted.' : 'This event can no longer accept student evaluations.') }}</span>
+                        <strong>{{ $existing ? 'Feedback submitted.' : ($windowOpen ? 'Submit before the deadline.' : 'The deadline has passed.') }}</strong>
+                        <span>{{ $existing ? 'No further action is needed for this event.' : ($windowOpen ? 'Your feedback is optional.' : 'This event can no longer accept student evaluations.') }}</span>
                     </div>
                 </section>
             </aside>

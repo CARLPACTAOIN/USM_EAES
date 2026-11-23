@@ -93,14 +93,12 @@ class ApiRateLimitingTest extends TestCase
         $this->getJson('/api/user')->assertOk();
     }
 
-    public function test_nlp_query_uses_the_stricter_authenticated_limiter(): void
+    public function test_retired_nlp_query_is_unavailable(): void
     {
-        config(['services.eaes.rate_limits.nlp_per_minute' => 1]);
         $admin = $this->createApiUser('rate-nlp@usm.edu.ph', ['Society Admin']);
         Sanctum::actingAs($admin);
 
-        $this->postJson('/api/v1/admin/nlp-query', [])->assertUnprocessable();
-        $this->postJson('/api/v1/admin/nlp-query', [])->assertTooManyRequests();
+        $this->postJson('/api/v1/admin/nlp-query', [])->assertNotFound();
     }
 
     public function test_api_routes_have_the_expected_rate_limit_layers(): void
@@ -116,7 +114,6 @@ class ApiRateLimitingTest extends TestCase
         $this->assertLimiterAttached('api-authenticated', $routeMiddleware('api/v1/events'));
         $this->assertLimiterAttached('api-write', $routeMiddleware('api/v1/events', 'POST'));
         $this->assertLimiterAttached('api-scanner-sync', $routeMiddleware('api/v1/attendance/sync', 'POST'));
-        $this->assertLimiterAttached('api-nlp', $routeMiddleware('api/v1/admin/nlp-query', 'POST'));
     }
 
     /**

@@ -23,9 +23,6 @@ class AttendanceRecord extends Model
         'competition_status', // "present_on_time", "late", "late_cutoff", "absent"
         'left_early',
         'completion_status',
-        'valid',
-        'force_validated',
-        'validated_by',
     ];
 
     protected function casts(): array
@@ -34,8 +31,6 @@ class AttendanceRecord extends Model
             'time_in' => 'datetime',
             'time_out' => 'datetime',
             'left_early' => 'boolean',
-            'valid' => 'boolean',
-            'force_validated' => 'boolean',
         ];
     }
 
@@ -62,10 +57,5 @@ class AttendanceRecord extends Model
     public function student(): BelongsTo
     {
         return $this->belongsTo(User::class, 'student_id');
-    }
-
-    public function validatedBy(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'validated_by');
     }
 }

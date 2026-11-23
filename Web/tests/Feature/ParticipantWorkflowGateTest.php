@@ -232,7 +232,7 @@ class ParticipantWorkflowGateTest extends TestCase
             'time_in' => Carbon::now(),
             'society_status' => 'present_on_time',
             'competition_status' => 'present_on_time',
-            'valid' => true,
+
         ]);
 
         $summaryBeforeApproval = app(EventAnalyticsService::class)->summary($fixture['event']->fresh());

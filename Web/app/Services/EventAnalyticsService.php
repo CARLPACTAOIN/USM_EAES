@@ -61,7 +61,6 @@ class EventAnalyticsService
             ],
             'daily_attendance' => $this->dailyAttendance($event, $attendanceRecords, $audience['count']),
             'evaluations' => $evaluationSummary,
-            'sentiment_comments' => $this->sentimentComments($evaluations),
             'participant_scopes' => $this->scopeRollups($event, $analyticsScopes, $attendanceRecords, $evaluations),
             'scanner_sync' => $scannerSync,
             'demographics' => $this->demographics($attendanceRecords),
@@ -129,8 +128,7 @@ class EventAnalyticsService
                 'scope_ids' => $scopeIds,
                 'scope_names' => $scopeNames,
                 'attended' => $studentRecords->whereNotNull('time_in')->isNotEmpty(),
-                'valid' => $studentRecords->where('valid', true)->isNotEmpty(),
-                'force_validated' => $studentRecords->where('force_validated', true)->isNotEmpty(),
+                'has_complete_session' => $studentRecords->where('completion_status', 'complete')->isNotEmpty(),
                 'evaluation_submitted' => (bool) $evaluation,
                 'status' => $status,
                 'days' => $days,
@@ -213,7 +211,7 @@ class EventAnalyticsService
     {
         $expected = $audienceIds->count();
         $attendedIds = $records->whereNotNull('time_in')->pluck('student_id')->filter()->unique()->values();
-        $validIds = $records->where('valid', true)->pluck('student_id')->filter()->unique()->values();
+        $validIds = $records->where('completion_status', 'complete')->pluck('student_id')->filter()->unique()->values();
         $timeInRecords = $records->whereNotNull('time_in');
         $timeOutRecords = $records->whereNotNull('time_out');
         $recordedAbsent = $records->where('society_status', 'absent')->count();
@@ -227,12 +225,11 @@ class EventAnalyticsService
             'global_unique_attended' => $attendedIds->count(),
             'missing_expected' => $estimatedAbsent,
             'attendance_rate' => $this->rate($attendedIds->count(), $expected),
-            'valid_unique_attended' => $validIds->count(),
-            'valid_attendance_rate' => $this->rate($validIds->count(), $expected),
-            'invalid_or_pending_unique' => max($attendedIds->diff($validIds)->count(), 0),
-            'valid_records' => $records->where('valid', true)->count(),
-            'invalid_records' => $records->where('valid', false)->count(),
-            'force_validated_records' => $records->where('force_validated', true)->count(),
+            'students_with_complete_session' => $validIds->count(),
+            'students_with_complete_session_rate' => $this->rate($validIds->count(), $expected),
+            'students_without_complete_session' => max($attendedIds->diff($validIds)->count(), 0),
+            'complete_session_records' => $records->where('completion_status', 'complete')->count(),
+            'incomplete_session_records' => $records->where('completion_status', 'partial')->count(),
             'time_in_records' => $timeInRecords->count(),
             'time_out_records' => $timeOutRecords->count(),
             'missing_time_out_records' => $timeInRecords->whereNull('time_out')->count(),
@@ -252,7 +249,7 @@ class EventAnalyticsService
         return $event->eventDays->map(function ($day) use ($records, $expected) {
             $dayRecords = $records->where('event_day_id', $day->id);
             $attended = $dayRecords->whereNotNull('time_in')->pluck('student_id')->filter()->unique()->count();
-            $valid = $dayRecords->where('valid', true)->pluck('student_id')->filter()->unique()->count();
+            $valid = $dayRecords->where('completion_status', 'complete')->pluck('student_id')->filter()->unique()->count();
             $recordedAbsent = $dayRecords->where('society_status', 'absent')->count();
             $estimatedAbsent = max($expected - $attended, 0);
 
@@ -265,8 +262,8 @@ class EventAnalyticsService
                 'expected_audience' => $expected,
                 'attended' => $attended,
                 'attendance_rate' => $this->rate($attended, $expected),
-                'valid_unique_attended' => $valid,
-                'valid_attendance_rate' => $this->rate($valid, $expected),
+                'students_with_complete_session' => $valid,
+                'students_with_complete_session_rate' => $this->rate($valid, $expected),
                 'time_in_records' => $dayRecords->whereNotNull('time_in')->count(),
                 'time_out_records' => $dayRecords->whereNotNull('time_out')->count(),
                 'missing_time_out_records' => $dayRecords->whereNotNull('time_in')->whereNull('time_out')->count(),
@@ -309,9 +306,6 @@ class EventAnalyticsService
             ];
         })->values();
 
-        $sentiments = $this->sentimentCounts($evaluations);
-        $confidenceScores = $evaluations->pluck('sentiment_score')->filter(fn ($score) => $score !== null);
-
         return [
             'total_submitted' => $evaluations->count(),
             'unique_evaluators' => $uniqueEvaluators,
@@ -323,97 +317,24 @@ class EventAnalyticsService
             'average_rating' => $allScores->isNotEmpty() ? round($allScores->avg(), 2) : 0,
             'category_averages' => $categoryMetrics,
             'rating_distribution' => $categoryMetrics->mapWithKeys(fn (array $metric) => [$metric['key'] => $metric['distribution']]),
-            'sentiments' => $sentiments,
-            'sentiment_confidence' => [
-                'average' => $confidenceScores->isNotEmpty() ? round($confidenceScores->avg(), 3) : 0,
-                'minimum' => $confidenceScores->isNotEmpty() ? round($confidenceScores->min(), 3) : 0,
-                'maximum' => $confidenceScores->isNotEmpty() ? round($confidenceScores->max(), 3) : 0,
-                'processed' => $confidenceScores->count(),
-            ],
-            'sentiment_health' => $this->sentimentHealth($sentiments, $evaluations->count()),
         ];
     }
 
-    private function sentimentCounts(Collection $evaluations): array
+    public function commentsForEvent(Event $event): Collection
     {
-        $counts = [
-            'positive' => 0,
-            'neutral' => 0,
-            'negative' => 0,
-            'unprocessed' => 0,
-        ];
-
-        foreach ($evaluations as $evaluation) {
-            $sentiment = $evaluation->sentiment ?: 'unprocessed';
-            if (! array_key_exists($sentiment, $counts)) {
-                $sentiment = 'unprocessed';
-            }
-            $counts[$sentiment]++;
-        }
-
-        return $counts;
-    }
-
-    private function sentimentHealth(array $sentiments, int $total): array
-    {
-        if ($total <= 0) {
-            return [
-                'label' => 'No comments',
-                'tone' => 'neutral',
-                'negative_rate' => 0,
-            ];
-        }
-
-        $negativeRate = $this->rate($sentiments['negative'], $total);
-        $positiveRate = $this->rate($sentiments['positive'], $total);
-
-        if ($negativeRate >= 25) {
-            return [
-                'label' => 'Needs review',
-                'tone' => 'negative',
-                'negative_rate' => $negativeRate,
-            ];
-        }
-
-        if ($positiveRate >= 60) {
-            return [
-                'label' => 'Healthy',
-                'tone' => 'positive',
-                'negative_rate' => $negativeRate,
-            ];
-        }
-
-        return [
-            'label' => 'Mixed',
-            'tone' => 'neutral',
-            'negative_rate' => $negativeRate,
-        ];
-    }
-
-    private function sentimentComments(Collection $evaluations): Collection
-    {
-        $priority = [
-            'negative' => 0,
-            'unprocessed' => 1,
-            'neutral' => 2,
-            'positive' => 3,
-        ];
+        $evaluations = Evaluation::with(['student.organization', 'student.program'])
+            ->where('event_id', $event->id)
+            ->whereNotNull('open_comment')
+            ->orderByDesc('submitted_at')
+            ->get();
 
         return $evaluations
             ->filter(fn (Evaluation $evaluation) => filled($evaluation->open_comment))
-            ->sortBy(fn (Evaluation $evaluation) => sprintf(
-                '%02d-%0.3f',
-                $priority[$evaluation->sentiment ?: 'unprocessed'] ?? 1,
-                $evaluation->sentiment_score ?? 0
-            ))
-            ->take(40)
             ->map(fn (Evaluation $evaluation) => [
                 'student_id' => $evaluation->student_id,
                 'student_name' => $evaluation->student?->name,
                 'program_code' => $evaluation->student?->program_code ?: $evaluation->student?->program?->code,
                 'comment' => $evaluation->open_comment,
-                'sentiment' => $evaluation->sentiment ?: 'unprocessed',
-                'confidence' => $evaluation->sentiment_score,
                 'submitted_at' => $this->dateTime($evaluation->submitted_at),
             ])
             ->values();
@@ -425,7 +346,7 @@ class EventAnalyticsService
             $audienceIds = $this->audienceIdsForScope($scope);
             $scopeRecords = $records->where('event_participation_scope_id', $scope->id);
             $attended = $scopeRecords->whereNotNull('time_in')->pluck('student_id')->filter()->unique()->count();
-            $valid = $scopeRecords->where('valid', true)->pluck('student_id')->filter()->unique()->count();
+            $valid = $scopeRecords->where('completion_status', 'complete')->pluck('student_id')->filter()->unique()->count();
             $evaluationCount = $evaluations
                 ->filter(fn (Evaluation $evaluation) => $audienceIds->contains($evaluation->student_id))
                 ->pluck('student_id')
@@ -454,9 +375,9 @@ class EventAnalyticsService
                 'expected_audience' => $audienceIds->count(),
                 'attended' => $attended,
                 'attendance_rate' => $this->rate($attended, $audienceIds->count()),
-                'valid_attendance' => $valid,
-                'valid_attendance_records' => $scopeRecords->where('valid', true)->count(),
-                'valid_attendance_rate' => $this->rate($valid, $audienceIds->count()),
+                'students_with_complete_session' => $valid,
+                'complete_session_records' => $scopeRecords->where('completion_status', 'complete')->count(),
+                'students_with_complete_session_rate' => $this->rate($valid, $audienceIds->count()),
                 'evaluation_submissions' => $evaluationCount,
                 'evaluation_rate' => $this->rate($evaluationCount, $audienceIds->count()),
                 'scanner_assignments' => $assignments,
@@ -580,14 +501,15 @@ class EventAnalyticsService
     private function participantDayStatuses(Event $event, Collection $records): Collection
     {
         return $event->eventDays->map(function ($day) use ($records) {
-            $record = $records->where('event_day_id', $day->id)->sortByDesc('time_in')->first();
+            $dayRecords = $records->where('event_day_id', $day->id);
+            $record = $dayRecords->sortByDesc('time_in')->first();
 
             return [
                 'event_day_id' => $day->id,
                 'label' => 'Day '.$day->day_number,
                 'date' => $day->date?->toDateString(),
                 'status' => $record ? $this->recordStatus($record) : 'absent',
-                'valid' => (bool) ($record?->valid ?? false),
+                'has_complete_session' => $dayRecords->where('completion_status', 'complete')->isNotEmpty(),
                 'time_in' => $this->dateTime($record?->time_in),
                 'time_out' => $this->dateTime($record?->time_out),
             ];
@@ -650,11 +572,13 @@ class EventAnalyticsService
                     }
                 }
 
-                if ($validation === 'valid' && ! $row['valid']) {
+                $hasCompleteSession = $dayId ? $row['day_status']['has_complete_session'] : $row['has_complete_session'];
+
+                if ($validation === 'complete' && ! $hasCompleteSession) {
                     return false;
                 }
 
-                if ($validation === 'invalid' && (! $row['attended'] || $row['valid'])) {
+                if ($validation === 'partial' && (! $row['attended'] || $hasCompleteSession)) {
                     return false;
                 }
 

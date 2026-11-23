@@ -2,16 +2,13 @@
 
 namespace Tests\Feature;
 
-use App\Jobs\AnalyzeEventSentimentsJob;
 use App\Jobs\ResolveAttendanceJob;
-use App\Livewire\Dashboard\AiInsightsQuery;
 use App\Livewire\Dashboard\AnalyticsOverviewFilters;
 use App\Livewire\Dashboard\EventAttendanceRules;
 use App\Livewire\Dashboard\EventParticipantScopes;
 use App\Livewire\Dashboard\EventProposalCreate;
 use App\Livewire\Dashboard\EventProposalWorkflow;
 use App\Livewire\Dashboard\EventScannerAccess;
-use App\Livewire\Dashboard\EventSentimentAction;
 use App\Livewire\Dashboard\EventsWorkspace;
 use App\Livewire\Dashboard\NotificationBell;
 use App\Livewire\Dashboard\NotificationCenter;
@@ -42,8 +39,6 @@ use App\Models\User;
 use App\Models\Venue;
 use App\Notifications\EventWorkflowNotification;
 use App\Services\AdminAssignmentService;
-use App\Services\Contracts\AiServiceInterface;
-use App\Services\GeminiService;
 use App\Services\ParticipationScopeService;
 use App\Services\ProposalWorkflowTaskService;
 use App\Services\ScannerAssignmentService;
@@ -79,9 +74,9 @@ class WebPortalTest extends TestCase
     {
         $permissions = [
             'manage-organizations', 'approve-proposals', 'approve-security-clearance', 'view-all-analytics',
-            'force-validate-any', 'manage-global-settings', 'create-proposals',
+            'manage-global-settings', 'create-proposals',
             'assign-scanners-own', 'set-attendance-policy', 'set-late-threshold', 'view-own-analytics',
-            'view-college-analytics', 'view-constituent-data', 'force-validate-own',
+            'view-college-analytics', 'view-constituent-data',
             'scan-qr-codes', 'manual-entry-id', 'register-profile',
             'view-own-history', 'submit-evaluations',
         ];
@@ -91,9 +86,9 @@ class WebPortalTest extends TestCase
         }
 
         Role::firstOrCreate(['name' => 'Super Admin (OSA)', 'guard_name' => 'web'])
-            ->syncPermissions(['manage-organizations', 'approve-proposals', 'view-all-analytics', 'force-validate-any', 'manage-global-settings']);
+            ->syncPermissions(['manage-organizations', 'approve-proposals', 'view-all-analytics', 'manage-global-settings']);
         Role::firstOrCreate(['name' => 'Society Admin', 'guard_name' => 'web'])
-            ->syncPermissions(['create-proposals', 'assign-scanners-own', 'set-attendance-policy', 'set-late-threshold', 'view-own-analytics', 'force-validate-own']);
+            ->syncPermissions(['create-proposals', 'assign-scanners-own', 'set-attendance-policy', 'set-late-threshold', 'view-own-analytics']);
         Role::firstOrCreate(['name' => 'Student', 'guard_name' => 'web'])
             ->syncPermissions(['register-profile', 'view-own-history', 'submit-evaluations']);
         Role::firstOrCreate(['name' => 'USG Admin', 'guard_name' => 'web'])
@@ -448,7 +443,7 @@ class WebPortalTest extends TestCase
             'time_out' => Carbon::parse(today()->subDay()->toDateString().' 12:05:00'),
             'society_status' => 'present_on_time',
             'competition_status' => 'present_on_time',
-            'valid' => true,
+
         ]);
 
         Evaluation::create([
@@ -461,8 +456,7 @@ class WebPortalTest extends TestCase
                 'venue_comfort' => 4,
             ],
             'open_comment' => 'Clear and useful activity.',
-            'sentiment' => 'positive',
-            'sentiment_score' => 0.84,
+
             'submitted_at' => now()->subHours(3),
         ]);
 
@@ -1035,9 +1029,7 @@ class WebPortalTest extends TestCase
             'time_in' => now(),
             'society_status' => 'present_on_time',
             'competition_status' => 'present_on_time',
-            'valid' => false,
         ]);
-
         $submittedEvent = Event::create([
             'organization_id' => $h['org']->id,
             'title' => 'Submitted Evaluation Center Event',
@@ -1060,7 +1052,7 @@ class WebPortalTest extends TestCase
             'time_in' => now()->subDay(),
             'society_status' => 'present_on_time',
             'competition_status' => 'present_on_time',
-            'valid' => true,
+
         ]);
         Evaluation::create([
             'event_id' => $submittedEvent->id,
@@ -1071,7 +1063,7 @@ class WebPortalTest extends TestCase
                 'facilitator_quality' => 4,
             ],
             'open_comment' => 'Useful event.',
-            'sentiment' => 'unprocessed',
+
             'submitted_at' => now()->subHours(2),
         ]);
 
@@ -1097,7 +1089,7 @@ class WebPortalTest extends TestCase
             'time_in' => now()->subDays(5),
             'society_status' => 'present_on_time',
             'competition_status' => 'present_on_time',
-            'valid' => false,
+
         ]);
 
         $this->actingAs($student)
@@ -1106,7 +1098,7 @@ class WebPortalTest extends TestCase
             ->assertSee('Pending Evaluation Center Event')
             ->assertSee('Evaluate now')
             ->assertSee('Submitted Evaluation Center Event')
-            ->assertSee('Validated')
+            ->assertSee('Submitted')
             ->assertSee('Closed Evaluation Center Event')
             ->assertSee('Closed Evaluation Windows');
     }
@@ -1159,14 +1151,16 @@ class WebPortalTest extends TestCase
         ]);
 
         // Create attendance record for the student
-        AttendanceRecord::create([
+        $attendance = AttendanceRecord::create([
             'event_id' => $event->id,
             'event_day_id' => $eventDay->id,
             'student_id' => $student->id,
             'time_in' => now(),
             'society_status' => 'present_on_time',
             'competition_status' => 'present_on_time',
-            'valid' => false,
+        ]);
+        $attendanceBeforeEvaluation = $attendance->fresh()->only([
+            'time_in', 'time_out', 'society_status', 'competition_status', 'left_early', 'completion_status',
         ]);
 
         $windowCloseAt = EvaluationWindow::closesAt($event);
@@ -1202,18 +1196,14 @@ class WebPortalTest extends TestCase
             'evaluation_form_version_id' => $form->id,
         ]);
 
-        // Verify evaluation gate toggled validity
-        $this->assertDatabaseHas('attendance_records', [
-            'event_id' => $event->id,
-            'student_id' => $student->id,
-            'valid' => true,
-        ]);
+        // Evaluation submission does not change attendance.
+        $this->assertEquals($attendanceBeforeEvaluation, $attendance->fresh()->only(array_keys($attendanceBeforeEvaluation)));
 
         $this->actingAs($student)
             ->get(route('portal.evaluation', $event))
             ->assertOk()
             ->assertSee('Evaluation Submitted')
-            ->assertSee('Attendance validated')
+            ->assertSee('Evaluation submitted')
             ->assertSee('Submitted')
             ->assertSee($windowCloseAt->format('M d, Y g:i A'));
 
@@ -1257,7 +1247,7 @@ class WebPortalTest extends TestCase
             'time_in' => now(),
             'society_status' => 'present_on_time',
             'competition_status' => 'present_on_time',
-            'valid' => false,
+
         ]);
 
         $this->actingAs($student)
@@ -1324,7 +1314,7 @@ class WebPortalTest extends TestCase
             'time_in' => now()->subDays(5),
             'society_status' => 'present_on_time',
             'competition_status' => 'present_on_time',
-            'valid' => false,
+
         ]);
 
         $windowCloseAt = EvaluationWindow::closesAt($event);
@@ -2002,7 +1992,7 @@ class WebPortalTest extends TestCase
             'student_id' => $student->id,
             'section_scores' => ['activity_relevance' => 5],
             'open_comment' => 'Needs sentiment processing.',
-            'sentiment' => 'unprocessed',
+
             'submitted_at' => now(),
         ]);
 
@@ -2011,16 +2001,14 @@ class WebPortalTest extends TestCase
             'student_id' => $student->id,
             'section_scores' => ['activity_relevance' => 4],
             'open_comment' => '   ',
-            'sentiment' => 'unprocessed',
+
             'submitted_at' => now(),
         ]);
-
-        $this->assertSame(1, Evaluation::query()->pendingSentimentComments()->count());
 
         Livewire::actingAs($societyAdmin)
             ->test(EventsWorkspace::class)
             ->assertSee('Pending Sentiment Count Event')
-            ->assertSee('AI');
+            ->assertDontSee('Queue sentiment analysis');
     }
 
     public function test_osa_cannot_create_or_submit_organizer_drafts(): void
@@ -4823,8 +4811,10 @@ class WebPortalTest extends TestCase
 
         $this->assertSame('Year Level', $payload['attendance_rows'][0][5]);
         $this->assertSame('4th Year', $payload['attendance_rows'][1][5]);
-        $this->assertSame('Year Level', $payload['evaluation_rows'][0][3]);
-        $this->assertSame('4th Year', $payload['evaluation_rows'][1][3]);
+        $this->assertSame(['Question', 'Average rating'], $payload['evaluation_rows'][0]);
+        $this->assertStringNotContainsString($student->name, json_encode($payload['evaluation_rows']));
+        $this->assertStringNotContainsString('Clear and useful activity.', json_encode($payload['evaluation_rows']));
+        $this->assertStringNotContainsString('Clear and useful activity.', view('exports.event-evaluations', $payload)->render());
     }
 
     public function test_event_export_payload_uses_event_specific_evaluation_questions(): void
@@ -4845,10 +4835,28 @@ class WebPortalTest extends TestCase
 
         $payload = EventExportData::build($event->fresh(), $admin);
 
-        $this->assertContains('Activity relevance', $payload['evaluation_rows'][0]);
-        $this->assertContains('Facilitator quality', $payload['evaluation_rows'][0]);
-        $this->assertSame('5', $payload['evaluation_rows'][1][7]);
-        $this->assertSame('4', $payload['evaluation_rows'][1][8]);
+        $this->assertContains(['Activity relevance', '5'], $payload['evaluation_rows']);
+        $this->assertContains(['Facilitator quality', '4'], $payload['evaluation_rows']);
+    }
+
+    public function test_evaluation_export_preserves_questions_with_matching_labels(): void
+    {
+        $h = $this->createHierarchy();
+        $student = $this->createStudent($h['org']);
+        $admin = $this->createAdmin('Society Admin', $h['org']);
+        $event = $this->createExportableEvent($h['org'], $student);
+        $questions = $this->customEvaluationQuestions();
+        $questions[1]['label'] = $questions[0]['label'];
+        $form = EventEvaluationForm::createForEvent($event, $admin, $questions, 'Repeated labels');
+        $event->evaluations()->update([
+            'evaluation_form_version_id' => $form->id,
+            'section_scores' => ['activity_relevance' => 5, 'facilitator_quality' => 3],
+        ]);
+
+        $rows = EventExportData::build($event->fresh(), $admin)['evaluation_rows'];
+
+        $this->assertContains(['Activity relevance', '5'], $rows);
+        $this->assertContains(['Activity relevance', '3'], $rows);
     }
 
     public function test_organization_analytics_filters_students_by_year_level(): void
@@ -4964,326 +4972,67 @@ class WebPortalTest extends TestCase
         $this->assertStringContainsString('.pdf', strtolower($response->headers->get('content-disposition', '')));
     }
 
-    public function test_ai_dashboard_renders_for_admin(): void
+    public function test_retired_ai_dashboard_is_unavailable_to_admin(): void
     {
         $h = $this->createHierarchy();
         $admin = $this->createAdmin('Society Admin', $h['org']);
-
-        $this->actingAs($admin)
-            ->get(route('dashboard.ai'))
-            ->assertStatus(200)
-            ->assertSee('AI Insights')
-            ->assertSee('NLP Query Assistant');
+        $this->actingAs($admin)->get('/dashboard/ai')->assertNotFound();
     }
 
-    public function test_manual_sentiment_action_dispatches_for_closed_scoped_event(): void
-    {
-        Bus::fake([AnalyzeEventSentimentsJob::class]);
-
-        $h = $this->createHierarchy();
-        $admin = $this->createAdmin('Society Admin', $h['org']);
-        $student = $this->createStudent($h['org']);
-
-        $event = Event::create([
-            'organization_id' => $h['org']->id,
-            'title' => 'Closed Sentiment Event',
-            'status' => 'completed',
-            'start_date' => today()->subDays(3),
-            'end_date' => today()->subDays(3),
-        ]);
-        EventDay::create([
-            'event_id' => $event->id,
-            'day_number' => 1,
-            'date' => today()->subDays(3),
-            'start_time' => '08:00',
-            'end_time' => '12:00',
-        ]);
-        Evaluation::create([
-            'event_id' => $event->id,
-            'student_id' => $student->id,
-            'section_scores' => ['speaker_mastery' => 5],
-            'open_comment' => 'Good facilitation.',
-            'sentiment' => 'unprocessed',
-            'submitted_at' => now(),
-        ]);
-
-        $this->actingAs($admin)
-            ->post(route('dashboard.events.sentiments.analyze', $event))
-            ->assertSessionHas('success');
-
-        Bus::assertDispatched(AnalyzeEventSentimentsJob::class, 1);
-    }
-
-    public function test_manual_sentiment_action_rejects_open_event(): void
-    {
-        Bus::fake([AnalyzeEventSentimentsJob::class]);
-
-        $h = $this->createHierarchy();
-        $admin = $this->createAdmin('Society Admin', $h['org']);
-        $student = $this->createStudent($h['org']);
-
-        $event = Event::create([
-            'organization_id' => $h['org']->id,
-            'title' => 'Open Sentiment Event',
-            'status' => 'completed',
-            'start_date' => today(),
-            'end_date' => today(),
-        ]);
-        EventDay::create([
-            'event_id' => $event->id,
-            'day_number' => 1,
-            'date' => today(),
-            'start_time' => '08:00',
-            'end_time' => '23:00',
-        ]);
-        Evaluation::create([
-            'event_id' => $event->id,
-            'student_id' => $student->id,
-            'section_scores' => ['speaker_mastery' => 5],
-            'open_comment' => 'Still accepting evaluations.',
-            'sentiment' => 'unprocessed',
-            'submitted_at' => now(),
-        ]);
-
-        $this->actingAs($admin)
-            ->post(route('dashboard.events.sentiments.analyze', $event))
-            ->assertSessionHas('error');
-
-        Bus::assertNotDispatched(AnalyzeEventSentimentsJob::class);
-    }
-
-    public function test_livewire_sentiment_action_dispatches_for_closed_scoped_event(): void
-    {
-        Bus::fake([AnalyzeEventSentimentsJob::class]);
-
-        $h = $this->createHierarchy();
-        $admin = $this->createAdmin('Society Admin', $h['org']);
-        $student = $this->createStudent($h['org']);
-
-        $event = Event::create([
-            'organization_id' => $h['org']->id,
-            'title' => 'Livewire Closed Sentiment Event',
-            'status' => 'completed',
-            'start_date' => today()->subDays(3),
-            'end_date' => today()->subDays(3),
-        ]);
-        EventDay::create([
-            'event_id' => $event->id,
-            'day_number' => 1,
-            'date' => today()->subDays(3),
-            'start_time' => '08:00',
-            'end_time' => '12:00',
-        ]);
-        Evaluation::create([
-            'event_id' => $event->id,
-            'student_id' => $student->id,
-            'section_scores' => ['speaker_mastery' => 5],
-            'open_comment' => 'Good facilitation.',
-            'sentiment' => 'unprocessed',
-            'submitted_at' => now(),
-        ]);
-
-        Livewire::actingAs($admin)
-            ->test(EventSentimentAction::class, [
-                'eventId' => $event->id,
-                'pendingComments' => 1,
-            ])
-            ->call('analyze')
-            ->assertSet('queued', true)
-            ->assertSet('notice', 'Queued sentiment analysis for 1 evaluation comment(s).');
-
-        Bus::assertDispatched(AnalyzeEventSentimentsJob::class, 1);
-    }
-
-    public function test_livewire_sentiment_action_rejects_open_event(): void
-    {
-        Bus::fake([AnalyzeEventSentimentsJob::class]);
-
-        $h = $this->createHierarchy();
-        $admin = $this->createAdmin('Society Admin', $h['org']);
-        $student = $this->createStudent($h['org']);
-
-        $event = Event::create([
-            'organization_id' => $h['org']->id,
-            'title' => 'Livewire Open Sentiment Event',
-            'status' => 'completed',
-            'start_date' => today(),
-            'end_date' => today(),
-        ]);
-        EventDay::create([
-            'event_id' => $event->id,
-            'day_number' => 1,
-            'date' => today(),
-            'start_time' => '08:00',
-            'end_time' => '23:00',
-        ]);
-        Evaluation::create([
-            'event_id' => $event->id,
-            'student_id' => $student->id,
-            'section_scores' => ['speaker_mastery' => 5],
-            'open_comment' => 'Still accepting evaluations.',
-            'sentiment' => 'unprocessed',
-            'submitted_at' => now(),
-        ]);
-
-        Livewire::actingAs($admin)
-            ->test(EventSentimentAction::class, [
-                'eventId' => $event->id,
-                'pendingComments' => 1,
-            ])
-            ->call('analyze')
-            ->assertSet('errorNotice', 'Sentiment analysis is available after the evaluation window closes.');
-
-        Bus::assertNotDispatched(AnalyzeEventSentimentsJob::class);
-    }
-
-    public function test_manual_sentiment_action_blocks_cross_tenant_admin(): void
+    public function test_retired_sentiment_endpoint_is_unavailable_for_completed_events(): void
     {
         $h = $this->createHierarchy();
         $admin = $this->createAdmin('Society Admin', $h['org']);
-        $otherOrg = Organization::create([
-            'college_id' => $h['college']->id,
-            'name' => 'Other Society',
-            'acronym' => 'OS',
-            'type' => 'society',
-        ]);
-
-        $event = Event::create([
-            'organization_id' => $otherOrg->id,
-            'title' => 'Other Sentiment Event',
-            'status' => 'completed',
-            'start_date' => today()->subDays(3),
-            'end_date' => today()->subDays(3),
-        ]);
-
-        $this->actingAs($admin)
-            ->post(route('dashboard.events.sentiments.analyze', $event))
-            ->assertStatus(403);
+        $event = Event::create(['organization_id' => $h['org']->id, 'title' => 'Completed event', 'status' => 'completed', 'start_date' => today(), 'end_date' => today()]);
+        $this->actingAs($admin)->post("/dashboard/events/{$event->id}/sentiments/analyze")->assertNotFound();
     }
 
-    public function test_student_cannot_run_manual_sentiment_action(): void
+    public function test_retired_sentiment_endpoint_is_unavailable_for_open_events(): void
+    {
+        $h = $this->createHierarchy();
+        $admin = $this->createAdmin('Society Admin', $h['org']);
+        $event = Event::create(['organization_id' => $h['org']->id, 'title' => 'Open event', 'status' => 'approved', 'start_date' => today(), 'end_date' => today()]);
+        $this->actingAs($admin)->post("/dashboard/events/{$event->id}/sentiments/analyze")->assertNotFound();
+    }
+
+    public function test_retired_sentiment_component_is_unavailable(): void
+    {
+        $this->assertFalse(class_exists('App\\Livewire\\Dashboard\\EventSentimentAction'));
+    }
+
+    public function test_retired_ai_query_component_is_unavailable(): void
+    {
+        $this->assertFalse(class_exists('App\\Livewire\\Dashboard\\AiInsightsQuery'));
+    }
+
+    public function test_retired_sentiment_endpoint_is_unavailable_across_tenants(): void
+    {
+        $h = $this->createHierarchy();
+        $admin = $this->createAdmin('Society Admin', $h['org']);
+        $other = Organization::create(['college_id' => $h['college']->id, 'department_id' => $h['department']->id, 'name' => 'Other society', 'acronym' => 'OTHER', 'type' => 'society']);
+        $event = Event::create(['organization_id' => $other->id, 'title' => 'Other event', 'status' => 'completed', 'start_date' => today(), 'end_date' => today()]);
+        $this->actingAs($admin)->post("/dashboard/events/{$event->id}/sentiments/analyze")->assertNotFound();
+    }
+
+    public function test_retired_sentiment_endpoint_is_unavailable_to_students(): void
     {
         $h = $this->createHierarchy();
         $student = $this->createStudent($h['org']);
-
-        $event = Event::create([
-            'organization_id' => $h['org']->id,
-            'title' => 'Student Blocked Event',
-            'status' => 'completed',
-            'start_date' => today()->subDays(3),
-            'end_date' => today()->subDays(3),
-        ]);
-
-        $this->actingAs($student)
-            ->post(route('dashboard.events.sentiments.analyze', $event))
-            ->assertStatus(403);
+        $event = Event::create(['organization_id' => $h['org']->id, 'title' => 'Student event', 'status' => 'completed', 'start_date' => today(), 'end_date' => today()]);
+        $this->actingAs($student)->post("/dashboard/events/{$event->id}/sentiments/analyze")->assertNotFound();
     }
 
-    public function test_ai_web_query_is_scoped_like_api_query(): void
+    public function test_retired_ai_web_query_is_unavailable(): void
     {
         $h = $this->createHierarchy();
         $admin = $this->createAdmin('Society Admin', $h['org']);
-
-        Event::create([
-            'organization_id' => $h['org']->id,
-            'title' => 'Own AI Event',
-            'status' => 'completed',
-            'start_date' => today()->subDay(),
-            'end_date' => today()->subDay(),
-        ]);
-
-        $otherOrg = Organization::create([
-            'college_id' => $h['college']->id,
-            'name' => 'Other AI Society',
-            'acronym' => 'OAI',
-            'type' => 'society',
-        ]);
-        Event::create([
-            'organization_id' => $otherOrg->id,
-            'title' => 'Other AI Event',
-            'status' => 'completed',
-            'start_date' => today()->subDay(),
-            'end_date' => today()->subDay(),
-        ]);
-
-        $this->app->instance(AiServiceInterface::class, new class extends GeminiService
-        {
-            public function __construct() {}
-
-            public function parseNaturalLanguageQuery(string $query, User $user): array
-            {
-                return [
-                    'target_table' => 'events',
-                    'filters' => [
-                        ['field' => 'title', 'operator' => 'LIKE', 'value' => 'AI Event'],
-                        ['field' => 'qr_code_value', 'operator' => '=', 'value' => 'unsafe'],
-                    ],
-                ];
-            }
-        });
-
-        $this->actingAs($admin)
-            ->post(route('dashboard.ai.query'), ['query' => 'Show AI events'])
-            ->assertStatus(200)
-            ->assertSee('Own AI Event')
-            ->assertDontSee('Other AI Event')
-            ->assertSee('qr_code_value');
+        $this->actingAs($admin)->post('/dashboard/ai/query', ['query' => 'events'])->assertNotFound();
     }
 
-    public function test_livewire_ai_query_is_scoped_like_api_query(): void
+    public function test_ai_provider_configuration_is_absent(): void
     {
-        $h = $this->createHierarchy();
-        $admin = $this->createAdmin('Society Admin', $h['org']);
-
-        Event::create([
-            'organization_id' => $h['org']->id,
-            'title' => 'Livewire Own AI Event',
-            'status' => 'completed',
-            'start_date' => today()->subDay(),
-            'end_date' => today()->subDay(),
-        ]);
-
-        $otherOrg = Organization::create([
-            'college_id' => $h['college']->id,
-            'name' => 'Livewire Other AI Society',
-            'acronym' => 'LOAI',
-            'type' => 'society',
-        ]);
-        Event::create([
-            'organization_id' => $otherOrg->id,
-            'title' => 'Livewire Other AI Event',
-            'status' => 'completed',
-            'start_date' => today()->subDay(),
-            'end_date' => today()->subDay(),
-        ]);
-
-        $this->app->instance(AiServiceInterface::class, new class extends GeminiService
-        {
-            public function __construct() {}
-
-            public function parseNaturalLanguageQuery(string $query, User $user): array
-            {
-                return [
-                    'target_table' => 'events',
-                    'filters' => [
-                        ['field' => 'title', 'operator' => 'LIKE', 'value' => 'Livewire'],
-                        ['field' => 'qr_code_value', 'operator' => '=', 'value' => 'unsafe'],
-                    ],
-                ];
-            }
-        });
-
-        Livewire::actingAs($admin)
-            ->test(AiInsightsQuery::class)
-            ->set('query', 'Show Livewire AI events')
-            ->call('runQuery')
-            ->assertSet('aiError', null)
-            ->assertSee('Livewire Own AI Event')
-            ->assertDontSee('Livewire Other AI Event')
-            ->assertSee('qr_code_value');
+        $this->assertNull(config('services.ai'));
     }
-
-    // ─── Admin Provisioning Tests ──────────────────────────
 
     public function test_admin_provisioning(): void
     {

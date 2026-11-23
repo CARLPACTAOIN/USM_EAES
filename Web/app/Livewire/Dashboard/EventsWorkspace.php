@@ -104,7 +104,6 @@ class EventsWorkspace extends Component
     {
         abort_unless(in_array($modal, [
             'workflow',
-            'sentiment',
             'proposal-edit',
             'participant-scopes',
             'attendance-rules',

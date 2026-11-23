@@ -256,7 +256,7 @@
                     <div>
                         <p class="proposal-modal-kicker" x-text="eventTitle || 'Event Analytics'"></p>
                         <h2 id="analytics-modal-title" class="proposal-modal-title">Real-Time Event Analytics</h2>
-                        <p id="analytics-modal-description" class="proposal-modal-subtitle">Aggregated evaluation rates, sentiment scores, and participant demographics.</p>
+                        <p id="analytics-modal-description" class="proposal-modal-subtitle">Aggregated evaluation rates and participant demographics.</p>
                     </div>
                 </div>
                 <button type="button" @click="closeModal()" class="btn-icon btn-ghost" aria-label="Close analytics modal">
@@ -327,46 +327,6 @@
                             </template>
                             <div x-show="scopeRollups.length === 0" class="text-xs text-(--color-text-tertiary) italic">
                                 No approved participant scopes are available for roll-up yet.
-                            </div>
-                        </div>
-                    </div>
-
-                    {{-- Grid 2: Sentiments --}}
-                    <div class="proposal-modal-section">
-                        <h3 class="font-semibold text-sm text-(--color-text-primary) mb-3 flex items-center gap-2">
-                            <svg class="w-4 h-4 text-(--color-accent)" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg>
-                            Comment Sentiments ({{ config('services.ai.provider') === 'ollama' ? 'Ollama' : 'Gemini' }} NLP Classifier)
-                        </h3>
-                        <div class="space-y-2">
-                            {{-- Positive Sentiment --}}
-                            <div>
-                                <div class="flex justify-between text-xs text-(--color-text-secondary) mb-1">
-                                    <span class="font-medium text-emerald-600">Positive Comments</span>
-                                    <span x-text="evaluations.sentiments.positive + ' comment(s)'"></span>
-                                </div>
-                                <div class="w-full bg-(--color-surface-raised) h-2 rounded-full overflow-hidden">
-                                    <div class="bg-emerald-500 h-full transition-all duration-500" :style="'width: ' + getPercentage(evaluations.sentiments.positive, evaluations.total_submitted) + '%'"></div>
-                                </div>
-                            </div>
-                            {{-- Neutral Sentiment --}}
-                            <div>
-                                <div class="flex justify-between text-xs text-(--color-text-secondary) mb-1">
-                                    <span class="font-medium text-slate-500">Neutral Comments</span>
-                                    <span x-text="evaluations.sentiments.neutral + ' comment(s)'"></span>
-                                </div>
-                                <div class="w-full bg-(--color-surface-raised) h-2 rounded-full overflow-hidden">
-                                    <div class="bg-slate-400 h-full transition-all duration-500" :style="'width: ' + getPercentage(evaluations.sentiments.neutral, evaluations.total_submitted) + '%'"></div>
-                                </div>
-                            </div>
-                            {{-- Negative Sentiment --}}
-                            <div>
-                                <div class="flex justify-between text-xs text-(--color-text-secondary) mb-1">
-                                    <span class="font-medium text-rose-600">Negative Comments</span>
-                                    <span x-text="evaluations.sentiments.negative + ' comment(s)'"></span>
-                                </div>
-                                <div class="w-full bg-(--color-surface-raised) h-2 rounded-full overflow-hidden">
-                                    <div class="bg-rose-500 h-full transition-all duration-500" :style="'width: ' + getPercentage(evaluations.sentiments.negative, evaluations.total_submitted) + '%'"></div>
-                                </div>
                             </div>
                         </div>
                     </div>
@@ -684,7 +644,7 @@
                 eventId: null,
                 eventTitle: '',
                 attendance: { total_demographic: 0, attended: 0, attendance_rate: 0 },
-                evaluations: { total_submitted: 0, average_rating: 0, sentiments: { positive: 0, neutral: 0, negative: 0 } },
+                evaluations: { total_submitted: 0, average_rating: 0 },
                 demographics: [],
                 scopeRollups: [],
 

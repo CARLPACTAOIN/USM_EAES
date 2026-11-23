@@ -620,7 +620,7 @@
                             <span class="badge badge-success text-[10px]">Standard 1-5 Likert scale</span>
                         </div>
                         <p class="text-xs text-(--color-text-secondary)">
-                            Every attendee completes this evaluation to validate attendance. Standard university survey dimensions are pre-configured:
+                            Attendees may optionally complete this evaluation. Standard university survey dimensions are pre-configured:
                         </p>
                         <ul class="text-xs text-(--color-text-secondary) space-y-1.5 list-disc pl-4">
                             <li><strong>Attainment of objectives:</strong> Were the stated objectives of the activity met?</li>

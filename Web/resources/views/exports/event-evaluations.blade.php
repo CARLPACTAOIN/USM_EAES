@@ -122,21 +122,15 @@
     </table>
 
     <div class="metric-row">
-        @foreach($evaluation_averages as $label => $average)
+        @foreach(array_slice($evaluation_rows, 1) as [$label, $average])
             <span class="metric">
                 <strong>{{ $average }}</strong>
                 {{ $label }}
             </span>
         @endforeach
-        @foreach($sentiment_counts as $sentiment => $count)
-            <span class="metric">
-                <strong>{{ $count }}</strong>
-                {{ ucfirst($sentiment) }} comments
-            </span>
-        @endforeach
     </div>
 
-    <h2 style="font-size: 13px; margin-bottom: 7px;">Evaluation Submissions</h2>
+    <h2 style="font-size: 13px; margin-bottom: 7px;">Evaluation Summary</h2>
     <table class="records">
         <thead>
             <tr>
@@ -156,6 +150,6 @@
         </tbody>
     </table>
 
-    <p class="footer">This export is generated from EAES evaluation submissions and attendance validity records.</p>
+    <p class="footer">This export is generated from EAES evaluation submissions.</p>
 </body>
 </html>

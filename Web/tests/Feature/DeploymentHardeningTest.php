@@ -92,7 +92,6 @@ class DeploymentHardeningTest extends TestCase
             'cache.default' => 'database',
             'sanctum.stateful' => ['localhost', '127.0.0.1:8000'],
             'services.eaes.dev_login_enabled' => true,
-            'services.gemini.api_key' => null,
         ]);
 
         $this->artisan('eaes:deployment-check', ['--profile' => 'production'])
@@ -139,12 +138,12 @@ class DeploymentHardeningTest extends TestCase
             'end_date' => today(),
         ]);
 
-        $this->get(route('dashboard.ai'))->assertRedirect('/');
+        $this->get('/dashboard/ai')->assertNotFound();
         $this->get(route('dashboard.pending-links'))->assertRedirect('/');
         $this->get(route('dashboard.events.exports.attendance.excel', $event))->assertRedirect('/');
 
-        $this->actingAs($student)->get(route('dashboard.ai'))->assertForbidden();
-        $this->actingAs($student)->post(route('dashboard.ai.query'), ['query' => 'show events'])->assertForbidden();
+        $this->actingAs($student)->get('/dashboard/ai')->assertNotFound();
+        $this->actingAs($student)->post('/dashboard/ai/query', ['query' => 'show events'])->assertNotFound();
         $this->actingAs($student)->get(route('dashboard.pending-links'))->assertForbidden();
         $this->actingAs($student)->get(route('dashboard.admin-users'))->assertForbidden();
         $this->actingAs($student)->get(route('dashboard.events.exports.attendance.excel', $event))->assertForbidden();
@@ -181,7 +180,6 @@ class DeploymentHardeningTest extends TestCase
             'cache.default' => 'database',
             'sanctum.stateful' => ['eaes-demo.local'],
             'services.eaes.dev_login_enabled' => false,
-            'services.gemini.api_key' => 'demo-key',
         ]);
     }
 }

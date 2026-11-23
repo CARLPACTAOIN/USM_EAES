@@ -143,16 +143,12 @@ class AttendanceSyncConcurrencyTest extends TestCase
         $this->assertSame(2, PendingStudentLink::query()->where('event_id', $event->id)->count());
     }
 
-    public function test_resolution_job_is_idempotent_and_preserves_evaluation_gate_fields(): void
+    public function test_resolution_job_is_idempotent_and_preserves_attendance_identity(): void
     {
         [$event, $scope, $day, $student] = $this->attendanceContext();
         RawScan::create($this->rawScanCandidate($event, $scope, 'resolution-in', $student->qr_code_value, $student->id, 'time_in'));
         RawScan::create($this->rawScanCandidate($event, $scope, 'resolution-out', $student->qr_code_value, $student->id, 'time_out'));
-        $existing = $this->createAttendanceRecord($event, $scope, $day, $student, [
-            'valid' => true,
-            'force_validated' => true,
-            'validated_by' => $student->id,
-        ]);
+        $existing = $this->createAttendanceRecord($event, $scope, $day, $student);
         $cache = app(EventAnalyticsCache::class);
         $summaryCalls = 0;
 
@@ -181,9 +177,8 @@ class AttendanceSyncConcurrencyTest extends TestCase
             ->where('student_id', $student->id)
             ->count());
         $existing->refresh();
-        $this->assertTrue($existing->valid);
-        $this->assertTrue($existing->force_validated);
-        $this->assertSame($student->id, $existing->validated_by);
+        $this->assertNotNull($existing->time_in);
+        $this->assertNotNull($existing->time_out);
     }
 
     public function test_resolution_job_has_scoped_overlap_and_retry_policy(): void
@@ -329,8 +324,6 @@ class AttendanceSyncConcurrencyTest extends TestCase
             'society_status' => 'present_on_time',
             'competition_status' => 'present_on_time',
             'left_early' => false,
-            'valid' => false,
-            'force_validated' => false,
             ...$attributes,
         ]);
     }

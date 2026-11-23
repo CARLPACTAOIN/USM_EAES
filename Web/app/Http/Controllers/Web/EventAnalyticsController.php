@@ -17,6 +17,7 @@ class EventAnalyticsController extends Controller
         EventTenantScope::authorize($event, $request->user());
 
         $analytics = $this->analytics->summary($event);
+        $analytics['comments'] = $this->analytics->commentsForEvent($event);
 
         return view('dashboard.analytics.event', [
             'event' => $event,

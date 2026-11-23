@@ -24,18 +24,14 @@ use App\Models\University;
 use App\Models\User;
 use App\Models\Venue;
 use App\Services\AdminAssignmentService;
-use App\Services\Contracts\AiServiceInterface;
 use App\Services\EventPermitService;
-use App\Services\GeminiService;
 use App\Support\EventEvaluationForm;
 use App\Support\EventExportData;
-use App\Support\NlpQueryExecutor;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
-use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
 class HistoricalScopeOutputFidelityTest extends TestCase
@@ -143,7 +139,7 @@ class HistoricalScopeOutputFidelityTest extends TestCase
             'time_out' => '2025-09-10 17:00:00',
             'society_status' => 'present_on_time',
             'competition_status' => 'present_on_time',
-            'valid' => true,
+
         ]);
 
         $event->evaluations()->create([
@@ -152,8 +148,7 @@ class HistoricalScopeOutputFidelityTest extends TestCase
             'section_scores' => ['content_quality' => 5],
             'open_comment' => 'Excellent historical symposium',
             'submitted_at' => '2025-09-10 17:30:00',
-            'sentiment' => 'positive',
-            'sentiment_score' => 0.95,
+
         ]);
 
         // 4. NOW: Years pass, and mutations occur in live database rows:
@@ -205,15 +200,13 @@ class HistoricalScopeOutputFidelityTest extends TestCase
         $this->assertNotSame('4th Year', $attRow[5]);
         $this->assertNotSame($progB->code, $attRow[4]);
 
-        // C. Evaluation row verification:
+        // C. Evaluation exports contain aggregate results only.
         $evalHeaders = $payload['evaluation_rows'][0];
         $evalRow = $payload['evaluation_rows'][1];
 
-        $this->assertSame('Program', $evalHeaders[2]);
-        $this->assertSame('Year Level', $evalHeaders[3]);
-        $this->assertSame($progA->code, $evalRow[2]);
-        $this->assertSame('2nd Year', $evalRow[3]);
-        $this->assertNotSame('4th Year', $evalRow[3]);
+        $this->assertSame(['Question', 'Average rating'], $evalHeaders);
+        $this->assertSame('5', $evalRow[1]);
+        $this->assertStringNotContainsString('Excellent historical symposium', json_encode($payload['evaluation_rows']));
 
         // D. Excel Export verification
         $attendanceExport = new EventAttendanceExport($payload);
@@ -239,7 +232,8 @@ class HistoricalScopeOutputFidelityTest extends TestCase
         $evalHtml = view('exports.event-evaluations', $payload)->render();
         $this->assertStringContainsString('Historical Dept of Computing', $evalHtml);
         $this->assertStringContainsString('Historical BS Computer Science', $evalHtml);
-        $this->assertStringContainsString('2nd Year', $evalHtml);
+        $this->assertStringNotContainsString('2nd Year', $evalHtml);
+        $this->assertStringNotContainsString('Excellent historical symposium', $evalHtml);
         $this->assertStringContainsString('2025-2026', $evalHtml);
     }
 
@@ -387,167 +381,23 @@ class HistoricalScopeOutputFidelityTest extends TestCase
             ->assertOk();
     }
 
-    public function test_nlp_query_wrapper_securely_applies_authority_projection_parameters_for_selected_school_year(): void
+    public function test_event_analytics_denies_cross_organization_access(): void
     {
         $setup = $this->createDomainHierarchy();
-        $sy2025 = $setup['sy2025'];
-        $sy2026 = $setup['sy2026'];
-
-        $org1A = $setup['org1A']; // College 1, Dept 1A
-        $org1B = $setup['org1B']; // College 1, Dept 1B
-        $org2A = $setup['org2A']; // College 2, Dept 2A
-
-        // Create events in different school years and organizations
-        $eventOrgA_2025 = $this->createHistoricalEvent('Event Org1A 2025', $org1A, $setup['dept1A'], $sy2025);
-        $eventOrgA_2026 = $this->createHistoricalEvent('Event Org1A 2026', $org1A, $setup['dept1A'], $sy2026);
-        $eventOrgB_2026 = $this->createHistoricalEvent('Event Org1B 2026', $org1B, $setup['dept1B'], $sy2026);
-        $eventOrg2A_2026 = $this->createHistoricalEvent('Event Org2A 2026', $org2A, $setup['dept2A'], $sy2026);
-
-        // 1. Society Admin for Org 1A (assigned to SY 2026-2027)
-        $societyAdmin = $this->createAdminUser('Society Admin', $org1A, $setup['college1'], $setup['dept1A'], $sy2026);
-
-        $executor = app(NlpQueryExecutor::class);
-
-        // Query with default scope (actor projection for SY 2026-2027)
-        $resDefault = $executor->execute($societyAdmin, [
-            'target_table' => 'events',
-            'filters' => [],
-        ]);
-
-        $defaultEventIds = collect($resDefault['results'])->pluck('id')->all();
-        $this->assertContains($eventOrgA_2026->id, $defaultEventIds);
-        $this->assertNotContains($eventOrgA_2025->id, $defaultEventIds); // excluded: different school year
-        $this->assertNotContains($eventOrgB_2026->id, $defaultEventIds); // excluded: different organization
-        $this->assertNotContains($eventOrg2A_2026->id, $defaultEventIds); // excluded: different college
-
-        // Query specifying their authorized school year 2026-2027
-        $resSy2026 = $executor->execute($societyAdmin, [
-            'target_table' => 'events',
-            'filters' => [],
-        ], $sy2026->id);
-        $this->assertContains($eventOrgA_2026->id, collect($resSy2026['results'])->pluck('id')->all());
-
-        // Society admin attempting to query a different School Year outside Authority Projection:
-        $blocked = false;
-        try {
-            $executor->execute($societyAdmin, [
-                'target_table' => 'events',
-                'filters' => [],
-            ], $sy2025->id);
-        } catch (HttpException $e) {
-            $blocked = true;
-            $this->assertSame(403, $e->getStatusCode());
-            $this->assertStringContainsString('outside assigned School Year', $e->getMessage());
-        }
-        $this->assertTrue($blocked);
-
-        // 2. Academic Unit Admin for Dept 1A (assigned to SY 2026-2027)
-        $deptAdmin = $this->createAdminUser('Academic Unit Admin', null, $setup['college1'], $setup['dept1A'], $sy2026);
-
-        $deptRes = $executor->execute($deptAdmin, [
-            'target_table' => 'events',
-            'filters' => [],
-        ], $sy2026->id);
-        $deptEventIds = collect($deptRes['results'])->pluck('id')->all();
-        $this->assertContains($eventOrgA_2026->id, $deptEventIds);
-        $this->assertNotContains($eventOrgB_2026->id, $deptEventIds); // Dept 1B excluded
-        $this->assertNotContains($eventOrg2A_2026->id, $deptEventIds); // Dept 2A excluded
-
-        // 3. LSG Admin for College 1 (assigned to SY 2026-2027)
-        $lsgAdmin = $this->createAdminUser('LSG Admin', null, $setup['college1'], null, $sy2026);
-
-        $lsgRes = $executor->execute($lsgAdmin, [
-            'target_table' => 'events',
-            'filters' => [],
-        ], $sy2026->id);
-        $lsgEventIds = collect($lsgRes['results'])->pluck('id')->all();
-        $this->assertContains($eventOrgA_2026->id, $lsgEventIds);
-        $this->assertContains($eventOrgB_2026->id, $lsgEventIds); // Org 1B is in College 1
-        $this->assertNotContains($eventOrg2A_2026->id, $lsgEventIds); // Org 2A is in College 2
-
-        // 4. Super Admin (OSA) - institutional access across organizations for any selected school year
-        $osaAdmin = $this->createAdminUser('Super Admin (OSA)');
-
-        // OSA queries SY 2025-2026
-        $osaRes2025 = $executor->execute($osaAdmin, [
-            'target_table' => 'events',
-            'filters' => [],
-        ], $sy2025->id);
-        $osaEventIds2025 = collect($osaRes2025['results'])->pluck('id')->all();
-        $this->assertContains($eventOrgA_2025->id, $osaEventIds2025);
-        $this->assertNotContains($eventOrgA_2026->id, $osaEventIds2025);
-
-        // OSA queries SY 2026-2027
-        $osaRes2026 = $executor->execute($osaAdmin, [
-            'target_table' => 'events',
-            'filters' => [],
-        ], $sy2026->id);
-        $osaEventIds2026 = collect($osaRes2026['results'])->pluck('id')->all();
-        $this->assertContains($eventOrgA_2026->id, $osaEventIds2026);
-        $this->assertContains($eventOrgB_2026->id, $osaEventIds2026);
-        $this->assertContains($eventOrg2A_2026->id, $osaEventIds2026);
-        $this->assertNotContains($eventOrgA_2025->id, $osaEventIds2026);
+        $admin = $this->createAdminUser('Society Admin', $setup['org1A'], $setup['college1'], $setup['dept1A'], $setup['sy2026']);
+        $own = $this->createHistoricalEvent('Own event', $setup['org1A'], $setup['dept1A'], $setup['sy2026']);
+        $other = $this->createHistoricalEvent('Other event', $setup['org1B'], $setup['dept1B'], $setup['sy2026']);
+        $this->actingAs($admin)->get(route('dashboard.events.analytics', $own))->assertOk();
+        $this->actingAs($admin)->get(route('dashboard.events.analytics', $other))->assertForbidden();
     }
 
-    public function test_nlp_api_and_web_endpoints_apply_school_year_and_authority_projection_security(): void
+    public function test_retired_nlp_endpoints_are_unavailable(): void
     {
         $setup = $this->createDomainHierarchy();
-        $sy2025 = $setup['sy2025'];
-        $sy2026 = $setup['sy2026'];
-        $org = $setup['org1A'];
-
-        $event2025 = $this->createHistoricalEvent('API Conclave 2025', $org, $setup['dept1A'], $sy2025);
-        $event2026 = $this->createHistoricalEvent('API Conclave 2026', $org, $setup['dept1A'], $sy2026);
-
-        $societyAdmin = $this->createAdminUser('Society Admin', $org, $setup['college1'], $setup['dept1A'], $sy2026);
-
-        $this->app->instance(AiServiceInterface::class, new class extends GeminiService
-        {
-            public function __construct() {}
-
-            public function parseNaturalLanguageQuery(string $query, User $user): array
-            {
-                return [
-                    'target_table' => 'events',
-                    'filters' => [
-                        ['field' => 'title', 'operator' => 'LIKE', 'value' => 'API Conclave'],
-                    ],
-                ];
-            }
-        });
-
-        // 1. API endpoint with valid authorized school year
-        Sanctum::actingAs($societyAdmin);
-        $response = $this->postJson('/api/v1/admin/nlp-query', [
-            'query' => 'Show API conclaves',
-            'school_year_id' => $sy2026->id,
-        ]);
-
-        $response->assertOk()
-            ->assertJsonPath('success', true)
-            ->assertJsonPath('school_year_id', $sy2026->id)
-            ->assertJsonPath('authority_projection.organization_id', $org->id);
-
-        $results = collect($response->json('results'));
-        $this->assertTrue($results->contains('id', $event2026->id));
-        $this->assertFalse($results->contains('id', $event2025->id));
-
-        // 2. API endpoint attempting unauthorized school year
-        $forbiddenResponse = $this->postJson('/api/v1/admin/nlp-query', [
-            'query' => 'Show API conclaves',
-            'school_year_id' => $sy2025->id,
-        ]);
-        $forbiddenResponse->assertForbidden();
-
-        // 3. Web controller endpoint
-        $this->actingAs($societyAdmin)
-            ->post(route('dashboard.ai.query'), [
-                'query' => 'Show API conclaves',
-                'school_year_id' => $sy2026->id,
-            ])
-            ->assertOk()
-            ->assertSee('API Conclave 2026')
-            ->assertDontSee('API Conclave 2025');
+        $admin = $this->createAdminUser('Society Admin', $setup['org1A'], $setup['college1'], $setup['dept1A'], $setup['sy2026']);
+        Sanctum::actingAs($admin);
+        $this->postJson('/api/v1/admin/nlp-query', ['query' => 'events'])->assertNotFound();
+        $this->actingAs($admin)->post('/dashboard/ai/query', ['query' => 'events'])->assertNotFound();
     }
 
     /**

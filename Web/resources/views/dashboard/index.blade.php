@@ -101,15 +101,6 @@
                         <p class="text-xs text-(--color-text-tertiary)">Map unknown scans to students</p>
                     </div>
                 </a>
-                <a href="{{ route('dashboard.ai') }}" class="dashboard-quick-action flex items-center gap-3 p-3 rounded-lg hover:bg-(--color-surface-raised) transition-colors cursor-pointer">
-                    <div class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" style="background-color: var(--color-info-light);">
-                        <svg class="w-4.5 h-4.5" style="color: var(--color-info);" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9.75 3.75L8.25 7.5 4.5 9l3.75 1.5 1.5 3.75 1.5-3.75L15 9l-3.75-1.5-1.5-3.75zM17.25 12l-.9 2.25L14.1 15l2.25.75.9 2.25.9-2.25L20.4 15l-2.25-.75-.9-2.25z"/></svg>
-                    </div>
-                    <div>
-                        <p class="text-sm font-medium text-(--color-text-primary)">AI Insights</p>
-                        <p class="text-xs text-(--color-text-tertiary)">Review sentiment and scoped queries</p>
-                    </div>
-                </a>
                 <a href="{{ route('dashboard.analytics') }}" class="dashboard-quick-action flex items-center gap-3 p-3 rounded-lg hover:bg-(--color-surface-raised) transition-colors cursor-pointer">
                     <div class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" style="background: linear-gradient(135deg, rgba(139,92,246,0.15), rgba(99,102,241,0.15));">
                         <svg class="w-4.5 h-4.5 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>

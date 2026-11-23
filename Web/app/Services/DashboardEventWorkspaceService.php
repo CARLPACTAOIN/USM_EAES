@@ -170,12 +170,7 @@ class DashboardEventWorkspaceService
                 $query->with(['participationScope.organization', 'scannerUser.organization', 'assignedBy', 'revokedBy', 'scannerSessions'])
                     ->latest();
             },
-        ])
-            ->withCount([
-                'evaluations as unprocessed_comment_count' => function ($query): void {
-                    $query->pendingSentimentComments();
-                },
-            ]);
+        ]);
     }
 
     private function applyEventTenantScope($query, User $user): void

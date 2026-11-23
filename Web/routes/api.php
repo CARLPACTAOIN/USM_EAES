@@ -5,7 +5,6 @@ use App\Http\Controllers\Api\AttendanceSyncController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\EvaluationController;
 use App\Http\Controllers\Api\EventProposalController;
-use App\Http\Controllers\Api\NlpQueryController;
 use App\Http\Controllers\Api\OrganizerProposalDraftController;
 use App\Http\Controllers\Api\PendingStudentLinkController;
 use App\Http\Controllers\Api\ScannerAssignmentController;
@@ -55,9 +54,6 @@ Route::prefix('v1')->group(function () {
 
         // Student Evaluations
         Route::post('/evaluations', [EvaluationController::class, 'store'])->middleware(['tenant.scope:submit-evaluations', 'throttle:api-write']);
-
-        // NLP Query Assistant
-        Route::post('/admin/nlp-query', [NlpQueryController::class, 'query'])->middleware(['role:Super Admin (OSA)|USG Admin|LSG Admin|Society Admin|Academic Unit Admin|Office Event Admin|HR Admin', 'throttle:api-nlp']);
 
         // Real-Time Analytics & Gawad Parangal
         Route::get('/events/{event}/analytics', [AnalyticsController::class, 'eventAnalytics']);
