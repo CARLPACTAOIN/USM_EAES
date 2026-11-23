@@ -21,6 +21,7 @@ use App\Models\ProposalWorkflowRun;
 use App\Models\ProposalWorkflowTask;
 use App\Models\SchoolYear;
 use App\Models\User;
+use App\Models\Venue;
 use App\Notifications\EventWorkflowNotification;
 use App\Services\AdminAssignmentService;
 use App\Services\OrganizerChecklistService;
@@ -567,11 +568,13 @@ class ProposalOrganizerChecklistTest extends TestCase
 
     private function eventWithPacket(string $status): Event
     {
+        $venue = Venue::factory()->create();
         $event = Event::factory()->create([
             'organization_id' => $this->organization->id,
             'school_year_id' => $this->schoolYear->id,
             'title' => 'Checklist Revision Forum',
             'status' => $status,
+            'venue_id' => $venue->id,
             'college_name_snapshot' => $this->college->name,
             'organization_name_snapshot' => $this->organization->name,
             'proponent_name_snapshot' => $this->organizer->name,
@@ -593,6 +596,7 @@ class ProposalOrganizerChecklistTest extends TestCase
 
         CanonicalPpaPacket::factory()->for($event)->create([
             'title' => $event->title,
+            'venue_id' => $venue->id,
             'proponent_name' => $this->organizer->name,
             'proponent_organization' => $this->organization->name,
             'proponent_email' => $this->organizer->email,

@@ -81,7 +81,7 @@ class VenueConfirmationTest extends TestCase
 
         $this->assertSame(Event::STATUS_DRAFT, $event->status);
         $this->actingAs($organizer)->post(route('dashboard.events.submit', $event))
-            ->assertSessionHas('error', fn (string $message): bool => str_contains($message, 'campus venue name'));
+            ->assertSessionHas('error', fn (string $message): bool => str_contains($message, 'active on-campus venue'));
         $this->assertSame(Event::STATUS_DRAFT, $event->fresh()->status);
     }
 

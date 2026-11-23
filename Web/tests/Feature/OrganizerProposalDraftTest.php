@@ -428,6 +428,23 @@ class OrganizerProposalDraftTest extends TestCase
         ]);
     }
 
+    public function test_on_campus_draft_with_free_text_cannot_be_submitted_without_a_catalog_venue(): void
+    {
+        $event = $this->startDraft();
+
+        $response = $this->actingAs($this->organizerAdmin)
+            ->patchJson(route('dashboard.proposal-drafts.save', $event), [
+                'location_type' => 'on-campus',
+                'location_details' => 'An unlisted campus hall',
+            ])->assertOk();
+
+        $this->assertContains('active on-campus venue', array_column($response->json('readiness.issues'), 'label'));
+        $this->actingAs($this->organizerAdmin)
+            ->post(route('dashboard.events.submit', $event))
+            ->assertSessionHas('error', fn (string $message): bool => str_contains($message, 'active on-campus venue'));
+        $this->assertSame(Event::STATUS_DRAFT, $event->fresh()->status);
+    }
+
     public function test_full_packet_completion_reaches_authoritative_100_percent(): void
     {
         $venue = Venue::factory()->create(['is_active' => true]);

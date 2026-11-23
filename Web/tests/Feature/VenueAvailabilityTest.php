@@ -17,7 +17,6 @@ use App\Models\University;
 use App\Models\User;
 use App\Models\Venue;
 use App\Services\AdminAssignmentService;
-use App\Services\EventPermitService;
 use App\Services\EventProposalDraftService;
 use App\Services\VenueAvailabilityService;
 use App\Support\EvaluationQuestions;
@@ -128,7 +127,7 @@ class VenueAvailabilityTest extends TestCase
             ->assertSee('Open full availability view');
     }
 
-    public function test_manual_on_campus_venue_can_be_submitted_without_creating_catalog_record(): void
+    public function test_manual_on_campus_venue_stays_in_draft_without_creating_catalog_record(): void
     {
         [, $organization] = $this->hierarchy();
         $organizer = $this->admin('Society Admin', $organization);
@@ -143,9 +142,11 @@ class VenueAvailabilityTest extends TestCase
             UploadedFile::fake()->create('confirmation.pdf', 100, 'application/pdf')
         );
 
-        $submitted = app(EventPermitService::class)->submit($event->fresh(), $organizer);
+        $this->actingAs($organizer)->post(route('dashboard.events.submit', $event))
+            ->assertSessionHas('error', fn (string $message): bool => str_contains($message, 'active on-campus venue'));
+        $submitted = $event->fresh();
 
-        $this->assertSame(Event::STATUS_SUBMITTED, $submitted->status);
+        $this->assertSame(Event::STATUS_DRAFT, $submitted->status);
         $this->assertNull($submitted->venue_id);
         $this->assertSame('Main Gym', $submitted->location_details);
         $this->assertDatabaseCount('venues', 0);

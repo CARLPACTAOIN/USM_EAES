@@ -170,19 +170,15 @@ class EventProposalSubmissionGuard
         if ($packet->location_type === 'on-campus') {
             $totalChecks++;
             if (! $packet->venue_id) {
-                if (blank($packet->location_details)) {
-                    $issues[] = [
-                        'section' => 'schedule_and_venue',
-                        'section_index' => 2,
-                        'section_title' => 'Schedule and venue',
-                        'field' => 'venue_id',
-                        'target_id' => 'draft-venue-id',
-                        'label' => 'campus venue name',
-                        'message' => 'Select an on-campus venue or record a campus location name.',
-                    ];
-                } else {
-                    $passedChecks++;
-                }
+                $issues[] = [
+                    'section' => 'schedule_and_venue',
+                    'section_index' => 2,
+                    'section_title' => 'Schedule and venue',
+                    'field' => 'venue_id',
+                    'target_id' => 'draft-venue-id',
+                    'label' => 'active on-campus venue',
+                    'message' => 'Select an active on-campus venue from the catalog.',
+                ];
             } elseif (! $packet->venue()->active()->exists()) {
                 $issues[] = [
                     'section' => 'schedule_and_venue',
