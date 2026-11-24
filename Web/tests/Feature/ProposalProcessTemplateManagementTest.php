@@ -21,6 +21,7 @@ use App\Models\User;
 use App\Models\Venue;
 use App\Services\AdminAssignmentService;
 use App\Services\EventPermitService;
+use App\Services\VenueCustodianTemplateCutover;
 use Database\Seeders\RolePermissionSeeder;
 use DomainException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -192,6 +193,8 @@ class ProposalProcessTemplateManagementTest extends TestCase
 
         $this->actingAs($this->osa)->post(route('dashboard.proposal-process-template-versions.publish', $version));
         $version->refresh();
+        app(VenueCustodianTemplateCutover::class)->apply();
+        $version = $version->template->versions()->where('version_number', 2)->firstOrFail();
 
         $firstEvent = $this->createSubmittableEvent($organization, $organizer, 'First Event');
         app(EventPermitService::class)->submit($firstEvent, $organizer);
@@ -527,6 +530,9 @@ class ProposalProcessTemplateManagementTest extends TestCase
     private function createSubmittableEvent(Organization $organization, User $organizer, string $title): Event
     {
         $venue = Venue::factory()->create(['managing_office' => 'Campus Facilities Office']);
+        $custodian = User::factory()->create();
+        $assignment = app(AdminAssignmentService::class)->createAssignment($custodian, 'Venue Custodian', null, null, '2026-2027', null, null, 'Custodian', $this->osa, false);
+        $venue->custodianAssignments()->attach($assignment);
 
         Storage::put('proposal-documents/proposal.pdf', 'dummy-ppa');
         Storage::put('venue-confirmations/confirmation.pdf', 'dummy-confirmation');

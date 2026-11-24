@@ -37,6 +37,20 @@ class GoogleAuthControllerTest extends TestCase
         $this->assertSame('usm.edu.ph', $query['hd'] ?? null);
     }
 
+    public function test_google_callback_routes_custodian_to_workflow_inbox(): void
+    {
+        $user = User::factory()->create(['email' => 'custodian@usm.edu.ph']);
+        $user->assignRole('Venue Custodian');
+        $googleUser = (new SocialiteUser)->map(['id' => 'custodian-google-id', 'name' => $user->name, 'email' => $user->email]);
+        $provider = Mockery::mock(SocialiteProvider::class);
+        $provider->shouldReceive('user')->once()->andReturn($googleUser);
+        Socialite::shouldReceive('driver')->once()->with('google')->andReturn($provider);
+
+        $this->get(route('auth.google.callback'))->assertRedirect(route('dashboard.workflow-tasks.index'));
+        $this->assertAuthenticatedAs($user);
+        $this->get(route('login'))->assertRedirect(route('dashboard.workflow-tasks.index'));
+    }
+
     public function test_google_callback_rejects_non_institutional_email_without_creating_session_or_user(): void
     {
         config(['services.eaes.allowed_email_domain' => 'usm.edu.ph']);

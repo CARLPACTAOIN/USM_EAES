@@ -82,6 +82,28 @@ class AdminOnboardingTest extends TestCase
         ]);
     }
 
+    public function test_osa_can_provision_a_venue_custodian_without_an_organization_scope(): void
+    {
+        $custodian = User::factory()->create();
+        SchoolYear::create(['label' => '2026-2027', 'starts_on' => today()->subMonth(), 'ends_on' => today()->addMonths(10), 'status' => SchoolYear::STATUS_ACTIVE, 'activated_at' => now()]);
+
+        $this->actingAs($this->createOsa())->post(route('dashboard.admin-users.create'), [
+            'email' => $custodian->email,
+            'role' => 'Venue Custodian',
+            'academic_year' => '2026-2027',
+            'term_start' => today()->subDay()->toDateString(),
+            'term_end' => today()->addYear()->toDateString(),
+        ])->assertSessionHasNoErrors();
+
+        $this->assertTrue($custodian->fresh()->hasRole('Venue Custodian'));
+        $this->assertDatabaseHas('admin_assignments', [
+            'user_id' => $custodian->id,
+            'role_name' => 'Venue Custodian',
+            'organization_id' => null,
+            'is_primary_admin' => false,
+        ]);
+    }
+
     public function test_osa_can_assign_society_admin_without_changing_student_profile(): void
     {
         [$college, $program] = $this->createCollegeAndProgram();

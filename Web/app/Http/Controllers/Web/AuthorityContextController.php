@@ -21,7 +21,7 @@ class AuthorityContextController extends Controller
         if ($assignments->count() === 1) {
             $request->session()->put(AdminScopeService::SESSION_KEY, $assignments->first()->id);
 
-            return redirect()->intended(route('dashboard'));
+            return redirect()->intended(route($assignments->first()->role_name === 'Venue Custodian' ? 'dashboard.workflow-tasks.index' : 'dashboard'));
         }
 
         return view('dashboard.authority-context', [
@@ -44,7 +44,7 @@ class AuthorityContextController extends Controller
 
         $request->session()->put(AdminScopeService::SESSION_KEY, $assignment->id);
 
-        return redirect()->intended(route('dashboard'))
+        return redirect()->intended(route($assignment->role_name === 'Venue Custodian' ? 'dashboard.workflow-tasks.index' : 'dashboard'))
             ->with('success', "Authority context changed to {$assignment->organization?->name}.");
     }
 }

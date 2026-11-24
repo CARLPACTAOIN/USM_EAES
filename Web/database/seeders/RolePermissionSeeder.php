@@ -89,6 +89,10 @@ class RolePermissionSeeder extends Seeder
             'export-hr-attendance',
         ]);
 
+        // Venue Custodian decisions are authorized by their assigned workflow tasks.
+        Role::firstOrCreate(['name' => 'Venue Custodian', 'guard_name' => 'web']);
+        Role::firstOrCreate(['name' => 'Venue Custodian', 'guard_name' => 'api']);
+
         // Chief Security / Office of Security
         $chiefSecurity = Role::firstOrCreate(['name' => 'Chief Security', 'guard_name' => 'web']);
         $chiefSecurity->syncPermissions([

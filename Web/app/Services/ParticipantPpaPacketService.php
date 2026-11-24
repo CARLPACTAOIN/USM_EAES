@@ -169,6 +169,7 @@ class ParticipantPpaPacketService
                 $reopenedTasks = $this->workflows->reopenReturnedTasksForResubmission(
                     $scope->event,
                     scope: $scope,
+                    actor: $actor,
                 );
             }
             // Single-entry participant submission

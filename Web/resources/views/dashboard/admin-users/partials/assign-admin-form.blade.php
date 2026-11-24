@@ -25,6 +25,11 @@
             'desc' => 'Administrative office event organizer scope.',
             'icon' => 'M3.75 21h16.5M4.5 3h15l-.75 18H5.25L4.5 3zm4.5 4.5h6m-6 3h6m-6 3h6',
         ],
+        'Venue Custodian' => [
+            'short' => 'Custodian',
+            'desc' => 'Review assigned venues; link the account to venues in the catalog.',
+            'icon' => 'M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6',
+        ],
     ];
 @endphp
 

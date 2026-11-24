@@ -22,6 +22,7 @@ class AdminAssignmentService
         'Academic Unit Admin',
         'Office Event Admin',
         'HR Admin',
+        'Venue Custodian',
     ];
 
     public const OSA_ASSIGNABLE_ROLES = [
@@ -31,6 +32,8 @@ class AdminAssignmentService
         'Academic Unit Admin',
         'Office Event Admin',
     ];
+
+    public const OSA_DIRECT_ASSIGNABLE_ROLES = [...self::OSA_ASSIGNABLE_ROLES, 'Venue Custodian'];
 
     public function createAssignment(
         User $user,
@@ -114,6 +117,10 @@ class AdminAssignmentService
                 'revocation_reason' => $reason,
             ]);
 
+            if ($assignment->role_name === 'Venue Custodian') {
+                app(ProposalWorkflowTaskService::class)->pauseIneligibleCustodianTasks($assignment->user_id);
+            }
+
             $this->syncUserProjection($assignment->user->fresh());
 
             AuditLog::create([
@@ -133,6 +140,10 @@ class AdminAssignmentService
     {
         DB::transaction(function () use ($assignment, $expiredBy) {
             $assignment->update(['status' => AdminAssignment::STATUS_EXPIRED]);
+
+            if ($assignment->role_name === 'Venue Custodian') {
+                app(ProposalWorkflowTaskService::class)->pauseIneligibleCustodianTasks($assignment->user_id);
+            }
 
             $this->syncUserProjection($assignment->user->fresh());
 

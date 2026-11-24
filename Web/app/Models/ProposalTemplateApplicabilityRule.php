@@ -56,6 +56,11 @@ class ProposalTemplateApplicabilityRule extends Model
                 ProposalProcessTemplateVersion::STATUS_PUBLISHED,
                 ProposalProcessTemplateVersion::STATUS_RETIRED,
             ], true)) {
+                if ($rule->exists && $rule->getOriginal('status') === self::STATUS_ACTIVE
+                    && $rule->status === self::STATUS_INACTIVE
+                    && array_diff(array_keys($rule->getDirty()), ['status', 'updated_at']) === []) {
+                    return;
+                }
                 throw new DomainException('Cannot modify applicability rules of a locked template version.');
             }
         });

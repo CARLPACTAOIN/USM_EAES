@@ -3,6 +3,7 @@
 use App\Models\Event;
 use App\Services\EventLifecycleService;
 use App\Services\EventNotificationService;
+use App\Services\ProposalWorkflowTaskService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Redis;
@@ -159,5 +160,6 @@ Artisan::command('eaes:deployment-check {--profile= : demo or production}', func
 })->purpose('Validate EAES demo/production deployment readiness');
 
 Schedule::command('eaes:update-event-lifecycles')->everyFifteenMinutes();
+Schedule::call(fn () => app(ProposalWorkflowTaskService::class)->pauseIneligibleCustodianTasks())->everyFifteenMinutes()->name('pause-ineligible-venue-custodians')->withoutOverlapping();
 Schedule::command('eaes:send-participant-scope-reminders')->dailyAt('08:00');
 Schedule::command('eaes:dispatch-queue-outbox')->everyMinute()->withoutOverlapping()->onOneServer();

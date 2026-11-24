@@ -89,6 +89,10 @@ class GoogleAuthController extends Controller
             return redirect('/dashboard');
         }
 
+        if ($user->hasRole('Venue Custodian')) {
+            return redirect()->route('dashboard.workflow-tasks.index');
+        }
+
         if (! $user->hasRole('Student')) {
             Auth::logout();
             $request->session()->invalidate();

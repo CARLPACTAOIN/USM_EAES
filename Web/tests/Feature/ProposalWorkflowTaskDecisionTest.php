@@ -265,6 +265,7 @@ class ProposalWorkflowTaskDecisionTest extends TestCase
         ]);
 
         $this->actingAs($crossTenantApprover)
+            ->withSession(['active_authority_assignment_id' => $crossTenantApprover->adminAssignments()->where('role_name', 'Office Event Admin')->value('id')])
             ->post(route('dashboard.workflow-tasks.decide', $crossTenantTask), [
                 'decision' => ProposalWorkflowTask::DECISION_APPROVED,
             ])

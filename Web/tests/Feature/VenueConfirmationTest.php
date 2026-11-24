@@ -15,9 +15,11 @@ use App\Models\Organization;
 use App\Models\OrganizationOfficer;
 use App\Models\OrganizationOfficerRoster;
 use App\Models\ProposalProcessStep;
+use App\Models\ProposalProcessStepDependency;
 use App\Models\ProposalProcessTemplate;
 use App\Models\ProposalProcessTemplateVersion;
 use App\Models\ProposalRevisionCycle;
+use App\Models\ProposalTemplateApplicabilityRule;
 use App\Models\ProposalWorkflowRun;
 use App\Models\ProposalWorkflowTask;
 use App\Models\ScannerSession;
@@ -29,7 +31,9 @@ use App\Services\AdminAssignmentService;
 use App\Services\EventPermitService;
 use App\Services\EventProposalDraftService;
 use App\Services\ParticipationScopeService;
+use App\Services\ProposalWorkflowService;
 use App\Services\ProposalWorkflowTaskService;
+use App\Services\VenueCustodianTemplateCutover;
 use App\Support\EvaluationQuestions;
 use App\Support\EventEvaluationForm;
 use Database\Seeders\RolePermissionSeeder;
@@ -73,6 +77,29 @@ class VenueConfirmationTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['target_id' => $venue->id, 'action' => 'venue-retired']);
     }
 
+    public function test_osa_can_configure_an_eligible_custodian_for_a_specific_venue(): void
+    {
+        $osa = $this->admin('Super Admin (OSA)');
+        $custodian = User::factory()->create();
+        $assignment = AdminAssignment::create([
+            'user_id' => $custodian->id,
+            'role_name' => 'Venue Custodian',
+            'academic_year' => '2026-2027',
+            'status' => AdminAssignment::STATUS_ACTIVE,
+            'is_primary_admin' => false,
+        ]);
+        $venue = Venue::factory()->create();
+        $otherVenue = Venue::factory()->create();
+
+        Livewire::actingAs($osa)->test(VenueCatalog::class)
+            ->call('edit', $venue->id)
+            ->set('custodianAssignmentIds', [$assignment->id])
+            ->call('save')->assertHasNoErrors();
+
+        $this->assertDatabaseHas('venue_custodian_assignments', ['venue_id' => $venue->id, 'admin_assignment_id' => $assignment->id]);
+        $this->assertDatabaseMissing('venue_custodian_assignments', ['venue_id' => $otherVenue->id, 'admin_assignment_id' => $assignment->id]);
+    }
+
     public function test_incomplete_proposal_can_be_saved_but_not_submitted(): void
     {
         [, $organization] = $this->hierarchy();
@@ -91,6 +118,7 @@ class VenueConfirmationTest extends TestCase
         $organizer = $this->admin('Society Admin', $organization);
         $osa = $this->admin('Super Admin (OSA)');
         $venue = Venue::factory()->create(['managing_office' => 'Campus Facilities Office']);
+        $this->configureVenueCustodian($venue, $osa);
         $event = app(EventProposalDraftService::class)->create(
             $organizer,
             $this->proposalData($organization, $venue),
@@ -251,6 +279,111 @@ class VenueConfirmationTest extends TestCase
         $this->assertTrue($approved->workflowRun()->firstOrFail()->revisionCycles()->sole()->changes()->where('change_type', 'attachment')->exists());
     }
 
+    public function test_off_campus_replacement_requires_new_evidence_and_preserves_old_permit_file(): void
+    {
+        [, $organization] = $this->hierarchy();
+        $organizer = $this->admin('Society Admin', $organization);
+        $data = $this->proposalData($organization);
+        $data['location_type'] = 'off-campus';
+        $data['location_details'] = 'Original hall';
+        $data['venue_confirmation_office'] = 'Original office';
+        $data['venue_confirmation_date'] = today()->toDateString();
+        $event = app(EventProposalDraftService::class)->create($organizer, $data, UploadedFile::fake()->create('proposal.pdf', 100, 'application/pdf'), UploadedFile::fake()->create('old.pdf', 100, 'application/pdf'));
+        app(EventPermitService::class)->submit($event->fresh(), $organizer);
+        $approved = $this->approveAvailableWorkflowTasks($event->fresh());
+        $oldPath = $approved->permitVersions()->firstOrFail()->confirmation_document_path;
+        app(EventPermitService::class)->beginVenueAmendment($approved, $organizer, 'Replace the off-campus hall.');
+
+        $this->actingAs($organizer)->patchJson(route('dashboard.proposal-drafts.save', $event), [
+            'location_type' => 'off-campus',
+            'location_details' => 'Replacement hall and address',
+            'venue_confirmation_office' => 'Replacement office',
+            'venue_confirmation_date' => today()->toDateString(),
+        ])->assertOk();
+        $this->actingAs($organizer)->post(route('dashboard.events.submit', $event))
+            ->assertSessionHas('error', fn (string $message): bool => str_contains($message, 'venue confirmation evidence'));
+        $this->assertSame(Event::STATUS_REVISION_REQUESTED, $event->fresh()->status);
+        Storage::assertExists($oldPath);
+    }
+
+    public function test_managed_venue_replacement_requires_fresh_review_even_for_the_same_custodian(): void
+    {
+        [, $organization] = $this->hierarchy();
+        $osa = $this->admin('Super Admin (OSA)');
+        $organizer = $this->admin('Society Admin', $organization);
+        $original = Venue::factory()->create();
+        $replacement = Venue::factory()->create();
+        $this->configureVenueCustodian($original, $osa);
+        $assignment = $original->custodianAssignments()->firstOrFail();
+        $event = app(EventProposalDraftService::class)->create($organizer, $this->proposalData($organization, $original), UploadedFile::fake()->create('proposal.pdf', 100, 'application/pdf'), null);
+        app(EventPermitService::class)->submit($event->fresh(), $organizer);
+        $approved = $this->approveAvailableWorkflowTasks($event->fresh());
+        $run = $approved->workflowRun;
+        $oldTrailCount = $run->approvalTrails()->count();
+        app(EventPermitService::class)->beginVenueAmendment($approved, $organizer, 'Use the replacement venue.');
+        $run->update(['started_by' => null]);
+        $this->travel(1)->seconds();
+        $updated = app(EventProposalDraftService::class)->update($event->fresh(), $organizer, $this->proposalData($organization, $replacement), UploadedFile::fake()->create('replacement.pdf', 100, 'application/pdf'), null);
+
+        try {
+            app(EventPermitService::class)->submit($updated->fresh(), $organizer);
+            $this->fail('The replacement venue needs its own Custodian assignment.');
+        } catch (DomainException $exception) {
+            $this->assertStringContainsString('Venue Custodian', $exception->getMessage());
+        }
+        $this->assertSame(Event::STATUS_REVISION_REQUESTED, $updated->fresh()->status);
+        $replacement->custodianAssignments()->attach($assignment);
+        app(EventPermitService::class)->submit($updated->fresh(), $organizer);
+        $custodianTask = $run->tasks()->where('assigned_role', 'venue_custodian')->firstOrFail();
+        $this->assertSame($assignment->user_id, $custodianTask->assigned_user_id);
+        $this->assertNotSame(ProposalWorkflowTask::STATUS_APPROVED, $custodianTask->status);
+        $reapproved = $this->approveAvailableWorkflowTasks($updated->fresh());
+        $this->assertSame(2, $reapproved->permit_version);
+        $this->assertGreaterThan($oldTrailCount, $run->approvalTrails()->count());
+    }
+
+    public function test_legacy_bound_run_gets_custodian_gate_when_amending_to_a_managed_venue(): void
+    {
+        [, $organization] = $this->hierarchy();
+        $osa = $this->admin('Super Admin (OSA)');
+        $organizer = $this->admin('Society Admin', $organization);
+        $template = ProposalProcessTemplate::create(['name' => 'Legacy amendment', 'status' => 'active']);
+        $version = ProposalProcessTemplateVersion::create(['template_id' => $template->id, 'version_number' => 1, 'status' => 'draft']);
+        ProposalProcessStep::create(['template_version_id' => $version->id, 'step_key' => 'unrelated_clearance', 'title' => 'Other Clearance', 'step_type' => 'clearance', 'display_order' => 1, 'condition_config' => ['assigned_role' => 'proponent', 'location_type' => 'off-campus']]);
+        $security = ProposalProcessStep::create(['template_version_id' => $version->id, 'step_key' => 'security', 'title' => 'Security', 'step_type' => 'clearance', 'display_order' => 2, 'condition_config' => ['assigned_role' => 'chief_security']]);
+        $osaStep = ProposalProcessStep::create(['template_version_id' => $version->id, 'step_key' => 'osa', 'title' => 'OSA', 'step_type' => 'approval', 'display_order' => 3, 'is_gate' => true, 'condition_config' => ['assigned_role' => 'osa']]);
+        ProposalProcessStepDependency::create(['step_id' => $osaStep->id, 'prerequisite_step_id' => $security->id]);
+        ProposalTemplateApplicabilityRule::create(['template_version_id' => $version->id, 'priority' => 100, 'status' => 'active']);
+        $version->update(['status' => 'published', 'published_at' => now()]);
+        $data = $this->proposalData($organization);
+        $data['location_type'] = 'off-campus';
+        $data['location_details'] = 'Original off-campus hall';
+        $data['venue_confirmation_office'] = 'Hall administration';
+        $data['venue_confirmation_date'] = today()->toDateString();
+        $event = app(EventProposalDraftService::class)->create($organizer, $data, UploadedFile::fake()->create('proposal.pdf', 100, 'application/pdf'), UploadedFile::fake()->create('old.pdf', 100, 'application/pdf'));
+        $event->update(['event_domain' => 'hr']);
+        app(ProposalWorkflowService::class)->bindFirstSubmission($event->fresh(), $organizer);
+        $event->update(['event_domain' => 'student_affairs']);
+        app(EventPermitService::class)->submit($event->fresh(), $organizer);
+        $approved = $this->approveAvailableWorkflowTasks($event->fresh());
+        $runId = $approved->workflowRun->id;
+        app(VenueCustodianTemplateCutover::class)->apply();
+
+        app(EventPermitService::class)->beginVenueAmendment($approved, $organizer, 'Replace the external venue.');
+        $venue = Venue::factory()->create();
+        $this->configureVenueCustodian($venue, $osa);
+        $this->travel(1)->seconds();
+        $updated = app(EventProposalDraftService::class)->update($event->fresh(), $organizer, $this->proposalData($organization, $venue), UploadedFile::fake()->create('new.pdf', 100, 'application/pdf'), null);
+        app(EventPermitService::class)->submit($updated->fresh(), $organizer);
+        $this->assertSame(ProposalWorkflowTask::STATUS_APPROVED, $this->workflowTask($updated->fresh()->workflowRun, 'unrelated_clearance')->status);
+        $completed = $this->approveAvailableWorkflowTasks($updated->fresh());
+
+        $this->assertSame($runId, $completed->workflowRun->id);
+        $this->assertSame($version->id, $completed->workflowRun->template_version_id);
+        $this->assertSame(ProposalWorkflowTask::STATUS_APPROVED, $completed->workflowRun->tasks->firstWhere('assigned_role', 'venue_custodian')->status);
+        $this->assertSame(2, $completed->permit_version);
+    }
+
     public function test_venue_amendment_reuses_workflow_run_and_requires_returned_task_reapproval(): void
     {
         [, $organization] = $this->hierarchy();
@@ -258,6 +391,7 @@ class VenueConfirmationTest extends TestCase
         $organizer = $this->admin('Society Admin', $organization);
         $oldVenue = Venue::factory()->create();
         $newVenue = Venue::factory()->create();
+        $this->configureVenueCustodian($newVenue, $osa);
 
         $oldVenueData = $this->proposalData($organization, $oldVenue);
         $oldVenueData['location_type'] = 'off-campus';
@@ -360,6 +494,9 @@ class VenueConfirmationTest extends TestCase
             'venue_id' => $newVenue->id,
             'superseded_at' => null,
         ]);
+        $this->withToken($mobileToken)
+            ->postJson("/api/v1/scanner/assignments/{$assignment->id}/activate", ['device_id' => 'scanner-device-2'])
+            ->assertOk();
         $this->assertGreaterThan(count($initialTrailIds), ApprovalTrail::where('workflow_run_id', $run->id)->count());
     }
 
@@ -438,6 +575,8 @@ class VenueConfirmationTest extends TestCase
         $osa = $this->admin('Super Admin (OSA)');
         $oldVenue = Venue::factory()->create();
         $newVenue = Venue::factory()->create();
+        $this->configureVenueCustodian($newVenue, $osa);
+        $newVenue->custodianAssignments()->firstOrFail()->update(['school_year_id' => null]);
         $event = $this->confirmedEvent($organization, $oldVenue);
         EventEvaluationForm::createForEvent($event, $organizer, EvaluationQuestions::defaultSchema(), 'Evaluation');
         $this->approveThroughAssignedOsaTask($event, $osa);
@@ -538,6 +677,13 @@ class VenueConfirmationTest extends TestCase
         $organization = Organization::create(['college_id' => $college->id, 'department_id' => $department->id, 'name' => $acronym, 'acronym' => $acronym, 'type' => $type, 'status' => 'active']);
 
         return [$college, $organization];
+    }
+
+    private function configureVenueCustodian(Venue $venue, User $actor): void
+    {
+        $user = User::factory()->create();
+        $assignment = app(AdminAssignmentService::class)->createAssignment($user, 'Venue Custodian', null, null, '2026-2027', null, null, 'Custodian', $actor, false);
+        $venue->custodianAssignments()->attach($assignment);
     }
 
     private function admin(string $role, ?Organization $organization = null): User

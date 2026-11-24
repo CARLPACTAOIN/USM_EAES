@@ -11,10 +11,11 @@ use Illuminate\Support\Facades\DB;
 class VenueCatalogService
 {
     /** @param array<string, mixed> $data */
-    public function create(User $actor, array $data): Venue
+    public function create(User $actor, array $data, array $custodianAssignmentIds = []): Venue
     {
-        return DB::transaction(function () use ($actor, $data): Venue {
+        return DB::transaction(function () use ($actor, $data, $custodianAssignmentIds): Venue {
             $venue = Venue::create($data + ['is_active' => true]);
+            $venue->custodianAssignments()->sync($custodianAssignmentIds);
             $this->auditAndNotify($actor, $venue, 'venue-created');
 
             return $venue;
@@ -22,10 +23,17 @@ class VenueCatalogService
     }
 
     /** @param array<string, mixed> $data */
-    public function update(Venue $venue, User $actor, array $data): Venue
+    public function update(Venue $venue, User $actor, array $data, ?array $custodianAssignmentIds = null): Venue
     {
-        return DB::transaction(function () use ($venue, $actor, $data): Venue {
+        return DB::transaction(function () use ($venue, $actor, $data, $custodianAssignmentIds): Venue {
             $venue->update($data);
+            if ($custodianAssignmentIds !== null) {
+                $formerUsers = $venue->custodianAssignments()->pluck('user_id');
+                $venue->custodianAssignments()->sync($custodianAssignmentIds);
+                foreach ($formerUsers as $userId) {
+                    app(ProposalWorkflowTaskService::class)->pauseIneligibleCustodianTasks($userId);
+                }
+            }
             $this->auditAndNotify($actor, $venue, 'venue-updated');
 
             return $venue->fresh('college');
@@ -59,6 +67,7 @@ class VenueCatalogService
                 'campus_location' => $venue->campus_location,
                 'managing_office' => $venue->managing_office,
                 'is_active' => $venue->is_active,
+                'custodian_assignment_ids' => $venue->custodianAssignments()->pluck('admin_assignments.id')->all(),
             ],
         ]);
 

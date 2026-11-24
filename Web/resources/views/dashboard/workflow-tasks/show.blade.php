@@ -370,7 +370,7 @@
                                     <span class="text-xs text-(--color-text-tertiary)">{{ $trail->decided_at?->format('M d, Y g:i A') }}</span>
                                 </div>
                                 <p class="mt-1 text-xs text-(--color-text-tertiary)">
-                                    Decided by {{ $trail->actor?->name ?? 'System' }} &bull; Role: {{ str($trail->assigned_role ?: 'Approver')->replace('_', ' ')->title() }}
+                                    Decided by {{ data_get($trail->metadata, 'actor_kind') === 'system' ? 'System' : ($trail->actor?->name ?? 'System') }} &bull; Role: {{ str($trail->assigned_role ?: 'Approver')->replace('_', ' ')->title() }}
                                 </p>
                                 @if(data_get($trail->metadata, 'revision_target.label'))
                                     <p class="mt-2 text-xs font-semibold uppercase text-rose-700">
@@ -424,7 +424,7 @@
                                     <option value="{{ $decisionApproved }}" @selected(old('decision') === $decisionApproved)>Approved</option>
                                     <option value="{{ $decisionRevisionRequested }}" @selected(old('decision') === $decisionRevisionRequested)>Revision Requested</option>
                                     <option value="{{ $decisionRejected }}" @selected(old('decision') === $decisionRejected)>Rejected</option>
-                                    @if(! $task->processStep?->is_required || data_get($task->processStep?->condition_config, 'allow_not_required'))
+                                    @if($task->assigned_role !== 'venue_custodian' && (! $task->processStep?->is_required || data_get($task->processStep?->condition_config, 'allow_not_required')))
                                         <option value="{{ $decisionNotRequired }}" @selected(old('decision') === $decisionNotRequired)>Not Required</option>
                                     @endif
                                 </select>

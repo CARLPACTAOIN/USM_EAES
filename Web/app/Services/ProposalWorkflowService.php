@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Exceptions\WorkflowAssignmentResolutionException;
+use App\Models\ApprovalTrail;
 use App\Models\CanonicalPpaPacket;
 use App\Models\Event;
 use App\Models\EventParticipationScope;
@@ -57,6 +58,10 @@ class ProposalWorkflowService
 
                 $templateVersion = $this->resolveApplicableTemplateVersion($event);
 
+                if ($event->event_domain !== 'hr') {
+                    app(VenueCustodianTemplateCutover::class)->assertSafeGraph($templateVersion);
+                }
+
                 return $this->createRunFromTemplate($event, $actor, $templateVersion);
             });
         } catch (WorkflowAssignmentResolutionException $exception) {
@@ -105,7 +110,7 @@ class ProposalWorkflowService
      * @return Collection<int, ProposalWorkflowTask>
      */
     /** @param array<string, string|null> $revisionResponses */
-    public function reopenReturnedTasksForResubmission(Event $event, array $revisionResponses = [], bool $legacyReturnedTasksAddressed = false, ?EventParticipationScope $scope = null): Collection
+    public function reopenReturnedTasksForResubmission(Event $event, array $revisionResponses = [], bool $legacyReturnedTasksAddressed = false, ?EventParticipationScope $scope = null, ?User $actor = null): Collection
     {
         $run = ProposalWorkflowRun::query()
             ->where('event_id', $event->id)
@@ -175,13 +180,48 @@ class ProposalWorkflowService
         $isVenueAmendment = data_get($cycle->metadata, 'kind') === 'venue_amendment';
         $reactivated = new Collection;
         foreach ($allTasks as $task) {
-            $applicable = $this->taskAppliesToPacket($task, $packet);
-            $reopenForReapproval = $task->status === ProposalWorkflowTask::STATUS_REVISION_REQUESTED
+            if ($isVenueAmendment && ! $this->isVenueDependentTask($task)) {
+                continue;
+            }
+            $applicable = $task->assigned_role === 'venue_custodian'
+                ? ($scope === null && $event->event_domain !== 'hr' && $event->location_type === 'on-campus')
+                : $this->taskAppliesToPacket($task, $packet);
+            $newlyApplicableCustodian = $task->assigned_role === 'venue_custodian'
+                && $task->status === ProposalWorkflowTask::STATUS_NOT_REQUIRED && $applicable;
+            $venueChanged = $task->assigned_role === 'venue_custodian'
+                && data_get($task->metadata, 'assignment.scope.venue_id') !== $event->venue_id;
+            if (($isVenueAmendment || $newlyApplicableCustodian || $venueChanged) && $applicable && $task->assigned_role === 'venue_custodian') {
+                $resolverActor = $actor ?? ($run->started_by ? User::find($run->started_by) : null);
+                if (! $resolverActor) {
+                    throw new DomainException('An authorized organizer is required to resolve the Custodian.');
+                }
+                $assignment = $this->assignmentResolver->resolve($event, $task->processStep, $resolverActor);
+                $metadata = $task->metadata ?? [];
+                $metadata['assignment'] = $assignment['metadata']['assignment'];
+                $task->update([
+                    'assigned_user_id' => $assignment['assigned_user_id'],
+                    'assigned_role' => $assignment['assigned_role'],
+                    'assigned_scope' => $assignment['assigned_scope'],
+                    'metadata' => $metadata,
+                ]);
+            }
+            $reopenForReapproval = $newlyApplicableCustodian || $task->status === ProposalWorkflowTask::STATUS_REVISION_REQUESTED
                 || (! $isVenueAmendment
                     && $task->processStep?->is_required
                     && $task->status === ProposalWorkflowTask::STATUS_APPROVED);
             if (! $applicable) {
-                $task->update(['status' => ProposalWorkflowTask::STATUS_NOT_REQUIRED, 'decision' => ProposalWorkflowTask::DECISION_NOT_REQUIRED, 'completed_at' => $availableAt]);
+                $previousStatus = $task->status;
+                $updates = ['status' => ProposalWorkflowTask::STATUS_NOT_REQUIRED, 'decision' => ProposalWorkflowTask::DECISION_NOT_REQUIRED, 'completed_at' => $availableAt];
+                if ($task->assigned_role === 'venue_custodian') {
+                    $metadata = $task->metadata ?? [];
+                    unset($metadata['assignment']);
+                    $metadata['system_not_required'] = true;
+                    $updates += ['assigned_user_id' => null, 'metadata' => $metadata];
+                }
+                $task->update($updates);
+                if ($task->assigned_role === 'venue_custodian' && $previousStatus !== ProposalWorkflowTask::STATUS_NOT_REQUIRED) {
+                    $this->recordSystemNotRequired($event, $task, $actor ?? User::findOrFail($run->started_by), $previousStatus, $availableAt);
+                }
 
                 continue;
             }
@@ -237,6 +277,27 @@ class ProposalWorkflowService
             ->lockForUpdate()
             ->orderBy('display_order')
             ->get();
+
+        if ($event->event_domain !== 'hr' && ! $tasks->contains('assigned_role', 'venue_custodian')) {
+            $successor = $this->resolveApplicableTemplateVersion($event);
+            $gate = $successor->steps->first(fn (ProposalProcessStep $step): bool => $this->assignmentResolver->normalizeRoleKey(data_get($step->condition_config, 'assigned_role')) === 'venue_custodian');
+            if (! $gate || ! $gate->is_required) {
+                throw new DomainException('A published Custodian successor template is required before this venue can be amended.');
+            }
+            $tasks->push(ProposalWorkflowTask::create([
+                'workflow_run_id' => $run->id,
+                'process_step_id' => $gate->id,
+                'status' => ProposalWorkflowTask::STATUS_NOT_REQUIRED,
+                'display_order' => $gate->display_order,
+                'step_key' => $gate->step_key,
+                'step_type' => $gate->step_type,
+                'title' => $gate->title,
+                'description' => $gate->description,
+                'assigned_role' => 'venue_custodian',
+                'assigned_scope' => 'venue',
+                'metadata' => ['legacy_venue_amendment_gate' => true],
+            ]));
+        }
 
         $returnedAt = now();
         $returnedTasks = $tasks->filter(fn (ProposalWorkflowTask $task): bool => $this->isVenueDependentTask($task));
@@ -334,10 +395,17 @@ class ProposalWorkflowService
             ->orderByDesc('priority')
             ->get();
 
-        $targetRole = $scope ? EventParticipationScope::ROLE_PARTICIPANT : EventParticipationScope::ROLE_ORGANIZER;
+        $targetRole = $scope ? EventParticipationScope::ROLE_PARTICIPANT
+            : ($event->canonicalPpaPacket?->activity_role === CanonicalPpaPacket::ROLE_CO_ORGANIZER ? 'co_organizer' : EventParticipationScope::ROLE_ORGANIZER);
         $subjectOrganization = $scope?->organization ?: $event->organization;
         $subjectCollegeId = $scope?->college_id ?: $subjectOrganization?->college_id;
         $subjectOrgType = $subjectOrganization?->type ?? $subjectOrganization?->organization_type;
+        $rules = $rules->filter(fn (ProposalTemplateApplicabilityRule $rule): bool => ($rule->college_id === null || $rule->college_id === $subjectCollegeId)
+            && ($rule->organization_type === null || $rule->organization_type === $subjectOrgType)
+            && ($rule->event_domain === null || $rule->event_domain === $event->event_domain)
+            && ($rule->location_type === null || $rule->location_type === $event->location_type)
+            && ($rule->activity_category === null || $rule->activity_category === $event->proposal_category)
+        );
 
         foreach ($rules as $rule) {
             if ($rule->is_default) {
@@ -348,32 +416,15 @@ class ProposalWorkflowService
                 continue;
             }
 
-            if ($rule->college_id !== null && $rule->college_id !== $subjectCollegeId) {
-                continue;
-            }
-
-            if ($rule->organization_type !== null && $rule->organization_type !== $subjectOrgType) {
-                continue;
-            }
-
-            if ($rule->event_domain !== null && $rule->event_domain !== $event->event_domain) {
-                continue;
-            }
-
-            if ($rule->location_type !== null && $rule->location_type !== $event->location_type) {
-                continue;
-            }
-
-            if ($rule->activity_category !== null && $rule->activity_category !== $event->proposal_category) {
-                continue;
-            }
-
             return $rule->templateVersion;
         }
 
         $defaultRule = $rules
-            ->filter(fn (ProposalTemplateApplicabilityRule $rule): bool => $this->ruleMatchesOrganizerRole($rule, $targetRole, allowImplicitOrganizerDefault: true))
+            ->filter(fn (ProposalTemplateApplicabilityRule $rule): bool => $this->ruleMatchesOrganizerRole($rule, $targetRole))
             ->firstWhere('is_default', true);
+        if (! $defaultRule && $targetRole === 'co_organizer') {
+            $defaultRule = $rules->where('organizer_role', EventParticipationScope::ROLE_ORGANIZER)->firstWhere('is_default', true);
+        }
         if ($defaultRule) {
             return $defaultRule->templateVersion;
         }
@@ -461,6 +512,19 @@ class ProposalWorkflowService
                 'condition_config' => ['assigned_role' => 'chief_security', 'assigned_scope' => 'university'],
             ]);
 
+            $custodian = ProposalProcessStep::create([
+                'template_version_id' => $version->id,
+                'step_key' => 'venue_custodian_approval',
+                'title' => 'Venue Custodian Approval',
+                'description' => 'Review use of the selected managed on-campus venue.',
+                'step_type' => ProposalProcessStep::TYPE_APPROVAL,
+                'phase' => 'venue',
+                'display_order' => 5,
+                'is_required' => true,
+                'is_gate' => true,
+                'condition_config' => ['assigned_role' => 'venue_custodian', 'assigned_scope' => 'venue', 'location_type' => 'on-campus'],
+            ]);
+
             $step5 = ProposalProcessStep::create([
                 'template_version_id' => $version->id,
                 'step_key' => 'osa_review_and_approval',
@@ -468,7 +532,7 @@ class ProposalWorkflowService
                 'description' => 'Final review and permit issuance by the Office of Student Affairs.',
                 'step_type' => ProposalProcessStep::TYPE_APPROVAL,
                 'phase' => 'approval',
-                'display_order' => 5,
+                'display_order' => 6,
                 'is_required' => true,
                 'is_gate' => true,
                 'condition_config' => ['assigned_role' => 'osa', 'assigned_scope' => 'university'],
@@ -488,6 +552,16 @@ class ProposalWorkflowService
             ProposalProcessStepDependency::create([
                 'step_id' => $step4->id,
                 'prerequisite_step_id' => $step1->id,
+            ]);
+
+            ProposalProcessStepDependency::create([
+                'step_id' => $custodian->id,
+                'prerequisite_step_id' => $step4->id,
+            ]);
+
+            ProposalProcessStepDependency::create([
+                'step_id' => $step5->id,
+                'prerequisite_step_id' => $custodian->id,
             ]);
 
             ProposalProcessStepDependency::create([
@@ -601,13 +675,22 @@ class ProposalWorkflowService
         foreach ($steps as $step) {
             $hasPrerequisites = $step->dependencies->isNotEmpty();
 
+            $exemptCustodian = $this->assignmentResolver->normalizeRoleKey(data_get($step->condition_config, 'assigned_role')) === 'venue_custodian'
+                && ($scope !== null || $event->event_domain === 'hr' || $event->location_type !== 'on-campus');
+
             $status = $hasPrerequisites
                 ? ProposalWorkflowTask::STATUS_BLOCKED
                 : ProposalWorkflowTask::STATUS_AVAILABLE;
 
-            $assignment = $this->assignmentResolver->resolve($event, $step, $actor, $scope);
+            $assignment = $exemptCustodian
+                ? ['assigned_user_id' => null, 'assigned_role' => 'venue_custodian', 'assigned_scope' => 'venue', 'metadata' => ['system_not_required' => true]]
+                : $this->assignmentResolver->resolve($event, $step, $actor, $scope);
 
-            ProposalWorkflowTask::create([
+            if ($exemptCustodian) {
+                $status = ProposalWorkflowTask::STATUS_NOT_REQUIRED;
+            }
+
+            $createdTask = ProposalWorkflowTask::create([
                 'workflow_run_id' => $run->id,
                 'process_step_id' => $step->id,
                 'status' => $status,
@@ -619,12 +702,24 @@ class ProposalWorkflowService
                 'assigned_user_id' => $assignment['assigned_user_id'],
                 'assigned_role' => $assignment['assigned_role'],
                 'assigned_scope' => $assignment['assigned_scope'],
-                'available_at' => $hasPrerequisites ? null : $submittedAt,
+                'available_at' => $status === ProposalWorkflowTask::STATUS_AVAILABLE ? $submittedAt : null,
+                'decision' => $exemptCustodian ? ProposalWorkflowTask::DECISION_NOT_REQUIRED : null,
+                'completed_at' => $exemptCustodian ? $submittedAt : null,
                 'metadata' => $assignment['metadata'] + [
                     'proposal_subject' => $scope ? EventParticipationScope::ROLE_PARTICIPANT : EventParticipationScope::ROLE_ORGANIZER,
                     'event_participation_scope_id' => $scope?->id,
                 ],
             ]);
+            if ($exemptCustodian) {
+                $this->recordSystemNotRequired($event, $createdTask, $actor, $hasPrerequisites ? ProposalWorkflowTask::STATUS_BLOCKED : ProposalWorkflowTask::STATUS_AVAILABLE, $submittedAt);
+            }
+        }
+
+        $allTasks = $run->tasks()->with('processStep.dependencies')->get()->keyBy('process_step_id');
+        foreach ($allTasks->where('status', ProposalWorkflowTask::STATUS_BLOCKED) as $task) {
+            if ($this->returnedTaskCanOpen($task, $allTasks, collect())) {
+                $task->update(['status' => ProposalWorkflowTask::STATUS_AVAILABLE, 'available_at' => $submittedAt]);
+            }
         }
 
         $freshRun = $run->fresh(['tasks']);
@@ -640,7 +735,6 @@ class ProposalWorkflowService
     private function ruleMatchesOrganizerRole(
         ProposalTemplateApplicabilityRule $rule,
         string $targetRole,
-        bool $allowImplicitOrganizerDefault = false,
     ): bool {
         if ($targetRole === EventParticipationScope::ROLE_PARTICIPANT) {
             return $rule->organizer_role === EventParticipationScope::ROLE_PARTICIPANT;
@@ -651,8 +745,25 @@ class ProposalWorkflowService
         }
 
         return $rule->organizer_role === null
-            || $rule->organizer_role === EventParticipationScope::ROLE_ORGANIZER
-            || $allowImplicitOrganizerDefault;
+            || $rule->organizer_role === $targetRole;
+    }
+
+    private function recordSystemNotRequired(Event $event, ProposalWorkflowTask $task, User $trigger, string $previousStatus, \DateTimeInterface $time): void
+    {
+        ApprovalTrail::create([
+            'proposal_id' => $event->id,
+            'workflow_run_id' => $task->workflow_run_id,
+            'workflow_task_id' => $task->id,
+            'actor_id' => $trigger->id,
+            'decision' => ProposalWorkflowTask::DECISION_NOT_REQUIRED,
+            'reference_id' => 'AT-'.$task->id.'-'.Str::uuid(),
+            'previous_status' => $previousStatus,
+            'resulting_status' => ProposalWorkflowTask::STATUS_NOT_REQUIRED,
+            'assigned_role' => 'venue_custodian',
+            'assigned_scope' => 'venue',
+            'decided_at' => $time,
+            'metadata' => ['actor_kind' => 'system', 'triggered_by' => $trigger->id],
+        ]);
     }
 
     /**
@@ -662,6 +773,13 @@ class ProposalWorkflowService
     private function returnedTaskCanOpen(ProposalWorkflowTask $task, Collection $allTasksByStep, Collection $returnedStepIds): bool
     {
         $task->loadMissing('processStep.dependencies');
+
+        if ($task->assigned_role === 'osa' && $allTasksByStep->contains(fn (ProposalWorkflowTask $candidate): bool => $candidate->assigned_role === 'venue_custodian' && ! in_array($candidate->status, [ProposalWorkflowTask::STATUS_APPROVED, ProposalWorkflowTask::STATUS_NOT_REQUIRED], true))) {
+            return false;
+        }
+        if (data_get($task->metadata, 'legacy_venue_amendment_gate')) {
+            return $allTasksByStep->where('assigned_role', 'chief_security')->every(fn (ProposalWorkflowTask $security): bool => in_array($security->status, [ProposalWorkflowTask::STATUS_APPROVED, ProposalWorkflowTask::STATUS_NOT_REQUIRED], true));
+        }
 
         return $task->processStep->dependencies->every(function (ProposalProcessStepDependency $dependency) use ($allTasksByStep, $returnedStepIds): bool {
             if ($returnedStepIds->contains($dependency->prerequisite_step_id)) {
@@ -767,12 +885,9 @@ class ProposalWorkflowService
         $task->loadMissing('processStep');
 
         $role = (string) $task->assigned_role;
-        $stepKey = Str::lower((string) $task->step_key);
-        $phase = Str::lower((string) $task->processStep?->phase);
 
-        return in_array($role, ['venue_admin', 'chief_security', 'osa'], true)
-            || Str::contains($stepKey, ['venue', 'security', 'permit'])
-            || in_array($phase, ['venue', 'venue_use', 'permit', 'clearance'], true);
+        return in_array($role, ['venue_admin', 'venue_custodian', 'chief_security', 'osa'], true)
+            || (bool) data_get($task->processStep?->condition_config, 'venue_dependent', false);
     }
 
     /**

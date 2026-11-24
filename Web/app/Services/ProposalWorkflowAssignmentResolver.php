@@ -53,6 +53,16 @@ class ProposalWorkflowAssignmentResolver
         $roleKey = $this->normalizeRoleKey($config['assigned_role'] ?? null);
         $scopeKey = $this->normalizeScopeKey($config['assigned_scope'] ?? null);
 
+        if ($roleKey === 'venue_custodian' && ! $step->is_required) {
+            throw new WorkflowAssignmentResolutionException(
+                'Venue Custodian workflow steps must be required.',
+                $roleKey,
+                'Venue Custodian',
+                $step->step_key,
+                $step->title,
+            );
+        }
+
         if ($roleKey === null) {
             return [
                 'assigned_user_id' => null,
@@ -71,7 +81,7 @@ class ProposalWorkflowAssignmentResolver
 
         $resolved = $this->resolveUser($event, $roleKey, $actor, $subject);
 
-        if (! $resolved['user'] && $step->is_required && ! $this->allowsMissingRequiredAssignee($step, $roleKey, $config)) {
+        if (! $resolved['user'] && ($step->is_required || $roleKey === 'venue_custodian') && ! $this->allowsMissingRequiredAssignee($step, $roleKey, $config)) {
             $roleLabel = $this->roleLabel($roleKey);
 
             throw new WorkflowAssignmentResolutionException(
@@ -113,6 +123,10 @@ class ProposalWorkflowAssignmentResolver
      */
     private function allowsMissingRequiredAssignee(ProposalProcessStep $step, string $roleKey, array $config): bool
     {
+        if ($roleKey === 'venue_custodian') {
+            return false;
+        }
+
         if ((bool) data_get($config, 'allow_unassigned_required', false)) {
             return true;
         }
@@ -214,8 +228,32 @@ class ProposalWorkflowAssignmentResolver
                 'venue_admin',
                 $subject,
             ),
+            'venue_custodian' => $this->resolveVenueCustodian($event),
             default => $this->resolveInstitutionalAssignment($event, [$this->roleLabel($roleKey)], $roleKey, $subject),
         };
+    }
+
+    /** @return array{user: ?User, source: array<string, mixed>} */
+    private function resolveVenueCustodian(Event $event): array
+    {
+        $assignment = $event->venue?->custodianAssignments()
+            ->with('user')
+            ->currentlyEffective()
+            ->where('role_name', 'Venue Custodian')
+            ->where(function ($query) use ($event): void {
+                $query->whereNull('school_year_id');
+                if ($event->school_year_id) {
+                    $query->orWhere(fn ($q) => $q->where('school_year_id', $event->school_year_id)
+                        ->whereHas('schoolYear', fn ($year) => $year->where('status', SchoolYear::STATUS_ACTIVE)));
+                }
+            })
+            ->orderByDesc('is_primary_admin')
+            ->first();
+
+        return [
+            'user' => $assignment?->user,
+            'source' => ['type' => 'venue_custodian_assignment', 'id' => $assignment?->id, 'venue_id' => $event->venue_id],
+        ];
     }
 
     /**
@@ -378,7 +416,7 @@ class ProposalWorkflowAssignmentResolver
         ];
     }
 
-    private function normalizeRoleKey(?string $roleKey): ?string
+    public function normalizeRoleKey(?string $roleKey): ?string
     {
         if (! $roleKey) {
             return null;
@@ -413,6 +451,7 @@ class ProposalWorkflowAssignmentResolver
             'chief_security' => 'Chief Security',
             'osa' => 'OSA',
             'venue_admin' => 'Venue Custodian',
+            'venue_custodian' => 'Venue Custodian',
             default => str($roleKey)->replace('_', ' ')->title()->toString(),
         };
     }

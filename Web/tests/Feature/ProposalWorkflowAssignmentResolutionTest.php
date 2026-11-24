@@ -11,6 +11,7 @@ use App\Models\Organization;
 use App\Models\OrganizationOfficer;
 use App\Models\OrganizationOfficerRoster;
 use App\Models\ProposalProcessStep;
+use App\Models\ProposalProcessStepDependency;
 use App\Models\ProposalProcessTemplate;
 use App\Models\ProposalProcessTemplateVersion;
 use App\Models\ProposalTemplateApplicabilityRule;
@@ -19,6 +20,7 @@ use App\Models\ProposalWorkflowTask;
 use App\Models\SchoolYear;
 use App\Models\University;
 use App\Models\User;
+use App\Models\Venue;
 use App\Notifications\EventWorkflowNotification;
 use App\Services\ProposalWorkflowService;
 use Database\Seeders\RolePermissionSeeder;
@@ -250,6 +252,7 @@ class ProposalWorkflowAssignmentResolutionTest extends TestCase
         $context = $this->createGovernedOrganization('society', 'Unrouted Society', withDepartment: false, includeSecurity: false);
         $this->createTemplateForOrganizationType('society', [
             ['security_clearance', 'Security Clearance', 'chief_security', 'university'],
+            ['osa_review', 'OSA Review', 'osa', 'university'],
         ]);
 
         $event = $this->createEvent($context);
@@ -409,20 +412,35 @@ class ProposalWorkflowAssignmentResolutionTest extends TestCase
             'status' => ProposalProcessTemplateVersion::STATUS_DRAFT,
         ]);
 
+        $created = [];
         foreach ($steps as $index => [$stepKey, $title, $role, $scope]) {
-            ProposalProcessStep::create([
+            $created[$role] = ProposalProcessStep::create([
                 'template_version_id' => $version->id,
                 'step_key' => $stepKey,
                 'title' => $title,
                 'step_type' => ProposalProcessStep::TYPE_APPROVAL,
                 'phase' => 'approval',
-                'display_order' => $index + 1,
+                'display_order' => ($index + 1) * 2,
                 'is_required' => true,
+                'is_gate' => $role === 'osa',
                 'condition_config' => [
                     'assigned_role' => $role,
                     'assigned_scope' => $scope,
                 ],
             ]);
+        }
+
+        if ($organizerRole !== EventParticipationScope::ROLE_PARTICIPANT && isset($created['osa'])) {
+            $gate = ProposalProcessStep::create([
+                'template_version_id' => $version->id, 'step_key' => 'venue_custodian_approval', 'title' => 'Venue Custodian',
+                'step_type' => ProposalProcessStep::TYPE_APPROVAL, 'phase' => 'venue',
+                'display_order' => $created['osa']->display_order - 1, 'is_required' => true,
+                'condition_config' => ['assigned_role' => 'venue_custodian', 'assigned_scope' => 'venue'],
+            ]);
+            ProposalProcessStepDependency::create(['step_id' => $created['osa']->id, 'prerequisite_step_id' => $gate->id]);
+            if (isset($created['chief_security'])) {
+                ProposalProcessStepDependency::create(['step_id' => $gate->id, 'prerequisite_step_id' => $created['chief_security']->id]);
+            }
         }
 
         ProposalTemplateApplicabilityRule::create([
@@ -446,6 +464,11 @@ class ProposalWorkflowAssignmentResolutionTest extends TestCase
      */
     private function createEvent(array $context): Event
     {
+        $venue = Venue::factory()->create();
+        $custodian = User::factory()->create();
+        $assignment = $this->adminAssignment($custodian, 'Venue Custodian', 'Custodian');
+        $venue->custodianAssignments()->attach($assignment);
+
         return Event::create([
             'organization_id' => $context['organization']->id,
             'school_year_id' => $this->schoolYear->id,
@@ -458,6 +481,7 @@ class ProposalWorkflowAssignmentResolutionTest extends TestCase
             'start_date' => today()->addMonth(),
             'end_date' => today()->addMonth(),
             'location_type' => 'on-campus',
+            'venue_id' => $venue->id,
             'college_name_snapshot' => $context['college']->name,
             'department_name_snapshot' => $context['department']?->name,
             'organization_name_snapshot' => $context['organization']->name,

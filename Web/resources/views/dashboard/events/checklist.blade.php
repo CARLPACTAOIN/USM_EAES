@@ -190,7 +190,7 @@
                         <section class="card p-5" aria-labelledby="last-decision-heading">
                             <p class="text-xs font-semibold uppercase text-(--color-text-tertiary)">Last decision</p>
                             <h2 id="last-decision-heading" class="mt-1 font-semibold text-(--color-text-primary)">{{ str($latestDecision->decision)->replace('_', ' ')->title() }}</h2>
-                            <p class="mt-1 text-sm text-(--color-text-secondary)">{{ $latestDecision->actor?->name ?? 'Recorded approver' }} · {{ $latestDecision->decided_at?->format('M d, Y g:i A') }}</p>
+                            <p class="mt-1 text-sm text-(--color-text-secondary)">{{ data_get($latestDecision->metadata, 'actor_kind') === 'system' ? 'System' : ($latestDecision->actor?->name ?? 'Recorded approver') }} · {{ $latestDecision->decided_at?->format('M d, Y g:i A') }}</p>
                             @if($latestDecision->remarks)
                                 <p class="mt-3 text-sm text-(--color-text-secondary)">{{ $latestDecision->remarks }}</p>
                             @endif
@@ -246,7 +246,7 @@
                                     <div class="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
                                         <div>
                                             <p class="text-sm font-semibold text-(--color-text-primary)">{{ str($trail->decision)->replace('_', ' ')->title() }}</p>
-                                            <p class="text-xs text-(--color-text-tertiary)">{{ $trail->actor?->name ?? 'Recorded approver' }} · {{ $trail->decided_at?->format('M d, Y g:i A') }}</p>
+                                            <p class="text-xs text-(--color-text-tertiary)">{{ data_get($trail->metadata, 'actor_kind') === 'system' ? 'System' : ($trail->actor?->name ?? 'Recorded approver') }} · {{ $trail->decided_at?->format('M d, Y g:i A') }}</p>
                                         </div>
                                         <span class="text-xs text-(--color-text-tertiary)">{{ $trail->reference_id }}</span>
                                     </div>

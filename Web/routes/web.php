@@ -57,6 +57,18 @@ Route::middleware(['auth'])->group(function () {
     });
 
     // ─── Admin Dashboard ────────────────────────────────────
+    Route::middleware(['role:Super Admin (OSA)|USG Admin|LSG Admin|Society Admin|Academic Unit Admin|Office Event Admin|HR Admin|Faculty|Chief Security|Venue Custodian', 'authority.context'])->prefix('dashboard')->group(function () {
+        Route::get('/workflow-tasks', [WorkflowTaskController::class, 'index'])->name('dashboard.workflow-tasks.index');
+        Route::get('/workflow-tasks/{task}', [WorkflowTaskController::class, 'show'])->name('dashboard.workflow-tasks.show');
+        Route::post('/workflow-tasks/{task}/decision', [WorkflowTaskController::class, 'decide'])->name('dashboard.workflow-tasks.decide');
+        Route::post('/workflow-tasks/{task}/reassign', [WorkflowTaskController::class, 'reassign'])->name('dashboard.workflow-tasks.reassign');
+        Route::get('/events/{event}/proposal-preview', [DashboardController::class, 'proposalPreview'])->name('dashboard.events.proposal-preview');
+        Route::get('/events/{event}/permit-preview', [DashboardController::class, 'permitPreview'])->name('dashboard.events.permit-preview');
+        Route::get('/events/{event}/proposal-document', [DashboardController::class, 'downloadProposal'])->name('dashboard.events.proposal-document');
+        Route::get('/events/{event}/ppa-attachments/{attachment}', [DashboardController::class, 'downloadCanonicalAttachment'])->name('dashboard.events.ppa-attachments');
+        Route::get('/events/{event}/venue-evidence', [VenueController::class, 'downloadEvidence'])->name('dashboard.events.venue-evidence');
+    });
+
     Route::middleware(['role:Super Admin (OSA)|USG Admin|LSG Admin|Society Admin|Academic Unit Admin|Office Event Admin|HR Admin|Faculty|Chief Security', 'authority.context'])
         ->prefix('dashboard')
         ->group(function () {
@@ -67,10 +79,6 @@ Route::middleware(['auth'])->group(function () {
             Route::get('/notifications', [NotificationController::class, 'index'])->name('dashboard.notifications');
             Route::post('/notifications/{notification}/read', [NotificationController::class, 'markRead'])->name('dashboard.notifications.read');
             Route::post('/notifications/read-all', [NotificationController::class, 'readAll'])->name('dashboard.notifications.read-all');
-            Route::get('/workflow-tasks', [WorkflowTaskController::class, 'index'])->name('dashboard.workflow-tasks.index');
-            Route::get('/workflow-tasks/{task}', [WorkflowTaskController::class, 'show'])->name('dashboard.workflow-tasks.show');
-            Route::post('/workflow-tasks/{task}/decision', [WorkflowTaskController::class, 'decide'])->name('dashboard.workflow-tasks.decide');
-            Route::post('/workflow-tasks/{task}/reassign', [WorkflowTaskController::class, 'reassign'])->name('dashboard.workflow-tasks.reassign');
 
             // Events / PPA
             Route::get('/events', [DashboardController::class, 'events'])->name('dashboard.events');
@@ -82,8 +90,6 @@ Route::middleware(['auth'])->group(function () {
             Route::post('/events/{event}/submit', [DashboardController::class, 'submitEvent'])->name('dashboard.events.submit');
             Route::get('/events/{event}/checklist', [DashboardController::class, 'organizerChecklist'])->name('dashboard.events.checklist');
             Route::post('/events/{event}/venue-amendment', [DashboardController::class, 'startVenueAmendment'])->name('dashboard.events.venue-amendment');
-            Route::get('/events/{event}/proposal-preview', [DashboardController::class, 'proposalPreview'])->name('dashboard.events.proposal-preview');
-            Route::get('/events/{event}/permit-preview', [DashboardController::class, 'permitPreview'])->name('dashboard.events.permit-preview');
             Route::post('/events/{event}/link', [DashboardController::class, 'linkEvent'])->name('dashboard.events.link');
             Route::post('/events/{event}/attendance-policy', [DashboardController::class, 'updateEventAttendancePolicy'])->name('dashboard.events.attendance-policy');
             Route::post('/events/{event}/participant-scopes', [DashboardController::class, 'storeParticipantScope'])->name('dashboard.events.participant-scopes.store');
@@ -97,9 +103,6 @@ Route::middleware(['auth'])->group(function () {
             Route::post('/events/{event}/participant-scopes/{participationScope}/revision', [DashboardController::class, 'requestParticipantScopeRevision'])->name('dashboard.events.participant-scopes.revision');
             Route::post('/events/{event}/participant-scopes/{participationScope}/reject', [DashboardController::class, 'rejectParticipantScope'])->name('dashboard.events.participant-scopes.reject');
             Route::post('/events/{event}/participant-scopes/{participationScope}/acknowledge', [DashboardController::class, 'acknowledgeParticipantScope'])->name('dashboard.events.participant-scopes.acknowledge');
-            Route::get('/events/{event}/proposal-document', [DashboardController::class, 'downloadProposal'])->name('dashboard.events.proposal-document');
-            Route::get('/events/{event}/ppa-attachments/{attachment}', [DashboardController::class, 'downloadCanonicalAttachment'])->name('dashboard.events.ppa-attachments');
-            Route::get('/events/{event}/venue-evidence', [VenueController::class, 'downloadEvidence'])->name('dashboard.events.venue-evidence');
             Route::get('/events/{event}/permit-certificate', [VenueController::class, 'downloadCurrentPermitCertificate'])->name('dashboard.events.permit-certificate');
             Route::get('/events/{event}/permit-history', [VenueController::class, 'permitHistory'])->name('dashboard.events.permit-history');
             Route::get('/events/{event}/permit-history/{permitVersion}/certificate', [VenueController::class, 'downloadVersionCertificate'])->name('dashboard.events.permit-history.certificate');

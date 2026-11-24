@@ -2,11 +2,13 @@
 
 namespace App\Livewire\Dashboard;
 
+use App\Models\AdminAssignment;
 use App\Models\College;
 use App\Models\Venue;
 use App\Services\VenueCatalogService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
@@ -29,6 +31,8 @@ class VenueCatalog extends Component
 
     public string $inquiryInstructions = '';
 
+    public array $custodianAssignmentIds = [];
+
     public ?string $notice = null;
 
     public function mount(): void
@@ -46,6 +50,7 @@ class VenueCatalog extends Component
         $this->collegeId = (string) ($venue->college_id ?? '');
         $this->managingOffice = $venue->managing_office;
         $this->inquiryInstructions = (string) ($venue->inquiry_instructions ?? '');
+        $this->custodianAssignmentIds = $venue->custodianAssignments()->currentlyEffective()->where('role_name', 'Venue Custodian')->pluck('admin_assignments.id')->all();
     }
 
     public function save(VenueCatalogService $catalog): void
@@ -60,12 +65,20 @@ class VenueCatalog extends Component
             'collegeId' => ['nullable', 'uuid', 'exists:colleges,id'],
             'managingOffice' => ['required', 'string', 'max:255'],
             'inquiryInstructions' => ['nullable', 'string', 'max:2000'],
+            'custodianAssignmentIds' => ['array'],
+            'custodianAssignmentIds.*' => ['uuid', Rule::exists('admin_assignments', 'id')->where('role_name', 'Venue Custodian')->where('status', AdminAssignment::STATUS_ACTIVE)],
         ], [], [
             'campusLocation' => 'campus location',
             'collegeId' => 'owning college',
             'managingOffice' => 'managing office',
             'inquiryInstructions' => 'inquiry instructions',
         ]);
+
+        $eligibleCount = AdminAssignment::query()->currentlyEffective()->where('role_name', 'Venue Custodian')
+            ->whereIn('id', $validated['custodianAssignmentIds'])->count();
+        if ($eligibleCount !== count(array_unique($validated['custodianAssignmentIds']))) {
+            throw ValidationException::withMessages(['custodianAssignmentIds' => 'Select currently eligible Venue Custodian assignments.']);
+        }
 
         $data = [
             'name' => trim($validated['name']),
@@ -76,10 +89,10 @@ class VenueCatalog extends Component
         ];
 
         if ($this->venueId) {
-            $catalog->update(Venue::findOrFail($this->venueId), auth()->user(), $data);
+            $catalog->update(Venue::findOrFail($this->venueId), auth()->user(), $data, $validated['custodianAssignmentIds']);
             $this->notice = 'Venue updated.';
         } else {
-            $catalog->create(auth()->user(), $data);
+            $catalog->create(auth()->user(), $data, $validated['custodianAssignmentIds']);
             $this->notice = 'Venue created.';
         }
 
@@ -124,6 +137,7 @@ class VenueCatalog extends Component
         return view('livewire.dashboard.venue-catalog', [
             'venues' => $venues,
             'colleges' => College::orderBy('name')->get(),
+            'custodianAssignments' => AdminAssignment::query()->with('user')->currentlyEffective()->where('role_name', 'Venue Custodian')->get(),
         ]);
     }
 
@@ -134,7 +148,7 @@ class VenueCatalog extends Component
 
     private function resetForm(): void
     {
-        $this->reset(['venueId', 'name', 'campusLocation', 'collegeId', 'managingOffice', 'inquiryInstructions']);
+        $this->reset(['venueId', 'name', 'campusLocation', 'collegeId', 'managingOffice', 'inquiryInstructions', 'custodianAssignmentIds']);
         $this->resetErrorBag();
     }
 }

@@ -487,6 +487,10 @@ class WebPortalTest extends TestCase
             'managing_office' => 'Campus Facilities Office',
             'is_active' => true,
         ]);
+        $custodian = User::factory()->create();
+        $custodian->assignRole('Venue Custodian');
+        $assignment = AdminAssignment::create(['user_id' => $custodian->id, 'role_name' => 'Venue Custodian', 'academic_year' => '2026-2027', 'status' => AdminAssignment::STATUS_ACTIVE, 'is_primary_admin' => false]);
+        $venue->custodianAssignments()->attach($assignment);
         $proposalPath = $event->proposal_document_path ?: 'proposal-documents/'.uniqid().'.pdf';
         $evidencePath = 'venue-confirmations/'.uniqid().'.pdf';
         Storage::put($proposalPath, 'proposal');

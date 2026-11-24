@@ -142,7 +142,7 @@
         @include('dashboard.admin-users.partials.assign-admin-form', [
             'assignmentOrganizations' => $assignmentOrganizations,
             'assignmentColleges' => $assignmentColleges,
-            'adminRoles' => $assignableRoles,
+            'adminRoles' => \App\Services\AdminAssignmentService::OSA_DIRECT_ASSIGNABLE_ROLES,
         ])
 
         @livewire('dashboard.admin-access-workspace', [

@@ -16,6 +16,7 @@ use App\Services\OrganizationManagementService;
 use App\Services\OsaAuthorityOverrideService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -264,7 +265,7 @@ class AdminAccessController extends Controller
             'email' => ['required_without:student_id_number', 'nullable', 'email', 'max:255'],
             'student_id_number' => ['nullable', 'string', 'max:20'],
             'password' => ['nullable', 'string', 'min:8'],
-            'role' => ['required', Rule::in(AdminAssignmentService::OSA_ASSIGNABLE_ROLES)],
+            'role' => ['required', Rule::in(AdminAssignmentService::OSA_DIRECT_ASSIGNABLE_ROLES)],
             'organization_id' => ['nullable', 'uuid', 'exists:organizations,id'],
             'college_id' => ['nullable', 'uuid', 'exists:colleges,id'],
             'academic_year' => ['nullable', 'string', 'max:20'],
@@ -295,7 +296,7 @@ class AdminAccessController extends Controller
             termEnd: $request->input('term_end'),
             positionTitle: $request->input('position_title'),
             approvedBy: $request->user(),
-            isPrimaryAdmin: $request->boolean('is_primary_admin', true)
+            isPrimaryAdmin: $request->input('role') === 'Venue Custodian' ? false : $request->boolean('is_primary_admin', true)
         );
 
         return redirect()->route('dashboard.admin-users', ['tab' => 'assignments'])
@@ -412,6 +413,19 @@ class AdminAccessController extends Controller
         $organization = $request->filled('organization_id')
             ? Organization::find($request->input('organization_id'))
             : null;
+
+        if ($role === 'Venue Custodian' && ($organization || $request->filled('college_id'))) {
+            $validator->errors()->add('organization_id', 'Venue Custodian accounts are linked to venues through the Venue Catalog.');
+        }
+
+        if ($role === 'Venue Custodian') {
+            if (! $request->filled('academic_year') || ! SchoolYear::where('label', $request->input('academic_year'))->exists()) {
+                $validator->errors()->add('academic_year', 'Select an existing School Year for the Custodian assignment.');
+            }
+            if ($request->filled('term_start') && ! $validator->errors()->has('term_start') && Carbon::parse($request->input('term_start'))->isFuture()) {
+                $validator->errors()->add('term_start', 'Custodian assignments must start today or earlier.');
+            }
+        }
 
         if ($organization && ! in_array($organization->type, OrganizationManagementService::ORGANIZATION_TYPES, true)) {
             $validator->errors()->add('organization_id', 'Select an active recognized organization.');

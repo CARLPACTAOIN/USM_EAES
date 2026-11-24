@@ -41,6 +41,10 @@ class AuthController extends Controller
             return redirect()->route('dashboard');
         }
 
+        if ($user->hasRole('Venue Custodian')) {
+            return redirect()->route('dashboard.workflow-tasks.index');
+        }
+
         return redirect()->route('portal');
     }
 }

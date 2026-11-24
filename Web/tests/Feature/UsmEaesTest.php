@@ -34,6 +34,7 @@ use App\Services\EventLifecycleService;
 use App\Services\ParticipationScopeService;
 use App\Services\ScannerAssignmentService;
 use App\Services\ScannerSessionService;
+use App\Services\VenueCustodianTemplateCutover;
 use App\Support\EvaluationQuestions;
 use Carbon\Carbon;
 use Database\Seeders\RolePermissionSeeder;
@@ -352,6 +353,10 @@ class UsmEaesTest extends TestCase
             'managing_office' => 'Physical Plant and Facilities Office',
             'is_active' => true,
         ]);
+        $custodian = User::factory()->create();
+        $custodian->assignRole('Venue Custodian');
+        $assignment = AdminAssignment::create(['user_id' => $custodian->id, 'role_name' => 'Venue Custodian', 'academic_year' => '2026-2027', 'status' => AdminAssignment::STATUS_ACTIVE, 'is_primary_admin' => false]);
+        $venue->custodianAssignments()->attach($assignment);
 
         $createResponse = $this->withHeaders(['Authorization' => 'Bearer '.$token])
             ->post('/api/v1/events', [
@@ -2327,6 +2332,7 @@ class UsmEaesTest extends TestCase
                 'phase' => 'approval',
                 'display_order' => $index + 1,
                 'is_required' => true,
+                'is_gate' => $role === 'osa',
                 'condition_config' => [
                     'assigned_role' => $role,
                     'assigned_scope' => $scope,
@@ -2345,6 +2351,7 @@ class UsmEaesTest extends TestCase
             'status' => ProposalProcessTemplateVersion::STATUS_PUBLISHED,
             'published_at' => now(),
         ]);
+        app(VenueCustodianTemplateCutover::class)->apply();
     }
 
     private function scannerTokenForEvent(Event $event, User $scanner, ?string $label = null): string

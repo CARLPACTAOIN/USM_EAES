@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\ApprovalTrail;
 use App\Models\AuditLog;
+use App\Models\CanonicalPpaAttachment;
 use App\Models\Event;
 use App\Models\EventParticipationScope;
 use App\Models\EventPermitVersion;
@@ -53,7 +54,7 @@ class EventPermitService
             $isRevisionResubmission = $event->status === Event::STATUS_REVISION_REQUESTED;
 
             if ($isRevisionResubmission) {
-                $reopenedTasks = $this->proposalWorkflows->reopenReturnedTasksForResubmission($event, $revisionResponses, $legacyReturnedTasksAddressed);
+                $reopenedTasks = $this->proposalWorkflows->reopenReturnedTasksForResubmission($event, $revisionResponses, $legacyReturnedTasksAddressed, actor: $actor);
             }
 
             $event->update(['status' => Event::STATUS_SUBMITTED]);
@@ -208,6 +209,17 @@ class EventPermitService
 
             $returnedTasks = $this->proposalWorkflows->returnVenueDependentTasksForAmendment($event, $actor, $reason);
 
+            if ($packet = $event->canonicalPpaPacket()->first()) {
+                $packet->update([
+                    'venue_confirmation_office' => null,
+                    'venue_confirmation_date' => null,
+                    'venue_confirmation_reference_number' => null,
+                    'venue_confirmation_document_path' => null,
+                    'venue_confirmation_document_original_name' => null,
+                ]);
+                $packet->attachments()->where('attachment_type', CanonicalPpaAttachment::TYPE_VENUE_CONFIRMATION)->delete();
+            }
+
             $event->update([
                 'status' => Event::STATUS_REVISION_REQUESTED,
                 'pending_venue_amendment_reason' => trim($reason),
@@ -280,9 +292,14 @@ class EventPermitService
             ->lockForUpdate()
             ->get();
 
-        $hasUnsatisfiedRequiredTask = $requiredTasks->contains(function (ProposalWorkflowTask $workflowTask): bool {
+        $hasUnsatisfiedRequiredTask = $requiredTasks->contains(function (ProposalWorkflowTask $workflowTask) use ($event): bool {
             if ($workflowTask->status === ProposalWorkflowTask::STATUS_APPROVED) {
                 return false;
+            }
+
+            if ($workflowTask->assigned_role === 'venue_custodian') {
+                return $workflowTask->status !== ProposalWorkflowTask::STATUS_NOT_REQUIRED
+                    || ($event->event_domain !== 'hr' && $event->location_type === 'on-campus');
             }
 
             return $workflowTask->status !== ProposalWorkflowTask::STATUS_NOT_REQUIRED
@@ -321,9 +338,10 @@ class EventPermitService
                     'decision' => $trail->decision,
                     'remarks' => $trail->remarks,
                     'reference_id' => $trail->reference_id,
-                    'actor_id' => $trail->actor_id,
-                    'actor_name' => $trail->actor?->name,
-                    'actor_email' => $trail->actor?->email,
+                    'actor_id' => data_get($trail->metadata, 'actor_kind') === 'system' ? null : $trail->actor_id,
+                    'triggered_by' => data_get($trail->metadata, 'triggered_by'),
+                    'actor_name' => data_get($trail->metadata, 'actor_kind') === 'system' ? 'System' : $trail->actor?->name,
+                    'actor_email' => data_get($trail->metadata, 'actor_kind') === 'system' ? null : $trail->actor?->email,
                     'decided_at' => $trail->decided_at?->toIso8601String(),
                 ]))
             ->values()

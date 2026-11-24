@@ -27,6 +27,9 @@ use App\Services\AdminAssignmentService;
 use App\Services\EventPermitService;
 use App\Services\ProposalWorkflowService;
 use App\Services\ProposalWorkflowTaskService;
+use App\Services\VenueCustodianTemplateCutover;
+use App\Support\EvaluationQuestions;
+use App\Support\EventEvaluationForm;
 use Database\Seeders\RolePermissionSeeder;
 use DomainException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -43,6 +46,222 @@ class ProposalWorkflowTest extends TestCase
 
         $this->seed(RolePermissionSeeder::class);
         Storage::fake('local');
+    }
+
+    public function test_custom_template_cutover_publishes_a_successor_without_changing_bound_runs(): void
+    {
+        [$organization, $organizer] = $this->setupOrganizationWithOrganizer();
+        $event = $this->createSubmittableEvent($organization, $organizer);
+        $template = ProposalProcessTemplate::create(['name' => 'Custom cutover', 'status' => 'active']);
+        $version = ProposalProcessTemplateVersion::create(['template_id' => $template->id, 'version_number' => 1, 'status' => 'draft']);
+        $security = ProposalProcessStep::create(['template_version_id' => $version->id, 'step_key' => 'security', 'title' => 'Security', 'step_type' => 'clearance', 'display_order' => 1, 'condition_config' => ['assigned_role' => 'chief_security']]);
+        $osa = ProposalProcessStep::create(['template_version_id' => $version->id, 'step_key' => 'osa', 'title' => 'OSA', 'step_type' => 'approval', 'display_order' => 2, 'is_gate' => true, 'condition_config' => ['assigned_role' => 'osa']]);
+        ProposalProcessStepDependency::create(['step_id' => $osa->id, 'prerequisite_step_id' => $security->id]);
+        $rule = ProposalTemplateApplicabilityRule::create(['template_version_id' => $version->id, 'priority' => 100, 'status' => 'active']);
+        $version->update(['status' => 'published', 'published_at' => now()]);
+        $run = ProposalWorkflowRun::create(['event_id' => $event->id, 'template_version_id' => $version->id, 'status' => 'in_progress', 'started_by' => $organizer->id]);
+
+        $migration = require database_path('migrations/2026_11_24_011751_publish_venue_custodian_template_successors.php');
+        $migration->up();
+
+        $successor = $template->versions()->where('version_number', 2)->firstOrFail();
+        $this->assertSame('published', $successor->status);
+        $this->assertSame($version->id, $run->fresh()->template_version_id);
+        $this->assertSame('inactive', $rule->fresh()->status);
+        $this->assertCount(2, $version->fresh()->steps);
+        $steps = $successor->steps->keyBy('step_key');
+        $this->assertTrue($steps['osa']->prerequisiteSteps->contains('id', $steps['venue_custodian_approval']->id));
+        $this->assertSame($successor->id, app(ProposalWorkflowService::class)->resolveApplicableTemplateVersion($event)->id);
+        $migration->up();
+        $this->assertSame(2, $template->versions()->count());
+    }
+
+    public function test_co_organizer_draft_uses_its_applicable_successor(): void
+    {
+        [$organization, $organizer] = $this->setupOrganizationWithOrganizer();
+        $event = $this->createSubmittableEvent($organization, $organizer);
+        $event->canonicalPpaPacket->update(['activity_role' => CanonicalPpaPacket::ROLE_CO_ORGANIZER]);
+        $template = ProposalProcessTemplate::create(['name' => 'Co-organizer cutover', 'status' => 'active']);
+        $version = ProposalProcessTemplateVersion::create(['template_id' => $template->id, 'version_number' => 1, 'status' => 'draft']);
+        ProposalProcessStep::create(['template_version_id' => $version->id, 'step_key' => 'osa', 'title' => 'OSA', 'step_type' => 'approval', 'display_order' => 1, 'is_gate' => true, 'condition_config' => ['assigned_role' => 'osa']]);
+        ProposalTemplateApplicabilityRule::create(['template_version_id' => $version->id, 'organizer_role' => 'co_organizer', 'priority' => 100, 'status' => 'active']);
+        $version->update(['status' => 'published', 'published_at' => now()]);
+
+        app(VenueCustodianTemplateCutover::class)->apply();
+
+        $event->unsetRelation('canonicalPpaPacket');
+        $successor = $template->versions()->where('version_number', 2)->firstOrFail();
+        $this->assertSame($successor->id, app(ProposalWorkflowService::class)->resolveApplicableTemplateVersion($event)->id);
+    }
+
+    public function test_default_template_respects_organizer_role_and_co_organizer_falls_back_to_organizer(): void
+    {
+        [$organization, $organizer] = $this->setupOrganizationWithOrganizer();
+        $event = $this->createSubmittableEvent($organization, $organizer);
+        $organizerTemplate = ProposalProcessTemplate::create(['name' => 'Organizer default', 'status' => 'active']);
+        $organizerVersion = ProposalProcessTemplateVersion::create(['template_id' => $organizerTemplate->id, 'version_number' => 1, 'status' => 'draft']);
+        ProposalTemplateApplicabilityRule::create(['template_version_id' => $organizerVersion->id, 'organizer_role' => 'organizer', 'is_default' => true, 'priority' => 1, 'status' => 'active']);
+        $organizerVersion->update(['status' => 'published', 'published_at' => now()]);
+        $coTemplate = ProposalProcessTemplate::create(['name' => 'Co-organizer default', 'status' => 'active']);
+        $coVersion = ProposalProcessTemplateVersion::create(['template_id' => $coTemplate->id, 'version_number' => 1, 'status' => 'draft']);
+        $coRule = ProposalTemplateApplicabilityRule::create(['template_version_id' => $coVersion->id, 'organizer_role' => 'co_organizer', 'is_default' => true, 'priority' => 10, 'status' => 'active']);
+        $coVersion->update(['status' => 'published', 'published_at' => now()]);
+        $otherTemplate = ProposalProcessTemplate::create(['name' => 'Off-campus default', 'status' => 'active']);
+        $otherVersion = ProposalProcessTemplateVersion::create(['template_id' => $otherTemplate->id, 'version_number' => 1, 'status' => 'draft']);
+        ProposalTemplateApplicabilityRule::create(['template_version_id' => $otherVersion->id, 'organizer_role' => 'organizer', 'location_type' => 'off-campus', 'is_default' => true, 'priority' => 100, 'status' => 'active']);
+        $otherVersion->update(['status' => 'published', 'published_at' => now()]);
+        $resolver = app(ProposalWorkflowService::class);
+
+        $this->assertSame($organizerVersion->id, $resolver->resolveApplicableTemplateVersion($event)->id);
+        $event->canonicalPpaPacket->update(['activity_role' => CanonicalPpaPacket::ROLE_CO_ORGANIZER]);
+        $event->unsetRelation('canonicalPpaPacket');
+        $this->assertSame($coVersion->id, $resolver->resolveApplicableTemplateVersion($event)->id);
+        $coRule->update(['status' => 'inactive']);
+        $this->assertSame($organizerVersion->id, $resolver->resolveApplicableTemplateVersion($event)->id);
+    }
+
+    public function test_cutover_handles_role_aliases_and_a_conflicting_gate_key(): void
+    {
+        $template = ProposalProcessTemplate::create(['name' => 'Alias cutover', 'status' => 'active']);
+        $version = ProposalProcessTemplateVersion::create(['template_id' => $template->id, 'version_number' => 1, 'status' => 'draft']);
+        ProposalProcessStep::create(['template_version_id' => $version->id, 'step_key' => 'venue_custodian_approval', 'title' => 'Other step', 'step_type' => 'approval', 'display_order' => 1]);
+        ProposalProcessStep::create(['template_version_id' => $version->id, 'step_key' => 'security', 'title' => 'Security', 'step_type' => 'clearance', 'display_order' => 3, 'condition_config' => ['assigned_role' => 'Chief Security']]);
+        ProposalProcessStep::create(['template_version_id' => $version->id, 'step_key' => 'osa', 'title' => 'OSA', 'step_type' => 'approval', 'display_order' => 2, 'is_gate' => true, 'condition_config' => ['assigned_role' => 'OSA']]);
+        ProposalTemplateApplicabilityRule::create(['template_version_id' => $version->id, 'status' => 'active']);
+        $version->update(['status' => 'published', 'published_at' => now()]);
+
+        app(VenueCustodianTemplateCutover::class)->apply();
+
+        $steps = $template->versions()->where('version_number', 2)->firstOrFail()->steps->keyBy('step_key');
+        $gate = $steps['venue_custodian_approval_2'];
+        $this->assertTrue($gate->prerequisiteSteps->contains('id', $steps['security']->id));
+        $this->assertLessThan($gate->display_order, $steps['security']->display_order);
+        $this->assertLessThan($steps['osa']->display_order, $gate->display_order);
+    }
+
+    public function test_standard_template_requires_custodian_review_between_security_and_osa(): void
+    {
+        $version = app(ProposalWorkflowService::class)->ensureDefaultPublishedTemplate();
+        $steps = $version->steps->keyBy('step_key');
+        $custodian = $steps->get('venue_custodian_approval');
+
+        $this->assertNotNull($custodian);
+        $this->assertTrue($custodian->is_required);
+        $this->assertSame('venue_custodian', data_get($custodian->condition_config, 'assigned_role'));
+        $this->assertTrue($custodian->prerequisiteSteps->contains('id', $steps['security_clearance']->id));
+        $this->assertTrue($steps['osa_review_and_approval']->prerequisiteSteps->contains('id', $custodian->id));
+    }
+
+    public function test_online_submission_marks_custodian_review_not_required(): void
+    {
+        [$organization, $organizer] = $this->setupOrganizationWithOrganizer();
+        $event = $this->createSubmittableEvent($organization, $organizer);
+        $event->update(['location_type' => 'online', 'venue_id' => null, 'location_details' => 'Online meeting']);
+        $event->canonicalPpaPacket->update(['location_type' => 'online', 'venue_id' => null, 'location_details' => 'Online meeting']);
+
+        app(EventPermitService::class)->submit($event->fresh(), $organizer);
+
+        $task = $event->fresh()->workflowRun->tasks->firstWhere('step_key', 'venue_custodian_approval');
+        $this->assertSame(ProposalWorkflowTask::STATUS_NOT_REQUIRED, $task->status);
+        $this->assertSame(ProposalWorkflowTask::DECISION_NOT_REQUIRED, $task->decision);
+        $this->assertNull($task->assigned_user_id);
+        $this->assertSame('system', data_get($task->approvalTrails()->sole()->metadata, 'actor_kind'));
+    }
+
+    public function test_standard_submission_remains_draft_until_venue_has_eligible_custodian(): void
+    {
+        [$organization, $organizer] = $this->setupOrganizationWithOrganizer();
+        $event = $this->createSubmittableEvent($organization, $organizer, false);
+
+        try {
+            app(EventPermitService::class)->submit($event, $organizer);
+            $this->fail('An unconfigured managed venue must block submission.');
+        } catch (DomainException $exception) {
+            $this->assertStringContainsString('Venue Custodian', $exception->getMessage());
+        }
+
+        $this->assertSame(Event::STATUS_DRAFT, $event->fresh()->status);
+        $custodian = User::factory()->create();
+        $assignment = app(AdminAssignmentService::class)->createAssignment($custodian, 'Venue Custodian', null, null, '2026-2027', null, null, 'Custodian', $organizer, false);
+        $event->venue->custodianAssignments()->attach($assignment);
+        app(EventPermitService::class)->submit($event->fresh(), $organizer);
+
+        $task = $event->fresh()->workflowRun->tasks->firstWhere('step_key', 'venue_custodian_approval');
+        $this->assertSame($custodian->id, $task->assigned_user_id);
+        $this->assertSame(ProposalWorkflowTask::STATUS_BLOCKED, $task->status);
+    }
+
+    public function test_submission_requires_custodian_assigned_to_the_selected_venue(): void
+    {
+        [$organization, $organizer] = $this->setupOrganizationWithOrganizer();
+        $event = $this->createSubmittableEvent($organization, $organizer, false);
+        $template = ProposalProcessTemplate::create(['name' => 'Venue test', 'status' => 'active']);
+        $version = ProposalProcessTemplateVersion::create(['template_id' => $template->id, 'version_number' => 1, 'status' => 'draft']);
+        $custodianStep = ProposalProcessStep::create(['template_version_id' => $version->id, 'step_key' => 'custodian', 'title' => 'Venue Custodian', 'step_type' => 'approval', 'display_order' => 1, 'is_required' => true, 'condition_config' => ['assigned_role' => 'venue_custodian', 'assigned_scope' => 'venue', 'allow_unassigned_required' => true]]);
+        $osaStep = ProposalProcessStep::create(['template_version_id' => $version->id, 'step_key' => 'osa', 'title' => 'OSA', 'step_type' => 'approval', 'display_order' => 2, 'is_gate' => true, 'condition_config' => ['assigned_role' => 'osa']]);
+        ProposalProcessStepDependency::create(['step_id' => $osaStep->id, 'prerequisite_step_id' => $custodianStep->id]);
+        ProposalTemplateApplicabilityRule::create(['template_version_id' => $version->id, 'priority' => 100, 'status' => 'active']);
+        $version->update(['status' => 'published', 'published_at' => now()]);
+        $custodian = User::factory()->create();
+        $assignment = app(AdminAssignmentService::class)->createAssignment($custodian, 'Venue Custodian', null, null, '2026-2027', null, null, 'Custodian', $organizer, false);
+        $otherVenue = Venue::factory()->create();
+        $otherVenue->custodianAssignments()->attach($assignment);
+
+        try {
+            app(EventPermitService::class)->submit($event, $organizer);
+            $this->fail('Submission must fail when only another venue has a custodian.');
+        } catch (DomainException $exception) {
+            $this->assertStringContainsString('Venue Custodian', $exception->getMessage());
+        }
+        $this->assertSame(Event::STATUS_DRAFT, $event->fresh()->status);
+        $this->assertDatabaseCount('proposal_workflow_runs', 0);
+
+        $event->venue->custodianAssignments()->attach($assignment);
+        app(EventPermitService::class)->submit($event->fresh(), $organizer);
+        $task = $event->fresh()->workflowRun->tasks->firstWhere('step_key', 'custodian');
+        $this->assertSame($custodian->id, $task->assigned_user_id);
+        $this->assertTrue(app(ProposalWorkflowTaskService::class)->userCanViewTask($custodian, $task));
+        $this->actingAs($custodian->fresh())->get(route('dashboard.workflow-tasks.show', $task))->assertOk();
+        $this->actingAs($custodian->fresh())->get(route('dashboard.events.proposal-preview', $event))->assertOk();
+        $originalVenueId = $event->venue_id;
+        $event->update(['venue_id' => $otherVenue->id]);
+        $this->actingAs($custodian->fresh())->get(route('dashboard.events.proposal-preview', $event))->assertForbidden();
+        $event->update(['venue_id' => $originalVenueId]);
+        $this->actingAs($custodian->fresh())->post(route('dashboard.workflow-tasks.decide', $task), [
+            'decision' => ProposalWorkflowTask::DECISION_REVISION_REQUESTED,
+            'remarks' => 'Update the venue details.',
+            'revision_target' => 'packet_section:venue',
+        ])->assertSessionHasNoErrors();
+        $event->canonicalPpaPacket()->update(['location_details' => 'Updated venue details']);
+        $this->actingAs($organizer)->post(route('dashboard.events.submit', $event))->assertSessionHasNoErrors();
+        $cycle = $event->fresh()->workflowRun->revisionCycles()->firstOrFail();
+        $assignment->update(['term_end' => today()->subDay()]);
+        $this->assertFalse(app(ProposalWorkflowTaskService::class)->userCanViewTask($custodian, $task));
+        app(ProposalWorkflowTaskService::class)->eligibleReplacements($task);
+        $this->assertSame(ProposalWorkflowTask::STATUS_PAUSED, $task->fresh()->status);
+        $replacement = User::factory()->create();
+        $replacementAssignment = app(AdminAssignmentService::class)->createAssignment($replacement, 'Venue Custodian', null, null, '2026-2027', null, null, 'Custodian', $organizer, false);
+        $event->venue->custodianAssignments()->attach($replacementAssignment);
+        $osa = User::role('Super Admin (OSA)')->firstOrFail();
+        $this->actingAs($osa)->post(route('dashboard.workflow-tasks.reassign', $task), [
+            'new_assignee_id' => $replacement->id,
+            'reason' => 'Original assignment has expired.',
+        ])->assertSessionHasNoErrors();
+        $this->assertSame($replacement->id, $task->fresh()->assigned_user_id);
+        $this->assertSame(ProposalWorkflowTask::STATUS_AVAILABLE, $task->fresh()->status);
+        $this->assertSame($replacement->id, $cycle->fresh()->confirmation_owner_id);
+        $this->actingAs($replacement->fresh())->post(route('dashboard.workflow-tasks.decide', $task), [
+            'decision' => ProposalWorkflowTask::DECISION_APPROVED,
+        ])->assertSessionHasNoErrors();
+        $this->assertSame(ProposalRevisionCycle::STATUS_COMPLETED, $cycle->fresh()->status);
+        EventEvaluationForm::createForEvent($event->fresh(), $organizer, EvaluationQuestions::defaultSchema(), 'Evaluation');
+        $osaTask = $event->fresh()->workflowRun->tasks->firstWhere('assigned_role', 'osa');
+        $this->actingAs($osa)->post(route('dashboard.workflow-tasks.decide', $osaTask), [
+            'decision' => ProposalWorkflowTask::DECISION_APPROVED,
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame(Event::STATUS_APPROVED, $event->fresh()->status);
+        $this->assertSame(1, $event->fresh()->permit_version);
+        $this->assertDatabaseHas('workflow_task_assignment_history', ['workflow_task_id' => $task->id, 'new_assignee_id' => $replacement->id]);
     }
 
     public function test_first_submission_atomically_binds_to_seeded_workflow_run_and_creates_tasks(): void
@@ -66,7 +285,7 @@ class ProposalWorkflowTest extends TestCase
 
         // Assert tasks were created with expected prerequisite states
         $tasks = $run->tasks()->orderBy('display_order')->get();
-        $this->assertCount(5, $tasks);
+        $this->assertCount(6, $tasks);
 
         // Task 1: Adviser Endorsement (no prereqs -> available)
         $adviserTask = $tasks->firstWhere('step_key', 'adviser_endorsement');
@@ -104,7 +323,7 @@ class ProposalWorkflowTest extends TestCase
         $osaTask = $tasks->firstWhere('step_key', 'osa_review_and_approval');
         $this->assertNotNull($osaTask);
         $this->assertSame(ProposalWorkflowTask::STATUS_BLOCKED, $osaTask->status);
-        $this->assertSame(5, $osaTask->display_order);
+        $this->assertSame(6, $osaTask->display_order);
         $this->assertSame(ProposalProcessStep::TYPE_APPROVAL, $osaTask->step_type);
         $this->assertNull($osaTask->available_at);
     }
@@ -113,6 +332,7 @@ class ProposalWorkflowTest extends TestCase
     {
         [$organization, $organizer] = $this->setupOrganizationWithOrganizer();
         $venue = Venue::factory()->create(['is_active' => true]);
+        $this->configureVenueCustodian($venue, $organizer);
 
         $this->actingAs($organizer)
             ->post(route('dashboard.proposal-drafts.start'))
@@ -248,7 +468,7 @@ class ProposalWorkflowTest extends TestCase
 
         $this->assertSame($run1->id, $run2->id);
         $this->assertSame(1, ProposalWorkflowRun::where('event_id', $event->id)->count());
-        $this->assertSame(5, ProposalWorkflowTask::where('workflow_run_id', $run1->id)->count());
+        $this->assertSame(6, ProposalWorkflowTask::where('workflow_run_id', $run1->id)->count());
     }
 
     public function test_failed_first_submission_rolls_back_the_event_and_workflow_records(): void
@@ -372,6 +592,8 @@ class ProposalWorkflowTest extends TestCase
             'step_type' => ProposalProcessStep::TYPE_APPROVAL,
             'display_order' => 2,
             'is_required' => true,
+            'is_gate' => true,
+            'condition_config' => ['assigned_role' => 'osa'],
         ]);
 
         ProposalProcessStepDependency::create([
@@ -392,6 +614,9 @@ class ProposalWorkflowTest extends TestCase
             'published_at' => now(),
         ]);
 
+        app(VenueCustodianTemplateCutover::class)->apply();
+        $successor = $customTemplate->versions()->where('version_number', 2)->firstOrFail();
+
         // Event from an organization with organization_type = 'lsg'
         $organization->update(['type' => 'lsg']);
         $event = $this->createSubmittableEvent($organization, $organizer);
@@ -399,13 +624,13 @@ class ProposalWorkflowTest extends TestCase
         $workflowService = app(ProposalWorkflowService::class);
         $run = $workflowService->bindFirstSubmission($event, $organizer);
 
-        $this->assertSame($customVersion->id, $run->template_version_id);
+        $this->assertSame($successor->id, $run->template_version_id);
         $tasks = $run->tasks()->orderBy('display_order')->get();
-        $this->assertCount(2, $tasks);
+        $this->assertCount(3, $tasks);
         $this->assertSame('council_internal_clearance', $tasks[0]->step_key);
         $this->assertSame(ProposalWorkflowTask::STATUS_AVAILABLE, $tasks[0]->status);
-        $this->assertSame('osa_direct_approval', $tasks[1]->step_key);
-        $this->assertSame(ProposalWorkflowTask::STATUS_BLOCKED, $tasks[1]->status);
+        $this->assertSame('osa_direct_approval', $tasks[2]->step_key);
+        $this->assertSame(ProposalWorkflowTask::STATUS_BLOCKED, $tasks[2]->status);
     }
 
     /**
@@ -554,9 +779,19 @@ class ProposalWorkflowTest extends TestCase
         return [$organization, $organizer->fresh()];
     }
 
-    private function createSubmittableEvent(Organization $organization, User $organizer): Event
+    private function configureVenueCustodian(Venue $venue, User $actor): void
+    {
+        $custodian = User::factory()->create();
+        $assignment = app(AdminAssignmentService::class)->createAssignment($custodian, 'Venue Custodian', null, null, '2026-2027', null, null, 'Custodian', $actor, false);
+        $venue->custodianAssignments()->attach($assignment);
+    }
+
+    private function createSubmittableEvent(Organization $organization, User $organizer, bool $withCustodian = true): Event
     {
         $venue = Venue::factory()->create(['managing_office' => 'Campus Facilities Office']);
+        if ($withCustodian) {
+            $this->configureVenueCustodian($venue, $organizer);
+        }
 
         Storage::put('proposal-documents/proposal.pdf', 'dummy-ppa');
         Storage::put('venue-confirmations/confirmation.pdf', 'dummy-confirmation');

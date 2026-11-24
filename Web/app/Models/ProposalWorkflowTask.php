@@ -42,6 +42,7 @@ class ProposalWorkflowTask extends Model
         self::STATUS_BLOCKED,
         self::STATUS_AVAILABLE,
         self::STATUS_IN_PROGRESS,
+        self::STATUS_PAUSED,
     ];
 
     public const TERMINAL_STATUSES = [
