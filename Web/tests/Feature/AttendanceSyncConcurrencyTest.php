@@ -77,6 +77,109 @@ class AttendanceSyncConcurrencyTest extends TestCase
         $this->createPendingLink($event, $scope, 'unknown-unique');
     }
 
+    public function test_validation_issues_time_anchor_and_sync_rejects_unknown_anchor(): void
+    {
+        [$event, $scope, $day, $student, $scanner] = $this->attendanceContext();
+        $token = $this->scannerTokenForEvent($event, $scanner);
+        $response = $this->withToken($token)->postJson('/api/v1/scanner/validate', [
+            'event_id' => $event->id,
+            'device_id' => 'concurrency-device',
+        ])->assertOk()->assertJsonStructure(['server_time_utc', 'time_anchor_id']);
+        $scan = $this->scanPayload('bad-anchor', $student->qr_code_value, 'time_in', $day);
+        $scan['time_anchor_id'] = (string) Str::uuid();
+        $scan['elapsed_ms_since_anchor'] = 0;
+        $this->withToken($token)->postJson('/api/v1/attendance/sync', [
+            'event_id' => $event->id, 'scans' => [$scan],
+        ])->assertOk()->assertJsonPath('rejected_scans.0.reason', 'invalid_time_anchor');
+    }
+
+    public function test_anchored_and_legacy_scans_are_confirmed_by_key_without_confirming_rejections(): void
+    {
+        Carbon::setTestNow(Carbon::today()->setTime(9, 0));
+        Queue::fake();
+        [$event, $scope, $day, $student, $scanner] = $this->attendanceContext();
+        $token = $this->scannerTokenForEvent($event, $scanner);
+        $activation = $this->withToken($token)->postJson('/api/v1/scanner/validate', [
+            'event_id' => $event->id, 'device_id' => 'concurrency-device',
+        ])->assertOk();
+        $anchored = $this->scanPayload('anchored', $student->qr_code_value, 'time_in', $day);
+        Carbon::setTestNow(now()->addMilliseconds(250));
+        $anchored['scanned_at'] = Carbon::parse($activation->json('server_time_utc'))->addMilliseconds(250)->toISOString();
+        $anchored['time_anchor_id'] = $activation->json('time_anchor_id');
+        $anchored['elapsed_ms_since_anchor'] = 250;
+        $invalid = $anchored;
+        $invalid['dedup_key'] = 'invalid-anchor';
+        $invalid['elapsed_ms_since_anchor'] = -1;
+        $legacy = $this->scanPayload('legacy', 'UNKNOWN-LEGACY', 'time_in', $day);
+        $response = $this->withToken($token)->postJson('/api/v1/attendance/sync', [
+            'event_id' => $event->id, 'scans' => [$invalid, $anchored, $legacy],
+        ])->assertOk()->assertJsonPath('rejected_scans.0.reason', 'invalid_time_anchor');
+        $this->assertEqualsCanonicalizing(['anchored', 'legacy'], $response->json('confirmed_keys'));
+        $response->assertJsonPath('scan_results.0.status', 'rejected')->assertJsonPath('scan_results.1.status', 'accepted');
+        $this->assertDatabaseHas('raw_scans', ['dedup_key' => 'anchored', 'time_anchor_id' => $anchored['time_anchor_id'], 'elapsed_ms_since_anchor' => 250]);
+        $this->assertSame('250', RawScan::where('dedup_key', 'anchored')->firstOrFail()->scanned_at->format('v'));
+        $this->assertDatabaseHas('raw_scans', ['dedup_key' => 'legacy', 'time_anchor_id' => null]);
+        $replay = $this->withToken($token)->postJson('/api/v1/attendance/sync', ['event_id' => $event->id, 'scans' => [$anchored]])->assertOk();
+        $this->assertSame(['anchored'], $replay->json('confirmed_keys'));
+        $replay->assertJsonPath('scan_results.0.status', 'already_stored');
+        Carbon::setTestNow();
+    }
+
+    public function test_scan_cannot_use_an_anchor_issued_for_another_session(): void
+    {
+        [$event, $scope, $day, $student, $scanner] = $this->attendanceContext();
+        $token = $this->scannerTokenForEvent($event, $scanner);
+        [$other] = app(ScannerSessionService::class)->createSession(
+            event: $event, scannerUser: $scanner, issuedBy: $scanner, revokeExisting: false,
+        );
+        $anchor = app(ScannerSessionService::class)->issueTimeAnchor($other);
+        $scan = $this->scanPayload('other-session-anchor', $student->qr_code_value, 'time_in', $day);
+        $scan['scanned_at'] = $anchor['server_time_utc'];
+        $scan['time_anchor_id'] = $anchor['time_anchor_id'];
+        $scan['elapsed_ms_since_anchor'] = 0;
+        $this->withToken($token)->postJson('/api/v1/attendance/sync', [
+            'event_id' => $event->id, 'scans' => [$scan],
+        ])->assertOk()->assertJsonPath('rejected_scans.0.reason', 'invalid_time_anchor');
+    }
+
+    public function test_unanchored_scan_from_a_new_session_is_rejected(): void
+    {
+        [$event, $scope, $day, $student, $scanner] = $this->attendanceContext();
+        $token = $this->scannerTokenForEvent($event, $scanner);
+        DB::table('scanner_sessions')->where('scanner_user_id', $scanner->id)->update([
+            'issued_at' => Carbon::createFromTimestampMs((int) DB::table('scanner_time_cutover')->value('cutover_ms'))->setTimezone(config('app.timezone'))->addMinute(),
+        ]);
+        $this->withToken($token)->postJson('/api/v1/attendance/sync', [
+            'event_id' => $event->id,
+            'scans' => [$this->scanPayload('new-unanchored', $student->qr_code_value, 'time_in', $day)],
+        ])->assertOk()->assertJsonPath('rejected_scans.0.reason', 'legacy_capture_after_cutover');
+    }
+
+    public function test_completed_event_allows_eligible_sync_during_grace(): void
+    {
+        $this->travelTo(Carbon::today()->setTime(9, 0));
+        Queue::fake();
+        [$event, $scope, $day, $student, $scanner] = $this->attendanceContext();
+        $token = $this->scannerTokenForEvent($event, $scanner);
+        $activation = $this->withToken($token)->postJson('/api/v1/scanner/validate', [
+            'event_id' => $event->id, 'device_id' => 'concurrency-device',
+        ])->assertOk();
+        $scan = $this->scanPayload('grace-scan', $student->qr_code_value, 'time_in', $day);
+        $scan['scanned_at'] = $activation->json('server_time_utc');
+        $scan['time_anchor_id'] = $activation->json('time_anchor_id');
+        $scan['elapsed_ms_since_anchor'] = 0;
+        $event->update(['status' => 'completed']);
+        $this->travel(28)->hours();
+        $this->withToken($token)->postJson('/api/v1/attendance/sync', [
+            'event_id' => $event->id, 'scans' => [$scan],
+        ])->assertOk()->assertJsonPath('scan_results.0.status', 'accepted');
+        $this->travelTo(Carbon::parse($day->date)->setTime(12, 0)->addHours(72)->addSecond());
+        $this->withToken($token)->postJson('/api/v1/attendance/sync', [
+            'event_id' => $event->id, 'scans' => [$scan],
+        ])->assertUnauthorized();
+
+    }
+
     public function test_replayed_sync_only_persists_winners_and_dispatches_once(): void
     {
         Queue::fake();
@@ -403,12 +506,15 @@ class AttendanceSyncConcurrencyTest extends TestCase
 
     private function scannerTokenForEvent(Event $event, User $scanner): string
     {
-        [, $token] = app(ScannerSessionService::class)->createSession(
+        // These fixtures represent queued scans captured before the server cutover.
+        DB::table('scanner_time_cutover')->update(['cutover_ms' => now()->endOfDay()->addDay()->getTimestampMs()]);
+        [$session, $token] = app(ScannerSessionService::class)->createSession(
             event: $event,
             scannerUser: $scanner,
             issuedBy: $scanner,
             revokeExisting: false,
         );
+        $session->update(['issued_at' => Carbon::createFromTimestampMs((int) DB::table('scanner_time_cutover')->value('cutover_ms'))->setTimezone(config('app.timezone'))->subSecond()]);
 
         return $token;
     }

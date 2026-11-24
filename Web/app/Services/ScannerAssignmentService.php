@@ -108,31 +108,71 @@ class ScannerAssignmentService
 
     public function revoke(EventScannerAssignment $assignment, User $revokedBy, ?string $reason = null): void
     {
-        DB::transaction(function () use ($assignment, $revokedBy, $reason): void {
-            $assignment->refresh();
+        $this->closeAssignment($assignment, $revokedBy, EventScannerAssignment::CLOSURE_SECURITY, $reason);
+    }
 
-            if ($assignment->status !== EventScannerAssignment::STATUS_REVOKED) {
-                $assignment->markRevoked($revokedBy, $reason);
+    public function closeRoutine(EventScannerAssignment $assignment, User $actor, ?string $reason = null): void
+    {
+        $this->closeAssignment($assignment, $actor, EventScannerAssignment::CLOSURE_ROUTINE, $reason);
+    }
+
+    private function closeAssignment(EventScannerAssignment $assignment, User $actor, string $kind, ?string $reason): void
+    {
+        DB::transaction(function () use ($assignment, $actor, $kind, $reason): void {
+            $assignment = EventScannerAssignment::whereKey($assignment->id)->lockForUpdate()->firstOrFail();
+            if ($assignment->closure_kind === EventScannerAssignment::CLOSURE_SECURITY ||
+                ($assignment->status === EventScannerAssignment::STATUS_REVOKED && $kind === EventScannerAssignment::CLOSURE_ROUTINE)) {
+                return;
             }
-
-            $assignment->scannerSessions()
-                ->where('status', ScannerSession::STATUS_ACTIVE)
-                ->get()
-                ->each(fn (ScannerSession $session) => $this->scannerSessions->revoke(
-                    $session,
-                    $revokedBy,
-                    $reason ?: 'Scanner assignment revoked.'
-                ));
-
+            $closedAt = now();
+            $assignment->update([
+                'status' => EventScannerAssignment::STATUS_REVOKED,
+                'closure_kind' => $kind,
+                'revoked_at' => $closedAt,
+                'revoked_by_user_id' => $actor->id,
+                'revocation_reason' => $reason,
+            ]);
+            if ($kind === EventScannerAssignment::CLOSURE_ROUTINE) {
+                DB::table('event_scanner_assignments')->where('id', $assignment->id)->update(['routine_closed_at' => $closedAt->format('Y-m-d H:i:s.v')]);
+            }
+            $assignment->scannerSessions()->orderBy('id')->get()->each(function (ScannerSession $session) use ($actor, $kind, $reason): void {
+                if ($kind === EventScannerAssignment::CLOSURE_ROUTINE) {
+                    $this->scannerSessions->closeRoutine($session, $actor, $reason ?: 'Routine assignment closure.');
+                } else {
+                    $this->scannerSessions->revoke($session, $actor, $reason ?: 'Security revocation.');
+                }
+            });
             AuditLog::create([
                 'target_id' => $assignment->id,
-                'admin_id' => $revokedBy->id,
+                'admin_id' => $actor->id,
                 'action' => 'event-scanner-assignment-revoked',
-                'details' => [
-                    'event_id' => $assignment->event_id,
-                    'scanner_user_id' => $assignment->scanner_user_id,
-                    'reason' => $reason,
-                ],
+                'details' => ['event_id' => $assignment->event_id, 'scanner_user_id' => $assignment->scanner_user_id, 'closure_kind' => $kind, 'reason' => $reason],
+            ]);
+        });
+    }
+
+    public function reviewLegacy(EventScannerAssignment $assignment, User $actor, string $kind, string $reason): void
+    {
+        if (! in_array($kind, [EventScannerAssignment::CLOSURE_ROUTINE, EventScannerAssignment::CLOSURE_SECURITY], true) || blank(trim($reason))) {
+            throw ValidationException::withMessages(['reviewReason' => 'Choose a disposition and provide a review reason.']);
+        }
+        DB::transaction(function () use ($assignment, $actor, $kind, $reason): void {
+            $locked = EventScannerAssignment::whereKey($assignment->id)->lockForUpdate()->firstOrFail();
+            if ($locked->closure_kind !== EventScannerAssignment::CLOSURE_LEGACY_UNRESOLVED ||
+                ($kind === EventScannerAssignment::CLOSURE_ROUTINE && ! $locked->revoked_at)) {
+                throw ValidationException::withMessages(['reviewReason' => 'This assignment cannot be reviewed as routine closure.']);
+            }
+            $locked->update([
+                'closure_kind' => $kind,
+                'routine_closed_at' => $kind === EventScannerAssignment::CLOSURE_ROUTINE ? $locked->revoked_at : null,
+            ]);
+            if ($kind === EventScannerAssignment::CLOSURE_SECURITY) {
+                $locked->scannerSessions()->orderBy('id')->get()
+                    ->each(fn (ScannerSession $session) => $this->scannerSessions->revoke($session, $actor, $reason));
+            }
+            AuditLog::create([
+                'target_id' => $locked->id, 'admin_id' => $actor->id, 'action' => 'scanner-assignment-legacy-reviewed',
+                'details' => ['event_id' => $locked->event_id, 'closure_kind' => $kind, 'reason' => $reason],
             ]);
         });
     }

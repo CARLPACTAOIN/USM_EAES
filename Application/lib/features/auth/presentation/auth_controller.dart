@@ -240,7 +240,8 @@ class AuthController extends ChangeNotifier {
         return;
       }
 
-      if (scannerController.lastSessionActivationFailureIsRecoverable) {
+      if (scannerController.lastSessionActivationFailureIsRecoverable ||
+          await scannerController.hasQueuedScans(snapshot.eventId)) {
         await scannerController.restoreCachedSession(snapshot);
         return;
       }

@@ -254,6 +254,7 @@ void main() {
       final scannerController = ScannerController(
         localDatabase: AuthFakeScannerLocalStore(),
         apiClient: AuthFakeScannerRemoteApi(),
+        monotonicMilliseconds: () async => 1000,
         deviceId: 'test-device',
         networkStatusChecker: const AuthFakeNetworkStatus(),
         nowFactory: () => DateTime.utc(2026, 7, 10, 9),
@@ -354,8 +355,8 @@ void main() {
         await controller.restoreScannerSession(scannerController);
 
         expect(scannerController.hasSession, isTrue);
-        expect(scannerController.canCaptureScans, isTrue);
-        expect(scannerController.statusMessage, contains('Offline mode'));
+        expect(scannerController.canCaptureScans, isFalse);
+        expect(scannerController.statusMessage, contains('reactivate'));
         expect(
           await secureStorage.read(key: 'eaes.active_scanner_session'),
           isNotNull,
@@ -363,8 +364,9 @@ void main() {
       },
     );
 
+    for (final pending in [0, 1]) {
     test(
-      'restore clears saved session after definitive invalid response',
+      'restore keeps a denied session only when it has queued scans (pending=$pending)',
       () async {
         SharedPreferences.setMockInitialValues({
           'eaes.mobile_user': jsonEncode(
@@ -388,7 +390,7 @@ void main() {
         final preferences = await SharedPreferences.getInstance();
         final secureStorage = const FlutterSecureStorage();
         final scannerController = ScannerController(
-          localDatabase: AuthFakeScannerLocalStore(),
+          localDatabase: AuthFakeScannerLocalStore(pending: pending),
           apiClient: AuthFakeScannerRemoteApi(
             validateError: const ScannerApiException(
               'Unauthorized',
@@ -420,13 +422,15 @@ void main() {
         await controller.initialize();
         await controller.restoreScannerSession(scannerController);
 
-        expect(scannerController.hasSession, isFalse);
+        expect(scannerController.hasSession, pending > 0);
+        expect(scannerController.canCaptureScans, isFalse);
         expect(
           await secureStorage.read(key: 'eaes.active_scanner_session'),
-          isNull,
+          pending > 0 ? isNotNull : isNull,
         );
       },
     );
+    }
   });
 }
 
@@ -579,6 +583,8 @@ class AuthFakeScannerRemoteApi implements ScannerRemoteApi {
     }
 
     return {
+      'server_time_utc': '2026-07-10T09:00:00Z',
+      'time_anchor_id': 'test-anchor',
       'event': {
         'id': session.eventId,
         'title': 'Test Event',
@@ -630,6 +636,9 @@ class AuthFakeScannerRemoteApi implements ScannerRemoteApi {
 }
 
 class AuthFakeScannerLocalStore implements ScannerLocalStore {
+  AuthFakeScannerLocalStore({this.pending = 0});
+
+  final int pending;
   final List<RosterStudent> _roster = [];
   final List<OfflineScan> _scans = [];
   final Map<String, ScanSyncStatus> _statuses = {};
@@ -716,7 +725,7 @@ class AuthFakeScannerLocalStore implements ScannerLocalStore {
 
   @override
   Future<int> pendingCount(String eventId) async {
-    return _scans
+    return pending + _scans
         .where((scan) => _statuses[scan.dedupKey] == ScanSyncStatus.pending)
         .length;
   }

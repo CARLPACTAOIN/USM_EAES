@@ -204,7 +204,9 @@ class EventPermitService
 
         return DB::transaction(function () use ($event, $actor, $reason): Event {
             $event->permitVersions()->whereNull('superseded_at')->update(['superseded_at' => now()]);
-            $event->scannerSessions()->where('status', ScannerSession::STATUS_ACTIVE)->get()
+            $event->scannerSessions()->where(function ($query): void {
+                $query->whereNull('closure_kind')->orWhere('closure_kind', '!=', ScannerSession::CLOSURE_SECURITY);
+            })->get()
                 ->each(fn (ScannerSession $session) => $this->scannerSessions->revoke($session, $actor, 'Venue amendment started; approved permit superseded.'));
 
             $returnedTasks = $this->proposalWorkflows->returnVenueDependentTasksForAmendment($event, $actor, $reason);

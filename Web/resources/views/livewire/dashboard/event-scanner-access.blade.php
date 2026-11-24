@@ -143,11 +143,31 @@
                                 </div>
                             </div>
                             <div class="text-left sm:text-right">
-                                <span class="badge badge-{{ str_replace('_', '-', $assignment->status) }}">{{ ucfirst($assignment->status) }}</span>
+                                <span class="badge badge-{{ str_replace('_', '-', $assignment->status) }}">{{ match ($assignment->closure_kind) {
+                                        'routine' => 'Closed for new scans',
+                                        'security' => 'Security revoked',
+                                        'legacy_unresolved' => 'Review required',
+                                        default => ucfirst($assignment->status),
+                                    } }}</span>
                                 <div class="mt-2 text-xs text-(--color-text-tertiary)">
                                     {{ $assignment->scannerSessions->filter(fn ($session) => $session->status === 'active' && (!$session->expires_at || $session->expires_at->isFuture()))->count() }} active session(s)
                                 </div>
+                                @if($assignment->closure_kind === 'legacy_unresolved' && $canAssignScanners)
+                                    <div class="mt-3 space-y-2 text-left">
+                                        <p class="text-xs text-(--color-warning)">Upload blocked until this historical closure is reviewed.</p>
+                                        <label class="text-xs" for="assignment-review-{{ $assignment->id }}">Review reason</label>
+                                        <input id="assignment-review-{{ $assignment->id }}" type="text" maxlength="500" wire:model="reviewReason" class="w-full rounded border p-2 text-sm">
+                                        @error('reviewReason') <p class="text-xs text-(--color-error)">{{ $message }}</p> @enderror
+                                        <button type="button" class="btn btn-sm" wire:click="reviewLegacyAssignment('{{ $assignment->id }}', 'routine')">Mark routine closure</button>
+                                        <button type="button" class="btn btn-sm btn-destructive" wire:click="reviewLegacyAssignment('{{ $assignment->id }}', 'security')">Mark security revocation</button>
+                                    </div>
+                                @endif
                                 @if($assignment->status === 'active' && $canAssignScanners)
+                                    <button type="button" class="btn btn-sm mt-3" wire:click="closeAssignment('{{ $assignment->id }}')" wire:loading.attr="disabled" wire:target="closeAssignment">
+                                        Close for new scans
+                                    </button>
+                                @endif
+                                @if($assignment->closure_kind !== 'security' && $canAssignScanners)
                                     <button type="button" class="btn btn-sm btn-destructive mt-3" wire:click="revokeAssignment('{{ $assignment->id }}')" wire:loading.attr="disabled" wire:target="revokeAssignment">
                                         <span wire:loading.remove wire:target="revokeAssignment">Revoke assignment</span>
                                         <span wire:loading wire:target="revokeAssignment">Revoking...</span>
@@ -189,11 +209,29 @@
                                 </div>
                             </div>
                             <div class="text-left sm:text-right">
-                                <span class="badge badge-{{ str_replace('_', '-', $session->status) }}">{{ ucfirst($session->status) }}</span>
+                                <span class="badge badge-{{ str_replace('_', '-', $session->status) }}">{{ match ($session->closure_kind) {
+                                        'routine' => 'Closed for new scans',
+                                        'security' => 'Security revoked',
+                                        'legacy_unresolved' => 'Review required',
+                                        default => ucfirst($session->status),
+                                    } }}</span>
                                 <div class="mt-2 text-xs text-(--color-text-tertiary)">
                                     {{ $session->pending_scans_count }} pending · {{ $session->synced_scans_count }} synced · {{ $session->failed_scans_count }} failed
                                 </div>
                                 @if($session->status === 'active' && $canAssignScanners)
+                                    <button type="button" class="btn btn-sm mt-3" wire:click="closeSession('{{ $session->id }}')" wire:loading.attr="disabled" wire:target="closeSession">Close for new scans</button>
+                                @endif
+                                @if($session->closure_kind === 'legacy_unresolved' && $canAssignScanners)
+                                    <div class="mt-3 space-y-2 text-left">
+                                        <p class="text-xs text-(--color-warning)">Upload blocked until this historical session is reviewed. Review its assignment first.</p>
+                                        <label class="text-xs" for="session-review-{{ $session->id }}">Review reason</label>
+                                        <input id="session-review-{{ $session->id }}" type="text" maxlength="500" wire:model="reviewReason" class="w-full rounded border p-2 text-sm">
+                                        @error('reviewReason') <p class="text-xs text-(--color-error)">{{ $message }}</p> @enderror
+                                        <button type="button" class="btn btn-sm" wire:click="reviewLegacySession('{{ $session->id }}', 'routine')">Mark routine closure</button>
+                                        <button type="button" class="btn btn-sm btn-destructive" wire:click="reviewLegacySession('{{ $session->id }}', 'security')">Mark security revocation</button>
+                                    </div>
+                                @endif
+                                @if($session->closure_kind !== 'security' && $canAssignScanners)
                                     <button type="button" class="btn btn-sm btn-destructive mt-3" wire:click="revokeSession('{{ $session->id }}')" wire:loading.attr="disabled" wire:target="revokeSession">
                                         <span wire:loading.remove wire:target="revokeSession">Revoke</span>
                                         <span wire:loading wire:target="revokeSession">Revoking...</span>

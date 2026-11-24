@@ -30,6 +30,8 @@ class EventScannerAccess extends Component
 
     public string $label = '';
 
+    public string $reviewReason = '';
+
     public ?string $notice = null;
 
     public ?string $errorNotice = null;
@@ -160,18 +162,39 @@ class EventScannerAccess extends Component
         $this->label = '';
     }
 
+    public function closeAssignment(string $assignmentId): void
+    {
+        $this->resetFeedback();
+        $assignment = $this->managedAssignment($assignmentId);
+        app(ScannerAssignmentService::class)->closeRoutine($assignment, auth()->user(), 'Routine closure from dashboard.');
+        $this->notice = 'Scanner assignment closed for new captures.';
+    }
+
+    public function reviewLegacyAssignment(string $assignmentId, string $kind): void
+    {
+        $this->resetFeedback();
+        $assignment = $this->managedAssignment($assignmentId);
+        $this->validate(['reviewReason' => 'required|string|max:500']);
+        app(ScannerAssignmentService::class)->reviewLegacy($assignment, auth()->user(), $kind, $this->reviewReason);
+        $this->reviewReason = '';
+        $this->notice = 'Scanner assignment review recorded.';
+    }
+
+    public function reviewLegacySession(string $sessionId, string $kind): void
+    {
+        $this->resetFeedback();
+        $session = $this->managedSession($sessionId);
+        $this->validate(['reviewReason' => 'required|string|max:500']);
+        app(ScannerSessionService::class)->reviewLegacy($session, auth()->user(), $kind, $this->reviewReason);
+        $this->reviewReason = '';
+        $this->notice = 'Scanner session review recorded.';
+    }
+
     public function revokeAssignment(string $assignmentId): void
     {
         $this->resetFeedback();
 
-        $assignment = EventScannerAssignment::with('participationScope')->findOrFail($assignmentId);
-        abort_unless($assignment->event_id === $this->eventId, 404);
-
-        if ($assignment->participationScope) {
-            $this->authorizeScannerScopeAccess($assignment->participationScope);
-        } else {
-            $this->authorizeEventAccess($this->event());
-        }
+        $assignment = $this->managedAssignment($assignmentId);
 
         app(ScannerAssignmentService::class)->revoke(
             $assignment,
@@ -182,18 +205,19 @@ class EventScannerAccess extends Component
         $this->notice = 'Scanner assignment revoked.';
     }
 
+    public function closeSession(string $sessionId): void
+    {
+        $this->resetFeedback();
+        $session = $this->managedSession($sessionId);
+        app(ScannerSessionService::class)->closeRoutine($session, auth()->user(), 'Routine closure from dashboard.');
+        $this->notice = 'Scanner session closed for new captures.';
+    }
+
     public function revokeSession(string $sessionId): void
     {
         $this->resetFeedback();
 
-        $session = ScannerSession::with('participationScope')->findOrFail($sessionId);
-        abort_unless($session->event_id === $this->eventId, 404);
-
-        if ($session->participationScope) {
-            $this->authorizeScannerScopeAccess($session->participationScope);
-        } else {
-            $this->authorizeEventAccess($this->event());
-        }
+        $session = $this->managedSession($sessionId);
 
         app(ScannerSessionService::class)->revoke(
             $session,
@@ -202,6 +226,39 @@ class EventScannerAccess extends Component
         );
 
         $this->notice = 'Scanner session revoked.';
+    }
+
+    private function managedAssignment(string $id): EventScannerAssignment
+    {
+        $assignment = EventScannerAssignment::with('participationScope')->findOrFail($id);
+        abort_unless($assignment->event_id === $this->eventId, 404);
+        $this->authorizeScannerRecord($assignment->participationScope, $assignment->event_participation_scope_id !== null);
+
+        return $assignment;
+    }
+
+    private function managedSession(string $id): ScannerSession
+    {
+        $session = ScannerSession::with(['participationScope', 'assignment.participationScope'])->findOrFail($id);
+        abort_unless($session->event_id === $this->eventId, 404);
+        if ($session->assignment_id) {
+            abort_unless($session->assignment?->event_id === $this->eventId, 404);
+        }
+        $scope = $session->assignment?->participationScope ?? $session->participationScope;
+        $this->authorizeScannerRecord($scope, $session->assignment_id !== null || $session->event_participation_scope_id !== null);
+
+        return $session;
+    }
+
+    private function authorizeScannerRecord(?EventParticipationScope $scope, bool $requiresScope): void
+    {
+        if ($scope) {
+            $this->authorizeScannerScopeAccess($scope);
+
+            return;
+        }
+        abort_if($requiresScope, 403);
+        $this->authorizeEventAccess($this->event());
     }
 
     public function render(): View

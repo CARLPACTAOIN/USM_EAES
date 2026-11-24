@@ -12,6 +12,8 @@ class OfflineScan {
     required this.qrCodeValue,
     required this.scanType,
     required this.scannedAt,
+    this.timeAnchorId,
+    this.elapsedMsSinceAnchor,
     required this.deviceId,
     required this.manualEntry,
     required this.dedupKey,
@@ -31,6 +33,8 @@ class OfflineScan {
   final String qrCodeValue;
   final ScanType scanType;
   final DateTime scannedAt;
+  final String? timeAnchorId;
+  final int? elapsedMsSinceAnchor;
   final String deviceId;
   final bool manualEntry;
   final String dedupKey;
@@ -53,6 +57,8 @@ class OfflineScan {
           ? ScanType.timeOut
           : ScanType.timeIn,
       scannedAt: DateTime.parse(row['scanned_at'] as String),
+      timeAnchorId: row['time_anchor_id'] as String?,
+      elapsedMsSinceAnchor: row['elapsed_ms_since_anchor'] as int?,
       deviceId: row['device_id'] as String,
       manualEntry: (row['manual_entry'] as int) == 1,
       dedupKey: row['dedup_key'] as String,
@@ -76,6 +82,8 @@ class OfflineScan {
       'qr_code_value': qrCodeValue,
       'scan_type': scanType.apiValue,
       'scanned_at': scannedAt.toUtc().toIso8601String(),
+      'time_anchor_id': timeAnchorId,
+      'elapsed_ms_since_anchor': elapsedMsSinceAnchor,
       'device_id': deviceId,
       'manual_entry': manualEntry ? 1 : 0,
       'dedup_key': dedupKey,
@@ -95,6 +103,8 @@ class OfflineScan {
       'qr_code_value': qrCodeValue,
       'scan_type': scanType.apiValue,
       'scanned_at': scannedAt.toUtc().toIso8601String(),
+      'time_anchor_id': timeAnchorId,
+      'elapsed_ms_since_anchor': elapsedMsSinceAnchor,
       'device_id': deviceId,
       'manual_entry': manualEntry,
       'dedup_key': dedupKey,
@@ -117,6 +127,8 @@ class OfflineScan {
       qrCodeValue: qrCodeValue,
       scanType: scanType,
       scannedAt: scannedAt,
+      timeAnchorId: timeAnchorId,
+      elapsedMsSinceAnchor: elapsedMsSinceAnchor,
       deviceId: deviceId,
       manualEntry: manualEntry,
       dedupKey: dedupKey,

@@ -210,6 +210,7 @@ class AuthController extends Controller
                     ]),
             ],
             'scanner_session' => $this->scannerSessions->scannerState($event, $access['session']),
+            ...$this->scannerSessions->issueTimeAnchor($access['session']),
             'user' => [
                 'id' => $user->id,
                 'name' => $user->name,

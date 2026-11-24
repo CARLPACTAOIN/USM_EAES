@@ -11,7 +11,9 @@ use App\Services\EventSessionScheduleService;
 use App\Services\ParticipationScopeService;
 use App\Services\ScannerAssignmentService;
 use App\Services\ScannerSessionService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
 class ScannerAssignmentController extends Controller
@@ -113,63 +115,77 @@ class ScannerAssignmentController extends Controller
             ], 423);
         }
 
-        $deviceId = $request->input('device_id');
-        $activeAssignmentSession = $this->activeAssignmentSession($assignment);
-        if ($activeAssignmentSession) {
-            if ($this->sessionDeviceMatches($activeAssignmentSession, $deviceId) === false) {
+        return DB::transaction(function () use ($request, $assignment, $event): JsonResponse {
+            $assignment = EventScannerAssignment::whereKey($assignment->id)->lockForUpdate()->firstOrFail();
+            if (! $assignment->isActive()) {
+                return response()->json(['success' => false, 'reason' => 'assignment_inactive', 'message' => 'This scanner assignment is no longer active.'], 423);
+            }
+            $deviceId = $request->input('device_id');
+            if ($assignment->scannerSessions()->where('device_fingerprint_hash', hash('sha256', $deviceId))
+                ->where(function ($query): void {
+                    $query->where('status', ScannerSession::STATUS_REVOKED)->orWhereNotNull('closure_kind');
+                })->exists()) {
+                return response()->json(['success' => false, 'reason' => 'device_closed', 'message' => 'This scanner device was closed for this assignment.'], 423);
+            }
+            $activeAssignmentSession = $this->activeAssignmentSession($assignment);
+            if ($activeAssignmentSession) {
+                if ($this->sessionDeviceMatches($activeAssignmentSession, $deviceId) === false) {
+                    return $this->activeSessionExistsResponse();
+                }
+
+                [$session, $plainTextToken] = $this->scannerSessions->reissueTokenForSession(
+                    $activeAssignmentSession,
+                    $deviceId
+                );
+
+                $assignment->update(['last_activated_at' => now()]);
+
+                return response()->json([
+                    'success' => true,
+                    'resumed' => true,
+                    'message' => 'Scanner assignment resumed.',
+                    'token' => $plainTextToken,
+                    'token_type' => 'Bearer',
+                    'assignment' => $this->assignmentPayload($assignment->fresh(['participationScope.organization', 'event.organization', 'event.eventDays', 'scannerSessions']), $deviceId),
+                    'event' => $this->eventPayload($event),
+                    'scanner_session' => $this->scannerSessions->scannerState($event, $session->fresh()),
+                    ...$this->scannerSessions->issueTimeAnchor($session),
+                ]);
+            }
+
+            if ($this->otherActiveAssignmentSession($assignment, $request)) {
                 return $this->activeSessionExistsResponse();
             }
 
-            [$session, $plainTextToken] = $this->scannerSessions->reissueTokenForSession(
-                $activeAssignmentSession,
-                $deviceId
+            [$session, $plainTextToken] = $this->scannerSessions->createSession(
+                event: $event,
+                scannerUser: $request->user(),
+                issuedBy: $assignment->assignedBy,
+                label: $assignment->label,
+                revokeExisting: false,
+                assignment: $assignment
             );
+            $session->update([
+                'device_id' => $deviceId,
+                'device_fingerprint_hash' => hash('sha256', $deviceId),
+                'activated_at' => now(),
+                'last_seen_at' => now(),
+            ]);
 
             $assignment->update(['last_activated_at' => now()]);
 
             return response()->json([
                 'success' => true,
-                'resumed' => true,
-                'message' => 'Scanner assignment resumed.',
+                'resumed' => false,
+                'message' => 'Scanner assignment activated.',
                 'token' => $plainTextToken,
                 'token_type' => 'Bearer',
                 'assignment' => $this->assignmentPayload($assignment->fresh(['participationScope.organization', 'event.organization', 'event.eventDays', 'scannerSessions']), $deviceId),
                 'event' => $this->eventPayload($event),
                 'scanner_session' => $this->scannerSessions->scannerState($event, $session->fresh()),
+                ...$this->scannerSessions->issueTimeAnchor($session),
             ]);
-        }
-
-        if ($this->otherActiveAssignmentSession($assignment, $request)) {
-            return $this->activeSessionExistsResponse();
-        }
-
-        [$session, $plainTextToken] = $this->scannerSessions->createSession(
-            event: $event,
-            scannerUser: $request->user(),
-            issuedBy: $assignment->assignedBy,
-            label: $assignment->label,
-            revokeExisting: false,
-            assignment: $assignment
-        );
-        $session->update([
-            'device_id' => $deviceId,
-            'device_fingerprint_hash' => hash('sha256', $deviceId),
-            'activated_at' => now(),
-            'last_seen_at' => now(),
-        ]);
-
-        $assignment->update(['last_activated_at' => now()]);
-
-        return response()->json([
-            'success' => true,
-            'resumed' => false,
-            'message' => 'Scanner assignment activated.',
-            'token' => $plainTextToken,
-            'token_type' => 'Bearer',
-            'assignment' => $this->assignmentPayload($assignment->fresh(['participationScope.organization', 'event.organization', 'event.eventDays', 'scannerSessions']), $deviceId),
-            'event' => $this->eventPayload($event),
-            'scanner_session' => $this->scannerSessions->scannerState($event, $session->fresh()),
-        ]);
+        });
     }
 
     private function assignmentPayload(EventScannerAssignment $assignment, ?string $deviceId = null): array

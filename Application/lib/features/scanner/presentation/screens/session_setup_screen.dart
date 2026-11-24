@@ -221,6 +221,14 @@ class _SessionActiveContent extends StatelessWidget {
         EventReadyCard(controller: controller),
         const SizedBox(height: 12),
         SyncSummaryStrip(controller: controller),
+        if (controller.needsOnlineReactivation) ...[
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: controller.busy ? null : controller.reactivateSession,
+            icon: const Icon(Icons.refresh_rounded),
+            label: const Text('Reactivate online'),
+          ),
+        ],
         const SizedBox(height: 28),
         if (controller.rosterCount == 0) ...[
           _HydrateRosterPrompt(controller: controller, onHydrate: onHydrate),

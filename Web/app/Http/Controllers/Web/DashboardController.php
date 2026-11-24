@@ -1020,17 +1020,28 @@ class DashboardController extends Controller
     public function revokeScannerSession(Request $request, Event $event, ScannerSession $scannerSession)
     {
         abort_unless($scannerSession->event_id === $event->id, 404);
-        $scannerSession->loadMissing('participationScope');
-        if ($scannerSession->participationScope) {
-            $this->authorizeScannerScopeAccess($request->user(), $scannerSession->participationScope);
+        $scannerSession->loadMissing(['participationScope', 'assignment.participationScope']);
+        if ($scannerSession->assignment_id) {
+            abort_unless($scannerSession->assignment?->event_id === $event->id, 404);
+        }
+        $scope = $scannerSession->assignment?->participationScope ?? $scannerSession->participationScope;
+        if ($scope) {
+            $this->authorizeScannerScopeAccess($request->user(), $scope);
         } else {
+            abort_if($scannerSession->assignment_id || $scannerSession->event_participation_scope_id, 403);
             $this->authorizeEventAccess($event, $request->user());
         }
 
         $validated = $request->validate([
             'reason' => 'nullable|string|max:500',
+            'closure_kind' => 'sometimes|in:routine,security',
         ]);
 
+        if (($validated['closure_kind'] ?? null) === ScannerSession::CLOSURE_ROUTINE) {
+            $this->scannerSessions->closeRoutine($scannerSession, $request->user(), $validated['reason'] ?? 'Routine closure from dashboard.');
+
+            return redirect()->back()->with('success', 'Scanner session closed for new captures.');
+        }
         $this->scannerSessions->revoke(
             $scannerSession,
             $request->user(),
@@ -1111,13 +1122,20 @@ class DashboardController extends Controller
         if ($assignment->participationScope) {
             $this->authorizeScannerScopeAccess($request->user(), $assignment->participationScope);
         } else {
+            abort_if($assignment->event_participation_scope_id, 403);
             $this->authorizeScannerAssignmentAccess($event, $request->user());
         }
 
         $validated = $request->validate([
             'reason' => 'nullable|string|max:500',
+            'closure_kind' => 'sometimes|in:routine,security',
         ]);
 
+        if (($validated['closure_kind'] ?? null) === EventScannerAssignment::CLOSURE_ROUTINE) {
+            $this->scannerAssignments->closeRoutine($assignment, $request->user(), $validated['reason'] ?? 'Routine closure from dashboard.');
+
+            return redirect()->back()->with('success', 'Scanner assignment closed for new captures.');
+        }
         $this->scannerAssignments->revoke(
             $assignment,
             $request->user(),

@@ -13,6 +13,9 @@ use App\Models\User;
 use App\Support\ScannerAccess;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\PersonalAccessToken;
 
 class ScannerSessionService
@@ -31,108 +34,191 @@ class ScannerSessionService
         bool $revokeExisting = true,
         ?EventScannerAssignment $assignment = null
     ): array {
-        if ($revokeExisting) {
-            $event->scannerSessions()
-                ->where('scanner_user_id', $scannerUser->id)
-                ->where('status', ScannerSession::STATUS_ACTIVE)
-                ->get()
-                ->each(fn (ScannerSession $session) => $this->revoke(
-                    $session,
-                    $issuedBy,
-                    'Scanner session replaced for the same event and scanner.'
-                ));
-        }
+        return DB::transaction(function () use ($event, $scannerUser, $issuedBy, $label, $revokeExisting, $assignment): array {
+            if ($assignment) {
+                $assignment = EventScannerAssignment::whereKey($assignment->id)->lockForUpdate()->firstOrFail();
+                if (! $assignment->isActive()) {
+                    throw ValidationException::withMessages(['assignment' => 'This scanner assignment is no longer active.']);
+                }
+            }
+            if ($revokeExisting) {
+                $event->scannerSessions()
+                    ->where('scanner_user_id', $scannerUser->id)
+                    ->where('status', ScannerSession::STATUS_ACTIVE)
+                    ->get()
+                    ->each(fn (ScannerSession $session) => $this->revoke(
+                        $session,
+                        $issuedBy,
+                        'Scanner session replaced for the same event and scanner.'
+                    ));
+            }
 
-        $expiresAt = $this->lifecycle->syncGraceEndsAt($event) ?? now()->addHours($this->syncGraceHours());
-        $newToken = $scannerUser->createToken('scanner-'.$event->id, ['scan-qr-codes', 'manual-entry-id']);
+            $expiresAt = $this->lifecycle->syncGraceEndsAt($event) ?? now()->addHours($this->syncGraceHours());
+            $newToken = $scannerUser->createToken('scanner-'.$event->id, ['scan-qr-codes', 'manual-entry-id']);
 
-        $session = ScannerSession::create([
-            'event_id' => $event->id,
-            'assignment_id' => $assignment?->id,
-            'event_participation_scope_id' => $assignment?->event_participation_scope_id,
-            'scanner_user_id' => $scannerUser->id,
-            'token_id' => (string) $newToken->accessToken->id,
-            'issued_by' => $issuedBy->id,
-            'label' => $label,
-            'status' => ScannerSession::STATUS_ACTIVE,
-            'issued_at' => now(),
-            'expires_at' => $expiresAt,
-        ]);
+            $session = ScannerSession::create([
+                'event_id' => $event->id,
+                'assignment_id' => $assignment?->id,
+                'event_participation_scope_id' => $assignment?->event_participation_scope_id,
+                'scanner_user_id' => $scannerUser->id,
+                'token_id' => (string) $newToken->accessToken->id,
+                'issued_by' => $issuedBy->id,
+                'label' => $label,
+                'status' => ScannerSession::STATUS_ACTIVE,
+                'issued_at' => now(),
+                'expires_at' => $expiresAt,
+            ]);
 
-        $this->audit($event, $issuedBy, $revokeExisting ? 'scanner-session-replaced' : 'scanner-session-generated', [
-            'scanner_session_id' => $session->id,
-            'assignment_id' => $assignment?->id,
-            'event_participation_scope_id' => $assignment?->event_participation_scope_id,
-            'scanner_user_id' => $scannerUser->id,
-            'label' => $label,
-            'expires_at' => $expiresAt?->toIso8601String(),
-        ]);
+            $this->audit($event, $issuedBy, $revokeExisting ? 'scanner-session-replaced' : 'scanner-session-generated', [
+                'scanner_session_id' => $session->id,
+                'assignment_id' => $assignment?->id,
+                'event_participation_scope_id' => $assignment?->event_participation_scope_id,
+                'scanner_user_id' => $scannerUser->id,
+                'label' => $label,
+                'expires_at' => $expiresAt?->toIso8601String(),
+            ]);
 
-        return [$session, $newToken->plainTextToken];
+            return [$session, $newToken->plainTextToken];
+        });
     }
 
     public function reissueTokenForSession(ScannerSession $session, string $deviceId): array
     {
-        $scannerUser = $session->scannerUser;
-        if (! $scannerUser) {
-            throw new \RuntimeException('Scanner session has no scanner user.');
-        }
+        return DB::transaction(function () use ($session, $deviceId): array {
+            $assignment = $session->assignment_id
+                ? EventScannerAssignment::whereKey($session->assignment_id)->lockForUpdate()->firstOrFail()
+                : null;
+            $session = ScannerSession::whereKey($session->id)->lockForUpdate()->firstOrFail();
+            if ($session->status !== ScannerSession::STATUS_ACTIVE || ($assignment && ! $assignment->isActive())) {
+                throw ValidationException::withMessages(['session' => 'This scanner session is no longer active.']);
+            }
+            if ($session->device_fingerprint_hash && ! hash_equals($session->device_fingerprint_hash, hash('sha256', $deviceId))) {
+                throw ValidationException::withMessages(['device_id' => 'This scanner session belongs to another device.']);
+            }
+            $scannerUser = $session->scannerUser;
+            if (! $scannerUser) {
+                throw new \RuntimeException('Scanner session has no scanner user.');
+            }
 
-        $oldTokenId = $session->token_id;
-        $newToken = $scannerUser->createToken('scanner-'.$session->event_id, ['scan-qr-codes', 'manual-entry-id']);
-        $deviceHash = hash('sha256', $deviceId);
+            $oldTokenId = $session->token_id;
+            $newToken = $scannerUser->createToken('scanner-'.$session->event_id, ['scan-qr-codes', 'manual-entry-id']);
+            $deviceHash = hash('sha256', $deviceId);
 
-        $updates = [
-            'token_id' => (string) $newToken->accessToken->id,
-            'last_seen_at' => now(),
-        ];
+            $updates = [
+                'token_id' => (string) $newToken->accessToken->id,
+                'last_seen_at' => now(),
+            ];
 
-        if (! $session->activated_at) {
-            $updates['activated_at'] = now();
-        }
+            if (! $session->activated_at) {
+                $updates['activated_at'] = now();
+            }
 
-        if (! $session->device_fingerprint_hash) {
-            $updates['device_id'] = $deviceId;
-            $updates['device_fingerprint_hash'] = $deviceHash;
-        }
+            if (! $session->device_fingerprint_hash) {
+                $updates['device_id'] = $deviceId;
+                $updates['device_fingerprint_hash'] = $deviceHash;
+            }
 
-        $session->update($updates);
+            $session->update($updates);
 
-        if ($oldTokenId) {
-            PersonalAccessToken::find($oldTokenId)?->delete();
-        }
+            if ($oldTokenId) {
+                PersonalAccessToken::find($oldTokenId)?->delete();
+            }
 
-        $this->audit($session->event, $session->issuer, 'scanner-session-token-reissued', [
-            'scanner_session_id' => $session->id,
-            'assignment_id' => $session->assignment_id,
-            'scanner_user_id' => $session->scanner_user_id,
-        ]);
+            $this->audit($session->event, $session->issuer, 'scanner-session-token-reissued', [
+                'scanner_session_id' => $session->id,
+                'assignment_id' => $session->assignment_id,
+                'scanner_user_id' => $session->scanner_user_id,
+            ]);
 
-        return [$session->fresh(), $newToken->plainTextToken];
+            return [$session->fresh(), $newToken->plainTextToken];
+        });
     }
 
     public function revoke(ScannerSession $session, User $user, string $reason = 'Revoked by admin.'): void
     {
-        if ($session->status === ScannerSession::STATUS_REVOKED) {
-            return;
-        }
-
-        $session->update([
-            'status' => ScannerSession::STATUS_REVOKED,
-            'revoked_at' => now(),
-            'revoked_by' => $user->id,
-            'revocation_reason' => $reason,
-        ]);
-
-        $this->audit($session->event, $user, 'scanner-session-revoked', [
-            'scanner_session_id' => $session->id,
-            'reason' => $reason,
-        ]);
+        $this->closeSession($session, $user, ScannerSession::CLOSURE_SECURITY, $reason);
     }
 
-    public function validateRequest(Request $request, Event $event, bool $forSync = false, bool $allowCompleted = false): array
+    public function closeRoutine(ScannerSession $session, User $user, string $reason): void
     {
-        $this->lifecycle->update($event);
+        $this->closeSession($session, $user, ScannerSession::CLOSURE_ROUTINE, $reason);
+    }
+
+    private function closeSession(ScannerSession $session, User $user, string $kind, string $reason): void
+    {
+        DB::transaction(function () use ($session, $user, $kind, $reason): void {
+            if ($session->assignment_id) {
+                EventScannerAssignment::whereKey($session->assignment_id)->lockForUpdate()->firstOrFail();
+            }
+            $locked = ScannerSession::whereKey($session->id)->lockForUpdate()->firstOrFail();
+            if ($locked->closure_kind === ScannerSession::CLOSURE_SECURITY ||
+                ($locked->status === ScannerSession::STATUS_REVOKED && $kind === ScannerSession::CLOSURE_ROUTINE)) {
+                return;
+            }
+            $closedAt = now();
+            $locked->update([
+                'status' => ScannerSession::STATUS_REVOKED,
+                'closure_kind' => $kind,
+                'revoked_at' => $closedAt,
+                'revoked_by' => $user->id,
+                'revocation_reason' => $reason,
+            ]);
+            if ($kind === ScannerSession::CLOSURE_ROUTINE) {
+                DB::table('scanner_sessions')->where('id', $locked->id)->update(['routine_closed_at' => $closedAt->format('Y-m-d H:i:s.v')]);
+            }
+            $this->audit($locked->event, $user, 'scanner-session-revoked', [
+                'scanner_session_id' => $locked->id,
+                'closure_kind' => $kind,
+                'reason' => $reason,
+            ]);
+        });
+    }
+
+    public function reviewLegacy(ScannerSession $session, User $actor, string $kind, string $reason): void
+    {
+        if (! in_array($kind, [ScannerSession::CLOSURE_ROUTINE, ScannerSession::CLOSURE_SECURITY], true) || blank(trim($reason))) {
+            throw ValidationException::withMessages(['reviewReason' => 'Choose a disposition and provide a review reason.']);
+        }
+        DB::transaction(function () use ($session, $actor, $kind, $reason): void {
+            $assignment = $session->assignment_id
+                ? EventScannerAssignment::whereKey($session->assignment_id)->lockForUpdate()->firstOrFail()
+                : null;
+            $locked = ScannerSession::whereKey($session->id)->lockForUpdate()->firstOrFail();
+            if ($locked->closure_kind !== ScannerSession::CLOSURE_LEGACY_UNRESOLVED) {
+                throw ValidationException::withMessages(['reviewReason' => 'This session is not awaiting review.']);
+            }
+            if ($kind === ScannerSession::CLOSURE_ROUTINE && (! $locked->revoked_at ||
+                ($assignment && in_array($assignment->closure_kind, [EventScannerAssignment::CLOSURE_SECURITY, EventScannerAssignment::CLOSURE_LEGACY_UNRESOLVED], true)))) {
+                throw ValidationException::withMessages(['reviewReason' => 'Review the assignment first and ensure the original closure time is available.']);
+            }
+            $locked->update([
+                'closure_kind' => $kind,
+                'routine_closed_at' => $kind === ScannerSession::CLOSURE_ROUTINE ? $locked->revoked_at : null,
+            ]);
+            $this->audit($locked->event, $actor, 'scanner-session-legacy-reviewed', [
+                'scanner_session_id' => $locked->id, 'closure_kind' => $kind, 'reason' => $reason,
+            ]);
+        });
+    }
+
+    /** @return array{server_time_utc: string, time_anchor_id: string} */
+    public function issueTimeAnchor(ScannerSession $session): array
+    {
+        $issued = now()->utc();
+        $id = (string) Str::uuid();
+        DB::table('scanner_time_anchors')->insert([
+            'id' => $id, 'scanner_session_id' => $session->id,
+            'issued_at_ms' => $issued->getTimestampMs(),
+        ]);
+
+        return ['server_time_utc' => $issued->format('Y-m-d\TH:i:s.v\Z'), 'time_anchor_id' => $id];
+    }
+
+    public function validateRequest(Request $request, Event $event, bool $forSync = false, bool $allowCompleted = false, bool $refreshLifecycle = true): array
+    {
+        if ($refreshLifecycle) {
+            $this->lifecycle->update($event);
+        }
         $event->refresh();
 
         $user = $request->user();
@@ -163,7 +249,8 @@ class ScannerSessionService
             return $this->deny(403, 'Unauthorized event boundary check.', 'event_boundary');
         }
 
-        if ($session->status === ScannerSession::STATUS_REVOKED && ! $this->canSyncAfterAssignmentClosure($session, $event, $forSync)) {
+        if (in_array($session->closure_kind, [ScannerSession::CLOSURE_SECURITY, ScannerSession::CLOSURE_LEGACY_UNRESOLVED], true) ||
+            ($session->status === ScannerSession::STATUS_REVOKED && ! $this->canSyncAfterAssignmentClosure($session, $event, $forSync))) {
             return $this->deny(401, 'This scanner session has been revoked by an admin.', 'revoked');
         }
 
@@ -191,11 +278,14 @@ class ScannerSessionService
             return $this->deny($scopeGuard['status'], $scopeGuard['message'], $scopeGuard['reason']);
         }
 
-        if (! $allowCompleted && ($event->status === 'completed' || $event->lifecycle_phase === EventLifecycleService::PHASE_COMPLETED)) {
+        if (! $allowCompleted && ! $forSync && ($event->status === 'completed' || $event->lifecycle_phase === EventLifecycleService::PHASE_COMPLETED)) {
             return $this->deny(423, 'Event is completed. New scanner activity is closed.', 'event_completed');
         }
 
         $deviceId = $this->requestDeviceId($request);
+        if ($forSync && $session->closure_kind === ScannerSession::CLOSURE_ROUTINE && ! $deviceId) {
+            return $this->deny(403, 'The original scanner device is required to upload.', 'device_mismatch');
+        }
         if ($deviceId) {
             $deviceHash = hash('sha256', $deviceId);
             if ($session->device_fingerprint_hash && ! hash_equals($session->device_fingerprint_hash, $deviceHash)) {
@@ -338,6 +428,10 @@ class ScannerSessionService
             $session->update(['event_participation_scope_id' => $assignment->event_participation_scope_id]);
         }
 
+        if (in_array($assignment->closure_kind, [EventScannerAssignment::CLOSURE_SECURITY, EventScannerAssignment::CLOSURE_LEGACY_UNRESOLVED], true)) {
+            return $this->deny(401, 'This scanner assignment is no longer active.', 'assignment_inactive');
+        }
+
         if ($assignment->status === EventScannerAssignment::STATUS_ACTIVE && (! $assignment->expires_at || $assignment->expires_at->isFuture())) {
             return null;
         }
@@ -365,27 +459,23 @@ class ScannerSessionService
 
     private function canSyncAfterAssignmentClosure(ScannerSession $session, Event $event, bool $forSync): bool
     {
-        if (! $forSync || ! $session->assignment_id) {
+        if (! $forSync || $session->closure_kind !== ScannerSession::CLOSURE_ROUTINE ||
+            ! $session->routine_closed_at || ! $session->device_fingerprint_hash) {
             return false;
         }
-
-        $assignment = $session->assignment;
-        if (! $assignment) {
-            return false;
-        }
-
-        $assignmentClosed = $assignment->status !== EventScannerAssignment::STATUS_ACTIVE
-            || ($assignment->expires_at && $assignment->expires_at->isPast());
-        $sessionClosedByAssignment = $session->status === ScannerSession::STATUS_REVOKED
-            && str_contains(strtolower((string) $session->revocation_reason), 'assignment');
-
-        if (! $assignmentClosed && ! $sessionClosedByAssignment) {
-            return false;
+        if ($session->assignment_id) {
+            $assignment = $session->assignment;
+            if (! $assignment || in_array($assignment->closure_kind, [
+                EventScannerAssignment::CLOSURE_SECURITY,
+                EventScannerAssignment::CLOSURE_LEGACY_UNRESOLVED,
+            ], true)) {
+                return false;
+            }
         }
 
         $syncGraceEndsAt = $this->lifecycle->syncGraceEndsAt($event);
 
-        return ! $syncGraceEndsAt || now()->lte($syncGraceEndsAt);
+        return $syncGraceEndsAt !== null && now()->lte($syncGraceEndsAt);
     }
 
     private function scopeForSession(ScannerSession $session, Event $event): ?EventParticipationScope

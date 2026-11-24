@@ -42,6 +42,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
@@ -63,6 +64,8 @@ class UsmEaesTest extends TestCase
      */
     public function test_eaes_backend_pipeline()
     {
+        // These pre-contract fixtures model scans queued before deployment.
+        DB::table('scanner_time_cutover')->update(['cutover_ms' => now()->addDays(10)->getTimestampMs()]);
         $this->withoutExceptionHandling();
         // 1. Seed University, College, Organization
         $university = University::create([
@@ -643,6 +646,8 @@ class UsmEaesTest extends TestCase
 
     public function test_unresolved_qr_sync_creates_pending_link_and_can_be_resolved()
     {
+        // These pre-contract fixtures model scans queued before deployment.
+        DB::table('scanner_time_cutover')->update(['cutover_ms' => now()->addDays(10)->getTimestampMs()]);
         [$org, $scanner, $college] = $this->createOrganizationWithScanner();
         $program = $this->createProgramForCollege($college);
         $org->programs()->syncWithoutDetaching($program->id);
@@ -718,6 +723,8 @@ class UsmEaesTest extends TestCase
 
     public function test_assignment_activation_drives_hydrate_sync_and_eilo_resolution()
     {
+        // These pre-contract fixtures model scans queued before deployment.
+        DB::table('scanner_time_cutover')->update(['cutover_ms' => now()->addDays(10)->getTimestampMs()]);
         [$org, $admin, $college] = $this->createOrganizationWithScanner();
         $program = $this->createProgramForCollege($college);
         $org->programs()->attach($program->id);
@@ -983,6 +990,9 @@ class UsmEaesTest extends TestCase
 
     public function test_revoked_assignment_blocks_new_activation_but_allows_pending_sync_during_grace()
     {
+        $this->travelTo(Carbon::today()->setTime(9, 0, 0, 250000));
+        // These pre-contract fixtures model scans queued before deployment.
+        DB::table('scanner_time_cutover')->update(['cutover_ms' => now()->addDays(10)->getTimestampMs()]);
         [$org, $admin, $college] = $this->createOrganizationWithScanner();
         $program = $this->createProgramForCollege($college);
         $org->programs()->attach($program->id);
@@ -1015,7 +1025,7 @@ class UsmEaesTest extends TestCase
             ->assertStatus(200);
 
         $scannerToken = $activation->json('token');
-        app(ScannerAssignmentService::class)->revoke($assignment, $admin, 'Assignment revoked during event.');
+        app(ScannerAssignmentService::class)->closeRoutine($assignment, $admin, 'Routine closure during event.');
 
         $this->withHeaders(['Authorization' => 'Bearer '.$mobileToken])
             ->postJson("/api/v1/scanner/assignments/{$assignment->id}/activate", [
@@ -1047,6 +1057,68 @@ class UsmEaesTest extends TestCase
             ])
             ->assertStatus(200)
             ->assertJsonFragment(['ingested_count' => 1]);
+
+        $this->withHeaders(['Authorization' => 'Bearer '.$scannerToken])
+            ->postJson('/api/v1/attendance/sync', [
+                'event_id' => $event->id,
+                'scans' => [[
+                    'dedup_key' => 'post-closure-scan', 'scan_type' => 'time_in',
+                    'scanned_at' => Carbon::today()->setTime(10, 0)->toDateTimeString(),
+                    'device_id' => 'revoked-device', 'manual_entry' => false,
+                    'qr_code_value' => 'QR_REVOKED_STUDENT',
+                ]],
+            ])->assertOk()->assertJsonPath('rejected_scans.0.reason', 'outside_scanner_session');
+        Auth::forgetGuards();
+        $this->withHeaders(['Authorization' => 'Bearer '.$scannerToken])
+            ->postJson('/api/v1/attendance/sync', [
+                'event_id' => $event->id,
+                'scans' => [[
+                    'dedup_key' => 'wrong-device-scan', 'scan_type' => 'time_in',
+                    'scanned_at' => Carbon::today()->setTime(8, 0)->toDateTimeString(),
+                    'device_id' => 'different-device', 'manual_entry' => false,
+                    'qr_code_value' => 'QR_REVOKED_STUDENT',
+                ]],
+            ])->assertForbidden();
+        Auth::forgetGuards();
+
+        $this->withHeaders(['Authorization' => 'Bearer '.$scannerToken])
+            ->postJson('/api/v1/attendance/sync', [
+                'event_id' => $event->id,
+                'scans' => [
+                    ['dedup_key' => 'before-close-ms', 'scan_type' => 'time_in', 'scanned_at' => Carbon::today()->setTime(9, 0, 0, 125000)->toISOString(), 'device_id' => 'revoked-device', 'manual_entry' => false, 'qr_code_value' => 'QR_REVOKED_STUDENT'],
+                    ['dedup_key' => 'after-close-ms', 'scan_type' => 'time_in', 'scanned_at' => Carbon::today()->setTime(9, 0, 0, 375000)->toISOString(), 'device_id' => 'revoked-device', 'manual_entry' => false, 'qr_code_value' => 'QR_REVOKED_STUDENT'],
+                ],
+            ])->assertOk()->assertJsonPath('scan_results.0.status', 'accepted')->assertJsonPath('scan_results.1.reason', 'outside_scanner_session');
+        Auth::forgetGuards();
+
+        $session = ScannerSession::where('assignment_id', $assignment->id)->firstOrFail();
+        $session->update(['closure_kind' => ScannerSession::CLOSURE_LEGACY_UNRESOLVED]);
+        $this->withHeaders(['Authorization' => 'Bearer '.$scannerToken])
+            ->postJson('/api/v1/attendance/sync', [
+                'event_id' => $event->id,
+                'scans' => [[
+                    'dedup_key' => 'unreviewed-legacy', 'scan_type' => 'time_in',
+                    'scanned_at' => Carbon::today()->setTime(8, 0)->toDateTimeString(),
+                    'device_id' => 'revoked-device', 'manual_entry' => false,
+                    'qr_code_value' => 'QR_REVOKED_STUDENT',
+                ]],
+            ])->assertUnauthorized();
+        $session->update(['closure_kind' => ScannerSession::CLOSURE_ROUTINE]);
+        Auth::forgetGuards();
+        app(ScannerSessionService::class)->revoke($session, $admin, 'Lost device security revocation.');
+        Auth::forgetGuards();
+        $this->withHeaders(['Authorization' => 'Bearer '.$scannerToken])
+            ->postJson('/api/v1/attendance/sync', [
+                'event_id' => $event->id,
+                'scans' => [[
+                    'dedup_key' => 'lost-device-pending-scan',
+                    'scan_type' => 'time_in',
+                    'scanned_at' => Carbon::today()->setTime(8, 0, 0)->toDateTimeString(),
+                    'device_id' => 'revoked-device',
+                    'manual_entry' => false,
+                    'qr_code_value' => 'QR_REVOKED_STUDENT',
+                ]],
+            ])->assertUnauthorized();
     }
 
     public function test_assignment_activation_resumes_prior_session_for_same_device()
@@ -1225,6 +1297,11 @@ class UsmEaesTest extends TestCase
         $firstSession = ScannerSession::findOrFail($firstActivation->json('scanner_session.id'));
         app(ScannerSessionService::class)->revoke($firstSession, $admin, 'Admin approved scanner device transfer.');
 
+        Auth::forgetGuards();
+        $this->withHeaders(['Authorization' => 'Bearer '.$mobileToken])
+            ->postJson("/api/v1/scanner/assignments/{$assignment->id}/activate", [
+                'device_id' => 'gate-1-device',
+            ])->assertStatus(423)->assertJsonPath('reason', 'device_closed');
         Auth::forgetGuards();
 
         $secondActivation = $this->withHeaders(['Authorization' => 'Bearer '.$mobileToken])
@@ -1451,6 +1528,8 @@ class UsmEaesTest extends TestCase
 
     public function test_sync_rejects_scans_outside_event_window_per_scan()
     {
+        // These pre-contract fixtures model scans queued before deployment.
+        DB::table('scanner_time_cutover')->update(['cutover_ms' => now()->addDays(10)->getTimestampMs()]);
         config([
             'services.eaes.scan_early_checkin_buffer_min' => 60,
             'services.eaes.checkout_grace_period_min' => 60,
@@ -1661,6 +1740,8 @@ class UsmEaesTest extends TestCase
 
     public function test_scoped_hydration_and_sync_reject_out_of_scope_scan()
     {
+        // These pre-contract fixtures model scans queued before deployment.
+        DB::table('scanner_time_cutover')->update(['cutover_ms' => now()->addDays(10)->getTimestampMs()]);
         [$organizerOrg, $organizerAdmin] = $this->createOrganizationWithScanner();
         [$scopeOrg, $scopeAdmin, $scopeCollege] = $this->createOrganizationWithScanner('College of Computing', 'COC', 'Computing Society', 'COMP');
         [$otherOrg, , $otherCollege] = $this->createOrganizationWithScanner('College of Business', 'COB', 'Business Society', 'BUS');

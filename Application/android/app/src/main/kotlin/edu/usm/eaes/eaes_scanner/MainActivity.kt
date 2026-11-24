@@ -1,6 +1,7 @@
 package edu.usm.eaes.eaes_scanner
 
 import android.provider.Settings
+import android.os.SystemClock
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -8,6 +9,12 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "edu.usm.eaes/monotonic_time")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "elapsedMilliseconds") result.success(SystemClock.elapsedRealtime())
+                else result.notImplemented()
+            }
 
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,

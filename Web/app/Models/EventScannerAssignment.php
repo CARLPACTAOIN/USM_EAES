@@ -12,6 +12,12 @@ class EventScannerAssignment extends Model
 {
     use HasFactory, HasUuids;
 
+    public const CLOSURE_ROUTINE = 'routine';
+
+    public const CLOSURE_SECURITY = 'security';
+
+    public const CLOSURE_LEGACY_UNRESOLVED = 'legacy_unresolved';
+
     public const STATUS_ACTIVE = 'active';
 
     public const STATUS_REVOKED = 'revoked';
@@ -30,6 +36,8 @@ class EventScannerAssignment extends Model
         'revoked_at',
         'revoked_by_user_id',
         'revocation_reason',
+        'closure_kind',
+        'routine_closed_at',
         'expires_at',
         'max_devices',
         'notes',
@@ -40,6 +48,7 @@ class EventScannerAssignment extends Model
     {
         return [
             'revoked_at' => 'datetime',
+            'routine_closed_at' => 'datetime',
             'expires_at' => 'datetime',
             'last_activated_at' => 'datetime',
             'max_devices' => 'integer',

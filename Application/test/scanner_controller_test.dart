@@ -25,12 +25,18 @@ void main() {
     FakeNetworkStatus? networkStatus,
     String Function()? dedupIdFactory,
     DateTime Function()? nowFactory,
+    Future<int> Function()? monotonicMilliseconds,
     Duration duplicateCooldown = const Duration(seconds: 5),
     Future<void> Function(Duration)? syncRetryDelay,
   }) {
+    final remote = remoteApi ?? FakeRemoteApi();
+    remote.anchorNow = nowFactory ?? DateTime.now;
     return ScannerController(
+      monotonicMilliseconds:
+          monotonicMilliseconds ??
+          () async => (nowFactory ?? DateTime.now)().millisecondsSinceEpoch,
       localDatabase: localStore ?? FakeLocalStore(),
-      apiClient: remoteApi ?? FakeRemoteApi(),
+      apiClient: remote,
       deviceId: 'test-device',
       networkStatusChecker:
           networkStatus ?? FakeNetworkStatus([ConnectivityResult.wifi]),
@@ -78,6 +84,33 @@ void main() {
   });
 
   group('ScannerController', () {
+    test(
+      'capture uses server time plus continuous elapsed time despite wall clock changes',
+      () async {
+        var wall = DateTime.utc(2026, 7, 10, 9);
+        var ticks = 1000;
+        final local = FakeLocalStore();
+        final controller = buildController(
+          localStore: local,
+          nowFactory: () => wall,
+          monotonicMilliseconds: () async => ticks,
+        );
+        await controller.activateSession(session);
+        wall = DateTime.utc(2038, 1, 1);
+        ticks += 4250;
+        final result = await controller.recordQr('QR-1');
+        expect(result.success, isTrue);
+        final scan = local.scans.single;
+        expect(scan.scannedAt, DateTime.utc(2026, 7, 10, 9, 0, 4, 250));
+        expect(scan.timeAnchorId, 'anchor-1');
+        expect(scan.elapsedMsSinceAnchor, 4250);
+        final restored = OfflineScan.fromDb({...scan.toDb(), 'id': 1});
+        expect(restored.toSyncJson()['time_anchor_id'], 'anchor-1');
+        expect(restored.toSyncJson()['elapsed_ms_since_anchor'], 4250);
+        expect(restored.scannedAt, scan.scannedAt);
+      },
+    );
+
     test('activates session and hydrates roster', () async {
       final local = FakeLocalStore();
       final remote = FakeRemoteApi(
@@ -154,7 +187,7 @@ void main() {
     });
 
     test(
-      'restores cached active session offline and records local scans',
+      'restores a cached session but requires online reactivation before capture',
       () async {
         final now = DateTime.utc(2026, 7, 10, 9);
         final local = FakeLocalStore();
@@ -192,14 +225,40 @@ void main() {
         );
 
         expect(controller.hasSession, isTrue);
-        expect(controller.canCaptureScans, isTrue);
+        expect(controller.canCaptureScans, isFalse);
         expect(controller.rosterCount, 1);
-        expect(controller.statusMessage, contains('Offline mode'));
-
         final result = await controller.recordQr('QR-1');
-        expect(result.success, isTrue);
-        expect(local.scans.single.eventParticipationScopeId, 'scope-1');
-        expect(local.scans.single.deviceId, 'test-device');
+        expect(result.success, isFalse);
+        expect(local.scans, isEmpty);
+      },
+    );
+
+    test(
+      'restored session can reactivate and a network failure preserves its queue access',
+      () async {
+        final remote = FakeRemoteApi(
+          validateError: const ScannerApiException('offline', statusCode: 503),
+        );
+        final local = FakeLocalStore();
+        final controller = buildController(
+          localStore: local,
+          remoteApi: remote,
+        );
+        await controller.restoreCachedSession(
+          ScannerSessionSnapshot(
+            token: 'token-1',
+            eventId: 'event-1',
+            eventLifecyclePhase: 'active',
+            savedAt: DateTime.utc(2026, 7, 10),
+          ),
+        );
+        await controller.reactivateSession();
+        expect(controller.hasSession, isTrue);
+        expect(controller.needsOnlineReactivation, isTrue);
+        remote.validateError = null;
+        await controller.reactivateSession();
+        expect(controller.needsOnlineReactivation, isFalse);
+        expect((await controller.recordQr('new-scan')).success, isTrue);
       },
     );
 
@@ -220,7 +279,7 @@ void main() {
 
         final result = await controller.recordQr('QR-1');
         expect(result.success, isFalse);
-        expect(result.detail, contains('Scanning is not available'));
+        expect(result.detail, contains('reactivate'));
       },
     );
 
@@ -245,12 +304,12 @@ void main() {
         expect(controller.canCaptureScans, isFalse);
         final result = await controller.recordQr('QR-1');
         expect(result.success, isFalse);
-        expect(result.detail, contains('Time-In is closed'));
+        expect(result.detail, contains('reactivate'));
       },
     );
 
     test(
-      'saved checkout window allows offline time-out after event end',
+      'saved checkout window still requires reactivation after restart',
       () async {
         final local = FakeLocalStore();
         final controller = buildController(
@@ -284,10 +343,10 @@ void main() {
 
         controller.setScanType(ScanType.timeOut);
 
-        expect(controller.canCaptureScans, isTrue);
+        expect(controller.canCaptureScans, isFalse);
         final result = await controller.recordQr('99-99999', manual: true);
-        expect(result.success, isTrue);
-        expect(local.scans.single.scanType, ScanType.timeOut);
+        expect(result.success, isFalse);
+        expect(local.scans, isEmpty);
       },
     );
 
@@ -775,6 +834,47 @@ void main() {
       expect(remote.syncedBatches, isEmpty);
     });
 
+    test(
+      'sync marks only server-confirmed keys, even when the rejected scan comes first',
+      () async {
+        var nextId = 0;
+        final local = FakeLocalStore();
+        final remote = FakeRemoteApi(
+          syncResponse: {
+            'confirmed_keys': ['event-1-time_in-2'],
+            'scan_results': [
+              {
+                'dedup_key': 'event-1-time_in-1',
+                'status': 'rejected',
+                'reason': 'invalid_time_anchor',
+              },
+            ],
+            'rejected_scans': [
+              {
+                'dedup_key': 'event-1-time_in-1',
+                'reason': 'invalid_time_anchor',
+              },
+            ],
+          },
+        );
+        final controller = buildController(
+          localStore: local,
+          remoteApi: remote,
+          dedupIdFactory: () => '${++nextId}',
+        );
+        await controller.activateSession(session);
+        await controller.recordQr('first');
+        await controller.recordQr('second');
+        await controller.syncPending();
+        expect(local._syncStatuses['event-1-time_in-1'], ScanSyncStatus.failed);
+        expect(
+          local._failureReasons['event-1-time_in-1'],
+          'invalid_time_anchor',
+        );
+        expect(local._syncStatuses['event-1-time_in-2'], ScanSyncStatus.synced);
+      },
+    );
+
     test('syncs pending scans and records unresolved count', () async {
       final local = FakeLocalStore();
       final remote = FakeRemoteApi(
@@ -816,34 +916,37 @@ void main() {
       },
     );
 
-    test('retries a retryable sync response before marking scans failed', () async {
-      final local = FakeLocalStore();
-      final remote = FakeRemoteApi(
-        syncErrors: [
-          const ScannerApiException(
-            'Service coordination is temporarily unavailable.',
-            statusCode: 503,
-            retryAfter: Duration(seconds: 7),
-          ),
-        ],
-      );
-      final retryDelays = <Duration>[];
-      final controller = buildController(
-        localStore: local,
-        remoteApi: remote,
-        syncRetryDelay: (delay) async => retryDelays.add(delay),
-      );
-      await controller.activateSession(session);
-      await controller.recordQr('99-99999', manual: true);
+    test(
+      'retries a retryable sync response before marking scans failed',
+      () async {
+        final local = FakeLocalStore();
+        final remote = FakeRemoteApi(
+          syncErrors: [
+            const ScannerApiException(
+              'Service coordination is temporarily unavailable.',
+              statusCode: 503,
+              retryAfter: Duration(seconds: 7),
+            ),
+          ],
+        );
+        final retryDelays = <Duration>[];
+        final controller = buildController(
+          localStore: local,
+          remoteApi: remote,
+          syncRetryDelay: (delay) async => retryDelays.add(delay),
+        );
+        await controller.activateSession(session);
+        await controller.recordQr('99-99999', manual: true);
 
-      await controller.syncPending();
+        await controller.syncPending();
 
-      expect(retryDelays, [const Duration(seconds: 7)]);
-      expect(remote.syncedBatches, hasLength(2));
-      expect(controller.pendingCount, 0);
-      expect(controller.failedCount, 0);
-      expect(controller.syncedCount, 1);
-    });
+        expect(retryDelays, [const Duration(seconds: 7)]);
+        expect(remote.syncedBatches, hasLength(2));
+        expect(controller.pendingCount, 0);
+        expect(controller.failedCount, 0);
+        expect(controller.syncedCount, 1);
+      },
+    );
 
     test(
       'auto-wipes roster only after completed event and all scans synced',
@@ -972,6 +1075,7 @@ class FakeRemoteApi implements ScannerRemoteApi {
     List<Object> syncErrors = const [],
   }) : syncErrors = List.of(syncErrors);
 
+  DateTime Function() anchorNow = DateTime.now;
   final List<RosterStudent> roster;
   final Map<String, dynamic> syncResponse;
   final String eventStatus;
@@ -983,7 +1087,7 @@ class FakeRemoteApi implements ScannerRemoteApi {
   final String? timeOutWindowStart;
   final String? timeOutWindowEnd;
   final List<EventScheduleDay> eventDays;
-  final Object? validateError;
+  Object? validateError;
   final List<Object> syncErrors;
   final List<List<OfflineScan>> syncedBatches = [];
 
@@ -994,6 +1098,8 @@ class FakeRemoteApi implements ScannerRemoteApi {
     }
     return {
       'success': true,
+      'server_time_utc': anchorNow().toUtc().toIso8601String(),
+      'time_anchor_id': 'anchor-1',
       'event': {
         'id': session.eventId,
         'title': 'Test Event',
@@ -1030,7 +1136,15 @@ class FakeRemoteApi implements ScannerRemoteApi {
     if (syncErrors.isNotEmpty) {
       throw syncErrors.removeAt(0);
     }
-    return syncResponse;
+    return {
+      ...syncResponse,
+      'confirmed_keys':
+          syncResponse['confirmed_keys'] ??
+          scans
+              .take((syncResponse['ingested_count'] as int?) ?? scans.length)
+              .map((scan) => scan.dedupKey)
+              .toList(),
+    };
   }
 }
 

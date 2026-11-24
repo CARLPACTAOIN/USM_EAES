@@ -96,6 +96,7 @@ class CorrectedAudienceAttendanceProcessingTest extends TestCase
 
     public function test_attendance_sync_validation_accepts_eligible_attendees_and_rejects_ineligible_attendees(): void
     {
+        $this->travelTo(today()->setTime(8, 5));
         $setup = $this->createScenario();
         $event = $setup['event'];
         $assignment = $setup['scannerAssignment'];
@@ -111,13 +112,15 @@ class CorrectedAudienceAttendanceProcessingTest extends TestCase
         $sessionToken = $activation->json('token');
         Auth::forgetGuards();
 
-        $scanTime = today()->setTime(8, 5, 0)->toISOString();
+        $scanTime = $activation->json('server_time_utc');
 
         $scans = [
             [
                 'dedup_key' => 'dedup-eligible-1',
                 'scan_type' => 'time_in',
                 'scanned_at' => $scanTime,
+                'time_anchor_id' => $activation->json('time_anchor_id'),
+                'elapsed_ms_since_anchor' => 0,
                 'device_id' => 'device-test-2',
                 'manual_entry' => false,
                 'qr_code_value' => $setup['eligibleStudent']->qr_code_value,
@@ -126,6 +129,8 @@ class CorrectedAudienceAttendanceProcessingTest extends TestCase
                 'dedup_key' => 'dedup-prev-year-2',
                 'scan_type' => 'time_in',
                 'scanned_at' => $scanTime,
+                'time_anchor_id' => $activation->json('time_anchor_id'),
+                'elapsed_ms_since_anchor' => 0,
                 'device_id' => 'device-test-2',
                 'manual_entry' => false,
                 'qr_code_value' => $setup['previousYearStudent']->qr_code_value,
@@ -134,6 +139,8 @@ class CorrectedAudienceAttendanceProcessingTest extends TestCase
                 'dedup_key' => 'dedup-inactive-3',
                 'scan_type' => 'time_in',
                 'scanned_at' => $scanTime,
+                'time_anchor_id' => $activation->json('time_anchor_id'),
+                'elapsed_ms_since_anchor' => 0,
                 'device_id' => 'device-test-2',
                 'manual_entry' => false,
                 'qr_code_value' => $setup['inactiveMemberStudent']->qr_code_value,
@@ -142,6 +149,8 @@ class CorrectedAudienceAttendanceProcessingTest extends TestCase
                 'dedup_key' => 'dedup-other-dept-4',
                 'scan_type' => 'time_in',
                 'scanned_at' => $scanTime,
+                'time_anchor_id' => $activation->json('time_anchor_id'),
+                'elapsed_ms_since_anchor' => 0,
                 'device_id' => 'device-test-2',
                 'manual_entry' => false,
                 'qr_code_value' => $setup['otherDeptStudent']->qr_code_value,
@@ -336,6 +345,7 @@ class CorrectedAudienceAttendanceProcessingTest extends TestCase
 
     public function test_offline_sync_idempotency_and_duplicate_handling(): void
     {
+        $this->travelTo(today()->setTime(8, 10));
         $setup = $this->createScenario();
         $event = $setup['event'];
         $assignment = $setup['scannerAssignment'];
@@ -351,7 +361,7 @@ class CorrectedAudienceAttendanceProcessingTest extends TestCase
         $sessionToken = $activation->json('token');
         Auth::forgetGuards();
 
-        $scanTime = today()->setTime(8, 10, 0)->toISOString();
+        $scanTime = $activation->json('server_time_utc');
 
         // Unique dedup_key computed using idempotency formula
         $dedupKey = md5($event->id.$setup['eligibleStudent']->id.'time_in'.$scanTime);
@@ -363,6 +373,8 @@ class CorrectedAudienceAttendanceProcessingTest extends TestCase
                     'dedup_key' => $dedupKey,
                     'scan_type' => 'time_in',
                     'scanned_at' => $scanTime,
+                    'time_anchor_id' => $activation->json('time_anchor_id'),
+                    'elapsed_ms_since_anchor' => 0,
                     'device_id' => 'device-test-idempotency',
                     'manual_entry' => false,
                     'qr_code_value' => $setup['eligibleStudent']->qr_code_value,

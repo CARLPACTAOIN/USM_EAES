@@ -22,9 +22,14 @@ class ScannerLocalDatabase implements ScannerLocalStore {
     final path = p.join(await getDatabasesPath(), 'eaes_scanner.db');
     final db = await openDatabase(
       path,
-      version: 4,
+      version: 5,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
+      onOpen: (db) async {
+        await db.rawUpdate(
+          "UPDATE offline_scans SET sync_status = 'pending' WHERE sync_status = 'syncing'",
+        );
+      },
     );
 
     _database = db;
@@ -54,6 +59,8 @@ class ScannerLocalDatabase implements ScannerLocalStore {
         qr_code_value TEXT NOT NULL,
         scan_type TEXT NOT NULL,
         scanned_at TEXT NOT NULL,
+        time_anchor_id TEXT,
+        elapsed_ms_since_anchor INTEGER,
         device_id TEXT NOT NULL,
         manual_entry INTEGER NOT NULL DEFAULT 0,
         dedup_key TEXT NOT NULL UNIQUE,
@@ -140,6 +147,15 @@ class ScannerLocalDatabase implements ScannerLocalStore {
       await database.execute(
         'CREATE INDEX IF NOT EXISTS idx_offline_scans_scope_sync '
         'ON offline_scans(event_id, event_participation_scope_id, sync_status)',
+      );
+    }
+
+    if (oldVersion < 5) {
+      await database.execute(
+        'ALTER TABLE offline_scans ADD COLUMN time_anchor_id TEXT',
+      );
+      await database.execute(
+        'ALTER TABLE offline_scans ADD COLUMN elapsed_ms_since_anchor INTEGER',
       );
     }
 

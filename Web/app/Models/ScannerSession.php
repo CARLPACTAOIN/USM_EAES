@@ -12,6 +12,12 @@ class ScannerSession extends Model
 {
     use HasFactory, HasUuids;
 
+    public const CLOSURE_ROUTINE = 'routine';
+
+    public const CLOSURE_SECURITY = 'security';
+
+    public const CLOSURE_LEGACY_UNRESOLVED = 'legacy_unresolved';
+
     public const STATUS_ACTIVE = 'active';
 
     public const STATUS_EXPIRED = 'expired';
@@ -35,6 +41,8 @@ class ScannerSession extends Model
         'revoked_at',
         'revoked_by',
         'revocation_reason',
+        'closure_kind',
+        'routine_closed_at',
         'last_seen_at',
     ];
 
@@ -45,6 +53,7 @@ class ScannerSession extends Model
             'activated_at' => 'datetime',
             'expires_at' => 'datetime',
             'revoked_at' => 'datetime',
+            'routine_closed_at' => 'datetime',
             'last_seen_at' => 'datetime',
         ];
     }

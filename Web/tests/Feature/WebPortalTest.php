@@ -2973,6 +2973,13 @@ class WebPortalTest extends TestCase
             'status' => ScannerSession::STATUS_ACTIVE,
             'revoked_by' => null,
         ]);
+        $session->update(['status' => ScannerSession::STATUS_REVOKED, 'closure_kind' => ScannerSession::CLOSURE_LEGACY_UNRESOLVED, 'revoked_at' => now()]);
+        Livewire::actingAs($osaAdmin)
+            ->test(EventScannerAccess::class, ['eventId' => $event->id])
+            ->set('reviewReason', 'Unauthorized review')
+            ->call('reviewLegacySession', $session->id, 'routine')
+            ->assertForbidden();
+        $this->assertSame(ScannerSession::CLOSURE_LEGACY_UNRESOLVED, $session->fresh()->closure_kind);
     }
 
     public function test_participant_audience_builder_renders_batch_controls(): void
@@ -4317,14 +4324,26 @@ class WebPortalTest extends TestCase
         $this->assertSame(EventScannerAssignment::STATUS_ACTIVE, $assignment->status);
 
         $component
+            ->call('closeAssignment', $assignment->id)
+            ->assertSee('Scanner assignment closed for new captures.');
+        $this->assertSame(EventScannerAssignment::CLOSURE_ROUTINE, $assignment->fresh()->closure_kind);
+
+        $component
             ->call('revokeAssignment', $assignment->id)
             ->assertSee('Scanner assignment revoked.');
+        $this->assertSame(EventScannerAssignment::CLOSURE_SECURITY, $assignment->fresh()->closure_kind);
 
         $this->assertDatabaseHas('event_scanner_assignments', [
             'id' => $assignment->id,
             'status' => EventScannerAssignment::STATUS_REVOKED,
             'revoked_by_user_id' => $admin->id,
         ]);
+        $assignment->update(['closure_kind' => EventScannerAssignment::CLOSURE_LEGACY_UNRESOLVED]);
+        $component->set('reviewReason', 'Verified routine closure from original records.')
+            ->call('reviewLegacyAssignment', $assignment->id, 'routine')
+            ->assertSee('Scanner assignment review recorded.');
+        $this->assertSame(EventScannerAssignment::CLOSURE_ROUTINE, $assignment->fresh()->closure_kind);
+        $this->assertDatabaseHas('audit_logs', ['target_id' => $assignment->id, 'action' => 'scanner-assignment-legacy-reviewed']);
     }
 
     public function test_livewire_scanner_search_requires_query_and_is_case_insensitive(): void
@@ -4410,6 +4429,16 @@ class WebPortalTest extends TestCase
             'status' => ScannerSession::STATUS_REVOKED,
             'revoked_by' => $admin->id,
         ]);
+
+        // Model a historical revoked session whose reason did not establish its type.
+        $session->update(['closure_kind' => ScannerSession::CLOSURE_LEGACY_UNRESOLVED]);
+        Livewire::actingAs($admin)
+            ->test(EventScannerAccess::class, ['eventId' => $event->id])
+            ->set('reviewReason', 'Verified ordinary event closure.')
+            ->call('reviewLegacySession', $session->id, 'routine')
+            ->assertSee('Scanner session review recorded.');
+        $this->assertSame(ScannerSession::CLOSURE_ROUTINE, $session->fresh()->closure_kind);
+        $this->assertDatabaseHas('audit_logs', ['target_id' => $event->id, 'action' => 'scanner-session-legacy-reviewed']);
     }
 
     public function test_admin_assigns_scanner_only_within_scope_for_approved_events(): void

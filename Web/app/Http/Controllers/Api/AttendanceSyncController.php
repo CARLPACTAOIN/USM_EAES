@@ -7,9 +7,12 @@ use App\Models\AuditLog;
 use App\Models\EmployeeRosterEntry;
 use App\Models\Event;
 use App\Models\EventParticipationScope;
+use App\Models\EventScannerAssignment;
 use App\Models\RawScan;
+use App\Models\ScannerSession;
 use App\Models\User;
 use App\Services\AttendanceSyncPersistenceService;
+use App\Services\EventLifecycleService;
 use App\Services\ParticipationScopeService;
 use App\Services\QueueOutboxService;
 use App\Services\ScannerSessionService;
@@ -17,6 +20,7 @@ use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
@@ -27,6 +31,7 @@ class AttendanceSyncController extends Controller
         private readonly ParticipationScopeService $participationScopes,
         private readonly AttendanceSyncPersistenceService $syncPersistence,
         private readonly QueueOutboxService $queueOutbox,
+        private readonly EventLifecycleService $lifecycle,
     ) {}
 
     /**
@@ -79,9 +84,33 @@ class AttendanceSyncController extends Controller
             ], 422);
         }
 
-        $eventId = $request->input('event_id');
-        $event = Event::findOrFail($eventId);
-        $access = $this->scannerSessions->validateRequest($request, $event, forSync: true);
+        $event = Event::findOrFail($request->input('event_id'));
+        $this->lifecycle->update($event);
+        $outboxEntryId = null;
+        $response = DB::transaction(function () use ($request, $event, &$outboxEntryId): JsonResponse {
+            return $this->syncWithinTransaction($request, $event, $outboxEntryId);
+        });
+        if ($outboxEntryId) {
+            $this->queueOutbox->dispatch($outboxEntryId);
+        }
+
+        return $response;
+    }
+
+    private function syncWithinTransaction(Request $request, Event $event, ?string &$outboxEntryId): JsonResponse
+    {
+        $eventId = $event->id;
+        $tokenId = $request->user()?->currentAccessToken()?->id;
+        $sessionIdentity = ScannerSession::where('event_id', $eventId)
+            ->where('scanner_user_id', $request->user()?->id)->where('token_id', (string) $tokenId)
+            ->first(['id', 'assignment_id']);
+        if ($sessionIdentity?->assignment_id) {
+            EventScannerAssignment::whereKey($sessionIdentity->assignment_id)->lockForUpdate()->first();
+        }
+        if ($sessionIdentity) {
+            ScannerSession::whereKey($sessionIdentity->id)->lockForUpdate()->first();
+        }
+        $access = $this->scannerSessions->validateRequest($request, $event, forSync: true, refreshLifecycle: false);
         if (! $access['allowed']) {
             return $this->scannerDeniedResponse($access, $event);
         }
@@ -93,9 +122,16 @@ class AttendanceSyncController extends Controller
 
         // Extract idempotency keys (dedup_keys) and filter out duplicates already present in the database
         $dedupKeys = collect($scansData)->pluck('dedup_key')->toArray();
-        $existingDedupKeys = RawScan::whereIn('dedup_key', $dedupKeys)
+        $existingDedupKeys = RawScan::where('event_id', $eventId)->where('event_participation_scope_id', $scope->id)->where('scanner_session_id', $session->id)->whereIn('dedup_key', $dedupKeys)
             ->pluck('dedup_key')
             ->toArray();
+
+        $anchorIds = collect($scansData)->pluck('time_anchor_id')
+            ->filter(fn ($id) => is_string($id) && Str::isUuid($id))->unique()->values();
+        $anchors = DB::table('scanner_time_anchors')->where('scanner_session_id', $session->id)
+            ->whereIn('id', $anchorIds)->get()->keyBy('id');
+
+        $legacyCutoverMs = (int) DB::table('scanner_time_cutover')->value('cutover_ms');
 
         $newScans = [];
         $rejectedScans = [];
@@ -136,10 +172,40 @@ class AttendanceSyncController extends Controller
             }
             $seenDedupKeys[] = $scan['dedup_key'];
 
+            $anchorId = $scan['time_anchor_id'] ?? null;
+            $elapsed = $scan['elapsed_ms_since_anchor'] ?? null;
+            if ($anchorId !== null || $elapsed !== null) {
+                $anchor = is_string($anchorId) ? $anchors->get($anchorId) : null;
+                $derived = $anchor && is_int($elapsed) && $elapsed >= 0 && $elapsed <= now()->getTimestampMs() - (int) $anchor->issued_at_ms ? (int) $anchor->issued_at_ms + $elapsed : null;
+                if ($derived === null || $derived !== Carbon::parse($scan['scanned_at'])->getTimestampMs() || $derived > now()->getTimestampMs()) {
+                    $rejectedScans[] = ['dedup_key' => $scan['dedup_key'], 'reason' => 'invalid_time_anchor', 'message' => 'Capture time evidence is invalid for this session.'];
+
+                    continue;
+                }
+            }
+            if ($anchorId === null && $elapsed === null &&
+                (! $session->issued_at || $session->issued_at->getTimestampMs() > $legacyCutoverMs || Carbon::parse($scan['scanned_at'], config('services.eaes.event_timezone', 'Asia/Manila'))->getTimestampMs() > $legacyCutoverMs)) {
+                $rejectedScans[] = ['dedup_key' => $scan['dedup_key'], 'reason' => 'legacy_capture_after_cutover', 'message' => 'New captures require trusted time evidence.'];
+
+                continue;
+            }
+            if ($session->device_id && $scan['device_id'] !== $session->device_id) {
+                $rejectedScans[] = ['dedup_key' => $scan['dedup_key'], 'reason' => 'device_mismatch', 'message' => 'Scan belongs to another device.'];
+
+                continue;
+            }
+
             $scannedAt = Carbon::parse(
                 $scan['scanned_at'],
                 config('services.eaes.event_timezone', 'Asia/Manila')
             );
+            if (($session->expires_at && $scannedAt->gt($session->expires_at)) ||
+                ($session->routine_closed_at && $scannedAt->gte($session->routine_closed_at)) ||
+                ($session->assignment?->routine_closed_at && $scannedAt->gte($session->assignment->routine_closed_at))) {
+                $rejectedScans[] = ['dedup_key' => $scan['dedup_key'], 'reason' => 'outside_scanner_session', 'message' => 'Capture was outside this scanner session.'];
+
+                continue;
+            }
             $timestampGuard = $this->scannerSessions->validateScanTimestamp($event, $scannedAt, $scan['scan_type']);
             if ($timestampGuard) {
                 $rejectedScans[] = [
@@ -198,7 +264,9 @@ class AttendanceSyncController extends Controller
                 'student_id' => $studentId,
                 'qr_code_value' => $scan['qr_code_value'],
                 'scan_type' => $scan['scan_type'],
-                'scanned_at' => $scannedAt,
+                'scanned_at' => $scannedAt->copy()->setTimezone(config('app.timezone'))->format('Y-m-d H:i:s.v'),
+                'time_anchor_id' => $anchorId,
+                'elapsed_ms_since_anchor' => $elapsed,
                 'server_received_at' => now(),
                 'device_id' => $scan['device_id'],
                 'manual_entry' => $scan['manual_entry'],
@@ -214,6 +282,8 @@ class AttendanceSyncController extends Controller
                 'message' => $rejectedScans === []
                     ? 'All scans in batch were duplicates, skipped.'
                     : 'No scans were ingested because every new scan was outside the allowed event window.',
+                'scan_results' => $this->scanResults($dedupKeys, [], $existingDedupKeys, $rejectedScans),
+                'confirmed_keys' => $existingDedupKeys,
                 'rejected_count' => count($rejectedScans),
                 'rejected_scans' => $rejectedScans,
             ]);
@@ -221,6 +291,10 @@ class AttendanceSyncController extends Controller
 
         $persistenceResult = $this->syncPersistence->persistWithResolutionOutbox($event, $scope, $newScans);
         $persistedScans = $persistenceResult['scans'];
+        $confirmedKeys = RawScan::where('event_id', $eventId)
+            ->where('event_participation_scope_id', $scope->id)
+            ->where('scanner_session_id', $session->id)
+            ->whereIn('dedup_key', $dedupKeys)->pluck('dedup_key')->all();
 
         if ($persistedScans->isEmpty()) {
             return response()->json([
@@ -228,24 +302,43 @@ class AttendanceSyncController extends Controller
                 'message' => $rejectedScans === []
                     ? 'All scans in batch were duplicates, skipped.'
                     : 'No scans were ingested because every new scan was outside the allowed event window.',
+                'scan_results' => $this->scanResults($dedupKeys, [], $confirmedKeys, $rejectedScans),
+                'confirmed_keys' => $confirmedKeys,
                 'rejected_count' => count($rejectedScans),
                 'rejected_scans' => $rejectedScans,
             ]);
         }
 
-        if ($persistenceResult['outbox_entry_id']) {
-            $this->queueOutbox->dispatch($persistenceResult['outbox_entry_id']);
-        }
+        $outboxEntryId = $persistenceResult['outbox_entry_id'];
 
         return response()->json([
             'success' => true,
             'message' => 'Scans ingested successfully. Processing started in background.',
+            'scan_results' => $this->scanResults($dedupKeys, $persistedScans->pluck('dedup_key')->all(), $confirmedKeys, $rejectedScans),
+            'confirmed_keys' => $confirmedKeys,
             'ingested_count' => $persistedScans->count(),
             'duplicate_count' => count($scansData) - $persistedScans->count() - count($rejectedScans),
             'rejected_count' => count($rejectedScans),
             'rejected_scans' => $rejectedScans,
             'unresolved_count' => $persistedScans->whereNull('student_id')->count(),
         ]);
+    }
+
+    /** @return array<int, array{dedup_key: string, status: string, reason?: string}> */
+    private function scanResults(array $keys, array $accepted, array $confirmed, array $rejected): array
+    {
+        $rejections = collect($rejected)->keyBy('dedup_key');
+
+        return collect($keys)->unique()->map(function (string $key) use ($accepted, $confirmed, $rejections): array {
+            if (in_array($key, $accepted, true)) {
+                return ['dedup_key' => $key, 'status' => 'accepted'];
+            }
+            if (in_array($key, $confirmed, true)) {
+                return ['dedup_key' => $key, 'status' => 'already_stored'];
+            }
+
+            return ['dedup_key' => $key, 'status' => 'rejected', 'reason' => $rejections->get($key)['reason'] ?? 'not_stored'];
+        })->values()->all();
     }
 
     /**

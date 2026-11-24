@@ -1,5 +1,6 @@
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../config/app_config.dart';
@@ -27,6 +28,7 @@ class ScannerController extends ChangeNotifier {
     NetworkStatusChecker? networkStatusChecker,
     String Function()? dedupIdFactory,
     DateTime Function()? nowFactory,
+    Future<int> Function()? monotonicMilliseconds,
     Duration? duplicateCooldown,
     Future<void> Function(Duration)? syncRetryDelay,
     int maxSyncRetries = 2,
@@ -37,6 +39,8 @@ class ScannerController extends ChangeNotifier {
            networkStatusChecker ?? ConnectivityStatusChecker(),
        _dedupIdFactory = dedupIdFactory ?? (() => const Uuid().v4()),
        _nowFactory = nowFactory ?? DateTime.now,
+       _monotonicMilliseconds =
+           monotonicMilliseconds ?? _nativeMonotonicMilliseconds,
        _syncRetryDelay =
            syncRetryDelay ?? ((duration) => Future<void>.delayed(duration)),
        _maxSyncRetries = maxSyncRetries,
@@ -62,10 +66,36 @@ class ScannerController extends ChangeNotifier {
   final NetworkStatusChecker _networkStatusChecker;
   final String Function() _dedupIdFactory;
   final DateTime Function() _nowFactory;
+  final Future<int> Function() _monotonicMilliseconds;
+  static const _clockChannel = MethodChannel('edu.usm.eaes/monotonic_time');
+  static Future<int> _nativeMonotonicMilliseconds() async =>
+      (await _clockChannel.invokeMethod<int>('elapsedMilliseconds'))!;
+  String? _timeAnchorId;
+  DateTime? _anchorUtc;
+  int? _anchorTicks;
+  DateTime? _trustedNow;
+  int? _elapsedMs;
+
+  Future<void> _sampleTrustedTime() async {
+    final anchor = _anchorUtc;
+    final ticks = _anchorTicks;
+    final anchorId = _timeAnchorId;
+    if (anchor == null || ticks == null) {
+      throw StateError('Scanner time anchor unavailable');
+    }
+    final elapsed = await _monotonicMilliseconds() - ticks;
+    if (elapsed < 0 || _timeAnchorId != anchorId) {
+      throw StateError('Scanner clock or session changed');
+    }
+    _elapsedMs = elapsed;
+    _trustedNow = anchor.add(Duration(milliseconds: elapsed));
+  }
+
   final Future<void> Function(Duration) _syncRetryDelay;
   final int _maxSyncRetries;
 
   ScannerSession? session;
+  bool _validatedInProcess = false;
   ScanType scanType = ScanType.timeIn;
   bool busy = false;
   bool syncing = false;
@@ -103,7 +133,10 @@ class ScannerController extends ChangeNotifier {
 
   bool get hasSession => session != null;
 
-  bool get canCaptureScans => hasSession && _canCaptureForCurrentPhase();
+  bool get needsOnlineReactivation => hasSession && !_validatedInProcess;
+
+  bool get canCaptureScans =>
+      hasSession && _validatedInProcess && _canCaptureForCurrentPhase();
 
   bool get lastSessionActivationFailureIsRecoverable =>
       lastSessionActivationErrorCategory == ScannerErrorCategory.networkError ||
@@ -207,7 +240,18 @@ class ScannerController extends ChangeNotifier {
     );
   }
 
+  Future<bool> hasQueuedScans(String eventId) async {
+    // The database recovers abandoned in-flight rows when it opens.
+    return await _localDatabase.pendingCount(eventId) > 0 ||
+        await _localDatabase.failedCount(eventId) > 0;
+  }
+
   Future<void> restoreCachedSession(ScannerSessionSnapshot snapshot) async {
+    _validatedInProcess = false;
+    _timeAnchorId = null;
+    _anchorUtc = null;
+    _anchorTicks = null;
+    _trustedNow = null;
     session = snapshot.session;
     eventTitle = snapshot.eventTitle;
     eventStatus = snapshot.eventStatus;
@@ -231,12 +275,26 @@ class ScannerController extends ChangeNotifier {
     isOnline = false;
     await _refreshCounts(snapshot.eventId);
     statusMessage =
-        'Offline mode. Using saved scanner session and hydrated roster.';
+        'Saved session restored. Connect online and reactivate before recording new scans; pending scans remain available for sync.';
     globalFeedback = GlobalFeedback(
       kind: canCaptureScans ? FeedbackKind.success : FeedbackKind.warning,
       message: statusMessage!,
     );
     sessionActivatedSignal++;
+    notifyListeners();
+  }
+
+  Future<void> reactivateSession() async {
+    final snapshot = currentSessionSnapshot();
+    if (snapshot == null) return;
+    if (await activateSession(snapshot.session)) return;
+    final failure = errorMessage;
+    final details = errorDetails;
+    final feedback = globalFeedback;
+    await restoreCachedSession(snapshot);
+    errorMessage = failure;
+    errorDetails = details;
+    globalFeedback = feedback;
     notifyListeners();
   }
 
@@ -254,6 +312,19 @@ class ScannerController extends ChangeNotifier {
 
     try {
       final response = await _apiClient.validateSession(nextSession);
+      final anchorId = response['time_anchor_id'] as String?;
+      final serverTime = DateTime.tryParse(
+        response['server_time_utc']?.toString() ?? '',
+      );
+      if (anchorId == null || anchorId.isEmpty || serverTime == null) {
+        throw StateError('Server time anchor unavailable');
+      }
+      _anchorTicks = await _monotonicMilliseconds();
+      _timeAnchorId = anchorId;
+      _anchorUtc = serverTime.toUtc();
+      _trustedNow = _anchorUtc;
+      _elapsedMs = 0;
+      _validatedInProcess = true;
       final event = response['event'] as Map<String, dynamic>?;
       final scannerSession =
           response['scanner_session'] as Map<String, dynamic>?;
@@ -287,6 +358,7 @@ class ScannerController extends ChangeNotifier {
       sessionActivatedSignal++;
       return true;
     } catch (error) {
+      _validatedInProcess = false;
       session = null;
       eventTitle = null;
       eventStatus = null;
@@ -387,50 +459,58 @@ class ScannerController extends ChangeNotifier {
       return _captureError('Open a scanner session before recording scans.');
     }
 
-    if (!canCaptureScans) {
-      return _captureError(_scanBlockedMessage());
-    }
-
-    if (manual) {
-      return _recordManualEntry(trimmed, activeSession);
-    }
-
-    if (trimmed.isEmpty) {
-      return _captureError('QR value is empty.');
-    }
-
-    return _recordScanValue(
-      activeSession: activeSession,
-      lookupValue: trimmed,
-      storedQrValue: trimmed,
-      manual: false,
-    );
-  }
-
-  Future<ScanCaptureResult> _recordManualEntry(
-    String trimmed,
-    ScannerSession activeSession,
-  ) async {
-    final validation = StudentIdValidator.validate(trimmed);
-    if (!validation.isValid) {
-      return _captureError(validation.errorMessage!);
-    }
-
-    final studentIdNumber = validation.value!;
-    RosterStudent? student;
+    isSavingScan = true;
+    notifyListeners();
     try {
-      student = await _localDatabase.findStudentByIdNumber(studentIdNumber);
+      if (_validatedInProcess) {
+        try {
+          await _sampleTrustedTime();
+        } catch (_) {
+          _validatedInProcess = false;
+        }
+      }
+      if (!identical(session, activeSession) || !canCaptureScans) {
+        return _captureError(_scanBlockedMessage());
+      }
+
+      final capturedAt = _trustedNow!;
+      final anchorId = _timeAnchorId!;
+      final elapsed = _elapsedMs!;
+      final captureType = scanType;
+      var value = trimmed;
+      if (manual) {
+        final validation = StudentIdValidator.validate(trimmed);
+        if (!validation.isValid) {
+          return _captureError(validation.errorMessage!);
+        }
+        value = validation.value!;
+      } else if (trimmed.isEmpty) {
+        return _captureError('QR value is empty.');
+      }
+      final student = manual
+          ? await _localDatabase.findStudentByIdNumber(value)
+          : await _localDatabase.findStudentByQr(value);
+      if (!identical(session, activeSession) ||
+          !_validatedInProcess || _timeAnchorId != anchorId) {
+        return _captureError(_scanBlockedMessage());
+      }
+      return await _recordScanValue(
+        activeSession: activeSession,
+        lookupValue: value,
+        storedQrValue: manual ? student?.qrCodeValue ?? value : value,
+        manual: manual,
+        student: student,
+        now: capturedAt,
+        anchorId: anchorId,
+        elapsed: elapsed,
+        captureType: captureType,
+      );
     } catch (error) {
       return _captureError(ScannerErrorMapper.map(error).message);
+    } finally {
+      isSavingScan = false;
+      notifyListeners();
     }
-
-    return _recordScanValue(
-      activeSession: activeSession,
-      lookupValue: studentIdNumber,
-      storedQrValue: student?.qrCodeValue ?? studentIdNumber,
-      manual: true,
-      student: student,
-    );
   }
 
   Future<ScanCaptureResult> _recordScanValue({
@@ -438,20 +518,20 @@ class ScannerController extends ChangeNotifier {
     required String lookupValue,
     required String storedQrValue,
     required bool manual,
-    RosterStudent? student,
+    required RosterStudent? student,
+    required DateTime now,
+    required String anchorId,
+    required int elapsed,
+    required ScanType captureType,
   }) async {
-    student ??= manual
-        ? null
-        : await _localDatabase.findStudentByQr(lookupValue);
-    final now = _nowFactory().toUtc();
-    final matchedSchedule = _matchingScheduleForScan(now, scanType);
+    final matchedSchedule = _matchingScheduleForScan(now, captureType);
 
     final duplicateKey = _duplicateKey(
       eventId: activeSession.eventId,
       eventParticipationScopeId: activeSession.eventParticipationScopeId,
       eventDayId: matchedSchedule?.dayId,
       value: lookupValue,
-      type: scanType,
+      type: captureType,
     );
 
     final lastScanAt = recentScanCache[duplicateKey];
@@ -469,12 +549,8 @@ class ScannerController extends ChangeNotifier {
       return duplicateResult;
     }
 
-    isSavingScan = true;
-    notifyListeners();
-
-    try {
       final dedupKey =
-          '${activeSession.eventId}-${scanType.apiValue}-${_dedupIdFactory()}';
+          '${activeSession.eventId}-${captureType.apiValue}-${_dedupIdFactory()}';
 
       final scan = OfflineScan(
         eventId: activeSession.eventId,
@@ -483,8 +559,10 @@ class ScannerController extends ChangeNotifier {
         eventDaySessionId: matchedSchedule?.sessionId,
         studentId: student?.studentId,
         qrCodeValue: storedQrValue,
-        scanType: scanType,
+        scanType: captureType,
         scannedAt: now,
+        timeAnchorId: anchorId,
+        elapsedMsSinceAnchor: elapsed,
         deviceId: _deviceId,
         manualEntry: manual,
         dedupKey: dedupKey,
@@ -516,7 +594,7 @@ class ScannerController extends ChangeNotifier {
               isDuplicate: false,
               kind: ScanResultKind.success,
               title: student.name,
-              detail: '${student.name} captured as ${scanType.label}.',
+              detail: '${student.name} captured as ${captureType.label}.',
             );
 
       statusMessage = result.detail;
@@ -525,12 +603,6 @@ class ScannerController extends ChangeNotifier {
       lastScanResult = result;
       notifyListeners();
       return result;
-    } catch (error) {
-      return _captureError(ScannerErrorMapper.map(error).message);
-    } finally {
-      isSavingScan = false;
-      notifyListeners();
-    }
   }
 
   _MatchedSchedule? _matchingScheduleForScan(
@@ -704,10 +776,12 @@ class ScannerController extends ChangeNotifier {
 
       final response = await _syncBatchWithRetries(activeSession, batch);
 
-      final ingested = (response['ingested_count'] as num?)?.toInt();
-      final confirmedCount = ingested ?? batch.length;
+      final returnedKeys =
+          (response['confirmed_keys'] as List<dynamic>? ?? const [])
+              .whereType<String>()
+              .toSet();
       final confirmedKeys = batch
-          .take(confirmedCount.clamp(0, batch.length))
+          .where((scan) => returnedKeys.contains(scan.dedupKey))
           .map((scan) => scan.dedupKey)
           .toList();
 
@@ -720,11 +794,24 @@ class ScannerController extends ChangeNotifier {
           .where((scan) => !confirmedKeys.contains(scan.dedupKey))
           .map((scan) => scan.dedupKey)
           .toList();
-      if (unconfirmed.isNotEmpty) {
-        await _localDatabase.markFailed(
-          unconfirmed,
-          failureReason: 'validation_error',
-        );
+      final rejectionReasons = <String, String>{};
+      for (final result
+          in response['scan_results'] as List<dynamic>? ?? const []) {
+        if (result is Map &&
+            result['status'] == 'rejected' &&
+            result['dedup_key'] is String &&
+            result['reason'] is String) {
+          rejectionReasons[result['dedup_key'] as String] =
+              result['reason'] as String;
+        }
+      }
+      final failures = <String, List<String>>{};
+      for (final key in unconfirmed) {
+        final reason = rejectionReasons[key] ?? 'unconfirmed';
+        (failures[reason] ??= []).add(key);
+      }
+      for (final entry in failures.entries) {
+        await _localDatabase.markFailed(entry.value, failureReason: entry.key);
       }
 
       await _refreshCounts(activeSession.eventId);
@@ -893,8 +980,16 @@ class ScannerController extends ChangeNotifier {
       );
       statusMessage = null;
       notifyListeners();
+    } on ScannerApiException catch (error) {
+      if (identical(session, activeSession) &&
+          (error.statusCode == 401 || error.statusCode == 403 ||
+              error.statusCode == 423)) {
+        _validatedInProcess = false;
+        _setError(error);
+        notifyListeners();
+      }
     } catch (_) {
-      // Retention checks are best-effort and should not block scanning.
+      // Transient retention failures leave the offline session available.
     }
   }
 
@@ -941,7 +1036,7 @@ class ScannerController extends ChangeNotifier {
   }
 
   bool _isInsideScanWindow(ScanType type) {
-    final now = _nowFactory().toUtc();
+    final now = _trustedNow ?? _nowFactory().toUtc();
     final start = _windowStartFor(type)?.toUtc();
     final end = _windowEndFor(type)?.toUtc();
     if (start != null && now.isBefore(start)) {
@@ -977,7 +1072,7 @@ class ScannerController extends ChangeNotifier {
       return _isInsideScanWindow(scanType);
     }
 
-    final now = _nowFactory().toLocal();
+    final now = (_trustedNow ?? _nowFactory()).toLocal();
     final earlyCheckinBuffer = _earlyCheckinBuffer();
     final checkoutBuffer = _checkoutBuffer();
 
@@ -1106,6 +1201,9 @@ class ScannerController extends ChangeNotifier {
   }
 
   String _scanBlockedMessage() {
+    if (!_validatedInProcess) {
+      return 'Connect online and reactivate the scanner before recording new scans.';
+    }
     switch (eventLifecyclePhase) {
       case 'scheduled':
         if (_canCaptureForCurrentPhase()) {
