@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 
 import '../../../config/app_colors.dart';
@@ -34,6 +35,7 @@ class ScannerHomeScreen extends StatefulWidget {
 class _ScannerHomeScreenState extends State<ScannerHomeScreen> {
   late final ScannerController _controller;
   Timer? _feedbackDismissTimer;
+  StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
   int _selectedTab = 0;
   int _lastSessionActivatedSignal = 0;
   bool _ownsController = false;
@@ -45,6 +47,11 @@ class _ScannerHomeScreenState extends State<ScannerHomeScreen> {
     _ownsController = widget.controller == null;
     _controller.addListener(_handleControllerUpdates);
     _controller.checkConnectivity();
+    _connectivitySubscription = Connectivity().onConnectivityChanged.listen((
+      _,
+    ) {
+      _controller.checkConnectivity();
+    });
   }
 
   void _handleControllerUpdates() {
@@ -81,6 +88,7 @@ class _ScannerHomeScreenState extends State<ScannerHomeScreen> {
   void dispose() {
     _controller.removeListener(_handleControllerUpdates);
     _feedbackDismissTimer?.cancel();
+    _connectivitySubscription?.cancel();
     if (_ownsController) {
       _controller.dispose();
     }

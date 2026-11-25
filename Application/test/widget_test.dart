@@ -9,12 +9,15 @@ import 'package:eaes_scanner/features/scanner/data/scanner_contracts.dart';
 import 'package:eaes_scanner/features/scanner/domain/event_schedule_day.dart';
 import 'package:eaes_scanner/features/scanner/domain/event_summary.dart';
 import 'package:eaes_scanner/features/scanner/domain/offline_scan.dart';
+import 'package:eaes_scanner/features/scanner/domain/scan_sync_status.dart';
+import 'package:eaes_scanner/features/scanner/domain/scan_type.dart';
 import 'package:eaes_scanner/features/scanner/domain/roster_student.dart';
 import 'package:eaes_scanner/features/scanner/domain/scanner_session.dart';
 import 'package:eaes_scanner/features/scanner/presentation/scanner_controller.dart';
 import 'package:eaes_scanner/features/scanner/presentation/widgets/event_ready_card.dart';
 import 'package:eaes_scanner/features/scanner/presentation/screens/hydrated_roster_screen.dart';
 import 'package:eaes_scanner/features/scanner/presentation/screens/session_setup_screen.dart';
+import 'package:eaes_scanner/features/scanner/presentation/screens/scan_logs_screen.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -22,6 +25,48 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  testWidgets('scan logs show the rejection reason for a failed scan', (
+    tester,
+  ) async {
+    final local = _FakeScannerLocalStore(
+      scans: [
+        OfflineScan(
+          eventId: 'event-1',
+          qrCodeValue: 'unknown',
+          scanType: ScanType.timeIn,
+          scannedAt: DateTime.utc(2026, 1, 1),
+          deviceId: 'device',
+          manualEntry: false,
+          dedupKey: 'key',
+          resolutionStatus: 'pending_server_lookup',
+          syncStatus: ScanSyncStatus.failed,
+          failureReason: 'invalid_time_anchor',
+        ),
+      ],
+    );
+    final controller = ScannerController(
+      localDatabase: local,
+      apiClient: _FakeScannerRemoteApi(),
+      deviceId: 'device',
+      networkStatusChecker: _FakeNetworkStatusChecker(),
+    );
+    controller.session = const ScannerSession(
+      token: 'token',
+      eventId: 'event-1',
+    );
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: ScanLogsScreen(controller: controller)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Failed'), findsOneWidget);
+    expect(
+      find.text('Capture time evidence is invalid for this session.'),
+      findsOneWidget,
+    );
+  });
   testWidgets('shows scanner login shell', (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues({});
     final preferences = await SharedPreferences.getInstance();
@@ -351,10 +396,13 @@ class _FakeScannerRemoteApi implements ScannerRemoteApi {
 }
 
 class _FakeScannerLocalStore implements ScannerLocalStore {
-  _FakeScannerLocalStore({List<RosterStudent> roster = const []})
-    : _roster = List.of(roster);
+  _FakeScannerLocalStore({
+    List<RosterStudent> roster = const [],
+    this.scans = const [],
+  }) : _roster = List.of(roster);
 
   final List<RosterStudent> _roster;
+  final List<OfflineScan> scans;
 
   @override
   Future<EventSummary?> eventSummary(String eventId) async {
@@ -421,7 +469,7 @@ class _FakeScannerLocalStore implements ScannerLocalStore {
     String eventId, {
     int limit = 100,
   }) async {
-    return const [];
+    return scans.where((scan) => scan.eventId == eventId).take(limit).toList();
   }
 
   @override

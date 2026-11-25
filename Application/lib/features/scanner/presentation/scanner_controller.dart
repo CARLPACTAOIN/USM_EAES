@@ -99,6 +99,9 @@ class ScannerController extends ChangeNotifier {
   ScanType scanType = ScanType.timeIn;
   bool busy = false;
   bool syncing = false;
+  bool _syncStarting = false;
+  bool _retentionCleaning = false;
+  bool _reconnectRetryRequested = false;
   bool isSavingScan = false;
   String? eventTitle;
   String? eventStatus;
@@ -282,6 +285,9 @@ class ScannerController extends ChangeNotifier {
     );
     sessionActivatedSignal++;
     notifyListeners();
+    if (pendingCount > 0 || failedCount > 0) {
+      await checkConnectivity();
+    }
   }
 
   Future<void> reactivateSession() async {
@@ -382,6 +388,11 @@ class ScannerController extends ChangeNotifier {
       notifyListeners();
       if (session != null) {
         await checkEventRetention();
+        if (session != null &&
+            isOnline &&
+            (pendingCount > 0 || failedCount > 0)) {
+          await syncPending();
+        }
       }
     }
   }
@@ -491,7 +502,8 @@ class ScannerController extends ChangeNotifier {
           ? await _localDatabase.findStudentByIdNumber(value)
           : await _localDatabase.findStudentByQr(value);
       if (!identical(session, activeSession) ||
-          !_validatedInProcess || _timeAnchorId != anchorId) {
+          !_validatedInProcess ||
+          _timeAnchorId != anchorId) {
         return _captureError(_scanBlockedMessage());
       }
       return await _recordScanValue(
@@ -549,60 +561,60 @@ class ScannerController extends ChangeNotifier {
       return duplicateResult;
     }
 
-      final dedupKey =
-          '${activeSession.eventId}-${captureType.apiValue}-${_dedupIdFactory()}';
+    final dedupKey =
+        '${activeSession.eventId}-${captureType.apiValue}-${_dedupIdFactory()}';
 
-      final scan = OfflineScan(
-        eventId: activeSession.eventId,
-        eventParticipationScopeId: activeSession.eventParticipationScopeId,
-        eventDayId: matchedSchedule?.dayId,
-        eventDaySessionId: matchedSchedule?.sessionId,
-        studentId: student?.studentId,
-        qrCodeValue: storedQrValue,
-        scanType: captureType,
-        scannedAt: now,
-        timeAnchorId: anchorId,
-        elapsedMsSinceAnchor: elapsed,
-        deviceId: _deviceId,
-        manualEntry: manual,
-        dedupKey: dedupKey,
-        resolutionStatus: student == null
-            ? 'pending_server_lookup'
-            : 'local_roster_match',
-      );
+    final scan = OfflineScan(
+      eventId: activeSession.eventId,
+      eventParticipationScopeId: activeSession.eventParticipationScopeId,
+      eventDayId: matchedSchedule?.dayId,
+      eventDaySessionId: matchedSchedule?.sessionId,
+      studentId: student?.studentId,
+      qrCodeValue: storedQrValue,
+      scanType: captureType,
+      scannedAt: now,
+      timeAnchorId: anchorId,
+      elapsedMsSinceAnchor: elapsed,
+      deviceId: _deviceId,
+      manualEntry: manual,
+      dedupKey: dedupKey,
+      resolutionStatus: student == null
+          ? 'pending_server_lookup'
+          : 'local_roster_match',
+    );
 
-      final inserted = await _localDatabase.insertScan(scan);
-      if (inserted == 0) {
-        return _captureError('This scan could not be saved. Please try again.');
-      }
+    final inserted = await _localDatabase.insertScan(scan);
+    if (inserted == 0) {
+      return _captureError('This scan could not be saved. Please try again.');
+    }
 
-      recentScanCache[duplicateKey] = now;
-      await _refreshCounts(activeSession.eventId);
+    recentScanCache[duplicateKey] = now;
+    await _refreshCounts(activeSession.eventId);
 
-      final result = student == null
-          ? ScanCaptureResult(
-              success: true,
-              unresolved: true,
-              isDuplicate: false,
-              kind: ScanResultKind.unresolved,
-              title: 'Saved as unresolved scan.',
-              detail: 'It will be checked during sync.',
-            )
-          : ScanCaptureResult(
-              success: true,
-              unresolved: false,
-              isDuplicate: false,
-              kind: ScanResultKind.success,
-              title: student.name,
-              detail: '${student.name} captured as ${captureType.label}.',
-            );
+    final result = student == null
+        ? ScanCaptureResult(
+            success: true,
+            unresolved: true,
+            isDuplicate: false,
+            kind: ScanResultKind.unresolved,
+            title: 'Saved as unresolved scan.',
+            detail: 'It will be checked during sync.',
+          )
+        : ScanCaptureResult(
+            success: true,
+            unresolved: false,
+            isDuplicate: false,
+            kind: ScanResultKind.success,
+            title: student.name,
+            detail: '${student.name} captured as ${captureType.label}.',
+          );
 
-      statusMessage = result.detail;
-      errorMessage = null;
-      errorDetails = null;
-      lastScanResult = result;
-      notifyListeners();
-      return result;
+    statusMessage = result.detail;
+    errorMessage = null;
+    errorDetails = null;
+    lastScanResult = result;
+    notifyListeners();
+    return result;
   }
 
   _MatchedSchedule? _matchingScheduleForScan(
@@ -734,6 +746,7 @@ class ScannerController extends ChangeNotifier {
   }
 
   Future<void> _syncScans({required bool includeFailed}) async {
+    if (syncing || _syncStarting || _retentionCleaning) return;
     final activeSession = session;
     if (activeSession == null) {
       errorMessage = 'Open a scanner session before syncing.';
@@ -741,16 +754,32 @@ class ScannerController extends ChangeNotifier {
       return;
     }
 
-    final connectivity = await _networkStatusChecker.checkConnectivity();
+    _syncStarting = true;
+    List<ConnectivityResult> connectivity;
+    try {
+      connectivity = await _networkStatusChecker.checkConnectivity();
+    } catch (_) {
+      _syncStarting = false;
+      await _retryReconnectIfRequested();
+      rethrow;
+    }
+    if (!identical(session, activeSession)) {
+      _syncStarting = false;
+      await _retryReconnectIfRequested();
+      return;
+    }
     if (connectivity.length == 1 &&
         connectivity.contains(ConnectivityResult.none)) {
+      _syncStarting = false;
       errorMessage =
           'Device is offline. Sync will resume when network returns.';
       notifyListeners();
+      await _retryReconnectIfRequested();
       return;
     }
 
     syncing = true;
+    _syncStarting = false;
     errorMessage = null;
     errorDetails = null;
     statusMessage = 'Uploading pending scans.';
@@ -758,81 +787,115 @@ class ScannerController extends ChangeNotifier {
     notifyListeners();
 
     List<OfflineScan> batch = [];
+    var unsettledKeys = <String>[];
     try {
-      batch = await _localDatabase.unsyncedScans(
+      final queued = await _localDatabase.unsyncedScans(
         activeSession.eventId,
-        limit: AppConfig.syncBatchSize,
+        limit: 2147483647,
       );
 
-      if (batch.isEmpty) {
+      if (queued.isEmpty) {
         statusMessage = 'No pending scans to sync.';
         await _refreshCounts(activeSession.eventId);
         return;
       }
 
-      await _localDatabase.markSyncing(
-        batch.map((scan) => scan.dedupKey).toList(),
-      );
+      var confirmedTotal = 0;
+      var unresolvedTotal = 0;
+      for (
+        var offset = 0;
+        offset < queued.length;
+        offset += AppConfig.syncBatchSize
+      ) {
+        batch = queued.skip(offset).take(AppConfig.syncBatchSize).toList();
+        unsettledKeys = batch.map((scan) => scan.dedupKey).toList();
 
-      final response = await _syncBatchWithRetries(activeSession, batch);
+        await _localDatabase.markSyncing(
+          batch.map((scan) => scan.dedupKey).toList(),
+        );
 
-      final returnedKeys =
-          (response['confirmed_keys'] as List<dynamic>? ?? const [])
-              .whereType<String>()
-              .toSet();
-      final confirmedKeys = batch
-          .where((scan) => returnedKeys.contains(scan.dedupKey))
-          .map((scan) => scan.dedupKey)
-          .toList();
+        final response = await _syncBatchWithRetries(activeSession, batch);
 
-      if (confirmedKeys.isNotEmpty) {
-        await _localDatabase.markSynced(confirmedKeys);
-        lastSuccessfulSync = _nowFactory();
-      }
-
-      final unconfirmed = batch
-          .where((scan) => !confirmedKeys.contains(scan.dedupKey))
-          .map((scan) => scan.dedupKey)
-          .toList();
-      final rejectionReasons = <String, String>{};
-      for (final result
-          in response['scan_results'] as List<dynamic>? ?? const []) {
-        if (result is Map &&
-            result['status'] == 'rejected' &&
-            result['dedup_key'] is String &&
-            result['reason'] is String) {
-          rejectionReasons[result['dedup_key'] as String] =
-              result['reason'] as String;
+        final returnedKeys =
+            (response['confirmed_keys'] as List<dynamic>? ?? const [])
+                .whereType<String>()
+                .toSet();
+        final outcomes = <String, String>{};
+        final rejectionReasons = <String, String>{};
+        for (final result
+            in response['scan_results'] as List<dynamic>? ?? const []) {
+          if (result is! Map ||
+              result['dedup_key'] is! String ||
+              result['status'] is! String) {
+            continue;
+          }
+          final key = result['dedup_key'] as String;
+          final status = result['status'] as String;
+          // Conflicting duplicate outcomes are never confirmation.
+          if (outcomes.containsKey(key)) {
+            outcomes[key] = 'unconfirmed';
+          } else {
+            outcomes[key] = status;
+          }
+          if (status == 'rejected' && result['reason'] is String) {
+            rejectionReasons[key] = result['reason'] as String;
+          }
         }
-      }
-      final failures = <String, List<String>>{};
-      for (final key in unconfirmed) {
-        final reason = rejectionReasons[key] ?? 'unconfirmed';
-        (failures[reason] ??= []).add(key);
-      }
-      for (final entry in failures.entries) {
-        await _localDatabase.markFailed(entry.value, failureReason: entry.key);
-      }
+        final confirmedKeys = batch
+            .where(
+              (scan) =>
+                  returnedKeys.contains(scan.dedupKey) &&
+                  (outcomes[scan.dedupKey] == 'accepted' ||
+                      outcomes[scan.dedupKey] == 'already_stored'),
+            )
+            .map((scan) => scan.dedupKey)
+            .toList();
 
-      await _refreshCounts(activeSession.eventId);
-      unresolvedLastSync = (response['unresolved_count'] as num?)?.toInt() ?? 0;
-      statusMessage =
-          'Uploaded ${confirmedKeys.length} scans. '
-          '$unresolvedLastSync require server-side lookup.';
+        if (confirmedKeys.isNotEmpty) {
+          await _localDatabase.markSynced(confirmedKeys);
+          unsettledKeys.removeWhere(confirmedKeys.contains);
+          lastSuccessfulSync = _nowFactory();
+        }
 
-      await _localDatabase.upsertEventSummary(
-        EventSummary(
-          eventId: activeSession.eventId,
-          title: eventTitle ?? 'Event',
-          totalSynced: syncedCount,
-          lastSyncedAt: lastSuccessfulSync,
-        ),
-      );
+        final unconfirmed = batch
+            .where((scan) => !confirmedKeys.contains(scan.dedupKey))
+            .map((scan) => scan.dedupKey)
+            .toList();
+        final failures = <String, List<String>>{};
+        for (final key in unconfirmed) {
+          final reason = rejectionReasons[key] ?? 'unconfirmed';
+          (failures[reason] ??= []).add(key);
+        }
+        for (final entry in failures.entries) {
+          await _localDatabase.markFailed(
+            entry.value,
+            failureReason: entry.key,
+          );
+          unsettledKeys.removeWhere(entry.value.contains);
+        }
+
+        await _refreshCounts(activeSession.eventId);
+        confirmedTotal += confirmedKeys.length;
+        unresolvedTotal += (response['unresolved_count'] as num?)?.toInt() ?? 0;
+        unresolvedLastSync = unresolvedTotal;
+        statusMessage =
+            'Uploaded $confirmedTotal scans. '
+            '$unresolvedLastSync require server-side lookup.';
+
+        await _localDatabase.upsertEventSummary(
+          EventSummary(
+            eventId: activeSession.eventId,
+            title: eventTitle ?? 'Event',
+            totalSynced: syncedCount,
+            lastSyncedAt: lastSuccessfulSync,
+          ),
+        );
+      }
     } catch (error) {
       final mapped = ScannerErrorMapper.map(error);
-      if (batch.isNotEmpty) {
+      if (unsettledKeys.isNotEmpty) {
         await _localDatabase.markFailed(
-          batch.map((scan) => scan.dedupKey).toList(),
+          unsettledKeys,
           failureReason: mapped.categoryKey,
         );
         await _refreshCounts(activeSession.eventId);
@@ -843,6 +906,7 @@ class ScannerController extends ChangeNotifier {
       syncing = false;
       notifyListeners();
       await checkEventRetention();
+      await _retryReconnectIfRequested();
     }
   }
 
@@ -902,6 +966,7 @@ class ScannerController extends ChangeNotifier {
 
     try {
       final response = await _apiClient.validateSession(activeSession);
+      if (!identical(session, activeSession)) return;
       final event = response['event'] as Map<String, dynamic>?;
       final scannerSession =
           response['scanner_session'] as Map<String, dynamic>?;
@@ -930,7 +995,13 @@ class ScannerController extends ChangeNotifier {
 
       await _refreshCounts(activeSession.eventId);
 
-      if (pendingCount > 0 || failedCount > 0) {
+      if (!identical(session, activeSession)) return;
+      if (syncing ||
+          _syncStarting ||
+          isSavingScan ||
+          _retentionCleaning ||
+          pendingCount > 0 ||
+          failedCount > 0) {
         globalFeedback = const GlobalFeedback(
           kind: FeedbackKind.warning,
           message:
@@ -946,43 +1017,49 @@ class ScannerController extends ChangeNotifier {
         return;
       }
 
-      await _localDatabase.wipeRoster();
-      rosterCount = 0;
-      final wipedAt = _nowFactory();
-      await _localDatabase.upsertEventSummary(
-        EventSummary(
-          eventId: activeSession.eventId,
-          title: eventTitle ?? 'Event',
-          totalSynced: syncedCount,
-          lastSyncedAt: lastSuccessfulSync,
-          wipedAt: wipedAt,
-        ),
-      );
+      _retentionCleaning = true;
+      try {
+        await _localDatabase.wipeRoster();
+        rosterCount = 0;
+        final wipedAt = _nowFactory();
+        await _localDatabase.upsertEventSummary(
+          EventSummary(
+            eventId: activeSession.eventId,
+            title: eventTitle ?? 'Event',
+            totalSynced: syncedCount,
+            lastSyncedAt: lastSuccessfulSync,
+            wipedAt: wipedAt,
+          ),
+        );
 
-      session = null;
-      eventTitle = null;
-      eventStatus = null;
-      eventLifecyclePhase = null;
-      scannerSessionStatus = null;
-      participationScopeName = null;
-      eventDays = const [];
-      scanWindowStart = null;
-      scanWindowEnd = null;
-      timeInWindowStart = null;
-      timeInWindowEnd = null;
-      timeOutWindowStart = null;
-      timeOutWindowEnd = null;
-      syncGraceEndsAt = null;
-      globalFeedback = const GlobalFeedback(
-        kind: FeedbackKind.success,
-        message:
-            'Event completed. Local roster data has been removed from this device.',
-      );
-      statusMessage = null;
-      notifyListeners();
+        session = null;
+        eventTitle = null;
+        eventStatus = null;
+        eventLifecyclePhase = null;
+        scannerSessionStatus = null;
+        participationScopeName = null;
+        eventDays = const [];
+        scanWindowStart = null;
+        scanWindowEnd = null;
+        timeInWindowStart = null;
+        timeInWindowEnd = null;
+        timeOutWindowStart = null;
+        timeOutWindowEnd = null;
+        syncGraceEndsAt = null;
+        globalFeedback = const GlobalFeedback(
+          kind: FeedbackKind.success,
+          message:
+              'Event completed. Local roster data has been removed from this device.',
+        );
+        statusMessage = null;
+        notifyListeners();
+      } finally {
+        _retentionCleaning = false;
+      }
     } on ScannerApiException catch (error) {
       if (identical(session, activeSession) &&
-          (error.statusCode == 401 || error.statusCode == 403 ||
+          (error.statusCode == 401 ||
+              error.statusCode == 403 ||
               error.statusCode == 423)) {
         _validatedInProcess = false;
         _setError(error);
@@ -1296,9 +1373,23 @@ class ScannerController extends ChangeNotifier {
 
   Future<void> checkConnectivity() async {
     final result = await _networkStatusChecker.checkConnectivity();
+    final wasOnline = isOnline;
     isOnline =
         !(result.length == 1 && result.contains(ConnectivityResult.none));
     notifyListeners();
+    if (!wasOnline && isOnline && session != null) {
+      if (syncing || _syncStarting) {
+        _reconnectRetryRequested = true;
+      } else {
+        await syncPending();
+      }
+    }
+  }
+
+  Future<void> _retryReconnectIfRequested() async {
+    if (!_reconnectRetryRequested || syncing || _syncStarting) return;
+    _reconnectRetryRequested = false;
+    if (session != null && isOnline) await syncPending();
   }
 }
 

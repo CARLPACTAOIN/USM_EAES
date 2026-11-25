@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../config/app_colors.dart';
 
 import '../../domain/offline_scan.dart';
+import '../../domain/scan_sync_status.dart';
 import '../../domain/scan_type.dart';
 import '../scanner_controller.dart';
 
@@ -271,6 +272,7 @@ class _ScanLogTile extends StatelessWidget {
     final c = AppColors.of(context);
     final isTimeIn = scan.scanType == ScanType.timeIn;
     final isSynced = scan.syncedAt != null;
+    final isFailed = scan.syncStatus == ScanSyncStatus.failed;
     final isUnresolved = scan.resolutionStatus == 'pending_server_lookup';
     final isManual = scan.manualEntry;
 
@@ -282,19 +284,25 @@ class _ScanLogTile extends StatelessWidget {
     // Colours
     final typeColor = isTimeIn ? _accentGreen : _accentBlue;
 
-    final syncColor = isSynced
+    final syncColor = isFailed
+        ? Theme.of(context).colorScheme.error
+        : isSynced
         ? _accentGreen
         : isUnresolved
         ? _usmGold
         : c.onSurfaceMuted;
 
-    final syncLabel = isSynced
+    final syncLabel = isFailed
+        ? 'Failed'
+        : isSynced
         ? 'Synced'
         : isUnresolved
         ? 'Unresolved'
         : 'Pending sync';
 
-    final syncIcon = isSynced
+    final syncIcon = isFailed
+        ? Icons.error_outline_rounded
+        : isSynced
         ? Icons.cloud_done_rounded
         : isUnresolved
         ? Icons.manage_search_rounded
@@ -418,6 +426,13 @@ class _ScanLogTile extends StatelessWidget {
                     ),
                   ],
                 ),
+                if (isFailed && scan.failureReason != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    _failureMessage(scan.failureReason!),
+                    style: TextStyle(fontSize: 12, color: syncColor),
+                  ),
+                ],
               ],
             ),
           ),
@@ -445,6 +460,19 @@ class _ScanLogTile extends StatelessWidget {
       ),
     );
   }
+
+  String _failureMessage(String reason) => switch (reason) {
+    'invalid_time_anchor' =>
+      'Capture time evidence is invalid for this session.',
+    'legacy_capture_after_cutover' =>
+      'New captures require trusted time evidence.',
+    'device_mismatch' => 'Scan belongs to another device.',
+    'outside_scanner_session' => 'Capture was outside this scanner session.',
+    'out_of_scope' => 'The attendee is outside this scanner scope.',
+    'unconfirmed' => 'The server did not confirm this scan. Retry sync.',
+    'network_error' => 'Connection failed. Retry sync.',
+    _ => reason.replaceAll('_', ' '),
+  };
 
   String _formatTime(DateTime dt) {
     final local = dt.toLocal();

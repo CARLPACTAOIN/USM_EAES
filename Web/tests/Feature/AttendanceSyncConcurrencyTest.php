@@ -8,6 +8,7 @@ use App\Models\AttendanceRecord;
 use App\Models\College;
 use App\Models\Event;
 use App\Models\EventDay;
+use App\Models\EventDaySession;
 use App\Models\EventParticipationScope;
 use App\Models\Organization;
 use App\Models\PendingStudentLink;
@@ -23,6 +24,7 @@ use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Queue\Middleware\WithoutOverlapping;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
@@ -142,6 +144,27 @@ class AttendanceSyncConcurrencyTest extends TestCase
         ])->assertOk()->assertJsonPath('rejected_scans.0.reason', 'invalid_time_anchor');
     }
 
+    public function test_fully_rejected_batch_returns_a_reason_for_each_key(): void
+    {
+        [$event, $scope, $day, $student, $scanner] = $this->attendanceContext();
+        $token = $this->scannerTokenForEvent($event, $scanner);
+        $scans = [];
+        foreach (['rejected-one', 'rejected-two'] as $key) {
+            $scan = $this->scanPayload($key, $student->qr_code_value, 'time_in', $day);
+            $scan['time_anchor_id'] = (string) Str::uuid();
+            $scan['elapsed_ms_since_anchor'] = 0;
+            $scans[] = $scan;
+        }
+        $this->withToken($token)->postJson('/api/v1/attendance/sync', [
+            'event_id' => $event->id, 'scans' => $scans,
+        ])->assertOk()->assertJsonCount(0, 'confirmed_keys')
+            ->assertJsonPath('scan_results.0.status', 'rejected')
+            ->assertJsonPath('scan_results.0.reason', 'invalid_time_anchor')
+            ->assertJsonPath('scan_results.1.status', 'rejected')
+            ->assertJsonPath('scan_results.1.reason', 'invalid_time_anchor');
+        $this->assertSame(0, RawScan::where('event_id', $event->id)->count());
+    }
+
     public function test_unanchored_scan_from_a_new_session_is_rejected(): void
     {
         [$event, $scope, $day, $student, $scanner] = $this->attendanceContext();
@@ -207,6 +230,57 @@ class AttendanceSyncConcurrencyTest extends TestCase
         $this->assertSame(1, DB::table('queue_outbox_entries')->count());
         $this->assertNotNull(DB::table('queue_outbox_entries')->value('dispatched_at'));
         Queue::assertPushed(ResolveAttendanceJob::class, 1);
+    }
+
+    public function test_reverse_device_uploads_update_session_attendance_and_replay_is_stable(): void
+    {
+        config(['queue.default' => 'database']);
+        $this->travelTo(Carbon::today()->setTime(12, 0));
+        [$event, $scope, $day, $student, $scanner] = $this->attendanceContext();
+        $session = EventDaySession::create([
+            'event_day_id' => $day->id, 'session_number' => 1, 'name' => 'Morning',
+            'start_time' => '08:00:00', 'end_time' => '12:00:00', 'required_for_attendance' => true,
+        ]);
+        $secondScanner = User::create(['name' => 'Second Scanner', 'email' => 'scanner-'.Str::uuid().'@usm.edu.ph']);
+        $this->assignAdminScope($secondScanner, $scope->organization);
+        $secondScanner->assignRole('Scanner');
+        $firstToken = $this->scannerTokenForEvent($event, $scanner);
+        $secondToken = $this->scannerTokenForEvent($event, $secondScanner);
+        $this->withToken($firstToken)->postJson('/api/v1/scanner/validate', ['event_id' => $event->id, 'device_id' => 'device-one'])->assertOk();
+        Auth::forgetGuards();
+        $this->withToken($secondToken)->postJson('/api/v1/scanner/validate', ['event_id' => $event->id, 'device_id' => 'device-two'])->assertOk();
+        $makeScan = function (string $key, string $type, string $time, string $device) use ($student, $day): array {
+            return [...$this->scanPayload($key, $student->qr_code_value, $type, $day),
+                'scanned_at' => Carbon::parse($day->date)->setTimeFromTimeString($time)->toDateTimeString(), 'device_id' => $device];
+        };
+        $first = ['event_id' => $event->id, 'scans' => [
+            $makeScan('later-in', 'time_in', '09:00', 'device-one'),
+            $makeScan('earlier-out', 'time_out', '11:00', 'device-one'),
+        ]];
+        $second = ['event_id' => $event->id, 'scans' => [
+            $makeScan('earlier-in', 'time_in', '08:00', 'device-two'),
+            $makeScan('later-out', 'time_out', '12:00', 'device-two'),
+        ]];
+        Auth::forgetGuards();
+        $this->withToken($firstToken)->postJson('/api/v1/attendance/sync', $first)->assertOk()->assertJsonPath('ingested_count', 2);
+        $this->assertSame(1, DB::table('jobs')->where('queue', 'attendance')->count());
+        $this->artisan('queue:work', ['--once' => true, '--queue' => 'attendance'])->assertExitCode(0);
+        $record = AttendanceRecord::where('event_id', $event->id)->where('event_day_session_id', $session->id)->sole();
+        $this->assertSame('09:00', $record->time_in->format('H:i'));
+        $this->assertSame('11:00', $record->time_out->format('H:i'));
+        Auth::forgetGuards();
+        $this->withToken($secondToken)->postJson('/api/v1/attendance/sync', $second)->assertOk()->assertJsonPath('ingested_count', 2);
+        $this->assertSame(1, DB::table('jobs')->where('queue', 'attendance')->count());
+        $this->artisan('queue:work', ['--once' => true, '--queue' => 'attendance'])->assertExitCode(0);
+        $record->refresh();
+        $this->assertSame('08:00', $record->time_in->format('H:i'));
+        $this->assertSame('12:00', $record->time_out->format('H:i'));
+        $this->withToken($secondToken)->postJson('/api/v1/attendance/sync', $second)->assertOk()->assertJsonPath('scan_results.0.status', 'already_stored');
+        $this->assertSame(0, DB::table('jobs')->where('queue', 'attendance')->count());
+        $this->assertSame(4, RawScan::where('event_id', $event->id)->distinct()->count('dedup_key'));
+        $this->assertSame(1, AttendanceRecord::where('event_id', $event->id)->count());
+        $this->assertSame('08:00', $record->fresh()->time_in->format('H:i'));
+        $this->assertSame('12:00', $record->fresh()->time_out->format('H:i'));
     }
 
     public function test_persistence_service_keeps_mixed_batches_idempotent(): void

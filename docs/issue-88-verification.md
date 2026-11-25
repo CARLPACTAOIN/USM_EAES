@@ -1,0 +1,10 @@
+# Issue #88: scanner recovery verification
+
+PRD §§3.3–3.4 and §5 govern durable capture, keyed receipts and incremental attendance resolution.
+
+- Flutter controller and widget tests cover a local-store write error, reconnect and manual retry, more than 200 queued scans with an entirely rejected first batch, a reconnect during a failing upload, retention while an upload is in flight, inconsistent or missing receipt outcomes, and visible rejection reasons.
+- `AttendanceSyncConcurrencyTest` exercises mixed and fully rejected batches, duplicate acknowledgements and durable outbox behavior. Its two-device test sends batches in reverse capture order to the real endpoint and runs the database queue worker after each batch. Attendance changes from 09:00–11:00 to 08:00–12:00 within the same scope, day and session. Replay adds no job or receipt and preserves one attendance record.
+- The scanner feature test file passed against a disposable PostgreSQL database. The database was removed after the run.
+- The Flutter suite passed 76 tests and Flutter analysis passed. The Laravel suite passed 501 tests and failed one unrelated notification pagination test; that test passed when rerun alone.
+- The [issue #87 Android verification](issue-87-verification.md) recorded an offline SQLite commit followed by Android force-stop, cold restart and reboot; it also dropped a successful response and verified retry against the real Laravel endpoint with one receipt per scan key. This is prior verification of the shared capture and persistence path.
+- On a disposable Android 16 emulator, a verification APK used the production controller and SQLite store. A SQLite trigger forced an insert failure and the controller did not confirm the scan. After removing the trigger, capture succeeded; the row was marked syncing, the app was force-stopped, and a cold launch recovered it to pending with its scan key, timestamp and anchor evidence present. The existing issue #87 record covers replay through the real Laravel endpoint after response loss.

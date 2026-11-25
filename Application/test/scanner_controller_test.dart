@@ -834,6 +834,171 @@ void main() {
       expect(remote.syncedBatches, isEmpty);
     });
 
+    test('uploads saved scans when connectivity returns', () async {
+      final local = FakeLocalStore();
+      final remote = FakeRemoteApi();
+      final network = FakeNetworkStatus([ConnectivityResult.none]);
+      final controller = buildController(
+        localStore: local,
+        remoteApi: remote,
+        networkStatus: network,
+      );
+      await controller.activateSession(session);
+      await controller.recordQr('offline');
+      await controller.checkConnectivity();
+      network.results = [ConnectivityResult.wifi];
+      await controller.checkConnectivity();
+      expect(remote.syncedBatches, hasLength(1));
+      expect(controller.syncedCount, 1);
+    });
+
+    test('reconnect uploads beyond a batch of rejected scans', () async {
+      final local = FakeLocalStore();
+      for (var i = 0; i < 201; i++) {
+        final key = 'queued-$i';
+        local.scans.add(
+          OfflineScan(
+            eventId: session.eventId,
+            qrCodeValue: 'QR-$i',
+            scanType: ScanType.timeIn,
+            scannedAt: DateTime.utc(2026, 1, 1),
+            deviceId: 'test-device',
+            manualEntry: false,
+            dedupKey: key,
+            resolutionStatus: 'pending_server_lookup',
+          ),
+        );
+        local.setPending(key);
+      }
+      final remote = FakeRemoteApi();
+      remote.syncResponder = (scans) => scans.length == 200
+          ? {
+              'confirmed_keys': <String>[],
+              'scan_results': scans
+                  .map(
+                    (scan) => {
+                      'dedup_key': scan.dedupKey,
+                      'status': 'rejected',
+                      'reason': 'out_of_scope',
+                    },
+                  )
+                  .toList(),
+            }
+          : {
+              'confirmed_keys': [scans.single.dedupKey],
+              'scan_results': [
+                {'dedup_key': scans.single.dedupKey, 'status': 'accepted'},
+              ],
+            };
+      final network = FakeNetworkStatus([ConnectivityResult.none]);
+      final controller = buildController(
+        localStore: local,
+        remoteApi: remote,
+        networkStatus: network,
+      );
+      await controller.activateSession(session);
+      await controller.checkConnectivity();
+      network.results = [ConnectivityResult.wifi];
+      await controller.checkConnectivity();
+      expect(remote.syncedBatches.map((batch) => batch.length), [200, 1]);
+      expect(controller.failedCount, 200);
+      expect(controller.syncedCount, 1);
+    });
+
+    test('activating an already online session uploads its backlog', () async {
+      final local = FakeLocalStore();
+      local.scans.add(
+        OfflineScan(
+          eventId: session.eventId,
+          qrCodeValue: 'QR',
+          scanType: ScanType.timeIn,
+          scannedAt: DateTime.utc(2026, 1, 1),
+          deviceId: 'test-device',
+          manualEntry: false,
+          dedupKey: 'queued',
+          resolutionStatus: 'pending_server_lookup',
+        ),
+      );
+      local.setPending('queued');
+      final remote = FakeRemoteApi(syncResponse: {'unresolved_count': 0});
+      final controller = buildController(localStore: local, remoteApi: remote);
+      await controller.checkConnectivity();
+      await controller.activateSession(session);
+      expect(controller.syncedCount, 1);
+    });
+
+    test(
+      'reconnect during a failing upload schedules another attempt',
+      () async {
+        final local = FakeLocalStore();
+        final remote = FakeRemoteApi(
+          syncErrors: [
+            const SocketException('offline'),
+            const SocketException('offline'),
+            const SocketException('offline'),
+          ],
+        );
+        final network = FakeNetworkStatus([ConnectivityResult.wifi]);
+        final controller = buildController(
+          localStore: local,
+          remoteApi: remote,
+          networkStatus: network,
+          syncRetryDelay: (_) async {},
+        );
+        await controller.activateSession(session);
+        await controller.checkConnectivity();
+        await controller.recordQr('first');
+        remote.syncGate = Completer<void>();
+        remote.syncStarted = Completer<void>();
+        final upload = controller.syncPending();
+        await remote.syncStarted!.future.timeout(const Duration(seconds: 5));
+        network.results = [ConnectivityResult.none];
+        await controller.checkConnectivity();
+        network.results = [ConnectivityResult.wifi];
+        await controller.checkConnectivity();
+        remote.syncGate!.complete();
+        await upload;
+        expect(controller.syncedCount, 1);
+        expect(remote.syncedBatches, hasLength(4));
+      },
+    );
+
+    test('does not confirm a scan when local storage fails', () async {
+      final local = FakeLocalStore()
+        ..insertError = StateError('storage unavailable');
+      final controller = buildController(localStore: local);
+      await controller.activateSession(session);
+      final result = await controller.recordQr('offline');
+      expect(result.success, isFalse);
+      expect(local.scans, isEmpty);
+      expect(controller.pendingCount, 0);
+    });
+
+    test(
+      'retains the session while an upload is awaiting its receipt',
+      () async {
+        final local = FakeLocalStore();
+        final remote = FakeRemoteApi();
+        final controller = buildController(
+          localStore: local,
+          remoteApi: remote,
+        );
+        await controller.activateSession(session);
+        await controller.recordQr('first');
+        await controller.syncPending();
+        await controller.recordQr('second');
+        remote.syncGate = Completer<void>();
+        remote.syncStarted = Completer<void>();
+        final upload = controller.syncPending();
+        await remote.syncStarted!.future.timeout(const Duration(seconds: 5));
+        remote.eventStatus = 'completed';
+        await controller.checkEventRetention();
+        expect(controller.hasSession, isTrue);
+        remote.syncGate!.complete();
+        await upload;
+      },
+    );
+
     test(
       'sync marks only server-confirmed keys, even when the rejected scan comes first',
       () async {
@@ -848,6 +1013,7 @@ void main() {
                 'status': 'rejected',
                 'reason': 'invalid_time_anchor',
               },
+              {'dedup_key': 'event-1-time_in-2', 'status': 'accepted'},
             ],
             'rejected_scans': [
               {
@@ -892,6 +1058,32 @@ void main() {
       expect(controller.syncedCount, 1);
       expect(controller.unresolvedLastSync, 1);
       expect(controller.statusMessage, contains('Uploaded 1 scans'));
+    });
+
+    test('does not confirm a key with a rejected or missing outcome', () async {
+      final local = FakeLocalStore();
+      final remote = FakeRemoteApi(
+        syncResponse: {
+          'confirmed_keys': ['event-1-time_in-1'],
+          'scan_results': [
+            {
+              'dedup_key': 'event-1-time_in-1',
+              'status': 'rejected',
+              'reason': 'invalid_time_anchor',
+            },
+          ],
+        },
+      );
+      final controller = buildController(
+        localStore: local,
+        remoteApi: remote,
+        dedupIdFactory: () => '1',
+      );
+      await controller.activateSession(session);
+      await controller.recordQr('first');
+      await controller.syncPending();
+      expect(controller.syncedCount, 0);
+      expect(local._failureReasons['event-1-time_in-1'], 'invalid_time_anchor');
     });
 
     test(
@@ -1078,7 +1270,7 @@ class FakeRemoteApi implements ScannerRemoteApi {
   DateTime Function() anchorNow = DateTime.now;
   final List<RosterStudent> roster;
   final Map<String, dynamic> syncResponse;
-  final String eventStatus;
+  String eventStatus;
   final String? eventPhase;
   final String? scanWindowStart;
   final String? scanWindowEnd;
@@ -1090,6 +1282,9 @@ class FakeRemoteApi implements ScannerRemoteApi {
   Object? validateError;
   final List<Object> syncErrors;
   final List<List<OfflineScan>> syncedBatches = [];
+  Completer<void>? syncGate;
+  Completer<void>? syncStarted;
+  Map<String, dynamic> Function(List<OfflineScan>)? syncResponder;
 
   @override
   Future<Map<String, dynamic>> validateSession(ScannerSession session) async {
@@ -1133,16 +1328,27 @@ class FakeRemoteApi implements ScannerRemoteApi {
     required List<OfflineScan> scans,
   }) async {
     syncedBatches.add(scans);
+    if (syncStarted != null && !syncStarted!.isCompleted) {
+      syncStarted!.complete();
+    }
+    if (syncGate != null) await syncGate!.future;
     if (syncErrors.isNotEmpty) {
       throw syncErrors.removeAt(0);
     }
+    final response = syncResponder?.call(scans) ?? syncResponse;
+    final confirmed =
+        response['confirmed_keys'] ??
+        scans
+            .take((response['ingested_count'] as int?) ?? scans.length)
+            .map((scan) => scan.dedupKey)
+            .toList();
     return {
-      ...syncResponse,
-      'confirmed_keys':
-          syncResponse['confirmed_keys'] ??
-          scans
-              .take((syncResponse['ingested_count'] as int?) ?? scans.length)
-              .map((scan) => scan.dedupKey)
+      ...response,
+      'confirmed_keys': confirmed,
+      'scan_results':
+          response['scan_results'] ??
+          (confirmed as List)
+              .map((key) => {'dedup_key': key, 'status': 'accepted'})
               .toList(),
     };
   }
@@ -1153,6 +1359,7 @@ class FakeLocalStore implements ScannerLocalStore {
 
   final bool blockInsert;
   Completer<void>? _insertGate;
+  Object? insertError;
   final Map<String, RosterStudent> _rosterByQr = {};
   final Map<String, RosterStudent> _rosterByIdNumber = {};
   final List<OfflineScan> scans = [];
@@ -1222,6 +1429,7 @@ class FakeLocalStore implements ScannerLocalStore {
 
   @override
   Future<int> insertScan(OfflineScan scan) async {
+    if (insertError != null) throw insertError!;
     if (blockInsert) {
       _insertGate = Completer<void>();
       await _insertGate!.future;
@@ -1367,7 +1575,7 @@ class FakeLocalStore implements ScannerLocalStore {
 class FakeNetworkStatus implements NetworkStatusChecker {
   FakeNetworkStatus(this.results);
 
-  final List<ConnectivityResult> results;
+  List<ConnectivityResult> results;
 
   @override
   Future<List<ConnectivityResult>> checkConnectivity() async => results;

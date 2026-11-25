@@ -61,6 +61,8 @@
 
 ## §3 Offline-First & Sync
 
+Issue #88 recovery and receipt evidence: [verification record](docs/issue-88-verification.md) (PRD §§3.3–3.4, §5).
+
 | Item | Status | Evidence / Notes |
 |------|--------|------------------|
 | Roster hydration API (§3.1) | Done | Hydrate route `/events/{id}/hydrate` is correctly scoped to the activated `event_participation_scope_id` and strictly filters attendee roster by corrected Department, Program, and active School Year organization memberships (`ParticipationScopeService::audienceQuery`), supporting student, multi-membership, non-academic, and HR paths. |
