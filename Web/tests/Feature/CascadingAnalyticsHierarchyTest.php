@@ -209,6 +209,14 @@ class CascadingAnalyticsHierarchyTest extends TestCase
         // Attended active audience = 2 (Student A, B)
         // Attendance rate: (2 / 3) * 100 = 66.67%
         $this->assertEquals(66.67, $metrics['avg_attendance_rate']);
+
+        $metricsById = $service->organizationMetrics($org, schoolYear: $sy2026->id, departmentId: $dept->id, collegeId: $col->id);
+        $this->assertSame($metrics['total_members'], $metricsById['total_members']);
+        $this->assertSame($metrics['avg_attendance_rate'], $metricsById['avg_attendance_rate']);
+
+        $unknownYear = '2040-2041';
+        $this->assertSame(0, $service->organizationMetrics($org, schoolYear: $unknownYear)['total_members']);
+        $this->assertSame(0, $service->programMetrics($prog, schoolYear: $unknownYear)['total_members']);
     }
 
     public function test_gawad_parangal_api_consumes_hierarchy_filters_and_enforces_tenant_boundaries(): void

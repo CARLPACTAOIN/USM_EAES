@@ -26,6 +26,7 @@ use App\Support\EvaluationQuestions;
 use App\Support\EventEvaluationForm;
 use Database\Seeders\RolePermissionSeeder;
 use DomainException;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -225,8 +226,11 @@ class DigitalPermitGateTest extends TestCase
 
         $databaseUpdateWasBlocked = false;
         try {
-            DB::table('event_permit_versions')->where('id', $version->id)->update(['verification_reference' => 'CHANGED']);
-        } catch (\Throwable) {
+            DB::transaction(fn () => DB::table('event_permit_versions')
+                ->where('id', $version->id)
+                ->update(['verification_reference' => 'CHANGED']));
+        } catch (QueryException $exception) {
+            $this->assertStringContainsString('immutable', strtolower($exception->getMessage()));
             $databaseUpdateWasBlocked = true;
         }
 

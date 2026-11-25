@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Support\EventEvaluationForm;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 class OrganizationAnalyticsService
 {
@@ -23,8 +24,7 @@ class OrganizationAnalyticsService
     {
         if (filled($schoolYear)) {
             return SchoolYear::query()
-                ->where('id', $schoolYear)
-                ->orWhere('label', $schoolYear)
+                ->where(Str::isUuid($schoolYear) ? 'id' : 'label', $schoolYear)
                 ->first();
         }
 
@@ -81,7 +81,6 @@ class OrganizationAnalyticsService
                     $departmentId,
                     $collegeId,
                     $resolvedSchoolYear,
-                    $schoolYear,
                 ),
             ]
         );
@@ -269,12 +268,7 @@ class OrganizationAnalyticsService
                     });
             });
         } elseif (filled($schoolYear) && ($hasSchoolYearsInDb || $hasSchoolYearOnMemberships)) {
-            $studentQuery->whereIn('users.id', function ($mq) use ($schoolYear): void {
-                $mq->select('user_id')
-                    ->from('organization_memberships')
-                    ->where('status', OrganizationMembership::STATUS_ACTIVE)
-                    ->where('school_year_id', $schoolYear);
-            });
+            $studentQuery->whereRaw('1 = 0');
         }
 
         $this->applyStudentFilters($studentQuery, null, $yearLevel, $departmentId, $collegeId);
@@ -395,7 +389,7 @@ class OrganizationAnalyticsService
                 if ($resolvedSchoolYear && ($hasSchoolYearsInDb || $hasSchoolYearOnMemberships)) {
                     $membershipQuery->where('school_year_id', $resolvedSchoolYear->id);
                 } elseif (filled($schoolYearString) && ($hasSchoolYearsInDb || $hasSchoolYearOnMemberships)) {
-                    $membershipQuery->where('school_year_id', $schoolYearString);
+                    $membershipQuery->whereRaw('1 = 0');
                 }
 
                 if ($departmentId) {
@@ -426,7 +420,6 @@ class OrganizationAnalyticsService
         ?string $departmentId = null,
         ?string $collegeId = null,
         ?SchoolYear $resolvedSchoolYear = null,
-        ?string $schoolYearString = null,
     ): Collection {
         $organizerScope = $event->participationScopes->first(
             fn (EventParticipationScope $scope): bool => $scope->participation_role === EventParticipationScope::ROLE_ORGANIZER
@@ -440,10 +433,8 @@ class OrganizationAnalyticsService
         $this->applyStudentFilters($query, $programId, $yearLevel, $departmentId, $collegeId);
 
         $targetSchoolYear = $resolvedSchoolYear ?? ($event->school_year_id ? SchoolYear::find($event->school_year_id) : null);
-        $hasSchoolYearsInDb = SchoolYear::query()->exists();
-        $hasSchoolYearOnMemberships = OrganizationMembership::whereNotNull('school_year_id')->orWhereNotNull('academic_year')->exists();
 
-        if ($targetSchoolYear && ($hasSchoolYearsInDb || $hasSchoolYearOnMemberships)) {
+        if ($targetSchoolYear) {
             $query->whereIn('users.id', function ($mq) use ($targetSchoolYear): void {
                 $mq->select('user_id')
                     ->from('organization_memberships')
