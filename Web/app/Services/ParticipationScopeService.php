@@ -9,6 +9,7 @@ use App\Models\EventParticipationScope;
 use App\Models\Organization;
 use App\Models\PendingStudentLink;
 use App\Models\User;
+use App\Support\AdminScope;
 use DomainException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -363,7 +364,11 @@ class ParticipationScopeService
 
     public function canManageScope(User $admin, EventParticipationScope $scope): bool
     {
-        $adminScope = $this->adminScopes->forUser($admin);
+        return $this->authorityCanManageScope($this->adminScopes->forUser($admin), $scope);
+    }
+
+    public function authorityCanManageScope(?AdminScope $adminScope, EventParticipationScope $scope): bool
+    {
         if (! $adminScope) {
             return false;
         }

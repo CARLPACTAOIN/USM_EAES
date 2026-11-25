@@ -20,6 +20,12 @@ use Laravel\Sanctum\PersonalAccessToken;
 
 class ScannerSessionService
 {
+    public const DEVICE_LOSS_OUTCOMES = [
+        'receipts_reconciled' => 'Confirmed receipts reviewed with no local-only loss reported',
+        'local_scans_unrecoverable' => 'Local-only scans are unrecoverable',
+        'loss_unknown' => 'Local scan loss could not be determined',
+    ];
+
     public function __construct(
         private readonly EventLifecycleService $lifecycle,
         private readonly ParticipationScopeService $participationScopes,
@@ -144,6 +150,45 @@ class ScannerSessionService
         $this->closeSession($session, $user, ScannerSession::CLOSURE_ROUTINE, $reason);
     }
 
+    public function reportDeviceLoss(ScannerSession $session, User $actor, string $outcome): void
+    {
+        if (! isset(self::DEVICE_LOSS_OUTCOMES[$outcome])) {
+            throw ValidationException::withMessages(['incidentOutcome' => 'Choose the device loss outcome.']);
+        }
+
+        DB::transaction(function () use ($session, $actor, $outcome): void {
+            $assignment = EventScannerAssignment::whereKey($session->assignment_id)->lockForUpdate()->firstOrFail();
+            $session = ScannerSession::whereKey($session->id)->lockForUpdate()->firstOrFail();
+            $assignment->loadMissing('participationScope');
+            $scope = $assignment->participationScope ?? $session->participationScope;
+            abort_unless($actor->can('assign-scanners-own') && $scope && $scope->event_id === $session->event_id
+                && $assignment->id === $session->assignment_id && $assignment->event_id === $session->event_id
+                && (! $session->event_participation_scope_id || $session->event_participation_scope_id === $scope->id)
+                && $this->participationScopes->canManageScope($actor, $scope), 403);
+            abort_unless($session->activated_at, 404);
+
+            if ($session->device_loss_audit_log_id) {
+                return;
+            }
+
+            $this->revoke($session, $actor, 'Device reported lost.');
+            $incident = AuditLog::create([
+                'target_id' => $session->event_id,
+                'admin_id' => $actor->id,
+                'action' => 'scanner-device-loss-reported',
+                'details' => [
+                    'event_id' => $session->event_id,
+                    'event_participation_scope_id' => $scope->id,
+                    'scanner_assignment_id' => $assignment->id,
+                    'scanner_session_id' => $session->id,
+                    'outcome' => $outcome,
+                    'confirmed_receipts_count' => $session->confirmedReceipts()->count(),
+                ],
+            ]);
+            $session->deviceLossIncident()->associate($incident)->save();
+        });
+    }
+
     private function closeSession(ScannerSession $session, User $user, string $kind, string $reason): void
     {
         DB::transaction(function () use ($session, $user, $kind, $reason): void {
@@ -228,14 +273,22 @@ class ScannerSessionService
             return $this->deny(403, 'This token is not authorized for scanner sessions.', 'unauthorized');
         }
 
-        if ($event->status !== 'approved' && $event->status !== 'completed') {
-            return $this->deny(423, 'Scanner session is locked until the event proposal is approved.', 'proposal_locked');
-        }
-
         $session = ScannerSession::where('event_id', $event->id)
             ->where('scanner_user_id', $user->id)
             ->where('token_id', (string) $token?->id)
             ->first();
+
+        $deviceId = $this->requestDeviceId($request);
+        $deviceHash = $deviceId !== null ? hash('sha256', $deviceId) : null;
+        $boundDeviceContact = $deviceHash !== null && $session?->device_fingerprint_hash
+            && hash_equals($session->device_fingerprint_hash, $deviceHash);
+        if ($boundDeviceContact) {
+            $session->update(['last_seen_at' => now()]);
+        }
+
+        if ($event->status !== 'approved' && $event->status !== 'completed') {
+            return $this->deny(423, 'Scanner session is locked until the event proposal is approved.', 'proposal_locked');
+        }
 
         if (! $session) {
             if (! ScannerAccess::canAccessEvent($user, $event)) {
@@ -249,21 +302,31 @@ class ScannerSessionService
             return $this->deny(403, 'Unauthorized event boundary check.', 'event_boundary');
         }
 
+        $syncDeadline = $forSync ? $this->lifecycle->syncGraceEndsAt($event) : null;
+        $routineUpload = $syncDeadline !== null && $session->allowsRoutineUpload();
         if (in_array($session->closure_kind, [ScannerSession::CLOSURE_SECURITY, ScannerSession::CLOSURE_LEGACY_UNRESOLVED], true) ||
-            ($session->status === ScannerSession::STATUS_REVOKED && ! $this->canSyncAfterAssignmentClosure($session, $event, $forSync))) {
+            ($session->status === ScannerSession::STATUS_REVOKED && ! $routineUpload)) {
             return $this->deny(401, 'This scanner session has been revoked by an admin.', 'revoked');
         }
 
         if ($this->isExpired($session)) {
-            $session->update(['status' => ScannerSession::STATUS_EXPIRED]);
-            $this->audit($event, $session->issuer, 'scanner-session-expired', [
-                'scanner_session_id' => $session->id,
-            ]);
+            $expired = ScannerSession::whereKey($session->id)
+                ->where('status', ScannerSession::STATUS_ACTIVE)
+                ->update(['status' => ScannerSession::STATUS_EXPIRED]);
+            if ($expired) {
+                $this->audit($event, $session->issuer, 'scanner-session-expired', [
+                    'scanner_session_id' => $session->id,
+                ]);
+            }
 
-            return $this->deny(401, 'Scanner session expired. Contact admin if you still have unsynced scans.', 'expired');
+            return $this->deny(401, 'Scanner session expired. Contact the administrator for this Participation Scope about scans still on the device.', 'expired');
         }
 
-        $assignmentGuard = $this->validateAssignmentState($session, $event, $forSync);
+        if ($syncDeadline && now()->gt($syncDeadline)) {
+            return $this->deny(401, 'Scanner sync deadline expired. Contact the administrator for this Participation Scope about scans still on the device.', 'sync_grace_closed');
+        }
+
+        $assignmentGuard = $this->validateAssignmentState($session, $forSync, $routineUpload);
         if ($assignmentGuard) {
             return $assignmentGuard;
         }
@@ -282,17 +345,15 @@ class ScannerSessionService
             return $this->deny(423, 'Event is completed. New scanner activity is closed.', 'event_completed');
         }
 
-        $deviceId = $this->requestDeviceId($request);
-        if ($forSync && $session->closure_kind === ScannerSession::CLOSURE_ROUTINE && ! $deviceId) {
+        if ($forSync && $session->closure_kind === ScannerSession::CLOSURE_ROUTINE && $deviceHash === null) {
             return $this->deny(403, 'The original scanner device is required to upload.', 'device_mismatch');
         }
-        if ($deviceId) {
-            $deviceHash = hash('sha256', $deviceId);
-            if ($session->device_fingerprint_hash && ! hash_equals($session->device_fingerprint_hash, $deviceHash)) {
+        if ($deviceHash !== null) {
+            if ($session->device_fingerprint_hash && ! $boundDeviceContact) {
                 return $this->deny(403, 'This scanner session is already bound to another device.', 'device_mismatch');
             }
 
-            $updates = ['last_seen_at' => now()];
+            $updates = $boundDeviceContact ? [] : ['last_seen_at' => now()];
             if (! $session->device_fingerprint_hash) {
                 $updates['device_id'] = $deviceId;
                 $updates['device_fingerprint_hash'] = $deviceHash;
@@ -304,16 +365,11 @@ class ScannerSessionService
                 $updates['activated_at'] = now();
             }
 
-            $session->update($updates);
+            if ($updates !== []) {
+                $session->update($updates);
+            }
         } else {
             $session->update(['last_seen_at' => now()]);
-        }
-
-        if ($forSync) {
-            $syncGraceEndsAt = $this->lifecycle->syncGraceEndsAt($event);
-            if ($syncGraceEndsAt && now()->gt($syncGraceEndsAt)) {
-                return $this->deny(401, 'Scanner session expired. Contact admin if you still have unsynced scans.', 'sync_grace_closed');
-            }
         }
 
         return ['allowed' => true, 'session' => $session, 'scope' => $scope];
@@ -365,9 +421,11 @@ class ScannerSessionService
 
     public function requestDeviceId(Request $request): ?string
     {
-        return $request->input('device_id')
+        $deviceId = $request->input('device_id')
             ?? $request->header('X-Device-Id')
-            ?? collect($request->input('scans', []))->pluck('device_id')->filter()->first();
+            ?? collect($request->input('scans', []))->pluck('device_id')->first(fn ($id) => is_string($id) && $id !== '');
+
+        return is_string($deviceId) && $deviceId !== '' ? $deviceId : null;
     }
 
     public function scannerState(Event $event, ScannerSession $session): array
@@ -413,7 +471,7 @@ class ScannerSessionService
         ];
     }
 
-    private function validateAssignmentState(ScannerSession $session, Event $event, bool $forSync): ?array
+    private function validateAssignmentState(ScannerSession $session, bool $forSync, bool $routineUpload): ?array
     {
         if (! $session->assignment_id) {
             return null;
@@ -432,7 +490,7 @@ class ScannerSessionService
             return $this->deny(401, 'This scanner assignment is no longer active.', 'assignment_inactive');
         }
 
-        if ($assignment->status === EventScannerAssignment::STATUS_ACTIVE && (! $assignment->expires_at || $assignment->expires_at->isFuture())) {
+        if ($forSync ? $assignment->isActiveForSync() : $assignment->isActive()) {
             return null;
         }
 
@@ -440,7 +498,7 @@ class ScannerSessionService
             $assignment->markExpired();
         }
 
-        if ($this->canSyncAfterAssignmentClosure($session, $event, $forSync)) {
+        if ($routineUpload) {
             return null;
         }
 
@@ -455,27 +513,6 @@ class ScannerSessionService
     {
         return $session->status === ScannerSession::STATUS_EXPIRED
             || ($session->expires_at && now()->greaterThan($session->expires_at));
-    }
-
-    private function canSyncAfterAssignmentClosure(ScannerSession $session, Event $event, bool $forSync): bool
-    {
-        if (! $forSync || $session->closure_kind !== ScannerSession::CLOSURE_ROUTINE ||
-            ! $session->routine_closed_at || ! $session->device_fingerprint_hash) {
-            return false;
-        }
-        if ($session->assignment_id) {
-            $assignment = $session->assignment;
-            if (! $assignment || in_array($assignment->closure_kind, [
-                EventScannerAssignment::CLOSURE_SECURITY,
-                EventScannerAssignment::CLOSURE_LEGACY_UNRESOLVED,
-            ], true)) {
-                return false;
-            }
-        }
-
-        $syncGraceEndsAt = $this->lifecycle->syncGraceEndsAt($event);
-
-        return $syncGraceEndsAt !== null && now()->lte($syncGraceEndsAt);
     }
 
     private function scopeForSession(ScannerSession $session, Event $event): ?EventParticipationScope

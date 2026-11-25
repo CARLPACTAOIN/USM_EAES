@@ -212,15 +212,18 @@ class EventLifecycleService
         $event->scannerSessions()
             ->where('status', ScannerSession::STATUS_ACTIVE)
             ->whereNotNull('expires_at')
-            ->where('expires_at', '<=', $now)
+            ->where('expires_at', '<', $now)
             ->get()
-            ->each(function (ScannerSession $session): void {
-                $session->update([
-                    'status' => ScannerSession::STATUS_EXPIRED,
-                ]);
-                $this->audit($session->event, 'scanner-session-expired', [
-                    'scanner_session_id' => $session->id,
-                ]);
+            ->each(function (ScannerSession $session) use ($now): void {
+                $expired = ScannerSession::whereKey($session->id)
+                    ->where('status', ScannerSession::STATUS_ACTIVE)
+                    ->where('expires_at', '<', $now)
+                    ->update(['status' => ScannerSession::STATUS_EXPIRED]);
+                if ($expired) {
+                    $this->audit($session->event, 'scanner-session-expired', [
+                        'scanner_session_id' => $session->id,
+                    ]);
+                }
             });
     }
 

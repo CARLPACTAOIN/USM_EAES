@@ -1,6 +1,6 @@
 <div>
-    <div class="proposal-modal-body space-y-4">
-        <section class="proposal-modal-section">
+    <div class="proposal-modal-body min-w-0 grid-cols-1 space-y-4">
+        <section class="proposal-modal-section min-w-0">
             <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                 <div>
                     <h3 class="font-semibold text-sm text-(--color-text-primary)">Assigned Scanners</h3>
@@ -23,7 +23,7 @@
                 </div>
             @endif
 
-            @if($canAssignScanners)
+            @if($canAssignScanners && $event->status === 'approved')
                 <form wire:submit="assignScanners" class="mt-3 grid items-start gap-3 xl:grid-cols-[minmax(13rem,0.95fr)_minmax(18rem,1.25fr)_minmax(13rem,0.9fr)_auto]">
                     <div>
                         <label for="scanner-scope-{{ $event->id }}" class="sr-only">Attendance scope</label>
@@ -150,7 +150,7 @@
                                         default => ucfirst($assignment->status),
                                     } }}</span>
                                 <div class="mt-2 text-xs text-(--color-text-tertiary)">
-                                    {{ $assignment->scannerSessions->filter(fn ($session) => $session->status === 'active' && (!$session->expires_at || $session->expires_at->isFuture()))->count() }} active session(s)
+                                    {{ $assignment->active_sessions_count }} {{ Str::plural('active session', $assignment->active_sessions_count) }}
                                 </div>
                                 @if($assignment->closure_kind === 'legacy_unresolved' && $canAssignScanners)
                                     <div class="mt-3 space-y-2 text-left">
@@ -187,8 +187,22 @@
             </div>
         </section>
 
-        <section class="proposal-modal-section">
-            <h3 class="font-semibold text-sm text-(--color-text-primary) mb-3">Active Devices / Session History</h3>
+        <section class="proposal-modal-section min-w-0">
+            <div class="mb-3 flex flex-wrap items-start justify-between gap-2">
+                <div>
+                    <h3 class="text-sm font-semibold text-(--color-text-primary)">Scanner activity</h3>
+                    <p class="text-xs text-(--color-text-secondary)">Scans waiting to upload are visible in the scanner app.</p>
+                </div>
+                <button type="button" class="btn btn-sm btn-secondary" wire:click="$refresh" wire:loading.attr="disabled">Refresh activity</button>
+            </div>
+            <p class="mb-3 text-sm text-(--color-text-secondary)">
+                <strong>Sync deadline</strong>
+                @if($syncDeadline)
+                    <time datetime="{{ $syncDeadline->toIso8601String() }}">{{ $syncDeadline->format('M j, Y g:i A') }} (UTC{{ $syncDeadline->format('P') }})</time>
+                @else
+                    <span>Waiting for a scheduled session</span>
+                @endif
+            </p>
             <div class="space-y-3">
                 @forelse($event->scannerSessions as $session)
                     <div class="rounded-lg border border-(--color-border) bg-(--color-surface-raised) p-3" wire:key="session-{{ $session->id }}">
@@ -202,22 +216,32 @@
                                     @endif
                                 </p>
                                 <div class="mt-2 grid gap-1 text-xs text-(--color-text-secondary)">
-                                    <span>Scope: {{ $session->participationScope?->displayName() ?? 'N/A' }}</span>
-                                    <span>Device: {{ $session->device_id ? 'Bound' : 'Not activated' }}</span>
-                                    <span>Last seen: {{ $session->last_seen_at?->diffForHumans() ?? 'Never' }}</span>
-                                    <span>Expires: {{ $session->expires_at?->format('M d, Y g:i A') ?? 'Not set' }}</span>
+                                    <span>Scope: {{ ($session->participationScope ?? $session->assignment?->participationScope)?->displayName() ?? 'Event' }}</span>
+                                    <span>
+                                        Last server contact
+                                        @if($session->last_seen_at)
+                                            <time datetime="{{ $session->last_seen_at->toIso8601String() }}">{{ $session->last_seen_at->format('M j, Y g:i A') }}</time>
+                                        @else
+                                            <span>Unknown</span>
+                                        @endif
+                                    </span>
+                                    <span class="font-semibold">{{ $session->received_scans_count }} {{ Str::plural('scan', $session->received_scans_count) }} received</span>
+                                    @if($session->processing_scans_count)
+                                        <span>{{ $session->processing_scans_count }} awaiting server processing</span>
+                                    @endif
+                                    @if($session->unlinked_scans_count)
+                                        <span>{{ $session->unlinked_scans_count }} awaiting QR link</span>
+                                    @endif
                                 </div>
                             </div>
                             <div class="text-left sm:text-right">
-                                <span class="badge badge-{{ str_replace('_', '-', $session->status) }}">{{ match ($session->closure_kind) {
-                                        'routine' => 'Closed for new scans',
-                                        'security' => 'Security revoked',
-                                        'legacy_unresolved' => 'Review required',
-                                        default => ucfirst($session->status),
-                                    } }}</span>
-                                <div class="mt-2 text-xs text-(--color-text-tertiary)">
-                                    {{ $session->pending_scans_count }} pending · {{ $session->synced_scans_count }} synced · {{ $session->failed_scans_count }} failed
-                                </div>
+                                <span class="text-sm font-semibold text-(--color-text-primary)">{{ $uploadStates[$session->id][0] }}</span>
+                                @if($uploadStates[$session->id][1])
+                                    <p class="mt-1 max-w-xs text-xs text-(--color-text-secondary)">{{ $uploadStates[$session->id][1] }}</p>
+                                @endif
+                                <button type="button" class="btn btn-sm btn-secondary mt-3" aria-expanded="{{ $receiptSessionId === $session->id ? 'true' : 'false' }}" aria-controls="scanner-receipts-{{ $session->id }}" wire:click="showSessionReceipts('{{ $session->id }}')">
+                                    {{ $receiptSessionId === $session->id ? 'Hide receipts' : 'Review confirmed receipts' }}
+                                </button>
                                 @if($session->status === 'active' && $canAssignScanners)
                                     <button type="button" class="btn btn-sm mt-3" wire:click="closeSession('{{ $session->id }}')" wire:loading.attr="disabled" wire:target="closeSession">Close for new scans</button>
                                 @endif
@@ -239,9 +263,67 @@
                                 @endif
                             </div>
                         </div>
+                        @if($receiptSessionId === $session->id && $receipts)
+                            <div id="scanner-receipts-{{ $session->id }}" class="mt-3 space-y-2 border-t border-(--color-border) pt-3">
+                                <h4 class="text-sm font-semibold text-(--color-text-primary)">Confirmed receipts</h4>
+                                @if($receipts->isEmpty())
+                                    <p class="text-xs text-(--color-text-secondary)">No scans were received for this device.</p>
+                                @else
+                                    <div class="overflow-x-auto">
+                                        <table class="w-full text-left text-xs text-(--color-text-secondary)">
+                                            <thead>
+                                                <tr class="border-b border-(--color-border)">
+                                                    <th scope="col" class="p-2">Scan key</th>
+                                                    <th scope="col" class="p-2">Type</th>
+                                                    <th scope="col" class="p-2">Captured</th>
+                                                    <th scope="col" class="p-2">Received</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @foreach($receipts as $receipt)
+                                                    <tr class="border-b border-(--color-border)" wire:key="receipt-{{ $receipt->id }}">
+                                                        <td class="max-w-48 break-all p-2 font-mono">{{ $receipt->dedup_key }}</td>
+                                                        <td class="whitespace-nowrap p-2">{{ $receipt->scan_type === 'time_in' ? 'Time-In' : 'Time-Out' }}</td>
+                                                        <td class="whitespace-nowrap p-2">{{ $receipt->scanned_at->format('M j, g:i:s A') }}</td>
+                                                        <td class="whitespace-nowrap p-2">{{ $receipt->server_received_at?->format('M j, g:i:s A') ?? 'Unknown' }}</td>
+                                                    </tr>
+                                                @endforeach
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    {{ $receipts->links() }}
+                                @endif
+                                @if($session->deviceLossIncident)
+                                    <div class="rounded-lg bg-(--color-surface-muted) p-3 text-sm text-(--color-text-secondary)">
+                                        <p class="font-semibold text-(--color-text-primary)">Device loss incident</p>
+                                        <p>{{ $incidentOutcomes[$session->deviceLossIncident->details['outcome']] }}</p>
+                                        <p>{{ $session->deviceLossIncident->details['confirmed_receipts_count'] }} confirmed at revocation · {{ $session->deviceLossIncident->created_at->format('M j, Y g:i A') }}</p>
+                                    </div>
+                                @elseif($session->assignment && ($session->event_participation_scope_id || $session->assignment->event_participation_scope_id) && $canAssignScanners)
+                                    <form class="space-y-2 rounded-lg bg-(--color-surface-muted) p-3" wire:submit="reportLostDevice('{{ $session->id }}')">
+                                        <h5 class="text-sm font-semibold text-(--color-text-primary)">Report device loss</h5>
+                                        <p class="text-xs text-(--color-text-secondary)">Reporting device loss immediately blocks uploads from this session and preserves its confirmed receipts.</p>
+                                        <label for="device-loss-outcome-{{ $session->id }}" class="block text-sm text-(--color-text-primary)">Incident outcome</label>
+                                        <select id="device-loss-outcome-{{ $session->id }}" wire:model="incidentOutcome" class="form-input form-select text-sm" required>
+                                            <option value="">Choose an outcome</option>
+                                            @foreach($incidentOutcomes as $outcome => $label)
+                                                <option value="{{ $outcome }}">{{ $label }}</option>
+                                            @endforeach
+                                        </select>
+                                        @error('incidentOutcome') <p class="text-xs text-(--color-error)" role="alert">{{ $message }}</p> @enderror
+                                        @if($event->event_domain === 'student_affairs')
+                                            <p class="text-xs text-(--color-text-secondary)">Refer student-affairs disputes about missing evidence to OSA.</p>
+                                        @endif
+                                        <button type="submit" class="btn btn-sm btn-destructive" wire:loading.attr="disabled" wire:target="reportLostDevice">
+                                            {{ $session->closure_kind === 'security' ? 'Record incident' : 'Revoke and record incident' }}
+                                        </button>
+                                    </form>
+                                @endif
+                            </div>
+                        @endif
                     </div>
                 @empty
-                    <p class="text-sm text-(--color-text-tertiary)">No active device sessions yet. Assign scanners first; their sessions will appear after they log in and activate this event.</p>
+                    <p class="text-sm text-(--color-text-secondary)">No devices have activated for the attendance scopes you manage.</p>
                 @endforelse
             </div>
         </section>

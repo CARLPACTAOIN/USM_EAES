@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -55,6 +56,7 @@ class ScannerSession extends Model
             'revoked_at' => 'datetime',
             'routine_closed_at' => 'datetime',
             'last_seen_at' => 'datetime',
+            'last_upload_rejected_count' => 'integer',
         ];
     }
 
@@ -86,5 +88,36 @@ class ScannerSession extends Model
     public function rawScans(): HasMany
     {
         return $this->hasMany(RawScan::class);
+    }
+
+    public function confirmedReceipts(): HasMany
+    {
+        $receipts = $this->rawScans();
+        $scan = $receipts->getRelated();
+
+        return $receipts->whereHas('scannerSession', function (Builder $session) use ($scan): void {
+            $sessionScope = $session->qualifyColumn('event_participation_scope_id');
+            $scanScope = $scan->qualifyColumn('event_participation_scope_id');
+            $session->whereColumn($session->qualifyColumn('event_id'), $scan->qualifyColumn('event_id'))
+                ->where(fn (Builder $query) => $query->whereColumn($sessionScope, $scanScope)
+                    ->orWhere(fn (Builder $query) => $query->whereNull($sessionScope)->whereNull($scanScope)));
+        });
+    }
+
+    public function allowsRoutineUpload(): bool
+    {
+        if ($this->closure_kind !== self::CLOSURE_ROUTINE || ! $this->routine_closed_at || ! $this->device_fingerprint_hash) {
+            return false;
+        }
+
+        return ! $this->assignment_id || ($this->assignment && ! in_array($this->assignment->closure_kind, [
+            EventScannerAssignment::CLOSURE_SECURITY,
+            EventScannerAssignment::CLOSURE_LEGACY_UNRESOLVED,
+        ], true));
+    }
+
+    public function deviceLossIncident(): BelongsTo
+    {
+        return $this->belongsTo(AuditLog::class, 'device_loss_audit_log_id');
     }
 }

@@ -8,17 +8,26 @@ use App\Models\EventScannerAssignment;
 use App\Models\ScannerSession;
 use App\Models\User;
 use App\Services\AdminScopeService;
+use App\Services\EventLifecycleService;
 use App\Services\ParticipationScopeService;
 use App\Services\ScannerAssignmentService;
 use App\Services\ScannerSessionService;
+use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
+use Livewire\WithoutUrlPagination;
+use Livewire\WithPagination;
 
 class EventScannerAccess extends Component
 {
+    use WithoutUrlPagination, WithPagination;
+
     #[Locked]
     public string $eventId;
 
@@ -26,11 +35,17 @@ class EventScannerAccess extends Component
 
     public string $scannerQuery = '';
 
+    #[Locked]
     public array $selectedScannerIds = [];
+
+    #[Locked]
+    public ?string $receiptSessionId = null;
 
     public string $label = '';
 
     public string $reviewReason = '';
+
+    public string $incidentOutcome = '';
 
     public ?string $notice = null;
 
@@ -228,10 +243,36 @@ class EventScannerAccess extends Component
         $this->notice = 'Scanner session revoked.';
     }
 
+    public function showSessionReceipts(string $sessionId): void
+    {
+        $session = $this->managedSession($sessionId);
+        abort_unless($session->activated_at, 404);
+        $this->receiptSessionId = $this->receiptSessionId === $sessionId ? null : $sessionId;
+        $this->incidentOutcome = '';
+        $this->resetValidation('incidentOutcome');
+        $this->resetPage(pageName: 'scanner-receipts');
+    }
+
+    public function reportLostDevice(string $sessionId): void
+    {
+        $this->resetFeedback();
+        $session = $this->managedSession($sessionId);
+        abort_unless($session->assignment && ($session->assignment->participationScope || $session->participationScope)
+            && $session->activated_at, 404);
+
+        app(ScannerSessionService::class)->reportDeviceLoss($session, auth()->user(), $this->incidentOutcome);
+        $this->incidentOutcome = '';
+        $this->notice = 'Lost-device incident recorded. Uploads are blocked for this device.';
+    }
+
     private function managedAssignment(string $id): EventScannerAssignment
     {
+        abort_unless(Str::isUuid($id), 404);
         $assignment = EventScannerAssignment::with('participationScope')->findOrFail($id);
         abort_unless($assignment->event_id === $this->eventId, 404);
+        // Scoped sessions on legacy unscoped assignments must be managed one device at a time.
+        abort_if($assignment->event_participation_scope_id === null
+            && $assignment->scannerSessions()->whereNotNull('event_participation_scope_id')->exists(), 403);
         $this->authorizeScannerRecord($assignment->participationScope, $assignment->event_participation_scope_id !== null);
 
         return $assignment;
@@ -239,10 +280,16 @@ class EventScannerAccess extends Component
 
     private function managedSession(string $id): ScannerSession
     {
+        abort_unless(Str::isUuid($id), 404);
         $session = ScannerSession::with(['participationScope', 'assignment.participationScope'])->findOrFail($id);
         abort_unless($session->event_id === $this->eventId, 404);
         if ($session->assignment_id) {
             abort_unless($session->assignment?->event_id === $this->eventId, 404);
+            abort_if(
+                $session->assignment->event_participation_scope_id && $session->event_participation_scope_id
+                    && $session->assignment->event_participation_scope_id !== $session->event_participation_scope_id,
+                403
+            );
         }
         $scope = $session->assignment?->participationScope ?? $session->participationScope;
         $this->authorizeScannerRecord($scope, $session->assignment_id !== null || $session->event_participation_scope_id !== null);
@@ -258,19 +305,36 @@ class EventScannerAccess extends Component
             return;
         }
         abort_if($requiresScope, 403);
-        $this->authorizeEventAccess($this->event());
+        abort_unless($this->canManageEvent($this->event()), 403);
     }
 
     public function render(): View
     {
-        $event = $this->eventForDisplay();
-        $scannerScopes = $this->scannerScopes($event);
+        $event = $this->event();
+        $managedScopes = $this->managedScopes($event);
+        $this->loadScannerActivity($event, $managedScopes->modelKeys());
+        $scannerScopes = $this->assignableScopes($managedScopes);
+        $deadline = app(EventLifecycleService::class)->syncGraceEndsAt($event);
+        $eventAllowsSync = in_array($event->status, [Event::STATUS_APPROVED, Event::STATUS_COMPLETED], true);
+        $receiptSession = $event->scannerSessions->firstWhere('id', $this->receiptSessionId);
+        $receipts = $receiptSession?->confirmedReceipts()
+            ->latest('server_received_at')
+            ->orderByDesc('id')
+            ->simplePaginate(10, ['id', 'dedup_key', 'scan_type', 'scanned_at', 'server_received_at'], 'scanner-receipts');
 
         return view('livewire.dashboard.event-scanner-access', [
             'event' => $event,
             'scannerScopes' => $scannerScopes,
+            'syncDeadline' => $deadline,
+            'uploadStates' => $event->scannerSessions->mapWithKeys(
+                fn (ScannerSession $session) => [$session->id => $this->uploadState($session, $deadline, $scannerScopes, $eventAllowsSync)]
+            ),
+            'receipts' => $receipts,
+            'incidentOutcomes' => ScannerSessionService::DEVICE_LOSS_OUTCOMES,
             'eligibleScannerUsers' => $this->eligibleScannerUsers(),
-            'selectedScanners' => User::whereKey($this->selectedScannerIds)->orderBy('name')->get(),
+            'selectedScanners' => $scannerScopes->contains('id', $this->scopeId)
+                ? User::whereKey($this->selectedScannerIds)->orderBy('name')->get()
+                : collect(),
             'canAssignScanners' => auth()->user()?->can('assign-scanners-own') ?? false,
         ]);
     }
@@ -282,46 +346,130 @@ class EventScannerAccess extends Component
 
     private function initializeDefaultScope(): void
     {
-        $event = Event::with([
-            'participationScopes.organization',
-            'participationScopes.college',
-            'participationScopes.delegatedOrganization',
-        ])->findOrFail($this->eventId);
-
-        $this->scopeId = $this->scannerScopes($event)->first()?->id;
+        $this->scopeId = $this->assignableScopes($this->managedScopes($this->event()))->first()?->id;
     }
 
-    private function eventForDisplay(): Event
+    /** @param list<string> $scopeIds */
+    private function loadScannerActivity(Event $event, array $scopeIds): void
     {
-        return Event::with([
-            'participationScopes.organization',
-            'participationScopes.college',
-            'participationScopes.delegatedOrganization',
-            'scannerAssignments' => function ($query): void {
-                $query->with(['participationScope.organization', 'scannerUser.organization', 'assignedBy', 'revokedBy', 'scannerSessions'])
-                    ->latest();
-            },
-            'scannerSessions' => function ($query): void {
-                $query->with(['scannerUser', 'participationScope.organization'])
-                    ->withCount([
-                        'rawScans as pending_scans_count' => fn ($query) => $query->whereNull('processed_at'),
-                        'rawScans as synced_scans_count',
-                        'rawScans as failed_scans_count' => fn ($query) => $query->whereNotNull('rejection_reason'),
-                    ])
-                    ->latest();
-            },
-        ])->findOrFail($this->eventId);
+        $canAccessEvent = $this->canManageEvent($event);
+        $assignments = $event->scannerAssignments()
+            ->where(fn (Builder $query) => $query->whereIn('event_participation_scope_id', $scopeIds)
+                ->when($canAccessEvent, fn (Builder $query) => $query->orWhere(fn (Builder $query) => $query
+                    ->whereNull('event_participation_scope_id')
+                    ->whereDoesntHave('scannerSessions', fn (Builder $query) => $query->whereNotNull('event_participation_scope_id')))))
+            ->with(['participationScope.organization', 'participationScope.college', 'scannerUser', 'assignedBy'])
+            ->withCount(['scannerSessions as active_sessions_count' => fn (Builder $query) => $query
+                ->where('status', ScannerSession::STATUS_ACTIVE)
+                ->where(fn (Builder $query) => $query->whereNull('expires_at')->orWhere('expires_at', '>=', now()))])
+            ->latest()
+            ->get();
+        $scopedAssignmentIds = $assignments->whereNotNull('event_participation_scope_id')->modelKeys();
+
+        $sessions = $event->scannerSessions()
+            ->whereNotNull('activated_at')
+            ->where(fn (Builder $query) => $query->whereIn('event_participation_scope_id', $scopeIds)
+                ->orWhere(fn (Builder $query) => $query->whereNull('event_participation_scope_id')
+                    ->where(fn (Builder $query) => $query->whereIn('assignment_id', $scopedAssignmentIds)
+                        ->when($canAccessEvent, fn (Builder $query) => $query->orWhereNull('assignment_id')))))
+            ->with([
+                'scannerUser',
+                'participationScope.organization',
+                'participationScope.college',
+                'assignment.participationScope.organization',
+                'assignment.participationScope.college',
+                'deviceLossIncident',
+            ])
+            ->withCount([
+                'confirmedReceipts as received_scans_count',
+                'confirmedReceipts as processing_scans_count' => fn (Builder $query) => $query->whereNotNull('student_id')->whereNull('processed_at'),
+                'confirmedReceipts as unlinked_scans_count' => fn (Builder $query) => $query->whereNull('student_id'),
+            ])
+            ->latest('activated_at')
+            ->get()
+            ->filter(fn (ScannerSession $session): bool => $session->assignment_id === null
+                || ($session->assignment?->event_id === $session->event_id && (
+                    $session->event_participation_scope_id === null
+                    || $session->assignment->event_participation_scope_id === null
+                    || $session->assignment->event_participation_scope_id === $session->event_participation_scope_id
+                )));
+
+        $event->setRelation('scannerAssignments', $assignments)->setRelation('scannerSessions', $sessions);
     }
 
-    private function scannerScopes(Event $event): Collection
+    /** @return array{string, ?string} */
+    private function uploadState(ScannerSession $session, ?Carbon $deadline, Collection $scannerScopes, bool $eventAllowsSync): array
+    {
+        $closures = [$session->closure_kind, $session->assignment?->closure_kind];
+        $routineUpload = $deadline !== null && $session->allowsRoutineUpload();
+        $scopeId = $session->event_participation_scope_id ?? $session->assignment?->event_participation_scope_id;
+        $hasRejections = $session->last_upload_rejected_count > 0;
+        $rejectionGuidance = 'Ask the operator to check the rejection reasons in the scanner app and retry eligible scans.';
+
+        return match (true) {
+            $session->device_loss_audit_log_id !== null => [
+                'Reported lost', 'Uploads are blocked. Review confirmed receipts and the incident outcome.',
+            ],
+            in_array(ScannerSession::CLOSURE_SECURITY, $closures, true) => [
+                'Security revoked', 'Uploads are blocked. Review confirmed receipts.',
+            ],
+            ($deadline && now()->gt($deadline)) || $session->status === ScannerSession::STATUS_EXPIRED
+                || ($session->expires_at && now()->gt($session->expires_at))
+                || (! $routineUpload && $session->assignment?->expires_at?->isPast()) => [
+                    'Overdue', 'Uploads are closed. Refer the operator to the administrator for this Participation Scope.',
+                ],
+            in_array(ScannerSession::CLOSURE_LEGACY_UNRESOLVED, $closures, true) => [
+                'Review required', 'Review the historical closure before attempting an upload.',
+            ],
+            ! $eventAllowsSync => [
+                'Event locked', 'Uploads require event approval.',
+            ],
+            ! $routineUpload && ($session->status === ScannerSession::STATUS_REVOKED || $session->assignment?->isActiveForSync() === false) => [
+                'Upload unavailable', 'Ask the administrator for this Participation Scope to review scanner access.',
+            ],
+            $scopeId && ! $scannerScopes->contains('id', $scopeId) => [
+                'Attendance scope unavailable', 'Ask the administrator for this Participation Scope to review its approval and status.',
+            ],
+            $routineUpload => [
+                $hasRejections ? 'Upload only · Last upload had rejections' : 'Upload only',
+                'Only the original device can upload eligible scans captured before closure until the deadline.'
+                    .($hasRejections ? ' '.$rejectionGuidance : ''),
+            ],
+            $hasRejections => ['Upload has rejections', $rejectionGuidance],
+            $session->received_scans_count === 0 => [
+                'No upload received', 'Contact the operator to check for scans waiting on the device.',
+            ],
+            default => ['Upload received', null],
+        };
+    }
+
+    private function assignableScopes(EloquentCollection $managedScopes): Collection
     {
         $participationScopes = app(ParticipationScopeService::class);
 
-        return $event->participationScopes
+        return $managedScopes
             ->filter(fn (EventParticipationScope $scope) => $scope->status === EventParticipationScope::STATUS_ACTIVE
-                && ! $participationScopes->runtimeGuard($scope)
-                && $participationScopes->canManageScope(auth()->user(), $scope))
+                && ! $participationScopes->runtimeGuard($scope))
             ->values();
+    }
+
+    private function managedScopes(Event $event): EloquentCollection
+    {
+        $user = auth()->user();
+        if (! $user?->can('assign-scanners-own')) {
+            return new EloquentCollection;
+        }
+
+        $participationScopes = app(ParticipationScopeService::class);
+        $adminScope = app(AdminScopeService::class)->forUser($user);
+
+        $event->loadMissing(['organization', 'participationScopes.organization', 'participationScopes.college', 'participationScopes.delegatedOrganization']);
+
+        return $event->participationScopes->filter(function (EventParticipationScope $scope) use ($event, $participationScopes, $adminScope): bool {
+            $scope->setRelation('event', $event);
+
+            return $participationScopes->authorityCanManageScope($adminScope, $scope);
+        });
     }
 
     private function eligibleScannerUsers(): Collection
@@ -349,30 +497,16 @@ class EventScannerAccess extends Component
         )->reject(fn (User $user) => in_array($user->id, $this->selectedScannerIds, true));
     }
 
-    private function authorizeEventAccess(Event $event): void
+    private function canManageEvent(Event $event): bool
     {
-        abort_unless(auth()->user()?->can('assign-scanners-own'), 403);
-
-        $scope = app(AdminScopeService::class)->forUser(auth()->user());
-        if (! $scope) {
-            abort(403, 'Access denied. No active admin assignment found.');
+        $user = auth()->user();
+        if (! $user?->can('assign-scanners-own')) {
+            return false;
         }
 
-        if ($scope->isSuperAdmin()) {
-            if ($event->status === 'draft') {
-                abort(403, 'Draft proposals are visible only to their organizers until submitted.');
-            }
+        $scope = app(AdminScopeService::class)->forUser($user);
 
-            return;
-        }
-
-        if ($scope->canAccessEvent($event)) {
-            return;
-        }
-
-        abort(403, $scope->isLsgAdmin()
-            ? 'Access denied. LSG Admin restricted to college boundary.'
-            : 'Access denied. Restricted to your organization boundary.');
+        return $scope?->canAccessEvent($event) === true && (! $scope->isSuperAdmin() || $event->status !== Event::STATUS_DRAFT);
     }
 
     private function authorizeScannerScopeAccess(EventParticipationScope $scope): void

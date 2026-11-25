@@ -108,6 +108,11 @@ class EventScannerAssignment extends Model
         return ! $this->expires_at || $this->expires_at->isFuture();
     }
 
+    public function isActiveForSync(): bool
+    {
+        return $this->status === self::STATUS_ACTIVE && (! $this->expires_at || ! $this->expires_at->isPast());
+    }
+
     public function markRevoked(User $revokedBy, ?string $reason = null): void
     {
         $this->update([

@@ -4785,7 +4785,8 @@ class WebPortalTest extends TestCase
             ->test(EventsWorkspace::class)
             ->call('openModal', 'scanner-access', $event->id)
             ->assertSee('Scanner Assignments')
-            ->assertSee('Active Devices / Session History')
+            ->assertSee('Scanner activity')
+            ->assertSee('No upload received')
             ->assertSee('Gym Entrance')
             ->assertSee($student->name);
 

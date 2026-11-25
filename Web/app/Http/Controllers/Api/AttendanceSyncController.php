@@ -8,7 +8,6 @@ use App\Models\EmployeeRosterEntry;
 use App\Models\Event;
 use App\Models\EventParticipationScope;
 use App\Models\EventScannerAssignment;
-use App\Models\RawScan;
 use App\Models\ScannerSession;
 use App\Models\User;
 use App\Services\AttendanceSyncPersistenceService;
@@ -122,7 +121,7 @@ class AttendanceSyncController extends Controller
 
         // Extract idempotency keys (dedup_keys) and filter out duplicates already present in the database
         $dedupKeys = collect($scansData)->pluck('dedup_key')->toArray();
-        $existingDedupKeys = RawScan::where('event_id', $eventId)->where('event_participation_scope_id', $scope->id)->where('scanner_session_id', $session->id)->whereIn('dedup_key', $dedupKeys)
+        $existingDedupKeys = $session->confirmedReceipts()->whereIn('dedup_key', $dedupKeys)
             ->pluck('dedup_key')
             ->toArray();
 
@@ -276,25 +275,17 @@ class AttendanceSyncController extends Controller
             ];
         }
 
-        if (empty($newScans)) {
-            return response()->json([
-                'success' => true,
-                'message' => $rejectedScans === []
-                    ? 'All scans in batch were duplicates, skipped.'
-                    : 'No scans were ingested because every new scan was outside the allowed event window.',
-                'scan_results' => $this->scanResults($dedupKeys, [], $existingDedupKeys, $rejectedScans),
-                'confirmed_keys' => $existingDedupKeys,
-                'rejected_count' => count($rejectedScans),
-                'rejected_scans' => $rejectedScans,
-            ]);
-        }
-
         $persistenceResult = $this->syncPersistence->persistWithResolutionOutbox($event, $scope, $newScans);
         $persistedScans = $persistenceResult['scans'];
-        $confirmedKeys = RawScan::where('event_id', $eventId)
-            ->where('event_participation_scope_id', $scope->id)
-            ->where('scanner_session_id', $session->id)
-            ->whereIn('dedup_key', $dedupKeys)->pluck('dedup_key')->all();
+        $confirmedKeys = $newScans === []
+            ? $existingDedupKeys
+            : $session->confirmedReceipts()->whereIn('dedup_key', $dedupKeys)->pluck('dedup_key')->all();
+        $results = $this->scanResults($dedupKeys, $persistedScans->pluck('dedup_key')->all(), $confirmedKeys, $rejectedScans);
+        $rejectedCount = collect($results)->where('status', 'rejected')->count();
+
+        if ($session->last_upload_rejected_count !== $rejectedCount) {
+            $session->forceFill(['last_upload_rejected_count' => $rejectedCount])->save();
+        }
 
         if ($persistedScans->isEmpty()) {
             return response()->json([
@@ -302,7 +293,7 @@ class AttendanceSyncController extends Controller
                 'message' => $rejectedScans === []
                     ? 'All scans in batch were duplicates, skipped.'
                     : 'No scans were ingested because every new scan was outside the allowed event window.',
-                'scan_results' => $this->scanResults($dedupKeys, [], $confirmedKeys, $rejectedScans),
+                'scan_results' => $results,
                 'confirmed_keys' => $confirmedKeys,
                 'rejected_count' => count($rejectedScans),
                 'rejected_scans' => $rejectedScans,
@@ -314,7 +305,7 @@ class AttendanceSyncController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Scans ingested successfully. Processing started in background.',
-            'scan_results' => $this->scanResults($dedupKeys, $persistedScans->pluck('dedup_key')->all(), $confirmedKeys, $rejectedScans),
+            'scan_results' => $results,
             'confirmed_keys' => $confirmedKeys,
             'ingested_count' => $persistedScans->count(),
             'duplicate_count' => count($scansData) - $persistedScans->count() - count($rejectedScans),

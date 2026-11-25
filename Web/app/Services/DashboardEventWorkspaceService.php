@@ -239,12 +239,13 @@ class DashboardEventWorkspaceService
     {
         $adminScope = $this->adminScopes->forUser($user);
 
-        $events->each(function (Event $event) use ($adminScope, $user, $workspace): void {
+        $events->each(function (Event $event) use ($adminScope, $workspace): void {
             $event->setAttribute('attendance_policy_locked', $this->attendancePolicyLocked($event));
 
-            $event->participationScopes->each(function (EventParticipationScope $scope) use ($adminScope, $user): void {
+            $event->participationScopes->each(function (EventParticipationScope $scope) use ($event, $adminScope): void {
+                $scope->setRelation('event', $event);
                 $scope->setAttribute('current_admin_owns_scope', $this->adminScopeMatchesParticipantScope($adminScope, $scope));
-                $scope->setAttribute('current_admin_can_manage_scope', $this->participationScopes->canManageScope($user, $scope));
+                $scope->setAttribute('current_admin_can_manage_scope', $this->participationScopes->authorityCanManageScope($adminScope, $scope));
             });
 
             if ($workspace !== 'participating') {

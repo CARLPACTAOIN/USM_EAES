@@ -192,9 +192,16 @@
                         $budgetCost = isset($budget['budget_cost']) && $budget['budget_cost'] !== null && $budget['budget_cost'] !== ''
                             ? 'PHP ' . number_format((float) $budget['budget_cost'], 2)
                             : 'N/A';
-                        $approvedScopeCount = $eventScopes
-                            ->filter(fn ($scope) => $scope->status === 'active' && (!$scope->ppa_required || in_array($scope->ppa_status, ['approved', 'not_required'], true)))
-                            ->count();
+                        $approvedScopes = $eventScopes
+                            ->filter(fn ($scope) => $scope->status === 'active' && (!$scope->ppa_required || in_array($scope->ppa_status, ['approved', 'not_required'], true)));
+                        $approvedScopeCount = $approvedScopes->count();
+                        $managedScannerScopes = $eventScopes->where('current_admin_can_manage_scope', true);
+                        $hasScannerHistory = $event->status !== 'draft'
+                            && $event->scannerAssignments->concat($event->scannerSessions)->contains(
+                                fn ($scanner) => $managedScannerScopes->contains('id', $scanner->event_participation_scope_id)
+                            );
+                        $hasAssignableScannerScope = in_array($event->status, ['approved', 'completed'], true)
+                            && $approvedScopes->contains('current_admin_can_manage_scope', true);
                         $participantScopeCount = $participantScopes->count();
                         $isEventOrganizerAdmin = !$isParticipatingWorkspace
                             && $canCreateProposals
@@ -440,7 +447,7 @@
                                     @endif
 
                                     {{-- Scanners --}}
-                                    @if(!$user->hasRole('Super Admin (OSA)') && $user->can('assign-scanners-own') && in_array($event->status, ['approved', 'completed']) && $approvedScopeCount > 0)
+                                    @if(!$user->hasRole('Super Admin (OSA)') && $user->can('assign-scanners-own') && ($hasScannerHistory || $hasAssignableScannerScope))
                                     <button type="button"
                                             class="btn btn-sm btn-secondary"
                                             title="Manage scanner assignments"
