@@ -1,8 +1,8 @@
-<x-layouts.app :title="'Admin Dashboard — EAES'">
+<x-layouts.app :title="'Admin Dashboard — Eventia'">
     <div class="flex items-start justify-between gap-4 mb-8">
         <div class="min-w-0">
             <h1 class="text-2xl font-display text-(--color-text-primary)">Dashboard</h1>
-            <p class="text-sm text-(--color-text-secondary) mt-1">EAES administration overview</p>
+            <p class="text-sm text-(--color-text-secondary) mt-1">Eventia administration overview</p>
         </div>
         <div class="dashboard-header-actions shrink-0">
             @livewire('dashboard.notification-bell', ['variant' => 'dashboard'], key('dashboard-notification-bell'))

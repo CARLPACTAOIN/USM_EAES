@@ -1,4 +1,4 @@
-/* EAES shared interface refresh. Loaded after Vite so it works without npm build. */
+/* Eventia shared interface refresh. Loaded after Vite so it works without npm build. */
 
 [x-cloak] {
     display: none !important;

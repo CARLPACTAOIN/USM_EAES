@@ -5,7 +5,7 @@
                 <p class="text-xs font-semibold uppercase text-(--color-text-tertiary)">System-recorded usage</p>
                 <h1 class="text-2xl font-semibold text-(--color-text-primary)">Venue Availability</h1>
                 <p class="mt-1 max-w-3xl text-sm text-(--color-text-secondary)">
-                    Compare catalog venues and manual campus venue names against EAES proposals for the selected date and time.
+                    Compare catalog venues and manual campus venue names against Eventia proposals for the selected date and time.
                     {{ $availability['disclaimer'] }}
                 </p>
             </div>

@@ -1,11 +1,11 @@
 ---
 name: usm-attendance-system
-description: EAES domain routing and non-negotiable business invariants for repository work on governance, PPA workflows, scanner sync, attendance, evaluations, analytics, or cross-platform behavior. Use when implementing, reviewing, or debugging the Laravel web/API or Flutter scanner; pair it with the applicable framework, testing, security, or UI skill.
+description: Eventia domain routing and non-negotiable business invariants for repository work on governance, PPA workflows, scanner sync, attendance, evaluations, analytics, or cross-platform behavior. Use when implementing, reviewing, or debugging the Laravel web/API or Flutter scanner; pair it with the applicable framework, testing, security, or UI skill.
 ---
 
-# USM EAES Domain Guide
+# Eventia Domain Guide
 
-Use this skill to find the current rule and preserve EAES domain boundaries. It is a router, not a cached copy of the product specification.
+Use this skill to find the current rule and preserve Eventia domain boundaries. It is a router, not a cached copy of the product specification.
 
 ## Establish Current Truth
 

@@ -1,4 +1,4 @@
-<x-layouts.app :title="'Workflow Task - '.$task->title.' - EAES'">
+<x-layouts.app :title="'Workflow Task - '.$task->title.' - Eventia'">
     @php
         $packet = $task->workflowRun->participationScope?->canonicalPpaPacket ?? $event->canonicalPpaPacket;
         $decisionApproved = \App\Models\ProposalWorkflowTask::DECISION_APPROVED;

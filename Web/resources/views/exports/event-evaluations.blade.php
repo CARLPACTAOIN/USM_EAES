@@ -104,7 +104,7 @@
 </head>
 <body>
     <div class="header">
-        <p class="kicker">USM EAES evaluation summary export</p>
+        <p class="kicker">Eventia evaluation summary export</p>
         <h1 class="title">{{ $event->title }}</h1>
         <p class="meta">
             Generated {{ $generated_at->format('M d, Y h:i A') }} by {{ $generated_by->name }}
@@ -150,6 +150,6 @@
         </tbody>
     </table>
 
-    <p class="footer">This export is generated from EAES evaluation submissions.</p>
+    <p class="footer">This export is generated from Eventia evaluation submissions.</p>
 </body>
 </html>

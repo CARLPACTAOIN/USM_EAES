@@ -1,0 +1,19 @@
+# Search noise (ripgrep / agent Grep). Files stay in Git; search a path explicitly or use `rg --no-ignore`.
+/.agents/skills/ui-ux-pro-max-skill/
+/.agents/skills/ui-ux-pro-max/data/
+/.agents/skills/ui-styling/canvas-fonts/
+/graphify-out/
+/tmp/
+/docs/agents/audit-history.md
+/Web/vendor/
+/Web/node_modules/
+/Web/storage/
+/Web/public/build/
+/Web/public/vendor/
+/Web/.phpunit.result.cache
+/Web/composer.lock
+/Web/package-lock.json
+/Application/build/
+/Application/.dart_tool/
+/Application/pubspec.lock
+*.svg

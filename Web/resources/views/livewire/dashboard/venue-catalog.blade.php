@@ -2,7 +2,7 @@
     @if($notice)<div class="toast toast-success" role="status">{{ $notice }}</div>@endif
     <section class="card p-5">
         <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-            <div><p class="text-xs font-semibold uppercase text-(--color-text-tertiary)">OSA master data</p><h1 class="text-2xl font-semibold text-(--color-text-primary)">Venue Catalog</h1><p class="text-sm text-(--color-text-secondary)">Maintain venue details and inquiry guidance. Availability is confirmed outside EAES.</p></div>
+            <div><p class="text-xs font-semibold uppercase text-(--color-text-tertiary)">OSA master data</p><h1 class="text-2xl font-semibold text-(--color-text-primary)">Venue Catalog</h1><p class="text-sm text-(--color-text-secondary)">Maintain venue details and inquiry guidance. Availability is confirmed outside Eventia.</p></div>
             <div class="grid gap-3 sm:grid-cols-2"><div><label class="form-label" for="venue-search">Search venues</label><input id="venue-search" class="form-input" type="search" placeholder="Name, location, or office" wire:model.live.debounce.300ms="search"></div><div><label class="form-label" for="venue-status">Status</label><select id="venue-status" class="form-input form-select" wire:model.live="status"><option value="active">Active</option><option value="retired">Retired</option><option value="all">All</option></select></div></div>
         </div>
     </section>

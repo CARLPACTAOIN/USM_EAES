@@ -258,7 +258,7 @@ function formatDefaultValue($default, $dataType)
 
 $output = [];
 $output[] = '// =============================================================================';
-$output[] = '// USM Event Attendance & Evaluation System (EAES) — Database Schema';
+$output[] = '// Eventia: USM Event Attendance and Evaluation System — Database Schema';
 $output[] = '// Authoritative specification matching PRD_V1.md §7 & PostgreSQL 16 schema';
 $output[] = '// Generated: '.date('Y-m-d H:i:s T');
 $output[] = '// =============================================================================';
@@ -266,7 +266,7 @@ $output[] = '';
 $output[] = 'Project usm_eaes {';
 $output[] = "  database_type: 'PostgreSQL'";
 $output[] = "  Note: '''";
-$output[] = '    # USM Event Attendance & Evaluation System (EAES)';
+$output[] = '    # Eventia: USM Event Attendance and Evaluation System';
 $output[] = '    University of Southern Mindanao — Capstone Database Specification';
 $output[] = '    - Multi-tenant hierarchy: University -> College -> Department -> Program';
 $output[] = '    - Proposal workflow & digital permit evidence';

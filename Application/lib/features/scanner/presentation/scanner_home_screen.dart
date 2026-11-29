@@ -13,7 +13,7 @@ import 'screens/scan_logs_screen.dart';
 import 'screens/session_setup_screen.dart';
 import 'widgets/global_feedback_banner.dart';
 
-/// Root shell for the EAES scanner app.
+/// Root shell for the Eventia scanner app.
 ///
 /// Provides a 3-tab bottom navigation bar:
 ///   [0] Scanner   — Session setup + guided scan flow

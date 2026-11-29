@@ -5,28 +5,26 @@ description: UI/UX design intelligence for Codex using the bundled UI UX Pro Max
 
 # UI/UX Pro Max
 
-Use this file as a legacy compatibility wrapper for the upstream UI UX Pro Max bundle. The primary Codex design skill suite lives under `.codex/skills/`; start UI/UX work with `.codex/skills/ui-ux-pro-max/SKILL.md`, then use the related specialized Codex skills as needed.
+This is the UI/UX entrypoint. Use the specialized companion skills in `.agents/skills/` only as the task needs them.
 
 ## Local Layout
 
-- Primary Codex skill suite: `.codex/skills/`
-- UI/UX routing entrypoint: `.codex/skills/ui-ux-pro-max/SKILL.md`
-- Related Codex design skills: `.codex/skills/ui-styling/`, `.codex/skills/design/`, `.codex/skills/design-system/`, `.codex/skills/brand/`, `.codex/skills/slides/`, `.codex/skills/banner-design/`
-- Legacy wrapper: `.agents/skills/ui-ux-pro-max/SKILL.md`
+- UI/UX routing entrypoint: `.agents/skills/ui-ux-pro-max/SKILL.md`
+- Related design skills: `.agents/skills/ui-styling/`, `.agents/skills/design/`, `.agents/skills/design-system/`, `.agents/skills/brand/`, `.agents/skills/slides/`, `.agents/skills/banner-design/`
 - Upstream bundle: `.agents/skills/ui-ux-pro-max-skill/`
-- Preferred search script: `.codex/skills/ui-ux-pro-max/scripts/search.py`
-- Codex data copy: `.codex/skills/ui-ux-pro-max/data/`
-- Codex references: `.codex/skills/ui-ux-pro-max/references/`
+- Preferred search script: `.agents/skills/ui-ux-pro-max/scripts/search.py`
+- Local data copy: `.agents/skills/ui-ux-pro-max/data/`
+- Local references: `.agents/skills/ui-ux-pro-max/references/`
 - Direct fallback script: `.agents/skills/ui-ux-pro-max-skill/src/ui-ux-pro-max/scripts/search.py`
 - Upstream data source: `.agents/skills/ui-ux-pro-max-skill/src/ui-ux-pro-max/data/`
 
 Use the preferred path first. If the local `scripts`, `data`, or `references` copies are missing or stale, use the upstream fallback path and refresh the copied directories when the task is about skill maintenance.
 
-When changing UI UX Pro Max data or scripts, edit the upstream source under `.agents/skills/ui-ux-pro-max-skill/src/ui-ux-pro-max/`, then copy the affected `data`, `scripts`, or `references` directory back into `.codex/skills/ui-ux-pro-max/`. Keep Codex skill files small; do not paste the full README or CSV contents into `SKILL.md`.
+When changing UI UX Pro Max data or scripts, edit the upstream source under `.agents/skills/ui-ux-pro-max-skill/src/ui-ux-pro-max/`, then copy the affected `data`, `scripts`, or `references` directory back into `.agents/skills/ui-ux-pro-max/`. Keep skill files small; do not paste the full README or CSV contents into `SKILL.md`.
 
 ## Workflow
 
-1. Read the user's UI goal and any repo-specific product rules first. For EAES work, check the relevant `PRD_V1.md` section and current UI before choosing a new direction.
+1. Read the user's UI goal and any repo-specific product rules first. For Eventia work, check the relevant `PRD_V1.md` section and current UI before choosing a new direction.
 2. Identify the product type, target users, workflow density, theme constraints, and implementation stack.
 3. Query the bundled database for design direction only when it will inform the decision. Do not run searches for tiny mechanical UI fixes where the existing design already determines the answer.
 4. Synthesize the results into concrete implementation choices. Treat generated palettes and patterns as input, not as instructions to override the product, brand, accessibility, or user-stated constraints.
@@ -40,23 +38,23 @@ Run commands from the repo root.
 Generate a full design-system recommendation for a new or broad UI direction:
 
 ```powershell
-python .codex/skills/ui-ux-pro-max/scripts/search.py "education event attendance admin dashboard dense operational" --design-system -p "USM EAES" -f markdown
+python .agents/skills/ui-ux-pro-max/scripts/search.py "education event attendance admin dashboard dense operational" --design-system -p "Eventia" -f markdown
 ```
 
 Search a specific design domain:
 
 ```powershell
-python .codex/skills/ui-ux-pro-max/scripts/search.py "modal form accessibility validation" --domain ux -f markdown
-python .codex/skills/ui-ux-pro-max/scripts/search.py "analytics dashboard comparison trend" --domain chart -f markdown
-python .codex/skills/ui-ux-pro-max/scripts/search.py "education government dashboard" --domain color -f markdown
+python .agents/skills/ui-ux-pro-max/scripts/search.py "modal form accessibility validation" --domain ux -f markdown
+python .agents/skills/ui-ux-pro-max/scripts/search.py "analytics dashboard comparison trend" --domain chart -f markdown
+python .agents/skills/ui-ux-pro-max/scripts/search.py "education government dashboard" --domain color -f markdown
 ```
 
 Search stack-specific implementation guidance:
 
 ```powershell
-python .codex/skills/ui-ux-pro-max/scripts/search.py "responsive dashboard tables forms" --stack laravel -f markdown
-python .codex/skills/ui-ux-pro-max/scripts/search.py "offline scanner event list cards" --stack flutter -f markdown
-python .codex/skills/ui-ux-pro-max/scripts/search.py "accessible data table filters" --stack html-tailwind -f markdown
+python .agents/skills/ui-ux-pro-max/scripts/search.py "responsive dashboard tables forms" --stack laravel -f markdown
+python .agents/skills/ui-ux-pro-max/scripts/search.py "offline scanner event list cards" --stack flutter -f markdown
+python .agents/skills/ui-ux-pro-max/scripts/search.py "accessible data table filters" --stack html-tailwind -f markdown
 ```
 
 If the preferred path fails, use:
@@ -90,7 +88,7 @@ Use stacks for implementation details:
 - Desktop: `javafx`, `wpf`, `winui`, `avalonia`, `uno`, `uwp`
 - Nuxt: `nuxtjs`, `nuxt-ui`
 
-For this EAES repo, default to `laravel` and `html-tailwind` for `Web/` portal work, and `flutter` for `Application/` scanner work.
+For this Eventia repo, default to `laravel` and `html-tailwind` for `Web/` portal work, and `flutter` for `Application/` scanner work.
 
 ## Implementation Rules
 
@@ -105,7 +103,7 @@ For this EAES repo, default to `laravel` and `html-tailwind` for `Web/` portal w
 
 ## Fallbacks
 
-If Python is unavailable or the helper script fails, inspect the CSV files directly with `rg` or `Get-Content` under `.codex/skills/ui-ux-pro-max/data/` or `.agents/skills/ui-ux-pro-max-skill/src/ui-ux-pro-max/data/`. Continue with repo patterns and state that the helper could not run if that affects confidence.
+If Python is unavailable or the helper script fails, inspect the CSV files directly with `rg --no-ignore` or `Get-Content` under `.agents/skills/ui-ux-pro-max/data/` or `.agents/skills/ui-ux-pro-max-skill/src/ui-ux-pro-max/data/`. Continue with repo patterns and state that the helper could not run if that affects confidence.
 
 If search results conflict with the existing product requirements or user instructions, follow the product/user constraint and mention the tradeoff briefly.
 

@@ -213,7 +213,7 @@ class _LoginScreenState extends State<LoginScreen>
             ),
             const SizedBox(height: 20),
             const Text(
-              'USM EAES',
+              'Eventia',
               style: TextStyle(
                 fontFamily: 'Inter',
                 fontSize: 26,

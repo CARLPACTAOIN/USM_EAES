@@ -1,4 +1,4 @@
-<x-layouts.app :title="'Student Portal — EAES'">
+<x-layouts.app :title="'Student Portal — Eventia'">
     {{-- Page Header --}}
     <div class="mb-8">
         <h1 class="text-2xl font-display text-(--color-text-primary)">Welcome, {{ $user->name }}</h1>

@@ -1,0 +1,78 @@
+@startuml
+title Figure 21. Scanner and Attendance Management Use Case Diagram
+left to right direction
+scale max 3600 width
+
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam dpi 300
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam titleFontSize 19
+skinparam titleFontStyle bold
+skinparam ArrowColor #4B5563
+skinparam ActorBorderColor #374151
+skinparam ActorFontColor #111827
+skinparam UsecaseBorderColor #4B5563
+skinparam UsecaseBackgroundColor white
+skinparam UsecaseFontColor #111827
+skinparam RectangleBorderColor #374151
+skinparam RectangleFontColor #111827
+skinparam NoteBorderColor #6B7280
+skinparam NoteBackgroundColor white
+
+actor "Scanner Manager" as ScannerManager
+actor "Scanner Operator" as ScannerOperator
+actor "Organization Admin" as OrganizationAdmin
+actor "HR Admin" as HRAdmin
+actor "OSA Admin" as OSAAdmin
+
+OrganizationAdmin --|> ScannerManager
+HRAdmin --|> ScannerManager
+
+rectangle "Eventia\nScanner and Attendance Management Subsystem" as Eventia {
+  usecase "Assign or revoke eligible\nScanner Operator" as UC_Assign
+  usecase "Review scanner assignment,\nsession, and sync status" as UC_Status
+  usecase "Resolve or flag\nunmatched QR record" as UC_Unmatched
+  usecase "Manage faculty/staff\nattendance roster" as UC_HRRoster
+
+  usecase "View assigned events" as UC_AssignedEvents
+  usecase "Activate device-bound\nscanner session" as UC_Activate
+  usecase "Load authorized\nscoped roster" as UC_LoadRoster
+  usecase "Capture QR Time-In\nor Time-Out" as UC_Scan
+  usecase "Record manual ID\nTime-In or Time-Out" as UC_Manual
+  usecase "Continue authorized\nattendance capture offline" as UC_Offline
+  usecase "Synchronize pending scans" as UC_Sync
+  usecase "Review synchronization\nresults" as UC_SyncResults
+
+}
+
+ScannerManager -- UC_Assign
+ScannerManager -- UC_Status
+OrganizationAdmin -- UC_Unmatched
+HRAdmin -- UC_Unmatched
+HRAdmin -- UC_HRRoster
+OSAAdmin -- UC_Status
+
+ScannerOperator -- UC_AssignedEvents
+ScannerOperator -- UC_Activate
+ScannerOperator -- UC_LoadRoster
+ScannerOperator -- UC_Scan
+ScannerOperator -- UC_Manual
+ScannerOperator -- UC_Offline
+ScannerOperator -- UC_Sync
+ScannerOperator -- UC_SyncResults
+
+note bottom of UC_Offline
+  A capture is reported as saved only after the
+  local SQLite insert succeeds. Committed pending
+  scans remain available after restart or force-stop.
+end note
+
+note bottom of UC_Sync
+  Server-side validation, idempotent persistence,
+  and Earliest-In/Latest-Out resolution are internal
+  system behavior, not Scanner Operator goals.
+end note
+
+@enduml

@@ -22,7 +22,7 @@
     $missedCount = $missedEvalEvents->count();
 @endphp
 
-<x-layouts.app :title="'My Evaluations - EAES'">
+<x-layouts.app :title="'My Evaluations - Eventia'">
     <div class="portal-evaluations-page">
 
         <header class="portal-page-hero portal-evaluations-hero">

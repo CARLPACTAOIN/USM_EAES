@@ -2,7 +2,7 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "EAES Scanner (local API)",
+      "name": "Eventia Scanner (local API)",
       "request": "launch",
       "type": "dart",
       "program": "lib/main.dart",
@@ -11,7 +11,7 @@
       ]
     },
     {
-      "name": "EAES Scanner (Android emulator API)",
+      "name": "Eventia Scanner (Android emulator API)",
       "request": "launch",
       "type": "dart",
       "program": "lib/main.dart",

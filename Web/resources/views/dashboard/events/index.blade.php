@@ -1,4 +1,4 @@
-<x-layouts.app :title="'Event Proposals — EAES'">
+<x-layouts.app :title="'Event Proposals — Eventia'">
     @livewire('dashboard.events-workspace', [
         'workspace' => request('workspace', 'organized'),
         'status' => request('status', ''),

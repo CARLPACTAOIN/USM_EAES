@@ -48,7 +48,7 @@
     $validationState = $existing ? 'Evaluation submitted' : ($windowOpen ? 'Pending evaluation' : 'Window closed');
 @endphp
 
-<x-layouts.app :title="'Evaluation — ' . $event->title . ' — EAES'">
+<x-layouts.app :title="'Evaluation — ' . $event->title . ' — Eventia'">
     <div class="portal-evaluation-page"
          x-data="{
             closeIso: @js($windowCloseAt?->toIso8601String()),

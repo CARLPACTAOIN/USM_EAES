@@ -1,4 +1,4 @@
-# USM EAES Web Portal
+# Eventia Web Portal
 
 Laravel 12 backend and Blade/Tailwind web portal for the USM Event Attendance and Evaluation System.
 

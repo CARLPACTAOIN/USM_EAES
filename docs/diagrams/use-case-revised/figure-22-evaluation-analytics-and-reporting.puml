@@ -1,0 +1,77 @@
+@startuml
+title Figure 22. Evaluation, Analytics, and Reporting Use Case Diagram
+left to right direction
+scale max 3600 width
+
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam dpi 300
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam titleFontSize 19
+skinparam titleFontStyle bold
+skinparam ArrowColor #4B5563
+skinparam ActorBorderColor #374151
+skinparam ActorFontColor #111827
+skinparam UsecaseBorderColor #4B5563
+skinparam UsecaseBackgroundColor white
+skinparam UsecaseFontColor #111827
+skinparam RectangleBorderColor #374151
+skinparam RectangleFontColor #111827
+skinparam NoteBorderColor #6B7280
+skinparam NoteBackgroundColor white
+
+actor "Event Attendee" as Attendee <<abstract>>
+actor "Student" as Student
+actor "Faculty / Staff" as FacultyStaff
+actor "Authorized Administrative Viewer" as AdminViewer <<abstract>>
+actor "Organization Admin" as OrganizationAdmin
+actor "Academic Unit Admin" as AcademicUnitAdmin
+actor "Office Event Admin" as OfficeEventAdmin
+actor "HR Admin" as HRAdmin
+actor "OSA Admin" as OSAAdmin
+
+Student --|> Attendee
+FacultyStaff --|> Attendee
+OrganizationAdmin --|> AdminViewer
+AcademicUnitAdmin --|> AdminViewer
+OfficeEventAdmin --|> AdminViewer
+HRAdmin --|> AdminViewer
+OSAAdmin --|> AdminViewer
+
+rectangle "Eventia\nEvaluation, Analytics, and Reporting Subsystem" as Eventia {
+  usecase "Submit optional\nevent evaluation" as UC_Evaluate
+  usecase "View personal evaluation\nresponse status" as UC_ResponseStatus
+  usecase "Review deterministic\nattendance summaries" as UC_AttendanceAnalytics
+  usecase "Review deterministic\nevaluation summaries" as UC_EvaluationAnalytics
+  usecase "Review protected\nevaluation comments" as UC_Comments
+  usecase "Apply authorized scope\nand demographic filters" as UC_Filter
+  usecase "Export authorized PDF\nor spreadsheet report" as UC_Export
+  usecase "Review university-wide\norganization indicators" as UC_OrganizationMetrics
+
+}
+
+Attendee -- UC_Evaluate
+Attendee -- UC_ResponseStatus
+
+AdminViewer -- UC_AttendanceAnalytics
+AdminViewer -- UC_EvaluationAnalytics
+AdminViewer -- UC_Comments
+AdminViewer -- UC_Filter
+AdminViewer -- UC_Export
+
+OSAAdmin -- UC_OrganizationMetrics
+
+note bottom of UC_Evaluate
+  Evaluation is optional. Submission or non-submission
+  does not validate, invalidate, remove, or alter attendance
+  evidence, completion, or punctuality.
+end note
+
+note bottom of UC_EvaluationAnalytics
+  Analytics are deterministic. The subsystem performs no
+  sentiment classification and provides no natural-language
+  or conversational analytics assistant.
+end note
+
+@enduml

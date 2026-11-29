@@ -60,7 +60,7 @@ class UsmEaesTest extends TestCase
     }
 
     /**
-     * Test the entire USM EAES backend pipeline.
+     * Test the entire Eventia backend pipeline.
      */
     public function test_eaes_backend_pipeline()
     {

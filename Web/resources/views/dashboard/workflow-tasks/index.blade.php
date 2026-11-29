@@ -1,4 +1,4 @@
-<x-layouts.app :title="'Workflow Tasks - EAES'">
+<x-layouts.app :title="'Workflow Tasks - Eventia'">
     <div class="space-y-6">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>

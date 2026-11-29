@@ -4,11 +4,13 @@ The following terms are defined according to their specific use in this project:
 
 Administrative Authority - The recorded role and organizational or institutional scope that determines which Eventia records and administrative actions a user may access.
 
-Attendance Record - The official participation record produced from valid Time-In and Time-Out data for the applicable event, day, session, and participation scope.
+Attendance Record - The official participation record produced from accepted Time-In and Time-Out data for the applicable event, day, session, and participation scope.
+
+Attendance Completion - The classification of whether the accepted attendance evidence satisfies the defined Time-In, Time-Out, day, and session requirements. It is determined independently from evaluation submission.
+
+Attendance Evidence - The accepted scanner or authorized correction records used to establish a participant's recorded Time-In and Time-Out for an event, day, session, and participation scope.
 
 Attendance Synchronization - The transmission of locally stored mobile scans to Eventia for server validation, duplicate handling, unresolved-record processing, and attendance resolution.
-
-Attendance Validity - The system status indicating whether a participant has satisfied the configured attendance requirements, including the required evaluation where applicable.
 
 Canonical PPA Packet - The structured digital source of proposal, schedule, venue, budget, evaluation, participant, and supporting information used throughout the applicable Program/Project/Activity workflow.
 
@@ -23,6 +25,8 @@ Event Participant - An approved student, employee, organization member, or other
 Event Participation Scope - The organizational or audience boundary under a parent event that controls the applicable participants, administrators, scanners, attendance records, and analytics.
 
 Event Proposal - The digital event request submitted by an authorized organizer through the applicable institutional review and approval workflow.
+
+Evaluation Response Status - The separate record of whether an eligible participant submitted the optional event evaluation within its allowed period. It does not determine attendance completion or punctuality.
 
 Eventia - The USM Event Attendance and Evaluation System developed in this project as a web platform with a companion mobile attendance scanner.
 
@@ -42,17 +46,16 @@ Proposal Workflow - The configured sequence of institutional review, approval, c
 
 QR Attendance Recording - The use of registered QR information and the mobile scanner to capture authorized Time-In and Time-Out records.
 
-Scanner - The authorized user and compatible device assigned to capture attendance for a specific event and participation scope.
+Scanner Operator - The authorized person assigned to use a compatible scanner device to capture attendance for a specific event and participation scope.
 
-Scanner Session - The revocable, expiring, and device-bound access created when an authorized scanner activates an event assignment.
+Scanner Session - The revocable, expiring, and device-bound access created when an authorized scanner operator activates an event assignment on a compatible device.
 
 School Year - The institutional academic period used to scope officer authority, organization membership, proposals, and historical reporting.
-
-Sentiment Classification - The AI-assisted categorization of evaluation comments into sentiment classes for exploratory administrative review.
 
 Venue Amendment - The controlled pre-event process for changing an approved venue, superseding the active permit, and obtaining the required replacement approval.
 
 Venue Availability Verification - An advisory comparison of a proposed schedule with venue usage recorded in Eventia; it is not an official reservation or availability guarantee.
 
-Venue Confirmation - The required venue information and supporting evidence recorded for proposal and permit processing, subject to confirmation by the responsible office.
+Venue Confirmation - The applicable evidence or decision establishing venue-use confirmation for proposal and permit processing. Managed on-campus venues require an in-system Venue Custodian decision, while off-campus venues require confirmation evidence from the external venue authority.
 
+Venue Custodian Confirmation - The required in-system decision by the responsible Venue Custodian to approve, request revision of, or reject the use of a managed on-campus venue before a Digital Permit may be issued.

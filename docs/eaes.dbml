@@ -1,5 +1,5 @@
 // =============================================================================
-// USM Event Attendance & Evaluation System (EAES) — Database Schema
+// Eventia: USM Event Attendance and Evaluation System — Database Schema
 // Authoritative specification matching PRD_V1.md §7 & PostgreSQL 16 schema
 // Generated: 2026-10-04 08:35:18 PST
 // =============================================================================
@@ -7,7 +7,7 @@
 Project usm_eaes {
   database_type: 'PostgreSQL'
   Note: '''
-    # USM Event Attendance & Evaluation System (EAES)
+    # Eventia: USM Event Attendance and Evaluation System
     University of Southern Mindanao — Capstone Database Specification
     - Multi-tenant hierarchy: University -> College -> Department -> Program
     - Proposal workflow & digital permit evidence

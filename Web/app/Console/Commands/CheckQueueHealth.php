@@ -13,7 +13,7 @@ class CheckQueueHealth extends Command
 {
     protected $signature = 'eaes:queue-health';
 
-    protected $description = 'Check Redis reachability and EAES queue backlog thresholds.';
+    protected $description = 'Check Redis reachability and Eventia queue backlog thresholds.';
 
     public function handle(): int
     {

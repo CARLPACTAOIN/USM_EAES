@@ -1,4 +1,4 @@
-<x-layouts.app :title="'Workflow Templates - EAES'">
+<x-layouts.app :title="'Workflow Templates - Eventia'">
     @php
         $stats = $stats ?? [
             'total_templates' => $templates->total(),

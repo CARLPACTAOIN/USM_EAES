@@ -73,7 +73,7 @@ return Application::configure(basePath: dirname(__DIR__))
             return response()->view('errors.route-status', [
                 'status' => 405,
                 'title' => 'This action cannot be opened directly',
-                'message' => 'This address is reserved for a form submission inside EAES. Use the page controls instead of opening the URL manually.',
+                'message' => 'This address is reserved for a form submission inside Eventia. Use the page controls instead of opening the URL manually.',
                 'tone' => 'warning',
             ], 405);
         });

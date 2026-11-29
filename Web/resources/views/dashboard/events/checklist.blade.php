@@ -1,4 +1,4 @@
-<x-layouts.app :title="'Organizer Checklist - '.$event->title.' - EAES'">
+<x-layouts.app :title="'Organizer Checklist - '.$event->title.' - Eventia'">
     @php
         $taskStatusLabel = function (?string $status): string {
             return match ($status) {

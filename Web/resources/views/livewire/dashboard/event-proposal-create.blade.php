@@ -390,7 +390,7 @@
                                 <option value="{{ $venue->id }}">{{ $venue->name }} — {{ $venue->campus_location }} ({{ $venue->managing_office }})</option>
                             @endforeach
                         </select>
-                        <p class="form-helper">Catalog is a typing shortcut only. Contact the managing office outside EAES, then record the confirmation below.</p>
+                        <p class="form-helper">Catalog is a typing shortcut only. Contact the managing office outside Eventia, then record the confirmation below.</p>
                         @error('venueId') <p class="form-error" role="alert">{{ $message }}</p> @enderror
                     </div>
                     <div>

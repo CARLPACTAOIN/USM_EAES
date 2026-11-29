@@ -5,6 +5,8 @@
 **Status:** Tentative discussion backlog — not yet approved as PRD or implementation changes  
 **Purpose:** Organize the panel's feedback so each concern can be clarified, decided, implemented, and verified one at a time.
 
+**Manuscript revision plan:** [`outline-paper-revision-plan.md`](outline-paper-revision-plan.md)
+
 ## How to Use This File
 
 For every item, complete the following sequence:
@@ -20,6 +22,7 @@ For every item, complete the following sequence:
 - **For decision** — needs discussion with the adviser or panel before implementation.
 - **Decision recorded** — the proponent has selected a direction for outline revision, but adviser or panel confirmation and implementation authorization remain pending.
 - **Confirmed for outline revision** — the proponent has confirmed the decision for use in the revised manuscript; PRD and implementation changes remain separately controlled.
+- **Deferred** — intentionally postponed because it is not a current outline-revision priority; the concern remains open for later review.
 - **Needs clarification** — the expected workflow or requirement is still ambiguous.
 - **Recommended** — there is a technically preferred direction, but it is not yet approved.
 - **Documentation revision** — primarily affects the manuscript or diagrams.
@@ -30,16 +33,16 @@ For every item, complete the following sequence:
 
 | ID | Feedback area | Current position | Suggested next action | Status |
 |---|---|---|---|---|
-| OF-01 | Duplicate names in QR identification | Identity must not depend on name + program | Confirm the actual physical-ID QR payload and adopt a unique identifier rule | Recommended |
+| OF-01 | Duplicate names in QR identification | Technically relevant but not a current outline-paper priority | Defer from the current outline revision and revisit during later technical review | Deferred |
 | OF-02 | Optional evaluation vs attendance validity | Confirmed: attendance and evaluation will be treated as independent facts | Revise the outline, seek adviser/panel acknowledgement, and defer implementation | Confirmed for outline revision |
 | OF-03 | Remove AI | Confirmed: remove all AI-dependent features while retaining deterministic analytics and reports | Revise the outline, seek adviser/panel acknowledgement, and defer implementation | Confirmed for outline revision |
-| OF-04 | Scanner time manipulation | Device wall-clock timestamps can be manipulated | Design trusted-time anchoring plus monotonic elapsed-time checks | Recommended |
-| OF-05 | Multi-scanner, out-of-order sync | EILO already makes upload order irrelevant after all scans arrive | Add reconciliation visibility; avoid making all processing wait indefinitely | Recommended |
-| OF-06 | Device cannot sync | Unsynced records remain on that device only | Define recovery, escalation, and sync-grace procedures | Needs clarification |
-| OF-07 | Deployment specs, diagram, and fallback | Repository has deployment hardening, but manuscript coverage is not confirmed | Ask adviser whether full deployment documentation is required | For decision |
-| OF-08 | Confusing use case diagram | Current diagrams still combine some actors with distinct roles | Redraw by subsystem and preserve separate actors | Documentation revision |
-| OF-09 | Venue approval workflow | External venue confirmation and internal approval tasks are easy to confuse | Define one explicit first-release workflow and boundary | Needs clarification |
-| OF-10 | App crash and retained data | Committed SQLite scans survive normal app restart; some loss cases remain | Run crash/restart and interrupted-sync tests | Implementation and testing |
+| OF-04 | Scanner time manipulation | Too implementation-specific for the current outline revision | Defer to later system coding and testing | Deferred |
+| OF-05 | Multi-scanner, out-of-order sync | Too implementation-specific for the current outline revision | Defer to later system coding and testing | Deferred |
+| OF-06 | Device cannot sync | Too implementation-specific for the current outline revision | Defer to later system coding and testing | Deferred |
+| OF-07 | Deployment specs, diagram, and fallback | Confirmed: add Phase 5: Deployment Planning and Readiness to the Modified Waterfall Model | Revise the methodology and model diagram, then seek adviser/panel acknowledgement | Confirmed for outline revision |
+| OF-08 | Confusing use case diagram | Confirmed: organize diagrams by subsystem and represent materially different roles as separate actors | Redraw six diagrams and add an Actor Responsibilities Matrix | Confirmed for outline revision |
+| OF-09 | Venue approval workflow | Confirmed: managed on-campus venues require an in-system Venue Custodian decision before permit issuance | Revise the workflow narrative and diagrams; defer PRD and implementation alignment | Confirmed for outline revision |
+| OF-10 | App crash and retained data | Confirmed: document the durability boundary and include crash-recovery testing in the outline | Revise the testing plan; defer the sync-recovery fix and test execution | Confirmed for outline revision |
 | OF-11 | Chapter 1 is too long | Feedback is nonspecific | Request marked sections or perform a purpose-based content audit | For decision |
 
 ## Recommended Tackling Order
@@ -76,6 +79,14 @@ If the QR comes from an existing physical ID, the system should register the com
 - Display name and program only after the unique lookup succeeds.
 - Enforce one QR value to one active person record.
 - Provide a controlled correction process for replaced IDs or duplicate registrations.
+
+### Recorded disposition — October 27, 2026
+
+**Decision:** Defer OF-01 from the current outline-paper revision because it is not a priority for the outline at this stage.
+
+This item is not rejected or considered technically resolved. The duplicate-name and QR-identity concern remains open for later requirements or implementation review, particularly before finalizing the scanner identity contract and QR registration rules.
+
+**Current action:** No manuscript, PRD, database, scanner, or test changes will be made for OF-01 at this stage.
 
 ### Questions to decide
 
@@ -230,6 +241,12 @@ A stronger approach is to combine:
 
 When online, the server can compare receipt time, claimed capture time, and expected offset. When offline, the app can estimate time from the trusted anchor plus monotonic elapsed duration. After reboot or loss of the anchor, the app should not pretend the time is tamper-proof; it should mark confidence appropriately and require reconnection or later review based on the approved policy.
 
+### Recorded disposition — October 27, 2026
+
+**Decision:** Defer OF-04 from the current outline-paper revision because trusted-time and monotonic-clock handling are detailed scanner implementation concerns.
+
+This concern remains open for the later system coding and testing phase. No manuscript, PRD, mobile application, backend, or test changes will be made for OF-04 at this stage.
+
 ### Questions to decide
 
 - Must scanning continue after a device reboot while offline?
@@ -272,6 +289,12 @@ The useful part of the staging suggestion is operational visibility. A reconcili
 
 Reports may be labeled **provisional** until reconciliation or the grace deadline, then **finalized** by an authorized user. Late accepted scans should trigger safe recomputation rather than depend on arrival order.
 
+### Recorded disposition — October 27, 2026
+
+**Decision:** Defer OF-05 from the current outline-paper revision because multi-scanner ordering, reconciliation, staging visibility, and finalization behavior are detailed system-processing concerns.
+
+This concern remains open for the later system coding and testing phase. No manuscript, PRD, synchronization, dashboard, backend, or test changes will be made for OF-05 at this stage.
+
 ### Questions to decide
 
 - Does finalization happen automatically at the sync-grace deadline or manually by an organizer?
@@ -309,6 +332,12 @@ The design should distinguish temporary sync failure from permanent device loss:
 
 An encrypted recovery export may be considered, but it introduces its own privacy, key-management, duplicate-import, and chain-of-custody risks. It should not be added casually.
 
+### Recorded disposition — October 27, 2026
+
+**Decision:** Defer OF-06 from the current outline-paper revision because failed synchronization, recovery, device-loss handling, and manual correction are detailed operational and implementation concerns.
+
+This concern remains open for the later system coding and testing phase. No manuscript, PRD, mobile storage, synchronization, recovery, or test changes will be made for OF-06 at this stage.
+
 ### Questions to decide
 
 - What is the maximum sync-grace period?
@@ -329,7 +358,7 @@ An encrypted recovery export may be considered, but it introduces its own privac
 
 ### Panel concern
 
-The manuscript should include deployment specifications, a deployment diagram, and fallback procedures because the panel expects the system to be deployed.
+The panel wrote **"deployment spec & diagrams & fallback"** on the outline paper. No explicit instruction to complete a live production deployment was included in that written note.
 
 ### Current system and PRD position
 
@@ -337,7 +366,13 @@ The repository already includes `DEPLOYMENT_HARDENING.md`, production environmen
 
 ### Preliminary assessment
 
-Discuss the requirement with the adviser before expanding the paper. If deployment remains required, a bounded section can document the actual design without turning the capstone into an infrastructure project.
+The written feedback is best treated as a request to document how the system is intended to be deployed and how it behaves when infrastructure or connectivity fails. It should not automatically be interpreted as proof that actual production deployment is an acceptance requirement.
+
+A bounded manuscript section can satisfy the note without turning the capstone into a separate infrastructure project. It should contain three deliverables:
+
+1. **Deployment specifications:** a concise table covering the proposed hosting environment, application runtime, PostgreSQL database, Redis and queue worker, storage, HTTPS and network requirements, backup destination, and supported browser/mobile environment.
+2. **Deployment diagram:** one readable diagram showing web users and Flutter scanners connecting through HTTPS to the Laravel web/API application, with PostgreSQL, Redis/queue workers, file storage, scheduler, and backup destination. The diagram should also show local SQLite storage and delayed synchronization on scanner phones.
+3. **Fallback plan:** short procedures for mobile internet loss, delayed scanner synchronization, Redis or queue-worker outage, application release failure and rollback, database backup and restore, and temporary service interruption.
 
 Minimum useful coverage would be:
 
@@ -353,12 +388,40 @@ Minimum useful coverage would be:
 
 The paper should not claim successful production deployment unless it was actually deployed and verified.
 
+### Clarification recorded — October 27, 2026
+
+**Confirmed panel wording:** "deployment spec & diagrams & fallback."
+
+**Confirmed interpretation:** OF-07 requires deployment planning and readiness documentation consisting of deployment specifications, a deployment diagram, and fallback procedures. Actual live or production deployment is outside this decision.
+
+**Scope control:** Preparing these manuscript artifacts does not authorize infrastructure provisioning, hosting purchases, domain registration, production data migration, or deployment of the application.
+
+### Confirmed manuscript direction — October 27, 2026
+
+**Decision:** Add **Phase 5: Deployment Planning and Readiness** after **Phase 4: Testing and Refinement** in the Modified Waterfall Model.
+
+The Deployment Planning and Readiness phase will contain the following outputs:
+
+1. **Deployment specifications** covering the proposed server and software environment, database, queue service, storage, network and HTTPS requirements, supported clients, and backup requirements.
+2. **Deployment diagram or diagrams** showing the relationship among browser users, Flutter scanner devices, local SQLite storage, the Laravel web/API application, PostgreSQL, Redis and queue workers, file storage, scheduler, and backup destination.
+3. **Fallback procedures** for offline scanning, delayed synchronization, queue or Redis interruption, application rollback, database backup and restoration, and temporary server or network failure.
+
+The revised Modified Waterfall flow will be:
+
+`Requirements Analysis → System Design → Implementation → Testing and Refinement → Deployment Planning and Readiness`
+
+**Writing boundary:** This phase describes the proposed deployment environment, readiness activities, and fallback plan only. It does not include live deployment, infrastructure provisioning, production release, or production-data migration, and the manuscript must not claim that the system was deployed in production.
+
+**Decision authority:** Confirmed by the proponent for outline revision on October 27, 2026. Adviser or panel acknowledgement remains pending.
+
+**Implementation status:** This decision authorizes a later manuscript and methodology-diagram revision only. It does not authorize application, infrastructure, hosting, or production-data changes at this stage.
+
 ### Questions to decide
 
-- Is live production deployment an acceptance requirement or a panel recommendation?
+- Can the adviser or panel acknowledge that Phase 5 covers deployment planning and readiness only, not live production deployment?
 - What hosting environment and budget are available?
 - Who will own the domain, server, backups, credentials, and maintenance after turnover?
-- Is a deployment-ready design sufficient if production hosting would delay the manuscript?
+- Is one deployment diagram sufficient, or does the panel also expect separate production and fallback diagrams?
 
 ### Acceptance evidence if approved
 
@@ -398,6 +461,37 @@ Redraw by subsystem:
 
 Keep Student, Faculty/Staff, President, Secretary, Adviser, Department Chairperson, College Dean, Chief Security, OSA Reviewer, Venue Custodian, Scanner Operator, Organization Admin, Academic Unit Admin, Office Admin, and HR Admin separate where their use cases differ.
 
+### Confirmed decision — October 27, 2026
+
+**Decision:** Redraw the use-case diagrams **by subsystem**, not by actor area. Within every subsystem diagram, actors with materially different responsibilities, authority, or scope will be represented separately.
+
+The revised set will contain six diagrams:
+
+1. **Identity and Personal Self-Service** — Student and Faculty/Staff as separate actors.
+2. **Officer and Organization Governance** — President, Secretary, Adviser, and OSA Admin as separate actors.
+3. **Event Proposal and PPA Management** — USG Admin, LSG Admin, Society Admin, Academic Unit Admin, Office Event Admin, Participant Organization Admin, and HR Admin where applicable.
+4. **Institutional Approval and Digital Permit** — Proponent, Organization Head, Adviser, Department Chairperson, College Dean, Chief Security, OSA Reviewer, and Venue Custodian as separate actors.
+5. **Scanner and Attendance Management** — Scanner Manager, Scanner Operator, Organization Admin, HR Admin, and OSA Admin where applicable.
+6. **Evaluation, Analytics, and Reporting** — Student, Faculty/Staff, Organization Admin, Academic Unit Admin, Office Event Admin, HR Admin, and OSA Admin as separate actors where their access differs.
+
+The revision will follow these rules:
+
+- Use one clearly named Eventia subsystem boundary per figure.
+- Place actors outside and user-goal use cases inside the system boundary.
+- Do not combine President and Secretary, Chief Security and Venue Custodian, Academic Unit Admin and Office Event Admin, Student and Faculty/Staff, or OSA Admin and HR Admin.
+- Use **Scanner Operator**, not `Scanner`, because the human operating the application is the actor.
+- Do not use a vague combined `Institutional Approver` actor when the actual assigned approvers have distinct responsibilities.
+- Remove internal processes such as writing approval trails, generating authority projections, storing local data, and resolving attendance as primary actor use cases; document those in activity, sequence, component, or architecture diagrams instead.
+- Apply OF-02 by removing evaluation-dependent attendance validation from the use-case diagrams.
+- Apply OF-03 by removing the NLP analytics query and all AI or automated-sentiment use cases.
+- Add an **Actor Responsibilities Matrix** after the diagrams to map every actor to its permitted use cases and scope.
+
+The manuscript will state the organizing rule explicitly: **The use-case diagrams are organized by subsystem, while actors with different responsibilities and authority are represented separately.**
+
+**Decision authority:** Confirmed by the proponent for outline revision on October 27, 2026.
+
+**Implementation status:** This decision authorizes a later manuscript and diagram revision only. No PRD, application, database, authorization, or test changes will be made at this stage.
+
 ### Acceptance evidence if approved
 
 - No combined actor label hides materially different permissions.
@@ -417,9 +511,9 @@ The panel could not understand who approves the venue, when approval occurs, and
 
 PRD **Epic 2: Event Proposal & Permit System** currently contains multiple venue-related concepts:
 
-1. For an organizer/co-organizer proposal, the organizer obtains venue confirmation externally and submits the office, date, reference, and private evidence before first submission.
-2. The event proposal and permit then pass through configured institutional approval tasks in EAES.
-3. A Venue Custodian task may occur after the permit route if the published workflow template requires it.
+1. For an off-campus organizer/co-organizer proposal, the organizer obtains confirmation externally and submits the office, date, reference, and private evidence before first submission.
+2. For a managed on-campus venue, the organizer selects the venue from the maintained catalog and the workflow can resolve its responsible Venue Custodian.
+3. The event proposal and permit then pass through configured institutional approval tasks in EAES. The current PRD permits a Venue Custodian task, but the current default published workflow does not automatically create one.
 4. Participant organizations inherit the parent event's venue and do not repeat venue confirmation.
 5. EAES does not provide a reservation calendar or guarantee venue availability in the first release.
 
@@ -431,15 +525,41 @@ The confusion likely comes from calling all three concepts "venue approval." The
 - **Proposal and permit approval:** the institution's decision on the event packet;
 - **Venue-use acknowledgement/task:** an optional configured task for the actual custodian, if required by institutional procedure.
 
-For the first release, the simplest defensible workflow is: organizer obtains external venue confirmation → uploads evidence in the Canonical PPA Packet → proposal/permit is reviewed → approved event uses that confirmed venue. Add a Venue Custodian workflow task only if the institution confirms that it is a real, required, system-tracked decision.
+For the first release, the workflow must branch by location type instead of treating every venue as externally confirmed.
 
-### Questions to decide
+### Confirmed decision — October 27, 2026
 
-- Which office actually confirms or approves each venue today?
-- Is confirmation obtained before proposal submission, after permit approval, or both?
-- Does the custodian make an approval decision or merely acknowledge an approved permit?
-- What happens if the venue changes after permit approval?
-- Is off-campus confirmation governed differently?
+**Decision:** Venue Custodian confirmation will be a required in-system workflow decision for every managed on-campus venue.
+
+The intended workflow is:
+
+1. The organizer selects a managed on-campus venue from the Eventia venue catalog.
+2. Eventia resolves the responsible Venue Custodian through the configured institutional assignment and creates the required venue-use Workflow Task.
+3. The Venue Custodian reviews the venue details and makes an explicit `approved`, `revision_requested`, or `rejected` decision.
+4. The Digital Permit cannot be issued until the required Venue Custodian task and all other permit-gating requirements are satisfied.
+5. If the approved venue changes, the existing venue-amendment process must reopen the venue-dependent task and require a new custodian decision before a new permit version is issued.
+
+Location branches remain distinct:
+
+- **Managed on-campus venue:** required in-system Venue Custodian confirmation.
+- **Off-campus venue:** confirmation is obtained from the external venue authority and uploaded as evidence; a USM Venue Custodian decision is not required by default.
+- **Online event:** no physical-venue confirmation task.
+- **Participant organization:** inherits the parent event's confirmed venue and does not repeat venue confirmation.
+
+The Venue Custodian decision records institutional authorization to use the managed venue. Eventia does not automatically determine availability, manage payments, or provide a reservation calendar or conflict-free reservation guarantee.
+
+**Decision authority:** Confirmed by the proponent for outline revision on October 27, 2026. Adviser or panel acknowledgement remains pending.
+
+**Known PRD and implementation gap:** PRD Epic 2 currently describes the Venue Custodian step as configurable rather than mandatory, and the default Standard Event Proposal Workflow does not seed a Venue Custodian task. These must be aligned later before the manuscript can claim that the required task is implemented.
+
+**Implementation status:** Not authorized. No PRD, workflow template, assignment, database, application, test, or Word-file changes will be made at this stage.
+
+### Follow-up matters before implementation
+
+- Confirm which office or account is the custodian for each managed on-campus venue.
+- Define how a manually entered on-campus venue is assigned to a custodian or alternative confirmation path.
+- Confirm where the custodian task appears relative to the other institutional approval tasks while preserving the rule that it must finish before permit issuance.
+- Define the action when no active Venue Custodian account can be resolved.
 
 ### Acceptance evidence if approved
 
@@ -464,7 +584,7 @@ The practical risk boundaries are:
 
 - a crash before the current SQLite insert commits may lose that one in-progress capture;
 - a crash after commit should retain that scan;
-- interruption during upload should be safe through local status tracking and server idempotency;
+- interruption during upload exposes a current recovery gap because rows marked `syncing` are not returned by queries for `pending` and `failed` scans after restart;
 - uninstalling, clearing app data, storage corruption, or losing the phone can destroy unsynced local-only records.
 
 ### Proposed test matrix
@@ -476,11 +596,32 @@ The practical risk boundaries are:
 5. Complete an event with pending scans and verify cleanup does not delete them.
 6. Simulate corrupted local storage and document the supported recovery/escalation behavior.
 
-### Questions to decide
+### Confirmed decision — October 27, 2026
 
-- Does the study need only automated tests, or also a documented physical-device crash test?
-- What exact crash and device-loss scenarios will be reported in the manuscript?
-- Is an encrypted recovery export justified for catastrophic local storage failure?
+**Decision:** Include OF-10 in the outline as a concise crash-recovery and data-retention testing commitment.
+
+The outline's testing plan will require:
+
+1. an automated or controlled test showing that a scan reported as successfully saved remains in SQLite after app restart;
+2. at least one documented Android device or emulator force-stop test after a confirmed offline scan;
+3. an interrupted-synchronization test proving that locally committed scans can be retried without data loss or duplicate backend attendance;
+4. a simulated local database write failure proving that the UI does not display a false successful capture; and
+5. a retention test proving that event completion or cleanup does not remove pending or failed scans.
+
+The manuscript will state the durability boundary precisely:
+
+- A successfully confirmed scan is one whose SQLite insert has completed and should survive a normal crash, force-stop, or process restart.
+- A crash before the SQLite insert commits may lose the one in-progress capture, but the UI must not report it as saved.
+- Synced records remain protected by the backend even if the phone later fails.
+- Unsynced local-only records cannot be guaranteed after uninstall, app-data clearing, device loss, or storage corruption.
+
+**Known implementation gap:** A crash after a sync batch is marked `syncing` can leave those rows outside the current `pending` and `failed` retry queries. Later implementation must recover abandoned `syncing` rows safely, for example by resetting them to `pending` during startup or using a recoverable sync lease, while relying on stable deduplication keys and backend idempotency.
+
+**Scope boundary:** An encrypted recovery export is not included in this decision. Catastrophic device or storage loss will be documented as a limitation and operational escalation case unless separately approved later.
+
+**Decision authority:** Confirmed by the proponent for outline revision on October 27, 2026.
+
+**Implementation status:** Not authorized. No Flutter code, backend behavior, tests, PRD, progress-audit, or Word-file changes will be made at this stage.
 
 ### Acceptance evidence if approved
 
@@ -540,8 +681,16 @@ When we begin resolving these items, record each approved decision here before i
 
 | Date | ID | Decision | Approved by | PRD/manuscript impact | Implementation impact |
 |---|---|---|---|---|---|
+| 2026-10-27 | OF-01 | Deferred from the current outline revision because it is not a present outline-paper priority; retain for later technical review | Proponent | No current manuscript revision required | No implementation authorized; identity and QR uniqueness rules remain open |
 | 2026-10-27 | OF-02 | Confirmed for outline revision: remove the mandatory evaluation gate; keep evaluation optional and independent from attendance; do not implement yet | Proponent confirmed; adviser/panel acknowledgement pending | Revise the outline's scope, objectives, requirements, diagrams, and evaluation/attendance discussion | Deferred; later work will affect attendance resolution semantics, portal copy, analytics, exports, migration treatment, and tests |
 | 2026-10-27 | OF-03 | Confirmed for outline revision: remove AI sentiment analysis and the NLP analytics assistant; retain deterministic analytics and reports; do not implement yet | Proponent confirmed; adviser/panel acknowledgement pending | Remove AI-specific objectives, claims, methodology, diagrams, privacy/deployment discussion, and provider requirements while preserving non-AI reporting scope | Deferred; later work will remove AI routes, jobs, services, UI, configuration, scheduler hooks, deployment checks, related fields or compatibility paths, and tests |
+| 2026-10-27 | OF-04 | Deferred from the current outline revision because trusted-time handling is a detailed scanner implementation concern | Proponent | No current manuscript revision required | Revisit during later mobile/backend coding and tamper-resistance testing |
+| 2026-10-27 | OF-05 | Deferred from the current outline revision because multi-scanner ordering and reconciliation are detailed synchronization concerns | Proponent | No current manuscript revision required | Revisit during later sync, reconciliation, finalization, and concurrency work |
+| 2026-10-27 | OF-06 | Deferred from the current outline revision because failed-sync recovery and device-loss behavior are detailed operational concerns | Proponent | No current manuscript revision required | Revisit during later local-storage, retry, recovery, and failure testing |
+| 2026-10-27 | OF-07 | Confirmed for outline revision: add Phase 5: Deployment Planning and Readiness to the Modified Waterfall Model, containing deployment specifications, deployment diagram(s), and fallback procedures | Proponent confirmed; adviser/panel acknowledgement pending | Revise the methodology narrative and Modified Waterfall diagram; state explicitly that the phase is readiness/planning only | No application deployment, infrastructure provisioning, or production-data migration is authorized |
+| 2026-10-27 | OF-08 | Confirmed for outline revision: organize six use-case diagrams by subsystem, preserve distinct actors, show user goals only, and add an Actor Responsibilities Matrix | Proponent confirmed | Redraw the use-case diagram set and update its explanatory text consistently with OF-02 and OF-03 | No application behavior or authorization changes are authorized by the diagram revision |
+| 2026-10-27 | OF-09 | Confirmed for outline revision: require an in-system Venue Custodian decision for every managed on-campus venue before Digital Permit issuance; keep off-campus confirmation external and exempt online events | Proponent confirmed; adviser/panel acknowledgement pending | Revise the venue workflow narrative, use-case/activity diagrams, scope boundary, and permit prerequisites | Deferred; later work must revise PRD Epic 2 and the default workflow template, assignment rules, tests, and related UI text |
+| 2026-10-27 | OF-10 | Confirmed for outline revision: document the committed-SQLite durability boundary and require crash/restart, interrupted-sync, write-failure, and pending-data-retention tests | Proponent confirmed | Add a concise crash-recovery subsection and test cases to the methodology/testing plan | Deferred; later Flutter work must recover abandoned `syncing` rows and execute automated plus Android device/emulator tests |
 
 ## Immediate Adviser Questions
 
@@ -549,8 +698,8 @@ The next adviser discussion can be kept focused on five questions:
 
 1. Please confirm the recorded OF-02 decision that evaluation is optional and completely separate from attendance validity; also clarify the institution's rule for credited or complete attendance.
 2. Please acknowledge the recorded OF-03 decision to remove both AI sentiment analysis and the AI analytics assistant while retaining deterministic analytics and reports.
-3. Is actual production deployment required, or is a deployment-ready architecture and documented fallback sufficient?
-4. What is the institution's real venue confirmation/approval sequence and responsible office?
+3. Please acknowledge that OF-07 will be addressed through a Deployment Planning and Readiness phase containing a specification table, diagram, and fallback plan, without claiming or requiring live production deployment.
+4. Please acknowledge the OF-09 rule that managed on-campus venues require Venue Custodian approval before permit issuance, and identify the responsible custodian office for each managed venue.
 5. Which exact Chapter 1 sections should be shortened, and what length is expected?
 
 ## Notes on Project Tracking

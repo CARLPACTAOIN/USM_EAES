@@ -1,4 +1,4 @@
-# USM EAES Scanner (Flutter)
+# Eventia Scanner (Flutter)
 
 Offline-first QR scanner companion for the **USM Event Attendance & Evaluation System**. Product scope is defined in the repo root [`PRD_V1.md`](../PRD_V1.md) (Epic 3, Section 3).
 

@@ -1,6 +1,6 @@
 # **PRODUCT REQUIREMENTS DOCUMENT**
 
-## **USM Event Attendance & Evaluation System (EAES)**
+## **Eventia: USM Event Attendance and Evaluation System**
 
 **Prepared by:** Carl John H. Pactao-in
 
@@ -12,11 +12,26 @@
 
 **Date:** May 2026
 
+## Find requirements by task
+
+Start with the section that governs the change. Use the linked epic for feature behavior and the architecture and schema sections for cross-cutting requirements.
+
+| Task | Read |
+| --- | --- |
+| Scope and objectives | [Section 1](#1-executive-summary--project-objectives) |
+| Authentication, authority, and tenant access | [Section 2](#2-user-personas--access-control-matrix-laravel-spatie-rbac), [Epic 1](#epic-1-authentication--onboarding) |
+| Proposals, approvals, permits, and participation | [Epic 2](#epic-2-event-proposal--permit-system-ppa), [Section 2](#2-user-personas--access-control-matrix-laravel-spatie-rbac), [Section 7](#7-database-entity-schema-blueprint-postgresql-16) |
+| Scanner, offline capture, and sync | [Section 3](#3-offline-first-architecture--sync-strategy), [Epic 3](#epic-3-mobile-companion-app-scanner-mode), [Section 8](#8-non-functional-requirements) |
+| Attendance resolution and sessions | [Epic 4](#epic-4-attendance-processing-engine), [Section 5.1](#51-earliest-in--latest-out-eilo-sync-resolution-algorithm), [Section 7](#7-database-entity-schema-blueprint-postgresql-16) |
+| Optional evaluations | [Epic 5](#epic-5-student-evaluation-portal) |
+| Analytics and exports | [Epic 6](#epic-6-analytics--compiled-export-module), [Section 6](#6-deterministic-analytics-and-feedback) |
+| Database schema and operational requirements | [Section 7](#7-database-entity-schema-blueprint-postgresql-16), [Section 8](#8-non-functional-requirements) |
+
 ## **1\. Executive Summary & Project Objectives**
 
 ### **1.1 Project Overview**
 
-The **USM Event Attendance & Evaluation System (EAES)** is a multi-platform enterprise web and mobile application developed as a capstone project for the University of Southern Mindanao (USM). The system digitalizes the event lifecycle—focusing on digital event proposals (PPA), secure QR-code-based attendance tracking, and mandatory event evaluations.
+**Eventia: USM Event Attendance and Evaluation System** is a multi-platform enterprise web and mobile application developed as a capstone project for the University of Southern Mindanao (USM). The system digitalizes the event lifecycle—focusing on digital event proposals (PPA), secure QR-code-based attendance tracking, and optional event evaluations.
 
 By replacing outdated paper templates and manual workflows, the system enforces data transparency, eliminates manual transcriptions, and gives the Office of Student Affairs (OSA) verifiable engagement data.
 
@@ -24,15 +39,15 @@ By replacing outdated paper templates and manual workflows, the system enforces 
 
 To align with real-world administrative pipelines and reduce technical debt, **the digital generation of the Semestral Accomplishment Report has been completely removed from the system scope**.
 
-Instead, the system focuses purely on the **Evaluation Module**. The system aggregates and processes evaluation scores, feedback, and sentiment data on an event-by-event basis. These structured evaluation summaries are made easily exportable (via PDF/Excel) so that student officers can print and manually attach them as official verification documents to their physical semestral accomplishment reports.
+Instead, the system focuses purely on the **Evaluation Module**. The system aggregates and processes evaluation scores and protected feedback on an event-by-event basis. These structured evaluation summaries are made easily exportable (via PDF/Excel) so that student officers can print and manually attach them as official verification documents to their physical semestral accomplishment reports.
 
 ### **1.3 Strategic Objectives**
 
 * **Digitize PPA Workflows:** Enable Society Admins to submit digital event proposals and receive digital approvals from OSA.  
 * **Streamline Event Traffic:** Minimize bottlenecking at event entry/exit points via high-speed QR code scanning on a dedicated Flutter companion app.  
-* **Enforce the Evaluation Gate:** Secure data validity by marking a student's attendance as "Valid" only after they complete a mandatory digital evaluation form.  
+* **Separate attendance and evaluation:** Record attendance evidence and optional evaluation responses independently.
 * **Deliver Advanced Offline capabilities:** Ensure zero-loss attendance capture in venues with weak to no cellular reception.  
-* **Integrate Elite AI Analytics:** Use Google Gemini 1.5 Pro to conduct tag-aware sentiment analysis on tagalog/english student comments and provide an NLP data query assistant for administrators.
+* **Provide deterministic analytics:** Report attendance, evaluation aggregates, and scoped demographic breakdowns.
 
 ## **2\. User Personas & Access Control Matrix (Laravel Spatie RBAC)**
 
@@ -40,9 +55,11 @@ Instead, the system focuses purely on the **Evaluation Module**. The system aggr
 
 The system implements Role-Based Access Control using the **Spatie Laravel-Permission (spatie/laravel-permission)** package. Under this architecture:
 
-* Permissions are defined as granular verbs (e.g., create-events, approve-proposals, force-validate-attendance).  
+* Permissions are defined as granular verbs (e.g., create-events, approve-proposals, view-analytics).
 * Roles are assigned to users and represent groups of permissions (e.g., osa\_admin, society\_admin, student).  
 * To accommodate USM's institutional hierarchy (University ![][image1] College ![][image1] Department ![][image1] Program) and organization scopes, every administrative query resolves the user's active Authority Projection for the exact School Year and organization, Department, College, or University scope. Verified Officer Rosters are the source of truth for normal student-organization authority; `admin_assignments` and Spatie roles are permission-facing projections and must not independently grant cross-scope access. Student profile and membership columns remain audience and demographic data, not administrative authority.
+
+**Illustrative example.** The scoped authority rules in this section govern access.
 
 // Conceptual Laravel Spatie Middleware Check with Tenant Scope  
 public function handle($request, Closure $next, $permission)  
@@ -70,12 +87,12 @@ Using Spatie's conventions, roles are seeded with the following permissions:
 
 | Role Name (spatie\_roles) | Scoped Access boundaries | Core Spatie Permissions Assigned |
 | :---- | :---- | :---- |
-| **Super Admin (OSA)** | Universal (across all colleges and societies) | manage-organizations, approve-proposals, view-all-analytics, force-validate-any, manage-global-settings |
+| **Super Admin (OSA)** | Universal (across all colleges and societies) | manage-organizations, approve-proposals, view-all-analytics, manage-global-settings |
 | **USG Admin** | University-wide events only | create-proposals, assign-scanners-own, set-attendance-policy, view-own-analytics |
 | **LSG Admin** | Constituent societies inside their College boundary | create-proposals, assign-scanners-own, set-attendance-policy, view-college-analytics, view-constituent-data |
-| **Society Admin** | Verified President/Secretary authority, strictly restricted to the exact Society or recognized organization and School Year | create-proposals, assign-scanners-own, set-attendance-policy, view-own-analytics, force-validate-own |
-| **Academic Unit Admin** | Academic unit/college unit event organizer scope | create-proposals, invite-participant-scopes, assign-scanners-own, set-attendance-policy, view-college-analytics, view-constituent-data, force-validate-own |
-| **Office Event Admin** | Administrative office event organizer scope | create-proposals, invite-participant-scopes, assign-scanners-own, set-attendance-policy, view-own-analytics, force-validate-own |
+| **Society Admin** | Verified President/Secretary authority, strictly restricted to the exact Society or recognized organization and School Year | create-proposals, assign-scanners-own, set-attendance-policy, view-own-analytics |
+| **Academic Unit Admin** | Academic unit/college unit event organizer scope | create-proposals, invite-participant-scopes, assign-scanners-own, set-attendance-policy, view-college-analytics, view-constituent-data |
+| **Office Event Admin** | Administrative office event organizer scope | create-proposals, invite-participant-scopes, assign-scanners-own, set-attendance-policy, view-own-analytics |
 | **HR Admin** | HR-domain faculty/staff attendance scope | create-hr-events, set-attendance-policy, manage-faculty-roster, assign-hr-scanners, view-hr-analytics, export-hr-attendance |
 | **Scanner** | Temporarily locked to a single assigned event session | scan-qr-codes, manual-entry-id |
 | **Faculty** | Own personal profiles | view-own-history, submit-evaluations |
@@ -85,7 +102,7 @@ Organization administration and institutional proposal approval are separate aut
 
 ## **3\. Offline-First Architecture & Sync Strategy**
 
-The companion mobile scanner application (developed in Flutter) must support zero-connectivity attendance tracking. This section details the caching, synchronization, drift-handling, and conflict-resolution workflows.
+The companion mobile scanner application (developed in Flutter) must support zero-connectivity attendance tracking. This section details the caching, synchronization, unresolved roster handling, and conflict-resolution workflows.
 
        \[ONLINE STATE\]  
              │  
@@ -143,13 +160,14 @@ To allow the scanner to display student details (Name, Course) without an active
 When an event with thousands of attendees concludes, multiple scanner devices will connect to the internet simultaneously and upload thousands of scans. To prevent API timeouts, database row locking, or memory exhaustion:
 
 * **Batch Sync API Payload:** The scanning client sends lists of scans in chunks of 200 records via a single POST request containing a JSON array.  
-* **Idempotency Safeguard:** Every scan record in the JSON array is submitted with an idempotency\_key generated on the mobile client:  
-  `idempotency_key = md5(event_id + student_id + scan_type + scanned_at)`  
+* **Idempotency Safeguard:** Every scan carries a stable client-generated deduplication key that remains unchanged across retries.
 * **Server-Side Throttling and Job Dispatching:**  
-  * When the SyncAttendanceController receives the bulk payload, it verifies the idempotency keys to instantly reject duplicate submissions.  
-  * Instead of executing heavy SQL calculations synchronously, the controller writes the raw records directly into the raw\_scans table using a high-speed bulk INSERT statement and immediately returns an HTTP 200 to free up the mobile app.  
+  * When the SyncAttendanceController receives the bulk payload, it verifies the idempotency keys to acknowledge previously stored duplicates by scan key.
+  * The server atomically persists accepted raw scans and a durable resolution outbox before acknowledging each accepted scan. It reports stored duplicates and rejections by scan key.
   * The controller dispatches a background worker job, ResolveAttendanceJob, to the **Laravel Queue** (backed by Redis or database queue driver).  
   * **Pessimistic Locking & Chunking:** The background job processes unresolved logs in sequential database transactions, using pessimistic row locking (sharedLock() or lockForUpdate()) scoped strictly to the affected event\_id to prevent deadlocks:
+
+**Illustrative example.** The sync and resolution requirements in Sections 3 and 5 govern behavior.
 
 // High-Concurrency Transaction Block in Laravel Job  
 DB::transaction(function () use ($eventId, $studentIds) {  
@@ -163,6 +181,16 @@ DB::transaction(function () use ($eventId, $studentIds) {
     // Perform validation and resolve Earliest-In / Latest-Out mapping...  
 });
 
+### **3.4 Trusted Capture Time and Recovery**
+
+Activation or online scanner-session validation supplies a session-bound server UTC anchor and opaque `time_anchor_id`. The app derives capture UTC from that anchor and continuous monotonic elapsed time using Android `elapsedRealtime()` and iOS `mach_continuous_time()`, with the required iOS System Boot Time privacy declaration. Persist the anchor identifier, elapsed milliseconds, derived capture time, and stable scan key with each scan. The process-scoped anchor survives suspension but not a cold process restart or reboot. New capture then requires online reactivation; previously committed scans remain eligible for sync under the authorization rules.
+
+Capture succeeds only after SQLite commits. On cold startup recover abandoned `syncing` rows to `pending` before uploads or cleanup, retaining their keys and timestamps. Preserve pending, failed, and unconfirmed scans after event end. Retry temporary failures automatically on reconnect and manually. Sync returns a durable accepted, already-stored, or rejected outcome per scan key; a lost response is safely replayed and unconfirmed rows remain local.
+
+The deployment-wide sync deadline defaults to 72 hours after the final scheduled session, with no per-event extension. Eligible pre-closure scans may be uploaded during grace by the original bound device after routine closure, with upload-only access. Security revocation immediately blocks that device, including after routine closure. The affected Participation Scope administrator revokes a lost device, checks server receipts, and records an audited incident with event, assignment, and outcome, including unrecoverable local-only scans. Escalate student-affairs disputes to OSA where needed.
+
+Scanner Access shows authorized sessions, last server contact, distinct durably received scans, upload state, the sync deadline, and actionable follow-up. Local backlog remains on the scanner. Each accepted batch independently triggers EILO recomputation without waiting for other devices.
+
 ## **4\. Complete Epic & Feature Breakdown**
 
 ### **Epic 1: Authentication & Onboarding**
@@ -175,15 +203,15 @@ DB::transaction(function () use ($eventId, $studentIds) {
 
 ### **Epic 2: Event Proposal & Permit System (PPA)**
 
-* **Feature 2.1 \- Digital PPA Packet and Workflow Binding:** Society, USG, LSG, non-academic organization, academic unit, and administrative office admins construct one Canonical PPA Packet in EAES instead of uploading or retyping separate external PPA Proposal and Student Activity Permit forms. The packet includes the Student Activity Permit activity-role choice: Organizer, Co-Organizer, or Participant. The guided packet captures shared fields once and then collects role-specific and section-specific proposal, campus/off-campus/online permit, activity checklist, budget, beneficiary, schedule, and venue details as needed; generated proposal and permit views render from this same source of truth. Draft saves remain permissive. Before first submission, the system validates every required packet field and externally obtained venue detail: an on-campus organizer/co-organizer proposal selects an active OSA-maintained venue or records an allowed manual campus venue, while an off-campus organizer/co-organizer proposal provides a venue name/address and must not reference the campus catalog; the owning organizer also records the confirming office, a non-future confirmation date, an optional reference number, and a private PDF, DOC, DOCX, JPG, JPEG, or PNG evidence file up to 10 MB. A participant packet attaches to the parent event's participant scope, inherits the parent event's approved venue, dates, and permit context, and must not start a duplicate venue-confirmation route. First submission creates one Workflow Run bound to the active applicable Published Template Version. Later template edits never silently change that run. Workflow progress remains separate from `events.status` and `events.lifecycle_phase`. HR events retain their documented exemptions.
-* **Feature 2.2 \- Proposal Process Template Governance:** OSA/Super Admin manages reusable Proposal Process Templates rather than a hard-coded signature checklist. Draft template versions may be edited; published versions are immutable and may be retired only for future submissions. A template defines ordered Process Steps, explicit prerequisites, proposal/permit/venue-use phases, required and conditional tasks, submission and Digital Permit gates, Assignment Resolver Rules, and applicability by organizer authority/type, college where relevant, event domain, proposal category, and location type. One active default rule handles otherwise unmatched organizer event proposals. In-progress Workflow Runs retain their original Published Template Version and resolved task assignments. Automatic migration to a newer version is prohibited; any future migration must be an explicit OSA administrative action with an audit record.
-* **Feature 2.3 \- Institutional Approval Tasks and Dashboard Decisions:** Configured Process Steps create live Workflow Tasks for the real institutional actors in the PPA process. Proposal preparation/approval may involve the verified Proponent, Organization Head, and Adviser. Permit approval may involve the Organization Head, Adviser, Department Chairperson, College Dean, Chief Security/Office of Security, and OSA. Venue-use steps may resolve to a Venue Custodian after the permit route. Assignment Resolver Rules use the proposal's School Year, organization, Department, derived College, venue, event domain, template configuration, Officer Roster, and active Institutional Approver Accounts to resolve an eligible account. The resulting task assignment and scope are the final authority to decide that task. Chief Security and OSA must resolve as distinct entities and may never share an undifferentiated office role. Canonical decisions are `approved`, `rejected`, `revision_requested`, and `not_required`. Rejection is final unless OSA records an administrative exception. Remarks are required for rejection and revision requests and optional for approvals and Not Required decisions. Controlled reassignment is exceptional and records the former assignee, replacement, actor, reason, and time. Dashboard decisions replace physical signatures as the system source of truth; visual or handwritten signature images are not required.
+* **Feature 2.1 \- Digital PPA Packet and Workflow Binding:** Society, USG, LSG, non-academic organization, academic unit, and administrative office admins construct one Canonical PPA Packet in Eventia instead of uploading or retyping separate external PPA Proposal and Student Activity Permit forms. The packet includes the Student Activity Permit activity-role choice: Organizer, Co-Organizer, or Participant. The guided packet captures shared fields once and then collects role-specific and section-specific proposal, campus/off-campus/online permit, activity checklist, budget, beneficiary, schedule, and venue details as needed; generated proposal and permit views render from this same source of truth. Draft saves remain permissive. Before first submission, the system validates every required packet field and externally obtained venue detail: an on-campus organizer/co-organizer proposal selects an active OSA-maintained catalog venue with an eligible configured Venue Custodian, while an off-campus organizer/co-organizer proposal provides a venue name/address and must not reference the campus catalog; for off-campus proposals, the owning organizer also records the confirming office, a non-future confirmation date, an optional reference number, and a private PDF, DOC, DOCX, JPG, JPEG, or PNG evidence file up to 10 MB. A participant packet attaches to the parent event's participant scope, inherits the parent event's approved venue, dates, and permit context, and must not start a duplicate venue-confirmation route. First submission creates one Workflow Run bound to the active applicable Published Template Version. Later template edits never silently change that run. Workflow progress remains separate from `events.status` and `events.lifecycle_phase`. HR events retain their documented exemptions.
+* **Feature 2.2 \- Proposal Process Template Governance:** OSA/Super Admin manages reusable Proposal Process Templates rather than a hard-coded signature checklist. Draft template versions may be edited; published versions are immutable and may be retired only for future submissions. A template defines ordered Process Steps, explicit prerequisites, proposal/permit/venue-use phases, required and conditional tasks, submission and Digital Permit gates, Assignment Resolver Rules, and applicability by organizer authority/type, college where relevant, event domain, proposal category, and location type. One active default rule handles otherwise unmatched organizer event proposals. In-progress Workflow Runs retain their original Published Template Version and resolved task assignments. Publish immutable successor versions for the default and applicable custom organizer templates, each with a conditional Custodian step across location branches, and switch their applicability rules together. Drafts bind the applicable successor on first submission. Automatic migration to a newer version is prohibited; any future migration must be an explicit OSA administrative action with an audit record.
+* **Feature 2.3 \- Institutional Approval Tasks and Dashboard Decisions:** Configured Process Steps create live Workflow Tasks for the real institutional actors in the PPA process. Proposal preparation/approval may involve the verified Proponent, Organization Head, and Adviser. Permit approval may involve the Organization Head, Adviser, Department Chairperson, College Dean, Chief Security/Office of Security, and OSA. For a managed on-campus venue, a conditional Venue Custodian step follows Chief Security where applicable and requires explicit approval before OSA final approval. The resolver selects an active eligible Institutional Approver Account for the exact venue. A missing assignee leaves the proposal in draft until OSA corrects the configuration. Exempt branches use system-determined Not Required. Assignment Resolver Rules use the proposal's School Year, organization, Department, derived College, venue, event domain, template configuration, Officer Roster, and active Institutional Approver Accounts to resolve an eligible account. The resulting task assignment and scope are the final authority to decide that task. Chief Security and OSA must resolve as distinct entities and may never share an undifferentiated office role. Canonical decisions are `approved`, `rejected`, `revision_requested`, and `not_required`. Rejection is final unless OSA records an administrative exception. Remarks are required for rejection and revision requests and optional for approvals and Not Required decisions. Controlled reassignment is exceptional and records the former assignee, replacement, actor, reason, and time. Dashboard decisions replace physical signatures as the system source of truth; visual or handwritten signature images are not required.
 * **Feature 2.4 \- Organizer Checklist and Revision Loop:** Each organizer proposal workspace includes an Organizer Checklist rendered as a two-pane action center. The left pane shows the complete ordered process with a compact connected numbered rail and visible blocked, available, pending, completed, Not Required, rejected, and revision-requested states. The right pane focuses on the current action, approver remarks, unmet gates, and the existing proposal packet edit/review action. Blocked future tasks remain visible but unavailable until their prerequisites are complete. A revision request returns the relevant task and proposal to the organizer, preserves the same Workflow Run, displays the approver's remarks, and gates resubmission until required packet corrections and returned tasks are resolved. Notifications cover assignment, submission, approval, revision request, rejection, reassignment, and final permit approval, with action-worthy events linking to the relevant proposal or task.
-* **Feature 2.5 \- Approval Trail, Digital Permit, and Permit Versioning:** Every Workflow Task decision writes an immutable Approval Trail containing proposal, Workflow Run, Workflow Task, actor, Institutional Approver Account or role/scope, decision, remarks, previous and resulting status, timestamp, and verification/reference identifier; existing cross-system audit logging remains in place. A Digital Permit becomes downloadable only after every required permit-gating task is approved or marked Not Required and OSA gives final approval. The generated permit displays approval metadata blocks rather than signature images and creates official Permit Copy Owner records for OSA, the Office of Security, and the organizing society/organization. Final approval creates an immutable, sequential permit version containing the approved Canonical PPA Packet, rendered proposal/permit snapshots, venue/evidence, workflow reference, and approval metadata snapshots. Before the first event day, an owning organizer may start a venue amendment on an approved scheduled event by supplying a reason. The active permit is superseded, the proposal returns to `revision_requested`, scanner access locks, and active scanner sessions are revoked while scanner assignments remain. The organizer supplies replacement venue details, evidence, and PPA corrections through the existing Workflow Run; successful required approvals create the next permit version and unlock scanning, while rejection never silently reactivates a superseded permit. Historical permit packets, evidence, copy ownership, and Approval Trails remain immutable.
+* **Feature 2.5 \- Approval Trail, Digital Permit, and Permit Versioning:** Every Workflow Task decision writes an immutable Approval Trail containing proposal, Workflow Run, Workflow Task, actor, Institutional Approver Account or role/scope, decision, remarks, previous and resulting status, timestamp, and verification/reference identifier; existing cross-system audit logging remains in place. A Digital Permit becomes downloadable only after every required permit-gating task is approved or marked Not Required and OSA gives final approval. The generated permit displays approval metadata blocks rather than signature images and creates official Permit Copy Owner records for OSA, the Office of Security, and the organizing society/organization. Final approval creates an immutable, sequential permit version containing the approved Canonical PPA Packet, rendered proposal/permit snapshots, venue/evidence, workflow reference, and approval metadata snapshots. Before the first event day, an owning organizer may start a venue amendment on an approved scheduled event by supplying a reason. The active permit is superseded, the proposal returns to `revision_requested`, scanner access locks, and active scanner sessions are revoked while scanner assignments remain. The organizer supplies replacement venue details, evidence, and PPA corrections through the existing Workflow Run. Reopen Chief Security where applicable and OSA, and resolve fresh Custodian review for the replacement managed venue even when the same person serves it. An off-campus replacement requires fresh external confirmation evidence and an online replacement skips Custodian review. Preserve unrelated approvals. Missing assignment blocks resubmission; loss of eligibility pauses the task until OSA records reassignment to an eligible account for that venue; successful required approvals create the next permit version and unlock scanning, while rejection never silently reactivates a superseded permit. Historical permit packets, evidence, copy ownership, and Approval Trails remain immutable.
 * **Feature 2.6 \- Multi-Organization Event Linking and Participant PPAs:** Allows USG/LSG/academic-unit/office organizers to list a parent event and invite sub-organizational PPAs as participant scopes under a master permit. Each `event_participation_scope` records organizer vs participant role, participant type, PPA status, capture mode, and roll-up analytics eligibility. The organizing organization is always represented by the organizer attendance scope and is automatically included in its own event audience; it must not submit a duplicate participant PPA for the same event. The Events dashboard separates **Organized Events** from **Participating Events** so invited organizations can find submitted parent events, complete or resubmit a Canonical PPA Packet with activity role `Participant`, and manage scanners only for their own approved scope. Organizer drafts remain private until the parent proposal is submitted. Participant organizations inherit the parent event's confirmed venue, dates, and permit context and do not submit separate venue confirmation. Participant packets may use a participant-specific Proposal Process Template, Workflow Run, checklist, approvals, and revision loop, but they must not duplicate organizer venue-use, permit-copy-owner, or venue-custodian routing unless a future approved template explicitly adds a participant-specific requirement. Participant scanners cannot be assigned, activated, hydrated, synced, or counted as official analytics participants until their participant PPA is approved or marked Not Required.
 * **Feature 2.7 \- Event Domains:** `events.event_domain` separates student-affairs, HR, academic-records, and academic-unit contexts. HR events use faculty/staff attendance rosters, do not require OSA PPA approval, and are managed by HR Admins through HR-domain permissions. The first Proposal Workflow Module release binds organizer event proposals and participant-scope PPAs; security requests, standalone venue requests, and other Proposal Subject types require later explicit scope.
 * **Organizer Rule \- Recognition and Graduation:** Recognition and Graduation events are no longer modeled as a separate records-office admin role or organization. Until a dedicated staff-office module exists, OSA assigns these events to an active approved organizer through the normal proposal workflow, and university-wide audience calculations remain based on event audience rules rather than student membership in the organizer.
-* **Venue and Office Routing Boundary:** EAES models Chief Security, department chairperson, college dean, OSA, and Venue Custodian as real Institutional Approver Accounts that can receive configured Workflow Tasks. It also records OSA, Office of Security, and the organizing society/organization as Permit Copy Owners. The first release does not build a separate OP-to-Venue-Custodian-to-Records correspondence subsystem, reservation calendar, reservation guarantee, schedule-conflict authority, payment flow, or visual/e-signature image flow. Venue availability and reservation correspondence remain external unless a later approved template represents an interaction as an ordinary configured Process Step; EAES-recorded venue usage warnings remain informational and do not grant or deny a reservation.
+* **Venue and Office Routing Boundary:** Eventia models Chief Security, department chairperson, college dean, OSA, and Venue Custodian as real Institutional Approver Accounts that can receive configured Workflow Tasks. It also records OSA, Office of Security, and the organizing society/organization as Permit Copy Owners. The first release does not build a separate OP-to-Venue-Custodian-to-Records correspondence subsystem, reservation calendar, reservation guarantee, schedule-conflict authority, payment flow, or visual/e-signature image flow. Venue availability and reservation correspondence remain external unless a later approved template represents an interaction as an ordinary configured Process Step; Eventia-recorded venue usage warnings remain informational and do not grant or deny a reservation.
 
 ### **Epic 3: Mobile Companion App (Scanner Mode)**
 
@@ -193,25 +221,27 @@ DB::transaction(function () use ($eventId, $studentIds) {
 
 ### **Epic 4: Attendance Processing Engine**
 
-* **Feature 4.1 \- Earliest-In / Latest-Out Resolution:** Merges multi-device raw logs down to a single canonical record containing the minimum entry timestamp and maximum exit timestamp per student.  
+* **Feature 4.1 \- Earliest-In / Latest-Out Resolution:** Merges multi-device raw logs down to a canonical record containing the minimum entry timestamp and maximum exit timestamp per student, Participation Scope, day, and session.
 * **Feature 4.2 \- Organizer-Owned Late Cutoff:** The event organizer may set an optional event-level **Late cutoff** in minutes after the scheduled start time from a separate Attendance Rules control. OSA does not review or approve this attendance policy value. When the organizer leaves the event cutoff unset, each approved participating organization may set a `late_cutoff_min` fallback for its own `event_participation_scope`; otherwise the organizer's event cutoff applies to all scopes. Attendance rules are editable only before the event starts. Attendance reports and analytics use one official attendance status based on this event-first, scope-fallback policy.
-* **Feature 4.3 \- Multi-Day and Multi-Session Attendance Management:** Dynamically tracks attendance per event day and per configurable same-day session. Whole-day events may define multiple non-overlapping sessions (for example, pre-lunch and post-lunch segments) with independent Time-In/Time-Out windows, while single-session days remain the default for simpler events and legacy records. Attendance reports present session-level completion (`complete` / `partial`) and an integrated event summary; the event-level evaluation gate remains one submission per event.
+* **Feature 4.3 \- Multi-Day and Multi-Session Attendance Management:** Dynamically tracks attendance per event day and per configurable same-day session. Whole-day events may define multiple non-overlapping sessions (for example, pre-lunch and post-lunch segments) with independent Time-In/Time-Out windows, while single-session days remain the default for simpler events and legacy records. Attendance reports present session-level completion (`complete` / `partial`) and an integrated event summary; evaluation response is tracked separately from attendance.
 
-### **Epic 5: Student Evaluation Portal & Gate Enforcement**
+### **Epic 5: Student Evaluation Portal**
 
-* **Feature 5.1 \- Event-Specific Digital Activity Evaluation Forms:** Each event proposal carries its own organizer-drafted evaluation form using dynamic 1-5 Likert questions plus one open comment field. OSA reviews the exact form with the PPA metadata, and approval requires a locked event-level evaluation form snapshot that all attendees answer for that approved event.
-* **Feature 5.2 \- Evaluation Gate Mechanism:** Keeps a student's AttendanceRecord.valid status set to false until they submit their evaluation form. The submission window closes exactly 24 hours after the event concludes, using the final configured session end time on the final event day when sessions exist.
-* **Feature 5.3 \- Event Lifecycle Automation:** Proposal approval remains separate from event runtime state. Approved events use `events.lifecycle_phase` with `scheduled`, `active`, `ended`, `evaluation_open`, `evaluation_closed`, `processing`, and `completed` phases computed from `event_days`, the 24-hour evaluation window, unresolved scans/pending links, sentiment processing, and scanner-session closure.
+* **Feature 5.1 \- Event-Specific Digital Activity Evaluation Forms:** Each event proposal carries its own organizer-drafted evaluation form using dynamic 1-5 Likert questions plus one open comment field. OSA reviews the exact form with the PPA metadata, and approval requires a locked event-level evaluation form snapshot that attendees may answer for that approved event.
+* **Feature 5.2 \- Optional Evaluation:** Evaluation is optional and submission never changes attendance. Track response separately from attendance evidence, session completion, and punctuality. The response window closes 24 hours after the final configured session ends.
+* **Feature 5.3 \- Event Lifecycle Automation:** Proposal approval remains separate from event runtime state. Approved events use `events.lifecycle_phase` with `scheduled`, `active`, `ended`, `evaluation_open`, `evaluation_closed`, `processing`, and `completed` phases computed from `event_days`, the 24-hour evaluation window, unresolved scans/pending links and scanner-session closure.
 
 ### **Epic 6: Analytics & Compiled Export Module**
 
-* **Feature 6.1 \- Aggregated Evaluation Analytics:** Real-time dashboards visualize average rating scores, attendance percentages, comment sentiment trends, and demographic breakdowns with first-class School Year, College, Department, Program, Organization or Society, Year Level, and event-type filters. Department appears between College and Program, and each selection narrows the remaining valid options. Historical reports resolve immutable event, participation, membership, and permit snapshots instead of silently changing when master data or officer rosters change.
-* **Feature 6.2 \- Verifiable Export Engine:** Generates highly secure, timestamped PDF/Excel outputs of verified attendance and evaluation summaries, including student Program and Year Level report columns. Officers print these digital certificates and attach them to their physical semestral accomplishment reports.
+* **Feature 6.1 \- Aggregated Evaluation Analytics:** Real-time dashboards visualize average rating scores, attendance percentages, evaluation response rates, rating distributions, and demographic breakdowns with first-class School Year, College, Department, Program, Organization or Society, Year Level, and event-type filters. Department appears between College and Program, and each selection narrows the remaining valid options. Historical reports resolve immutable event, participation, membership, and permit snapshots instead of silently changing when master data or officer rosters change.
+* **Feature 6.2 \- Verifiable Export Engine:** Generates highly secure, timestamped PDF/Excel outputs of verified attendance and evaluation summaries, including student Program and Year Level report columns. Evaluation summaries contain aggregates only; authorized event-scoped views protect individual comments. Officers print these digital certificates and attach them to their physical semestral accomplishment reports.
 * **Feature 6.3 \- Gawad Parangal Metric Tracking:** An OSA dashboard calculates system-measurable indicators such as Attendance Rates, Membership Active ratios, and Evaluation Averages from the corrected School Year, Department, Program, Organization, membership-status, and Participation Scope model, with manual entry fields for non-system metrics.
 
 ## **5\. System Algorithms & Logic Flowcharts**
 
 ### **5.1 Earliest-In / Latest-Out (EILO) Sync Resolution Algorithm**
+
+Accepted Time-In and Time-Out with no early departure make a session complete; otherwise available evidence is partial. Punctuality and optional evaluation response are separate. Recompute after every accepted batch using capture timestamps, including out-of-order arrivals. No all-device staging barrier applies.
 
                   ┌───────────────────────────────┐  
                   │   Job Triggered: Event Sync   │  
@@ -253,49 +283,9 @@ DB::transaction(function () use ($eventId, $studentIds) {
                   UPSERT canonical attendance\_record
             keyed by event, scope, day, session, and student
 
-## **6\. Embedded AI Engine Specification**
+## **6\. Deterministic Analytics and Feedback**
 
-### **6.1 LLM Choice: Google Gemini 1.5 Pro**
-
-* **Provider:** Google AI Studio API (Free Tier API Key).  
-* **Selection Rationale:** The free tier of **Gemini 1.5 Pro** offers a massive 1-million-token context window and is highly capable at complex logical reasoning, Tagalog/Hiligaynon processing, and structured JSON outputs compared to Flash.  
-* **Fallback Strategy:** If rate limits are hit on the 1.5 Pro free tier, the system automatically falls back to **Gemini 2.0 Flash** via a unified abstraction wrapper in Laravel.
-
-### **6.2 Sentiment Analysis Pipeline (Evaluations Module)**
-
-* **Trigger:** Dispatched automatically as a batch background job when an event's evaluation window closes (24 hours post-event).  
-* **Input Data:** An array containing anonymized student evaluation feedback text (no PII included to ensure privacy):
-
-\[  
-  {"id": 1042, "comment": "The orientation was very helpful but the venue was too crowded and hot."},  
-  {"id": 1043, "comment": "Sobra ganda ng pagkakalatag ng activity\! Thank you PSITS officers\!"}  
-\]
-
-* **Prompt Engineering Specification:**
-
-SYSTEM PROMPT:  
-You are an expert student feedback sentiment classifier for the University of Southern Mindanao.   
-Analyze the following list of student comments. Determine if the sentiment is positive, neutral, or negative, and assign a confidence score (0.0 to 1.0).  
-Your response must be returned strictly in JSON format matching the schema requested.   
-Comments can be written in Tagalog, English, Taglish, or regional Mindanao dialects.
-
-JSON Response Schema:  
-{  
-  "results": \[  
-    {  
-      "id": \<integer\>,  
-      "sentiment": "positive" | "neutral" | "negative",  
-      "score": \<float\>  
-    }  
-  \]  
-}
-
-* **Storage Mapping:** The background job parses the JSON response and updates the evaluations.sentiment and evaluations.sentiment\_score columns on matching IDs in PostgreSQL.
-
-### **6.3 NLP Query Assistant (Admin Dashboard Chat)**
-
-* **Implementation Pattern:** System uses a structured **Text-to-SQL / ORM Query Builder mapping pattern**. The LLM reads the natural language question, processes the user's Laravel Spatie role scope, and outputs structured query parameters.  
-* **Safety & Security Boundary:** To prevent prompt injection and unauthorized cross-tenant access, the database schema is mapped via read-only SQL views, and the backend dynamically appends the user's active Authority Projection for the selected School Year and exact organization, Department, College, or University scope as hard parameters to the query wrapper before execution.
+Attendance rates, evaluation response rates, Likert averages and distributions, demographic breakdowns, event comparisons, and exports are computed deterministically within the authorized scope. Individual evaluation comments are available only in authorized event-scoped views. Evaluation PDF and Excel summaries contain aggregate data only. No sentiment classification or natural-language analytics assistant is part of the system.
 
 ## **7\. Database Entity Schema Blueprint (PostgreSQL 16\)**
 
@@ -440,6 +430,7 @@ JSON Response Schema:
 * name, campus\_location
 * college\_id (UUID, Nullable owning college)
 * managing\_office, inquiry\_instructions (Nullable)
+* Eligible active Institutional Approver Account assignment for the exact venue
 * is\_active, retired\_at, timestamps
 
 #### **events**
@@ -528,6 +519,7 @@ JSON Response Schema:
 * issued\_at, activated\_at, expires\_at, revoked\_at, last\_seen\_at (DateTime TZ)  
 * revoked\_by (UUID, Nullable)  
 * revocation\_reason (Text, Nullable)
+* Session-bound time anchor identifier and issued server UTC; closure or revocation reason distinguishes upload-only routine closure from security revocation
 
 #### **event\_scanner\_assignments**
 
@@ -560,6 +552,7 @@ JSON Response Schema:
 * student\_id (UUID, Foreign Key)  
 * scan\_type (Enum: "time\_in", "time\_out")  
 * scanned\_at (DateTime TZ)  
+* time\_anchor\_id and elapsed\_ms\_since\_anchor (capture time evidence)
 * server\_received\_at (DateTime TZ, Nullable)  
 * processed\_at (DateTime TZ, Nullable)  
 * device\_id (String)  
@@ -580,9 +573,6 @@ JSON Response Schema:
 * competition\_status (Enum: "present\_on\_time", "late", "late\_cutoff", "absent"; compatibility mirror of official status)
 * left\_early (Boolean, Default false)  
 * completion\_status (Enum/String: "complete", "partial"; per-session Time-In/Time-Out completion summary)
-* valid (Boolean, Default false) \-\> *Toggled to true via the Evaluation Gate*  
-* force\_validated (Boolean, Default false)  
-* validated\_by (UUID, Foreign Key, Nullable)
 
 #### **evaluations**
 
@@ -591,15 +581,15 @@ JSON Response Schema:
 * student\_id (UUID, Foreign Key)  
 * section\_scores (JSONB)  
 * open\_comment (Text, Nullable)  
-* sentiment (Enum: "positive", "neutral", "negative", "unprocessed", Nullable)  
-* sentiment\_score (Float, Nullable)  
 * submitted\_at (DateTime TZ)
 
 ## **8\. Non-Functional Requirements**
 
+**Scanner API contract:** Activation or online validation returns server UTC and a session-bound `time_anchor_id`. Each new scan includes that identifier, `elapsed_ms_since_anchor`, derived UTC capture time, and its stable deduplication key. Sync returns a durable accepted, already-stored, or rejected outcome by key and a reason for each rejection. The server enforces scope, device, session, capture-window, grace, and revocation rules.
+
 * **Local Write Speeds:** Device SQLite database writes must commit in under **100 ms** during continuous QR scanning to prevent interface lag.  
 * **Concurrency Protection:** The Laravel API bulk sync endpoint must use background queues to handle up to **2,000 scans/minute** without performance degradation on primary database servers.  
 * **Security & PII Shielding:** Student names, course details, and raw scan keys are encrypted in-transit over HTTPS. In-app camera scanners cannot decode or display other student database details except name and course validation cards.  
-* **Audit Trail Compliance:** Any force-validations of attendance or override changes to evaluations are stored in an immutable audit\_logs database table tracking the target ID, admin user ID, and timestamp.
+* **Audit Trail Compliance:** Pending QR link corrections, scanner security revocations, lost-device incidents, and authorized workflow reassignments retain actor, scope, reason, time, and outcome in audit records.
 
 **END OF PRODUCT REQUIREMENTS DOCUMENT**

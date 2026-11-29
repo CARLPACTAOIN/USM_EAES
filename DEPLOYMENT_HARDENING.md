@@ -1,4 +1,4 @@
-# USM EAES Deployment Hardening
+# Eventia Deployment Hardening
 
 ## Deployment Posture
 
@@ -37,7 +37,7 @@ Security headers are applied globally: content-type sniffing is disabled, framin
 
 ## PII Data Map
 
-PII stored by EAES:
+PII stored by Eventia:
 
 - Student name, email, student ID number, program, college, organization.
 - Physical ID QR value.

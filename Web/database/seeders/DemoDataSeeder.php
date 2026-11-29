@@ -351,7 +351,7 @@ class DemoDataSeeder extends Seeder
             ['name' => 'University Gymnasium', 'campus_location' => 'Main Campus'],
             [
                 'managing_office' => 'Physical Plant and Facilities Office',
-                'inquiry_instructions' => 'Confirm availability directly with PPFO before recording the reservation in EAES.',
+                'inquiry_instructions' => 'Confirm availability directly with PPFO before recording the reservation in Eventia.',
                 'is_active' => true,
             ]
         );

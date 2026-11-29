@@ -81,7 +81,7 @@ void main() {
       MaterialApp(home: LoginScreen(controller: controller)),
     );
 
-    expect(find.text('USM EAES'), findsOneWidget);
+    expect(find.text('Eventia'), findsOneWidget);
     expect(find.text('SCANNER'), findsOneWidget);
     expect(find.text('Sign in with Google'), findsOneWidget);
   });

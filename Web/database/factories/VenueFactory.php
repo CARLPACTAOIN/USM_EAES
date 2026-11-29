@@ -22,7 +22,7 @@ class VenueFactory extends Factory
             'campus_location' => fake()->unique()->streetName(),
             'college_id' => null,
             'managing_office' => fake()->company(),
-            'inquiry_instructions' => 'Contact the managing office before recording confirmation in EAES.',
+            'inquiry_instructions' => 'Contact the managing office before recording confirmation in Eventia.',
             'is_active' => true,
             'retired_at' => null,
         ];

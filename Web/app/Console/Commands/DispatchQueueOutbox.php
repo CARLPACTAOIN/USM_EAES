@@ -9,7 +9,7 @@ class DispatchQueueOutbox extends Command
 {
     protected $signature = 'eaes:dispatch-queue-outbox {--limit=100 : Maximum pending entries to attempt}';
 
-    protected $description = 'Dispatch durable EAES queue outbox entries after queue recovery.';
+    protected $description = 'Dispatch durable Eventia queue outbox entries after queue recovery.';
 
     public function handle(QueueOutboxService $outbox): int
     {

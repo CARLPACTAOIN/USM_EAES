@@ -1,4 +1,4 @@
-/// Runtime configuration for the EAES scanner app.
+/// Runtime configuration for the Eventia scanner app.
 ///
 /// Override at build/run time with `--dart-define`:
 /// `flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api` or `http://localhost:8000/api`
@@ -10,7 +10,7 @@ class AppConfig {
     defaultValue: 'https://satisfactory-flo-inarguably.ngrok-free.dev/api',
   );
 
-  static const String appName = 'USM EAES Scanner';
+  static const String appName = 'Eventia Scanner';
   static const String googleClientId = String.fromEnvironment(
     'GOOGLE_CLIENT_ID',
     defaultValue:

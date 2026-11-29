@@ -1,6 +1,6 @@
-# USM EAES
+# Eventia
 
-USM EAES manages the digital event proposal, approval, attendance, and evaluation lifecycle for university events. This glossary keeps proposal workflow language consistent as the system moves from document/signature tracking toward guided digital approvals.
+Eventia manages the digital event proposal, approval, attendance, and evaluation lifecycle for university events. This glossary keeps proposal workflow language consistent as the system moves from document/signature tracking toward guided digital approvals.
 
 ## Language
 
@@ -9,7 +9,7 @@ An OSA-managed process guide that defines the checklist a proposal must follow b
 _Avoid_: File template, document template, static checklist
 
 **Canonical PPA Packet**:
-The single structured proposal record organizers, co-organizers, and participant organizations complete in EAES. It captures the overlapping information required by the PPA Proposal and Student Activity Permit, plus role-specific and section-specific details, so the system can render proposal and permit outputs without requiring duplicate external form documents.
+The single structured proposal record organizers, co-organizers, and participant organizations complete in Eventia. It captures the overlapping information required by the PPA Proposal and Student Activity Permit, plus role-specific and section-specific details, so the system can render proposal and permit outputs without requiring duplicate external form documents.
 _Avoid_: External proposal file, separate permit form, duplicate document entry
 
 **Department**:
@@ -33,7 +33,7 @@ An OSA-controlled academic cycle used to govern term-bound organization officers
 _Avoid_: Academic-year string, display-only filter
 
 **Active School Year**:
-The single School Year OSA has activated for current officer authority, new proposal defaults, membership profiling, and operational reporting. EAES should not treat more than one School Year as active at the same time.
+The single School Year OSA has activated for current officer authority, new proposal defaults, membership profiling, and operational reporting. Eventia should not treat more than one School Year as active at the same time.
 _Avoid_: Current year formula, date-only current year
 
 **School Year Transition Period**:

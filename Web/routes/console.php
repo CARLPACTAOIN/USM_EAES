@@ -109,7 +109,7 @@ Artisan::command('eaes:deployment-check {--profile= : demo or production}', func
 
     $retryAfter = (int) config("queue.connections.{$queueConnection}.retry_after", 0);
     if (in_array($queueConnection, ['database', 'redis'], true) && $retryAfter <= 180) {
-        $errors[] = 'Queue retry_after must exceed the longest EAES job timeout of 180 seconds.';
+        $errors[] = 'Queue retry_after must exceed the longest Eventia job timeout of 180 seconds.';
     }
 
     if ($isProduction && ! config('services.eaes.queue_worker_managed')) {
@@ -138,7 +138,7 @@ Artisan::command('eaes:deployment-check {--profile= : demo or production}', func
         $isProduction ? $errors[] = $message : $warnings[] = $message;
     }
 
-    $warnings[] = 'Use the EAES Supervisor configuration for attendance, default, and scheduler processes.';
+    $warnings[] = 'Use the Eventia Supervisor configuration for attendance, default, and scheduler processes.';
 
     foreach ($warnings as $warning) {
         $this->warn('[warn] '.$warning);
@@ -157,7 +157,7 @@ Artisan::command('eaes:deployment-check {--profile= : demo or production}', func
     $this->info("Deployment check passed for {$profile} profile.");
 
     return 0;
-})->purpose('Validate EAES demo/production deployment readiness');
+})->purpose('Validate Eventia demo/production deployment readiness');
 
 Schedule::command('eaes:update-event-lifecycles')->everyFifteenMinutes();
 Schedule::call(fn () => app(ProposalWorkflowTaskService::class)->pauseIneligibleCustodianTasks())->everyFifteenMinutes()->name('pause-ineligible-venue-custodians')->withoutOverlapping();

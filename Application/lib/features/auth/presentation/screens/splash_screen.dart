@@ -5,7 +5,7 @@ import '../../../../config/app_colors.dart';
 
 /// Full-screen branded splash shown while the app initialises (token restore,
 /// network probing, etc.).  Animates in the logo, app title, and a pulsing
-/// progress indicator using the EAES brand palette.
+/// progress indicator using the Eventia brand palette.
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
@@ -242,7 +242,7 @@ class _SplashScreenState extends State<SplashScreen>
         child: const Column(
           children: [
             Text(
-              'USM EAES',
+              'Eventia',
               style: TextStyle(
                 fontFamily: 'Inter',
                 fontSize: 32,

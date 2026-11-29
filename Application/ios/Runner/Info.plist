@@ -5,7 +5,7 @@
 		<key>CFBundleDevelopmentRegion</key>
 		<string>$(DEVELOPMENT_LANGUAGE)</string>
 		<key>CFBundleDisplayName</key>
-		<string>USM EAES Scanner</string>
+		<string>Eventia Scanner</string>
 		<key>CFBundleURLTypes</key>
 		<array>
 			<dict>

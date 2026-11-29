@@ -1,4 +1,4 @@
-<x-layouts.app :title="'Organization Profile — EAES'">
+<x-layouts.app :title="'Organization Profile — Eventia'">
 @php
     $typeLabel = str($organization->type)->replace('_', ' ')->title();
     $programs = $organization->programs->sortBy('code')->values();

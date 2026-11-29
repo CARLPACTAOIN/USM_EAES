@@ -1,6 +1,6 @@
 Scope and Limitations of the Project
 
-Eventia is a web- and mobile-based system developed to support the documentation and management of student-affairs events at the University of Southern Mindanao. Its scope covers digital event proposal and permit processing, role- and scope-based access, venue-confirmation requirements, QR-based attendance, offline-capable scanning, participant evaluation, analytics, report generation, AI-assisted administrative support, project documentation, and requirements-based functional testing.
+Eventia is a web- and mobile-based system developed to support the documentation and management of student-affairs events at the University of Southern Mindanao. Its scope covers digital event proposal and permit processing, role- and scope-based access, venue-confirmation requirements, QR-based attendance, offline-capable scanning, optional participant evaluation, deterministic analytics, report generation, project documentation, requirements-based functional testing, and deployment planning and readiness.
 
 Covered events may be organized by recognized student organizations, student governing bodies, academic units, or authorized university offices under the applicable institutional workflow. Eventia records and supports these procedures but does not replace the authority, policies, or responsibilities of the Office of Student Affairs (OSA) and other responsible university offices.
 
@@ -18,27 +18,31 @@ After all required permit-gating tasks and final approval are completed, Eventia
 
 For multi-organization events, invited organizations may complete participant PPA Packets under defined participation scopes. A participant scope inherits the approved parent-event schedule, venue, and permit context where applicable, while its authority, scanners, attendance, and analytics remain limited to that scope. Required participant approval must be completed before participant-owned attendance operations become available.
 
-Venue information and supporting confirmation evidence form part of the proposal workflow. Eventia may compare a proposed schedule with venue usage recorded in the system to identify known conflicts. This function is advisory: official reservation and confirmation remain with the responsible venue custodian or managing office.
+Venue requirements depend on the event's location type. For a managed on-campus venue, Eventia resolves the responsible Venue Custodian and creates a required in-system venue-use task. The custodian may approve, request revision, or reject the request, and the Digital Permit cannot be issued until this task and all other permit-gating requirements are satisfied. A change to an approved managed venue reopens the venue-dependent review before a new permit version may be issued. For an off-campus venue, the organizer obtains confirmation from the external venue authority and uploads the required evidence. Online events do not require physical-venue confirmation, and participant organizations inherit the parent event's confirmed venue without repeating the process.
+
+Eventia may compare a proposed schedule with venue usage recorded in the system to identify known conflicts. This comparison is advisory: the system does not maintain an authoritative reservation calendar, determine availability automatically, collect venue payments, or guarantee a conflict-free reservation.
 
 3. Mobile QR Attendance and Processing
 
-The mobile application allows authenticated and assigned scanners to record participant Time-In and Time-Out for an approved event and participation scope. Activation creates an event- and device-bound scanner session. When connectivity is weak or unavailable, prepared devices may store scans locally and synchronize them with the central system after connectivity returns.
+The mobile application allows authenticated and assigned scanner operators to record participant Time-In and Time-Out for an approved event and participation scope. Activation creates an event- and device-bound scanner session. When connectivity is weak or unavailable, prepared devices may store scans locally and synchronize them with the central system after connectivity returns.
 
 The attendance process validates scanner authority, participant scope, event and session windows, duplicate or replayed submissions, and unresolved QR records. Valid scans from authorized devices are consolidated into official records using Earliest-In and Latest-Out rules. The system also supports configured multi-day or same-day event sessions and preserves pending offline records until the server confirms their synchronization.
 
 4. Participant Profile, Attendance, and Evaluation Functions
 
-Eligible participants may complete required profile and QR registration information, view permitted attendance history, and answer event-specific evaluation forms containing rating items and an open-ended comment. For events governed by the evaluation gate, attendance remains invalid until the participant submits the required evaluation within the configured post-event period.
+Eligible participants may complete required profile and QR registration information, view permitted attendance history, and optionally answer event-specific evaluation forms containing rating items and an open-ended comment. Evaluation submission is tracked as a separate response status. Failure to submit an evaluation does not invalidate, remove, or alter an otherwise accepted attendance record.
 
-5. Analytics, Reports, and AI-Assisted Functions
+5. Analytics and Reports
 
 Authorized users may review event- and organization-level summaries derived from attendance, evaluation, participant, membership, scanner, and participation-scope records. Supported information may be filtered by relevant institutional and demographic categories and exported in PDF or spreadsheet form. These outputs document system-recorded indicators and may support, but do not independently determine, organizational assessment or recognition.
 
-AI-assisted functions include sentiment classification of open-ended evaluation comments and an administrator query assistant limited to authorized event, attendance, and evaluation information. Their outputs support information retrieval and exploratory review; the original records and human administrative judgment remain authoritative.
+Evaluation comments remain available only to authorized users for direct review. The system does not perform automated sentiment classification or provide a conversational or natural-language analytics assistant.
 
 6. Documentation and Functional Testing
 
-The project includes technical and user documentation, operational and deployment requirements, and requirements-based functional testing of the web and mobile applications. Testing covers documented normal operations, validation, permissions, error handling, online and offline behavior, end-to-end workflows, defect correction, and regression. Results are recorded in a traceable testing matrix with expected and actual outcomes and supporting evidence.
+The project includes technical and user documentation, operational requirements, and requirements-based functional testing of the web and mobile applications. Testing covers documented normal operations, validation, permissions, error handling, online and offline behavior, end-to-end workflows, defect correction, regression, and the scanner application's crash-recovery and local-data-retention boundary. Results are recorded in a traceable testing matrix with expected and actual outcomes and supporting evidence.
+
+The project also includes a Deployment Planning and Readiness phase that produces deployment specifications, deployment diagram(s), and fallback procedures. This phase documents how a future deployment may be prepared and recovered; it does not include live production deployment, infrastructure provisioning, or production-data migration.
 
 Functional testing establishes whether the tested build conforms to documented requirements under the recorded conditions. The project does not include a separate respondent-based software-quality, usability, user-acceptance, or operational-effectiveness study.
 
@@ -58,7 +62,9 @@ The following functions and claims are excluded from the project:
 
 • Unprepared or fully offline system operation. Offline attendance requires prior authorization, scanner activation, locally prepared event data, sufficient device storage, valid scan windows, and later server synchronization. Other centralized functions require network access.
 
-• Autonomous qualitative or administrative judgment. AI assistance does not replace direct review of participant comments, source records, or authorized institutional decisions.
+• Automated interpretation of participant comments or autonomous administrative judgment. Authorized personnel remain responsible for reviewing written feedback, source records, and institutional decisions.
+
+• Live production deployment and infrastructure provisioning. The study prepares deployment-readiness documentation but does not promise a production release, production-data migration, or continuing operation of institutional hosting infrastructure.
 
 • Claims not measured by functional testing. The project does not establish reduced processing time or workload, usability, satisfaction, acceptance, adoption, learning outcomes, event effectiveness, or improved institutional decision-making. Such claims require separate empirical evaluation.
 
@@ -74,9 +80,8 @@ Reports and analytics are limited to information entered, uploaded, synchronized
 
 Process
 
-Eventia supports the configured proposal, permit, attendance, evaluation, and reporting processes. Activities performed entirely outside those workflows may not appear in its histories or outputs. Venue conflict checks, AI classifications, and generated summaries remain assistive and require confirmation or interpretation by authorized personnel.
+Eventia supports the configured proposal, permit, attendance, evaluation, and reporting processes. Activities performed entirely outside those workflows may not appear in its histories or outputs. Venue conflict checks and generated summaries remain assistive and require confirmation or interpretation by authorized personnel.
 
 Hardware and Technical Conditions
 
-The web system requires a compatible device, supported browser, deployed server, and network access. QR registration and attendance capture require camera-equipped devices; offline scanning additionally requires prior data preparation and available local storage. Performance may vary with device capability, server resources, network conditions, workload, file sizes, and the availability or limits of external email and AI services. The project does not include procurement or maintenance of institutional devices, networking equipment, printers, or server hardware.
-
+The web system requires a compatible device, supported browser, deployed server, and network access. QR registration and attendance capture require camera-equipped devices; offline scanning additionally requires prior data preparation and available local storage. Performance may vary with device capability, server resources, network conditions, workload, file sizes, and the availability or limits of the external email service. The project does not include procurement or maintenance of institutional devices, networking equipment, printers, or server hardware.

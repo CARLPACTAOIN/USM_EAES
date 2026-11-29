@@ -1,4 +1,4 @@
-<x-layouts.app :title="'Admin Access - EAES'">
+<x-layouts.app :title="'Admin Access - Eventia'">
     @php
         $assignmentOrganizations = $activeOrganizations->map(fn ($org) => [
             'id' => $org->id,

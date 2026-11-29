@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Centralized colour tokens for the EAES scanner app.
+/// Centralized colour tokens for the Eventia scanner app.
 ///
 /// Every colour that changes between dark and light mode lives here.
 /// Widgets should call `AppColors.of(context)` (or use `AppColors.dark` /

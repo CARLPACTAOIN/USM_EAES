@@ -87,7 +87,7 @@
 </head>
 <body>
     <div class="header">
-        <p class="kicker">USM EAES verified attendance export</p>
+        <p class="kicker">Eventia verified attendance export</p>
         <h1 class="title">{{ $event->title }}</h1>
         <p class="meta">
             Generated {{ $generated_at->format('M d, Y h:i A') }} by {{ $generated_by->name }}
@@ -124,6 +124,6 @@
         </tbody>
     </table>
 
-    <p class="footer">This export is generated from EAES attendance records and evaluation response status.</p>
+    <p class="footer">This export is generated from Eventia attendance records and evaluation response status.</p>
 </body>
 </html>
