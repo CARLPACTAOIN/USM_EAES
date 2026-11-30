@@ -94,7 +94,10 @@
                         </div>
                         <div class="grid sm:grid-cols-2 gap-3 pt-1">
                             <div><strong class="text-(--color-text-primary)">Organizer:</strong> {{ $event->organization_name_snapshot }}</div>
-                            <div><strong class="text-(--color-text-primary)">Proponent:</strong> {{ $event->proponent_name_snapshot ?? ($packet?->proponent_name ?: auth()->user()->name) }}</div>
+                            <div><strong class="text-(--color-text-primary)">Proponent:</strong> {{ $packet?->proponent_name ?? $event->proponent_name_snapshot ?? auth()->user()->name }}</div>
+                            @if($event->usesRosterProponent())
+                                <div><strong class="text-(--color-text-primary)">Proponent email:</strong> {{ $packet?->proponent_email ?: 'N/A' }}</div>
+                            @endif
                             <div><strong class="text-(--color-text-primary)">Prepared by:</strong> {{ $packet?->preparedBy?->name ?? auth()->user()->name }}</div>
                             <div><strong class="text-(--color-text-primary)">College / Dept:</strong> {{ $event->college_name_snapshot }} {{ $event->department_name_snapshot ? '• '.$event->department_name_snapshot : '' }}</div>
                         </div>
@@ -131,8 +134,11 @@
                             </label>
                             <input id="draft-proponent-position" name="proponent_position" type="text" class="form-input"
                                 value="{{ $packet?->proponent_position }}" placeholder="e.g. Secretary / Project Head"
-                                @input="queueSave('canonical_packet', { proponent_position: $event.target.value })"
-                                @change="queueSave('canonical_packet', { proponent_position: $event.target.value })">
+                                @readonly($event->usesRosterProponent())
+                                @unless($event->usesRosterProponent())
+                                    @input="queueSave('canonical_packet', { proponent_position: $event.target.value })"
+                                    @change="queueSave('canonical_packet', { proponent_position: $event.target.value })"
+                                @endunless>
                         </div>
 
                         <div>

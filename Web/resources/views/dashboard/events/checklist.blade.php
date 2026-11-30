@@ -73,8 +73,12 @@
                                         <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                                             <div class="min-w-0">
                                                 <h3>{{ $task->display_order }}. {{ $task->title }}</h3>
-                                                <p class="mt-1 text-xs text-(--color-text-secondary)">Assigned to {{ data_get($summary, 'assignee.name') }}</p>
-                                                <p class="text-xs text-(--color-text-tertiary)">{{ data_get($summary, 'assignee.role') }}</p>
+                                                @if($task->status === \App\Models\ProposalWorkflowTask::STATUS_NOT_REQUIRED && ($reason = \App\Models\ProposalProcessStep::notRequiredLabel(data_get($task->metadata, 'reason'))))
+                                                    <p class="mt-1 text-xs text-(--color-text-secondary)">{{ $reason }}</p>
+                                                @else
+                                                    <p class="mt-1 text-xs text-(--color-text-secondary)">Assigned to {{ data_get($summary, 'assignee.name') }}</p>
+                                                    <p class="text-xs text-(--color-text-tertiary)">{{ data_get($summary, 'assignee.role') }}</p>
+                                                @endif
                                             </div>
                                             <span class="badge {{ $taskStatusClass($task->status) }}">
                                                 {{ $taskStatusLabel($task->status) }}
@@ -209,12 +213,12 @@
                                             </ul>
                                         </div>
                                     @endif
-                                    <button type="submit" class="btn btn-primary">Resubmit proposal</button>
+                                    <button type="submit" class="btn btn-primary">{{ $submitLabel }}</button>
                                 </form>
                             @elseif($event->status === \App\Models\Event::STATUS_DRAFT)
                                 <form method="POST" action="{{ route('dashboard.events.submit', $event) }}">
                                     @csrf
-                                    <button type="submit" class="btn btn-primary">Submit proposal</button>
+                                    <button type="submit" class="btn btn-primary">{{ $submitLabel }}</button>
                                 </form>
                             @endif
                         </div>

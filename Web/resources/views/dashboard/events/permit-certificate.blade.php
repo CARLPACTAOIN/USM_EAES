@@ -27,6 +27,9 @@
             @if(data_get($permitVersion->proposal_snapshot, 'program_name_snapshot') || data_get($permitVersion->proposal_snapshot, 'governance_snapshots.program_name_snapshot') || $event->program_name_snapshot)
                 <div class="row"><div class="label">Program</div><div class="value">{{ data_get($permitVersion->proposal_snapshot, 'program_name_snapshot') ?: data_get($permitVersion->proposal_snapshot, 'governance_snapshots.program_name_snapshot') ?: $event->program_name_snapshot }}</div></div>
             @endif
+            @if($submittedBy = data_get($permitVersion->proposal_snapshot, 'submitted_by_name'))
+                <div class="row"><div class="label">Submitted by</div><div class="value">{{ $submittedBy }}</div></div>
+            @endif
             <div class="row"><div class="label">Proponent</div><div class="value">{{ data_get($permitVersion->proposal_snapshot, 'proponent_name_snapshot') ?: data_get($permitVersion->proposal_snapshot, 'governance_snapshots.proponent_name_snapshot') ?: $event->proponent_name_snapshot ?: 'N/A' }}</div></div>
             <div class="row"><div class="label">Role</div><div class="value">{{ str(data_get($permitVersion->canonical_packet_snapshot, 'activity_role', 'organizer'))->replace('-', ' ')->title() }}</div></div>
             <div class="row"><div class="label">Inclusive dates</div><div class="value">{{ data_get($permitVersion->canonical_packet_snapshot, 'start_date') }} to {{ data_get($permitVersion->canonical_packet_snapshot, 'end_date') }}</div></div>

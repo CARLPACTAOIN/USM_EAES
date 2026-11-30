@@ -5,9 +5,7 @@
         <li @class(['is-done' => ($step['state'] ?? null) === 'done', 'is-current' => ($step['state'] ?? null) === 'current'])>
             <strong>{{ $step['title'] }}</strong>
             @if($step['not_required'])
-                <p>{{ ($step['not_required_reason'] ?? null) === \App\Models\ProposalProcessStep::ORGANIZATION_TYPE_EXCLUDED
-                    ? 'Not needed for this organization type'
-                    : 'Not needed for this venue' }}</p>
+                <p>{{ \App\Models\ProposalProcessStep::notRequiredLabel($step['not_required_reason'] ?? null) ?? 'Not needed for this venue' }}</p>
             @elseif($step['unassigned'])
                 <p class="route-problem">No eligible {{ $step['role'] }} assigned</p>
             @elseif($step['reviewer'] || $step['role'])

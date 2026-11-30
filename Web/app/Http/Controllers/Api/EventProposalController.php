@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\SubmitEventProposalRequest;
 use App\Models\Event;
+use App\Models\Organization;
+use App\Models\ProposalProcessStep;
 use App\Services\AdminScopeService;
 use App\Services\EventNotificationService;
 use App\Services\EventPermitService;
@@ -17,6 +19,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Throwable;
 
 class EventProposalController extends Controller
@@ -68,6 +71,11 @@ class EventProposalController extends Controller
     {
         $user = $request->user();
 
+        $scope = $this->adminScopes->forUser($user);
+        $organizerId = $scope?->isSuperAdmin() ? $request->input('organization_id') : $scope?->organizationId;
+        $usesRosterProponent = Str::isUuid($organizerId)
+            && ProposalProcessStep::requiresOrganizationEndorsement(Organization::whereKey($organizerId)->value('type'));
+
         $validator = Validator::make($request->all(), [
             'organization_id' => 'nullable|uuid|exists:organizations,id',
             'title' => 'required|string|max:255',
@@ -75,10 +83,10 @@ class EventProposalController extends Controller
             'activity_role' => 'nullable|in:organizer,co-organizer',
             'canonical_packet' => 'nullable|array',
             'canonical_packet.activity_role' => 'nullable|in:organizer,co-organizer',
-            'canonical_packet.proponent_name' => 'nullable|string|max:255',
-            'canonical_packet.proponent_position' => 'nullable|string|max:255',
+            'canonical_packet.proponent_name' => $usesRosterProponent ? 'exclude' : 'nullable|string|max:255',
+            'canonical_packet.proponent_position' => $usesRosterProponent ? 'exclude' : 'nullable|string|max:255',
             'canonical_packet.proponent_organization' => 'nullable|string|max:255',
-            'canonical_packet.proponent_email' => 'nullable|email|max:255',
+            'canonical_packet.proponent_email' => $usesRosterProponent ? 'exclude' : 'nullable|email|max:255',
             'canonical_packet.proponent_contact_number' => 'nullable|string|max:50',
             'canonical_packet.rationale' => 'nullable|string|max:5000',
             'canonical_packet.general_objective' => 'nullable|string|max:2000',
@@ -125,7 +133,6 @@ class EventProposalController extends Controller
             ], 422);
         }
 
-        $scope = $this->adminScopes->forUser($user);
         if ($scope && ! $scope->isSuperAdmin() && $request->filled('organization_id') && $request->input('organization_id') !== $scope->organizationId) {
             return response()->json([
                 'success' => false,
@@ -192,16 +199,17 @@ class EventProposalController extends Controller
             ], 422);
         }
 
+        $usesRosterProponent = $event->usesRosterProponent();
         $validator = Validator::make($request->all(), [
             'title' => 'required|string|max:255',
             'proposal_category' => 'required|in:program,project,activity',
             'activity_role' => 'nullable|in:organizer,co-organizer',
             'canonical_packet' => 'nullable|array',
             'canonical_packet.activity_role' => 'nullable|in:organizer,co-organizer',
-            'canonical_packet.proponent_name' => 'nullable|string|max:255',
-            'canonical_packet.proponent_position' => 'nullable|string|max:255',
+            'canonical_packet.proponent_name' => $usesRosterProponent ? 'exclude' : 'nullable|string|max:255',
+            'canonical_packet.proponent_position' => $usesRosterProponent ? 'exclude' : 'nullable|string|max:255',
             'canonical_packet.proponent_organization' => 'nullable|string|max:255',
-            'canonical_packet.proponent_email' => 'nullable|email|max:255',
+            'canonical_packet.proponent_email' => $usesRosterProponent ? 'exclude' : 'nullable|email|max:255',
             'canonical_packet.proponent_contact_number' => 'nullable|string|max:50',
             'canonical_packet.rationale' => 'nullable|string|max:5000',
             'canonical_packet.general_objective' => 'nullable|string|max:2000',

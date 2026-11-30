@@ -117,6 +117,7 @@ class OrganizerProposalDraftService
             $event->canonicalPpaPacket()->create([
                 'activity_role' => CanonicalPpaPacket::ROLE_ORGANIZER,
                 'proponent_name' => $context['proponent']?->name ?? $actor->name,
+                'proponent_position' => $event->usesRosterProponent() ? data_get($snapshots, 'metadata.proponent_position') : null,
                 'proponent_organization' => $organization->name,
                 'proponent_email' => $context['proponent']?->email ?? $actor->email,
                 'prepared_by_user_id' => $actor->id,
@@ -203,6 +204,9 @@ class OrganizerProposalDraftService
 
             $packet = $event->canonicalPpaPacket()->firstOrFail();
             $packetUpdates = $this->packetUpdates($data, $eventUpdates);
+            if ($event->usesRosterProponent()) {
+                unset($packetUpdates['proponent_name'], $packetUpdates['proponent_email'], $packetUpdates['proponent_position']);
+            }
 
             if (array_key_exists('venue_confirmation_document_path', $eventUpdates)) {
                 $packetUpdates['venue_confirmation_document_path'] = $eventUpdates['venue_confirmation_document_path'];

@@ -5,11 +5,13 @@ namespace App\Livewire\Dashboard;
 use App\Models\Event;
 use App\Models\EventDay;
 use App\Models\Organization;
+use App\Models\ProposalProcessStep;
 use App\Models\User;
 use App\Models\Venue;
 use App\Services\AdminScopeService;
 use App\Services\EventProposalDraftService;
 use App\Services\EventSessionScheduleService;
+use App\Services\ProposalGovernanceService;
 use App\Services\VenueAvailabilityService;
 use App\Support\AdminScope;
 use App\Support\EvaluationQuestions;
@@ -18,6 +20,7 @@ use Carbon\Carbon;
 use DomainException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\WithFileUploads;
@@ -38,6 +41,9 @@ class EventProposalCreate extends Component
 
     #[Locked]
     public ?string $currentVenueConfirmationDocumentName = null;
+
+    #[Locked]
+    public bool $rosterProponentReadOnly = false;
 
     public ?string $organizerId = null;
 
@@ -124,6 +130,7 @@ class EventProposalCreate extends Component
             $event = Event::with(['canonicalPpaPacket', 'eventDays.sessions', 'evaluationFormVersion', 'organization'])->findOrFail($eventId);
             $this->authorizeEditableEvent($event);
             $this->hydrateFromEvent($event);
+            $this->rosterProponentReadOnly = $event->usesRosterProponent();
             $this->currentProposalDocumentName = $event->proposal_document_original_name;
             $this->currentVenueConfirmationDocumentName = $event->venue_confirmation_document_original_name;
 
@@ -131,6 +138,10 @@ class EventProposalCreate extends Component
         }
 
         if ($this->hydrateOldInput()) {
+            if (ProposalProcessStep::requiresOrganizationEndorsement($this->draftOrganization()?->type)) {
+                $this->hydrateProponentDefaults();
+            }
+
             return;
         }
 
@@ -388,10 +399,10 @@ class EventProposalCreate extends Component
             'sourceOfFund' => ['nullable', 'string', 'max:255'],
             'budgetCost' => ['nullable', 'numeric', 'min:0'],
             'resolutionNumber' => ['nullable', 'string', 'max:100'],
-            'proponentName' => ['nullable', 'string', 'max:255'],
-            'proponentPosition' => ['nullable', 'string', 'max:255'],
+            'proponentName' => $this->rosterProponentReadOnly ? ['exclude'] : ['nullable', 'string', 'max:255'],
+            'proponentPosition' => $this->rosterProponentReadOnly ? ['exclude'] : ['nullable', 'string', 'max:255'],
             'proponentOrganization' => ['nullable', 'string', 'max:255'],
-            'proponentEmail' => ['nullable', 'email', 'max:255'],
+            'proponentEmail' => $this->rosterProponentReadOnly ? ['exclude'] : ['nullable', 'email', 'max:255'],
             'proponentContactNumber' => ['nullable', 'string', 'max:50'],
             'rationale' => ['nullable', 'string', 'max:5000'],
             'generalObjective' => ['nullable', 'string', 'max:2000'],
@@ -624,18 +635,39 @@ class EventProposalCreate extends Component
             ->get();
     }
 
+    public function updatedOrganizerId(): void
+    {
+        if (! $this->editing) {
+            $this->hydrateProponentDefaults();
+        }
+    }
+
+    private function draftOrganization(): ?Organization
+    {
+        $scope = $this->adminScope();
+
+        $organizationId = $scope?->isSuperAdmin() ? $this->organizerId : $scope?->organizationId;
+
+        return Str::isUuid($organizationId) ? Organization::find($organizationId) : null;
+    }
+
     private function hydrateProponentDefaults(): void
     {
         $user = auth()->user();
-        $scope = $this->adminScope();
-
-        $this->proponentName = (string) ($user?->name ?? '');
-        $this->proponentEmail = (string) ($user?->email ?? '');
-
-        if ($scope?->organizationId) {
-            $organization = Organization::find($scope->organizationId);
-            $this->proponentOrganization = (string) ($organization?->name ?? '');
+        $organization = $this->draftOrganization();
+        $this->proponentPosition = '';
+        $this->rosterProponentReadOnly = ProposalProcessStep::requiresOrganizationEndorsement($organization?->type);
+        if ($this->rosterProponentReadOnly) {
+            $snapshots = app(ProposalGovernanceService::class)->resolveGovernanceContext($organization, $user)['snapshots'];
+            $this->proponentName = (string) $snapshots['proponent_name_snapshot'];
+            $this->proponentEmail = (string) data_get($snapshots, 'metadata.proponent_email');
+            $this->proponentPosition = (string) data_get($snapshots, 'metadata.proponent_position');
+        } else {
+            $this->proponentName = (string) ($user?->name ?? '');
+            $this->proponentEmail = (string) ($user?->email ?? '');
         }
+
+        $this->proponentOrganization = (string) ($organization?->name ?? '');
     }
 
     private function adminScope(): ?AdminScope

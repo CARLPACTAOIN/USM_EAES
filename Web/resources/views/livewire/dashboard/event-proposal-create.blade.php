@@ -50,7 +50,7 @@
                 @if($isOsaCreator)
                     <div class="proposal-grid-full">
                         <label for="livewire-organization-id" class="form-label">Organizer <span class="text-(--color-destructive)">*</span></label>
-                        <select id="livewire-organization-id" name="organization_id" wire:model="organizerId" class="form-input form-select @error('organizerId') form-input-error @enderror" required>
+                        <select id="livewire-organization-id" name="organization_id" wire:model.live="organizerId" class="form-input form-select @error('organizerId') form-input-error @enderror" required>
                             <option value="">Select organizer</option>
                             @foreach($organizerOptions as $org)
                                 <option value="{{ $org->id }}" @selected($organizerId === (string) $org->id)>{{ $org->acronym }} - {{ $org->name }}</option>
@@ -111,14 +111,18 @@
                 <div>
                     <label for="livewire-proponent-name" class="form-label">Proponent Name</label>
                     <input type="text" id="livewire-proponent-name" name="proponent_name" class="form-input @error('proponentName') form-input-error @enderror"
-                           maxlength="255" value="{{ $proponentName }}" wire:model="proponentName">
-                    @error('proponentName') <p class="form-error" role="alert">{{ $message }}</p> @enderror
+                           maxlength="255" value="{{ $proponentName }}" wire:model="proponentName"
+                           @readonly($rosterProponentReadOnly)
+                           @error('proponentName') aria-invalid="true" aria-describedby="livewire-proponent-name-error" @enderror>
+                    @error('proponentName') <p id="livewire-proponent-name-error" class="form-error" role="alert">{{ $message }}</p> @enderror
                 </div>
                 <div>
                     <label for="livewire-proponent-position" class="form-label">Proponent Position</label>
                     <input type="text" id="livewire-proponent-position" name="proponent_position" class="form-input @error('proponentPosition') form-input-error @enderror"
-                           maxlength="255" placeholder="e.g. Secretary" value="{{ $proponentPosition }}" wire:model="proponentPosition">
-                    @error('proponentPosition') <p class="form-error" role="alert">{{ $message }}</p> @enderror
+                           maxlength="255" placeholder="e.g. Secretary" value="{{ $proponentPosition }}" wire:model="proponentPosition"
+                           @readonly($rosterProponentReadOnly)
+                           @error('proponentPosition') aria-invalid="true" aria-describedby="livewire-proponent-position-error" @enderror>
+                    @error('proponentPosition') <p id="livewire-proponent-position-error" class="form-error" role="alert">{{ $message }}</p> @enderror
                 </div>
                 <div>
                     <label for="livewire-proponent-organization" class="form-label">Proponent Organization</label>
@@ -129,8 +133,10 @@
                 <div>
                     <label for="livewire-proponent-email" class="form-label">Proponent Email</label>
                     <input type="email" id="livewire-proponent-email" name="proponent_email" class="form-input @error('proponentEmail') form-input-error @enderror"
-                           maxlength="255" value="{{ $proponentEmail }}" wire:model="proponentEmail">
-                    @error('proponentEmail') <p class="form-error" role="alert">{{ $message }}</p> @enderror
+                           maxlength="255" value="{{ $proponentEmail }}" wire:model="proponentEmail"
+                           @readonly($rosterProponentReadOnly)
+                           @error('proponentEmail') aria-invalid="true" aria-describedby="livewire-proponent-email-error" @enderror>
+                    @error('proponentEmail') <p id="livewire-proponent-email-error" class="form-error" role="alert">{{ $message }}</p> @enderror
                 </div>
                 <div class="proposal-grid-full">
                     <label for="livewire-proponent-contact" class="form-label">Proponent Contact Number</label>

@@ -413,6 +413,14 @@ class EventProposalDraftService
         $event->loadMissing('organization');
 
         $packet = $data['canonical_packet'] ?? [];
+        $existingPacket = $event->canonicalPpaPacket()->first();
+        $usesRosterProponent = $event->usesRosterProponent();
+        if ($usesRosterProponent) {
+            $packet['proponent_name'] = $existingPacket ? $existingPacket->proponent_name : $event->proponent_name_snapshot;
+            $packet['proponent_position'] = $existingPacket ? $existingPacket->proponent_position : data_get($event->governance_snapshots, 'metadata.proponent_position');
+            $packet['proponent_email'] = $existingPacket ? $existingPacket->proponent_email : data_get($event->governance_snapshots, 'metadata.proponent_email');
+            $data['canonical_packet'] = $packet;
+        }
         $target = $data['target_demographics'] ?? [];
         $budget = $data['budget_allocations'] ?? [];
 
@@ -425,10 +433,10 @@ class EventProposalDraftService
                 'activity_role' => $this->normalizeActivityRole($packet['activity_role'] ?? ($data['activity_role'] ?? null)),
                 'proposal_category' => $data['proposal_category'],
                 'title' => $data['title'],
-                'proponent_name' => $this->blankToNull($packet['proponent_name'] ?? null) ?: ($event->proponent_name_snapshot ?: $actor->name),
-                'proponent_position' => $this->blankToNull($packet['proponent_position'] ?? null),
+                'proponent_name' => $usesRosterProponent ? $packet['proponent_name'] : ($this->blankToNull($packet['proponent_name'] ?? null) ?: ($event->proponent_name_snapshot ?: $actor->name)),
+                'proponent_position' => $usesRosterProponent ? $packet['proponent_position'] : $this->blankToNull($packet['proponent_position'] ?? null),
                 'proponent_organization' => $this->blankToNull($packet['proponent_organization'] ?? null) ?: $event->organization?->name,
-                'proponent_email' => $this->blankToNull($packet['proponent_email'] ?? null) ?: $actor->email,
+                'proponent_email' => $usesRosterProponent ? $packet['proponent_email'] : ($this->blankToNull($packet['proponent_email'] ?? null) ?: $actor->email),
                 'proponent_contact_number' => $this->blankToNull($packet['proponent_contact_number'] ?? null),
                 'implementing_office' => $this->blankToNull($target['implementing_office'] ?? null),
                 'collaborating_office' => $this->blankToNull($target['collaborating_office'] ?? null),
@@ -455,7 +463,7 @@ class EventProposalDraftService
                 'budget_breakdown' => $this->normalizeBudgetBreakdown($packet['budget_breakdown'] ?? [], $budget),
                 'schedule_summary' => $this->scheduleSummary($data),
                 'venue_summary' => $this->venueSummary($data),
-                'prepared_by_user_id' => $event->proponent_user_id ?: $actor->id,
+                'prepared_by_user_id' => $existingPacket ? $existingPacket->prepared_by_user_id : $actor->id,
             ]
         );
     }

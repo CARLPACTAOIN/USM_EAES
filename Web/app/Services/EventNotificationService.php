@@ -314,7 +314,8 @@ class EventNotificationService
         $sent = 0;
 
         $replacementKey = 'workflow_task_reassigned:'.$task->id.':'.$replacement->id.':'.$historyId;
-        if ($this->notifyUser($replacement, $replacementKey, [
+        $endorsementRun = data_get($task->workflowRun?->metadata, 'submitter_based_endorsement');
+        if ((! $endorsementRun || $isAvailable) && $this->notifyUser($replacement, $replacementKey, [
             'kind' => 'workflow_task_reassigned',
             'event_id' => $event?->id,
             'event_title' => $event?->title,
@@ -331,7 +332,7 @@ class EventNotificationService
             $sent++;
         }
 
-        if ($formerAssignee && $formerAssignee->id !== $replacement->id) {
+        if ((! $endorsementRun || $isAvailable) && $formerAssignee && $formerAssignee->id !== $replacement->id) {
             $formerKey = 'workflow_task_unassigned:'.$task->id.':'.$formerAssignee->id.':'.$historyId;
             if ($this->notifyUser($formerAssignee, $formerKey, [
                 'kind' => 'workflow_task_unassigned',

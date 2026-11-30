@@ -9,10 +9,12 @@ use App\Models\Organization;
 use App\Models\OrganizationOfficer;
 use App\Models\OrganizationOfficerRoster;
 use App\Models\Program;
+use App\Models\ProposalProcessStep;
 use App\Models\SchoolYear;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 class ProposalGovernanceService
 {
@@ -171,7 +173,8 @@ class ProposalGovernanceService
         $college = $department?->college ?? $organization->college;
         $program = $this->resolveProgram($organization, $actor);
 
-        $proponent = $this->resolveProponent($organization, $schoolYear, $actor);
+        $proponentOfficer = $this->resolveProponentOfficer($organization, $schoolYear, $actor);
+        $proponent = $proponentOfficer?->user ?? $actor;
         $orgHead = $this->resolveOrganizationHead($organization, $schoolYear);
         $deptChair = $this->resolveDepartmentChairperson($organization, $schoolYear);
         $collegeDean = $this->resolveCollegeDean($organization, $schoolYear);
@@ -199,7 +202,10 @@ class ProposalGovernanceService
                 'org_head_email' => $orgHead?->email,
                 'dept_chair_email' => $deptChair?->email,
                 'college_dean_email' => $collegeDean?->email,
-            ],
+            ] + (ProposalProcessStep::requiresOrganizationEndorsement($organization->type) ? [
+                'proponent_position' => $proponentOfficer ? Str::headline($proponentOfficer->position_key) : null,
+                'proponent_organization_type' => $organization->type,
+            ] : []),
         ];
 
         return [

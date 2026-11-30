@@ -15,6 +15,7 @@
                 <div class="proposal-detail-item"><span class="proposal-detail-label">Activity role</span><span class="proposal-detail-value">{{ ucwords(str_replace('-', ' ', (string) $packet->activity_role)) }}</span></div>
                 <div class="proposal-detail-item proposal-detail-wide"><span class="proposal-detail-label">Title</span><span class="proposal-detail-value">{{ $packet->title }}</span></div>
                 <div class="proposal-detail-item"><span class="proposal-detail-label">Proponent</span><span class="proposal-detail-value">{{ $packet->proponent_name }}</span></div>
+                <div class="proposal-detail-item"><span class="proposal-detail-label">Submitted by</span><span class="proposal-detail-value">{{ $event->organizerParticipationScope?->submittedBy?->name ?? 'N/A' }}</span></div>
                 <div class="proposal-detail-item"><span class="proposal-detail-label">Position</span><span class="proposal-detail-value">{{ $packet->proponent_position ?: 'N/A' }}</span></div>
                 <div class="proposal-detail-item"><span class="proposal-detail-label">Organization</span><span class="proposal-detail-value">{{ $packet->proponent_organization }}</span></div>
                 <div class="proposal-detail-item"><span class="proposal-detail-label">Email</span><span class="proposal-detail-value">{{ $packet->proponent_email }}</span></div>

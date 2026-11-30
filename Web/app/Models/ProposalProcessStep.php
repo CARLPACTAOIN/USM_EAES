@@ -28,6 +28,24 @@ class ProposalProcessStep extends Model
 
     public const ORGANIZATION_TYPE_EXCLUDED = 'organization_type_excluded';
 
+    public const ORGANIZATION_HEAD_TYPES = ['society', 'usg', 'lsg', 'non_academic_org'];
+
+    public const SUBMITTED_BY_ORGANIZATION_HEAD = 'submitted_by_organization_head';
+
+    public static function requiresOrganizationEndorsement(?string $organizationType): bool
+    {
+        return in_array($organizationType, self::ORGANIZATION_HEAD_TYPES, true);
+    }
+
+    public static function notRequiredLabel(?string $reason): ?string
+    {
+        return match ($reason) {
+            self::SUBMITTED_BY_ORGANIZATION_HEAD => "Endorsed by President's submission",
+            self::ORGANIZATION_TYPE_EXCLUDED => "Not part of this organization's route",
+            default => null,
+        };
+    }
+
     protected $fillable = [
         'template_version_id',
         'step_key',

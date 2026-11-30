@@ -221,7 +221,7 @@ class ProposalOrganizerChecklistTest extends TestCase
             ->assertSee('#packet-section-budget', false)
             ->assertSee('Edit proposal')
             ->assertSee('modal=proposal-edit', false)
-            ->assertSee('Resubmit proposal');
+            ->assertSee('Submit proposal');
     }
 
     public function test_checklist_lists_parallel_actions_prerequisite_blockers_and_latest_decision(): void

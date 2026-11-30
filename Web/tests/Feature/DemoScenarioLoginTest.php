@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\ProposalWorkflowTask;
 use App\Models\User;
 use Database\Seeders\DemoScenarioSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class DemoScenarioLoginTest extends TestCase
@@ -37,5 +39,20 @@ class DemoScenarioLoginTest extends TestCase
         $demo = User::factory()->create(['email' => $email]);
         $this->get(route('dev.login.as', $email))->assertRedirect(route('dashboard'));
         $this->assertAuthenticatedAs($demo);
+    }
+
+    public function test_demo_scenarios_seed_a_secretary_proposal_waiting_for_the_president(): void
+    {
+        Storage::fake('local');
+        $this->seed(DemoScenarioSeeder::class);
+
+        $task = ProposalWorkflowTask::where('assigned_role', 'organization_head')
+            ->where('status', ProposalWorkflowTask::STATUS_AVAILABLE)->sole();
+        $this->assertSame(DemoScenarioSeeder::LOGIN_EMAILS['Society Admin / President'], $task->assignedUser->email);
+        $this->assertSame(
+            DemoScenarioSeeder::LOGIN_EMAILS['Society Admin / Secretary and LSG Admin'],
+            $task->workflowRun->startedBy->email,
+        );
+        $this->assertTrue($task->workflowRun->tasks()->where('status', ProposalWorkflowTask::STATUS_AVAILABLE)->whereKeyNot($task->id)->doesntExist());
     }
 }

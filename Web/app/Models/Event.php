@@ -237,6 +237,13 @@ class Event extends Model
         return (int) ($this->society_late_threshold_min ?? 15);
     }
 
+    public function usesRosterProponent(): bool
+    {
+        return $this->event_domain !== 'hr' && ProposalProcessStep::requiresOrganizationEndorsement(
+            data_get($this->governance_snapshots, 'metadata.proponent_organization_type') ?? $this->organization?->type
+        );
+    }
+
     public function organizerParticipationScope(): HasOne
     {
         return $this->hasOne(EventParticipationScope::class)

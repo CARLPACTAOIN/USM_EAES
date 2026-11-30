@@ -6,6 +6,8 @@ use App\Models\CanonicalPpaPacket;
 use App\Models\College;
 use App\Models\Event;
 use App\Models\Organization;
+use App\Models\OrganizationOfficer;
+use App\Models\OrganizationOfficerRoster;
 use App\Models\SchoolYear;
 use App\Models\University;
 use App\Models\User;
@@ -447,6 +449,16 @@ class OrganizerProposalDraftTest extends TestCase
 
     public function test_full_packet_completion_reaches_authoritative_100_percent(): void
     {
+        $roster = OrganizationOfficerRoster::create([
+            'organization_id' => $this->organizer->id,
+            'school_year_id' => SchoolYear::query()->sole()->id,
+            'status' => OrganizationOfficerRoster::STATUS_VERIFIED,
+        ]);
+        $roster->officers()->create([
+            'user_id' => $this->organizerAdmin->id,
+            'position_key' => OrganizationOfficer::POSITION_PRESIDENT,
+            'position_title' => 'President',
+        ]);
         $venue = Venue::factory()->create(['is_active' => true]);
         $event = $this->startDraft();
 

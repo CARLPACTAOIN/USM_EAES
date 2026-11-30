@@ -74,7 +74,7 @@ class ProposalProcessTemplateManagementService
     public function publish(ProposalProcessTemplateVersion $version, User $actor): ProposalProcessTemplateVersion
     {
         return DB::transaction(function () use ($version, $actor): ProposalProcessTemplateVersion {
-            ProposalProcessTemplate::query()->lockForUpdate()->findOrFail($version->template_id);
+            $this->lockTemplateRoutes();
             $version = ProposalProcessTemplateVersion::query()
                 ->whereKey($version->id)
                 ->with(['steps.dependencies', 'applicabilityRules'])
@@ -97,6 +97,20 @@ class ProposalProcessTemplateManagementService
                 'published_by' => $actor->id,
             ]);
 
+            $supersededRules = ProposalTemplateApplicabilityRule::query()
+                ->where('status', ProposalTemplateApplicabilityRule::STATUS_ACTIVE)
+                ->whereHas('templateVersion', fn ($query) => $query->where('template_id', $version->template_id)
+                    ->whereKeyNot($version->id)
+                    ->where('status', ProposalProcessTemplateVersion::STATUS_PUBLISHED));
+
+            $supersedesDefault = (clone $supersededRules)->activeOrganizerDefaults()->exists();
+            $supersededRules->update(['status' => ProposalTemplateApplicabilityRule::STATUS_INACTIVE]);
+            if (($supersedesDefault || $this->isOrganizerVersion($version)) && ! $this->hasActiveOrganizerDefault()) {
+                throw ValidationException::withMessages([
+                    'rules' => 'Publishing this version would leave no active default organizer route.',
+                ]);
+            }
+
             $this->audit($actor, 'publish-proposal-process-template-version', $version);
 
             return $version->fresh($this->relationships());
@@ -106,7 +120,8 @@ class ProposalProcessTemplateManagementService
     public function retire(ProposalProcessTemplateVersion $version, User $actor): ProposalProcessTemplateVersion
     {
         return DB::transaction(function () use ($version, $actor): ProposalProcessTemplateVersion {
-            $template = ProposalProcessTemplate::query()->lockForUpdate()->findOrFail($version->template_id);
+            $this->lockTemplateRoutes();
+            $template = ProposalProcessTemplate::findOrFail($version->template_id);
             $version = ProposalProcessTemplateVersion::query()
                 ->whereKey($version->id)
                 ->lockForUpdate()
@@ -121,12 +136,7 @@ class ProposalProcessTemplateManagementService
             // Judged by rules rather than template name, because OSA can rename templates.
             if ($template->status === ProposalProcessTemplate::STATUS_ACTIVE
                 && $version->applicabilityRules()->activeOrganizerDefaults()->exists()
-                && ! ProposalProcessTemplateVersion::query()
-                    ->whereKeyNot($version->id)
-                    ->where('status', ProposalProcessTemplateVersion::STATUS_PUBLISHED)
-                    ->whereHas('template', fn ($query) => $query->where('status', ProposalProcessTemplate::STATUS_ACTIVE))
-                    ->whereHas('applicabilityRules', fn ($rules) => $rules->activeOrganizerDefaults())
-                    ->exists()) {
+                && ! $this->hasActiveOrganizerDefault($version->id)) {
                 throw ValidationException::withMessages([
                     'version' => 'Publish a replacement default organizer version before retiring this version.',
                 ]);
@@ -293,23 +303,22 @@ class ProposalProcessTemplateManagementService
 
     public function previewRoute(ProposalProcessTemplateVersion $version, string $organizationType): array
     {
+        $isOrganizer = $this->isOrganizerVersion($version);
+
         return $version->steps->map(fn (ProposalProcessStep $step): array => [
             'title' => $step->title,
             'step_key' => $step->step_key,
-            'not_required' => $step->excludesOrganizationType($organizationType),
+            'not_required' => $this->assignments->normalizeRoleKey(data_get($step->condition_config, 'assigned_role')) === 'organization_head'
+                && $isOrganizer
+                ? ! ProposalProcessStep::requiresOrganizationEndorsement($organizationType)
+                : $step->excludesOrganizationType($organizationType),
             'venue_gate' => $this->assignments->normalizeRoleKey($step->condition_config['assigned_role'] ?? null) === 'venue_custodian',
         ])->values()->all();
     }
 
     private function validateForPublication(ProposalProcessTemplateVersion $version): void
     {
-        $activeRules = $version->applicabilityRules->where('status', ProposalTemplateApplicabilityRule::STATUS_ACTIVE);
-        $isOrganizer = $version->template->name === ProposalProcessTemplate::STANDARD_ORGANIZER_NAME
-            || $activeRules->isEmpty()
-            || $activeRules->contains(fn (ProposalTemplateApplicabilityRule $rule): bool => $rule->organizer_role !== 'participant'
-                && $rule->event_domain !== 'hr');
-
-        if (! $isOrganizer) {
+        if (! $this->isOrganizerVersion($version)) {
             return;
         }
 
@@ -317,8 +326,12 @@ class ProposalProcessTemplateManagementService
         foreach ($version->steps->values() as $index => $step) {
             $config = $step->condition_config ?? [];
             $role = $this->assignments->normalizeRoleKey($config['assigned_role'] ?? null);
-            if (! isset(ProposalWorkflowAssignmentResolver::REVIEWER_ROLES[$role])) {
+            if ($role === 'proponent' || ! isset(ProposalWorkflowAssignmentResolver::REVIEWER_ROLES[$role])) {
                 $errors["steps.{$index}.assigned_role"] = 'Select a supported reviewer role.';
+            }
+
+            if ($role === 'organization_head' && ! $step->is_required) {
+                $errors["steps.{$index}.is_required"] = 'The President endorsement must be required.';
             }
 
             if ($role === 'venue_custodian' && ! $step->is_gate) {
@@ -327,7 +340,9 @@ class ProposalProcessTemplateManagementService
 
             if (array_key_exists('organization_types', $config)) {
                 $types = $config['organization_types'];
-                if (in_array($role, ['osa', 'venue_custodian'], true)) {
+                if ($role === 'organization_head') {
+                    $errors["steps.{$index}.organization_types"] = 'President endorsement has fixed organization types.';
+                } elseif (in_array($role, ['osa', 'venue_custodian'], true)) {
                     $errors["steps.{$index}.organization_types"] = 'OSA and Venue Custodian must apply to every organization type.';
                 } elseif (! is_array($types) || ! array_is_list($types) || ! collect($types)->every(fn (mixed $type): bool => in_array($type, OrganizationManagementService::ORGANIZATION_TYPES, true))) {
                     $errors["steps.{$index}.organization_types"] = 'Select valid organization types.';
@@ -339,6 +354,9 @@ class ProposalProcessTemplateManagementService
         // satisfies its prerequisite links, and the two final gates are unconditional.
         try {
             $this->custodian->assertSafeGraph($version);
+            if (! app(OrganizerStepApplicabilityTemplateCutover::class)->hasEndorsementGraph($version->steps)) {
+                throw new DomainException('Every organizer review must follow one required President endorsement with no prerequisites or applicability overrides.');
+            }
         } catch (DomainException $exception) {
             $errors['steps'] = $exception->getMessage();
         }
@@ -346,6 +364,32 @@ class ProposalProcessTemplateManagementService
         if ($errors !== []) {
             throw ValidationException::withMessages($errors);
         }
+    }
+
+    private function isOrganizerVersion(ProposalProcessTemplateVersion $version): bool
+    {
+        $activeRules = $version->applicabilityRules->where('status', ProposalTemplateApplicabilityRule::STATUS_ACTIVE);
+
+        return $version->template->name === ProposalProcessTemplate::STANDARD_ORGANIZER_NAME
+            || $activeRules->isEmpty()
+            || $activeRules->contains(fn (ProposalTemplateApplicabilityRule $rule): bool => $rule->organizer_role !== 'participant'
+                && $rule->event_domain !== 'hr');
+
+    }
+
+    private function lockTemplateRoutes(): void
+    {
+        ProposalProcessTemplate::query()->orderBy('id')->lockForUpdate()->get(['id']);
+    }
+
+    private function hasActiveOrganizerDefault(?string $exceptVersionId = null): bool
+    {
+        return ProposalProcessTemplateVersion::query()
+            ->when($exceptVersionId, fn ($query) => $query->whereKeyNot($exceptVersionId))
+            ->where('status', ProposalProcessTemplateVersion::STATUS_PUBLISHED)
+            ->whereHas('template', fn ($query) => $query->where('status', ProposalProcessTemplate::STATUS_ACTIVE))
+            ->whereHas('applicabilityRules', fn ($rules) => $rules->activeOrganizerDefaults())
+            ->exists();
     }
 
     private function assertDraft(ProposalProcessTemplateVersion $version): void

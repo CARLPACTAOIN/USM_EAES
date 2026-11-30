@@ -22,7 +22,8 @@
                 <div class="proposal-detail-item proposal-detail-wide"><span class="proposal-detail-label">Activity title</span><span class="proposal-detail-value">{{ $packet->title }}</span></div>
                 <div class="proposal-detail-item"><span class="proposal-detail-label">Inclusive dates</span><span class="proposal-detail-value">{{ $packet->start_date?->toFormattedDateString() }} - {{ $packet->end_date?->toFormattedDateString() }}</span></div>
                 <div class="proposal-detail-item"><span class="proposal-detail-label">Venue / platform</span><span class="proposal-detail-value">{{ $packet->location_details }}</span></div>
-                <div class="proposal-detail-item"><span class="proposal-detail-label">Prepared by</span><span class="proposal-detail-value">{{ $packet->proponent_name }}</span></div>
+                <div class="proposal-detail-item"><span class="proposal-detail-label">Proponent</span><span class="proposal-detail-value">{{ $packet->proponent_name }}</span></div>
+                <div class="proposal-detail-item"><span class="proposal-detail-label">Submitted by</span><span class="proposal-detail-value">{{ $event->organizerParticipationScope?->submittedBy?->name ?? 'N/A' }}</span></div>
                 <div class="proposal-detail-item"><span class="proposal-detail-label">Contact</span><span class="proposal-detail-value">{{ $packet->proponent_email }} @if($packet->proponent_contact_number) / {{ $packet->proponent_contact_number }} @endif</span></div>
                 <div class="proposal-detail-item"><span class="proposal-detail-label">Implementing office</span><span class="proposal-detail-value">{{ $packet->implementing_office }}</span></div>
             </div>
@@ -85,7 +86,7 @@
         <section class="card p-5">
             <h2 class="text-lg font-semibold">Approval / Signatories</h2>
             <div class="proposal-detail-grid mt-4">
-                <div class="proposal-detail-item"><span class="proposal-detail-label">Prepared by</span><span class="proposal-detail-value">{{ $packet->proponent_name }}</span></div>
+                <div class="proposal-detail-item"><span class="proposal-detail-label">Proponent</span><span class="proposal-detail-value">{{ $packet->proponent_name }}</span></div>
                 <div class="proposal-detail-item"><span class="proposal-detail-label">Approval</span><span class="proposal-detail-value">Head of Organization</span></div>
                 <div class="proposal-detail-item"><span class="proposal-detail-label">Noted by</span><span class="proposal-detail-value">Adviser</span></div>
                 <div class="proposal-detail-item"><span class="proposal-detail-label">Permit version</span><span class="proposal-detail-value">{{ $event->permit_version > 0 ? 'v'.$event->permit_version : 'Pending approval' }}</span></div>

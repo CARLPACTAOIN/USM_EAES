@@ -73,7 +73,6 @@ class ProposalWorkflowAssignmentResolutionTest extends TestCase
     {
         $context = $this->createGovernedOrganization('society', 'Computer Science Society', withDepartment: true);
         $this->createTemplateForOrganizationType('society', [
-            ['proponent_review', 'Proponent Review', 'proponent', 'organization'],
             ['organization_head_endorsement', 'Organization Head Endorsement', 'organization_head', 'organization'],
             ['adviser_endorsement', 'Adviser Endorsement', 'adviser', 'organization'],
             ['dept_chair_endorsement', 'Department Chair Endorsement', 'dept_chair', 'department'],
@@ -87,7 +86,8 @@ class ProposalWorkflowAssignmentResolutionTest extends TestCase
 
         $tasks = $run->tasks()->get()->keyBy('step_key');
 
-        $this->assertSame($context['secretary']->id, $tasks['proponent_review']->assigned_user_id);
+        $this->assertFalse($tasks->has('proponent_review'));
+        $this->assertSame(ProposalWorkflowTask::STATUS_AVAILABLE, $tasks['organization_head_endorsement']->status);
         $this->assertSame($context['president']->id, $tasks['organization_head_endorsement']->assigned_user_id);
         $this->assertSame($context['adviser']->id, $tasks['adviser_endorsement']->assigned_user_id);
         $this->assertSame($context['chair']->id, $tasks['dept_chair_endorsement']->assigned_user_id);
@@ -186,7 +186,6 @@ class ProposalWorkflowAssignmentResolutionTest extends TestCase
                 'name' => 'College Student Council',
                 'with_department' => false,
                 'steps' => [
-                    ['lsg_proponent', 'LSG Proponent', 'proponent', 'organization', 'secretary'],
                     ['lsg_head', 'LSG Head', 'organization_head', 'organization', 'president'],
                     ['lsg_dean', 'College Dean', 'college_dean', 'college', 'dean'],
                     ['lsg_osa', 'OSA Review', 'osa', 'university', 'osa'],
@@ -196,7 +195,6 @@ class ProposalWorkflowAssignmentResolutionTest extends TestCase
                 'name' => 'University Student Government',
                 'with_department' => false,
                 'steps' => [
-                    ['usg_proponent', 'USG Proponent', 'proponent', 'organization', 'secretary'],
                     ['usg_head', 'USG Head', 'organization_head', 'organization', 'president'],
                     ['usg_osa', 'OSA Review', 'osa', 'university', 'osa'],
                 ],
@@ -205,7 +203,7 @@ class ProposalWorkflowAssignmentResolutionTest extends TestCase
                 'name' => 'Culture and Arts Guild',
                 'with_department' => false,
                 'steps' => [
-                    ['office_proponent', 'Office Proponent', 'proponent', 'organization', 'secretary'],
+                    ['office_head', 'President Endorsement', 'organization_head', 'organization', 'president'],
                     ['office_security', 'Security Clearance', 'chief_security', 'university', 'security'],
                     ['office_osa', 'OSA Review', 'osa', 'university', 'osa'],
                 ],
@@ -440,6 +438,21 @@ class ProposalWorkflowAssignmentResolutionTest extends TestCase
             $event = $this->createEvent($context);
             $run = app(ProposalWorkflowService::class)->bindFirstSubmission($event, $context['secretary']);
             $tasks = $run->tasks()->get()->keyBy('step_key');
+            $head = $tasks['organization_head_endorsement'];
+            $this->assertSame([$head->id], $tasks->where('status', ProposalWorkflowTask::STATUS_AVAILABLE)->pluck('id')->values()->all());
+            foreach (['dean', 'security'] as $role) {
+                $reviewerTask = $tasks[$role];
+                $reviewerNotifications = $context[$role]->notifications();
+                $this->assertFalse((clone $reviewerNotifications)->where('data->workflow_task_id', $reviewerTask->id)->exists());
+                $this->assertSame(ProposalWorkflowTask::STATUS_BLOCKED, $reviewerTask->status);
+                $this->assertFalse($service->inboxFor($context[$role])->getCollection()->where('status', 'available')->contains('id', $reviewerTask->id));
+            }
+            $service->decide($head, $context['president'], 'approved');
+            $tasks = $run->tasks()->get()->keyBy('step_key');
+            foreach (['dean', 'security'] as $role) {
+                $this->assertSame(ProposalWorkflowTask::STATUS_AVAILABLE, $tasks[$role]->status);
+                $this->assertTrue($context[$role]->notifications()->where('data->workflow_task_id', $tasks[$role]->id)->exists());
+            }
             $sibling = $tasks[$siblingRole];
             $reviewer = $context[$siblingRole];
             $replacement = $siblingRole === 'dean' ? $replacementDean : $replacementSecurity;
@@ -474,7 +487,7 @@ class ProposalWorkflowAssignmentResolutionTest extends TestCase
             ])->assertSessionHasErrors('task');
             $this->assertNull($sibling->fresh()->decision);
             $this->assertSame($reviewer->id, $sibling->fresh()->assigned_user_id);
-            $this->assertSame(1, $run->approvalTrails()->count());
+            $this->assertSame(2, $run->approvalTrails()->count());
             $this->assertSame(0, $sibling->assignmentHistory()->count());
         }
     }
@@ -484,7 +497,6 @@ class ProposalWorkflowAssignmentResolutionTest extends TestCase
         $context = $this->createGovernedOrganization('society', 'Officer Change Society', withDepartment: false);
         $this->createTemplateForOrganizationType('society', [
             ['head', 'President Review', 'organization_head', 'organization'],
-            ['proponent', 'Proponent Review', 'proponent', 'organization'],
             ['adviser', 'Adviser Review', 'adviser', 'organization'],
             ['osa', 'OSA Review', 'osa', 'university'],
         ]);
@@ -492,6 +504,16 @@ class ProposalWorkflowAssignmentResolutionTest extends TestCase
         $service = app(ProposalWorkflowTaskService::class);
         $previous = $workflow->bindFirstSubmission($this->createEvent($context), $context['secretary'])->tasks()->get()->keyBy('step_key');
         $pending = $workflow->bindFirstSubmission($this->createEvent($context), $context['secretary'])->tasks()->get()->keyBy('step_key');
+
+        // Proponent reviews exist only on historical organizer routes and participant routes.
+        foreach ([$previous, $pending] as $tasks) {
+            $legacy = ProposalWorkflowRun::factory()->for($this->createEvent($context), 'event')->create();
+            $tasks['proponent'] = ProposalWorkflowTask::factory()->for($legacy, 'workflowRun')->create([
+                'assigned_role' => 'proponent',
+                'assigned_user_id' => $context['secretary']->id,
+                'status' => ProposalWorkflowTask::STATUS_AVAILABLE,
+            ]);
+        }
 
         foreach (['head' => 'president', 'proponent' => 'secretary', 'adviser' => 'adviser'] as $step => $position) {
             $former = $context[$position];
@@ -689,7 +711,7 @@ class ProposalWorkflowAssignmentResolutionTest extends TestCase
             $this->assertSame($context[$step]->id, $incomingTasks[$step]->assigned_user_id);
             $this->assertSame($context[$step]->id, $outgoingTasks[$step]->assigned_user_id);
             $this->assertTrue($service->userCanViewTask($context[$step], $outgoingTasks[$step]));
-            $this->assertSame($context[$step]->id, $service->decide($incomingTasks[$step], $context[$step], 'approved')->actor_id);
+            $this->assertSame($context[$step]->id, $service->decide($incomingTasks[$step]->fresh(), $context[$step], 'approved')->actor_id);
         }
 
         $next = $context;
@@ -702,6 +724,9 @@ class ProposalWorkflowAssignmentResolutionTest extends TestCase
             $this->assertFalse($service->userCanViewTask($context[$step], $outgoingTasks[$step]->fresh()));
             $this->actingAs($context[$step])->post(route('dashboard.workflow-tasks.decide', $outgoingTasks[$step]), ['decision' => 'approved'])->assertForbidden();
         }
+
+        $service->reassign($outgoingTasks['president'], $next['president'], $context['osa'], 'Incoming verified roster.');
+        $this->assertSame($next['president']->id, $service->decide($outgoingTasks['president']->fresh(), $next['president'], 'approved')->actor_id);
 
         // A different organization has no incoming roster when OSA closes the transition.
         $withoutIncoming = $this->createGovernedOrganization('society', 'Outgoing Only Society', withDepartment: false);
@@ -766,7 +791,7 @@ class ProposalWorkflowAssignmentResolutionTest extends TestCase
         $custodian = User::factory()->create();
         $old = $this->adminAssignment($custodian, 'Venue Custodian', 'Custodian');
         $event->venue->custodianAssignments()->sync([$old->id]);
-        $task = app(ProposalWorkflowService::class)->bindFirstSubmission($event->fresh(), $context['secretary'])
+        $task = app(ProposalWorkflowService::class)->bindFirstSubmission($event->fresh(), $context['president'])
             ->tasks()->where('assigned_role', 'venue_custodian')->sole();
         $this->assertSame($custodian->id, $task->assigned_user_id);
 
@@ -999,6 +1024,14 @@ class ProposalWorkflowAssignmentResolutionTest extends TestCase
             'status' => ProposalProcessTemplateVersion::STATUS_DRAFT,
         ]);
 
+        $organizerEndorsement = $organizerRole !== EventParticipationScope::ROLE_PARTICIPANT
+            && ProposalProcessStep::requiresOrganizationEndorsement($organizationType);
+        if ($organizerEndorsement) {
+            $head = collect($steps)->first(fn (array $step): bool => $step[2] === 'organization_head')
+                ?? ['organization_head_endorsement', 'President Endorsement', 'organization_head', 'organization'];
+            $steps = [$head, ...array_filter($steps, fn (array $step): bool => $step[2] !== 'organization_head')];
+        }
+
         $created = [];
         foreach ($steps as $index => [$stepKey, $title, $role, $scope]) {
             $created[$role] = ProposalProcessStep::create([
@@ -1027,6 +1060,14 @@ class ProposalWorkflowAssignmentResolutionTest extends TestCase
             ProposalProcessStepDependency::create(['step_id' => $created['osa']->id, 'prerequisite_step_id' => $gate->id]);
             if (isset($created['chief_security'])) {
                 ProposalProcessStepDependency::create(['step_id' => $gate->id, 'prerequisite_step_id' => $created['chief_security']->id]);
+            }
+        }
+
+        if ($organizerEndorsement) {
+            foreach ($version->steps()->doesntHave('dependencies')->get() as $step) {
+                if (! $step->is($created['organization_head'])) {
+                    $step->dependencies()->create(['prerequisite_step_id' => $created['organization_head']->id]);
+                }
             }
         }
 

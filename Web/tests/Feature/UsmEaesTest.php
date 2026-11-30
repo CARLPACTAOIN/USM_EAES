@@ -18,10 +18,6 @@ use App\Models\OrganizationOfficer;
 use App\Models\OrganizationOfficerRoster;
 use App\Models\PendingStudentLink;
 use App\Models\Program;
-use App\Models\ProposalProcessStep;
-use App\Models\ProposalProcessTemplate;
-use App\Models\ProposalProcessTemplateVersion;
-use App\Models\ProposalTemplateApplicabilityRule;
 use App\Models\RawScan;
 use App\Models\ScannerSession;
 use App\Models\SchoolYear;
@@ -32,9 +28,9 @@ use App\Services\AdminAssignmentService;
 use App\Services\EventAnalyticsCache;
 use App\Services\EventLifecycleService;
 use App\Services\ParticipationScopeService;
+use App\Services\ProposalWorkflowService;
 use App\Services\ScannerAssignmentService;
 use App\Services\ScannerSessionService;
-use App\Services\VenueCustodianTemplateCutover;
 use App\Support\EvaluationQuestions;
 use Carbon\Carbon;
 use Database\Seeders\RolePermissionSeeder;
@@ -337,11 +333,8 @@ class UsmEaesTest extends TestCase
             'password' => bcrypt('password123'),
         ]);
         $this->assignAdminScope($usgAdmin, 'USG Admin', $usgOrg, null);
-        $this->createWorkflowTemplateForOrganizationType('usg', [
-            ['usg_proponent', 'USG Proponent', 'proponent', 'organization'],
-            ['usg_head', 'USG Head', 'organization_head', 'organization'],
-            ['usg_osa', 'OSA Review', 'osa', 'university'],
-        ]);
+        $this->ensureWorkflowApprovers($usgOrg, $usgAdmin);
+        app(ProposalWorkflowService::class)->ensureDefaultPublishedTemplate();
 
         $loginResponse = $this->postJson('/api/v1/auth/login', [
             'email' => 'usg.officer@usm.edu.ph',
@@ -417,6 +410,9 @@ class UsmEaesTest extends TestCase
             'resolution_number' => 'USG-2026-001',
         ]);
         $event = Event::findOrFail($eventId);
+        $this->assertSame($usgAdmin->name, $event->canonicalPpaPacket->proponent_name);
+        $this->assertSame($usgAdmin->email, $event->canonicalPpaPacket->proponent_email);
+        $this->assertSame('President', $event->canonicalPpaPacket->proponent_position);
         $this->assertDatabaseHas('event_days', [
             'event_id' => $eventId,
             'day_number' => 1,
@@ -2392,49 +2388,6 @@ class UsmEaesTest extends TestCase
     /**
      * @param  list<array{0: string, 1: string, 2: string, 3: string}>  $steps
      */
-    private function createWorkflowTemplateForOrganizationType(string $organizationType, array $steps): void
-    {
-        $template = ProposalProcessTemplate::create([
-            'name' => 'Workflow for '.$organizationType.' '.uniqid(),
-            'status' => ProposalProcessTemplate::STATUS_ACTIVE,
-        ]);
-        $version = ProposalProcessTemplateVersion::create([
-            'template_id' => $template->id,
-            'version_number' => 1,
-            'status' => ProposalProcessTemplateVersion::STATUS_DRAFT,
-        ]);
-
-        foreach ($steps as $index => [$stepKey, $title, $role, $scope]) {
-            ProposalProcessStep::create([
-                'template_version_id' => $version->id,
-                'step_key' => $stepKey,
-                'title' => $title,
-                'step_type' => ProposalProcessStep::TYPE_APPROVAL,
-                'phase' => 'approval',
-                'display_order' => $index + 1,
-                'is_required' => true,
-                'is_gate' => $role === 'osa',
-                'condition_config' => [
-                    'assigned_role' => $role,
-                    'assigned_scope' => $scope,
-                ],
-            ]);
-        }
-
-        ProposalTemplateApplicabilityRule::create([
-            'template_version_id' => $version->id,
-            'priority' => 100,
-            'organization_type' => $organizationType,
-            'status' => ProposalTemplateApplicabilityRule::STATUS_ACTIVE,
-        ]);
-
-        $version->update([
-            'status' => ProposalProcessTemplateVersion::STATUS_PUBLISHED,
-            'published_at' => now(),
-        ]);
-        app(VenueCustodianTemplateCutover::class)->apply();
-    }
-
     private function scannerTokenForEvent(Event $event, User $scanner, ?string $label = null): string
     {
         [, $token] = app(ScannerSessionService::class)->createSession(

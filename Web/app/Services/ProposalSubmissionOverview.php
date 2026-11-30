@@ -51,6 +51,7 @@ class ProposalSubmissionOverview
      *     canSubmit: bool,
      *     canAlertOsa: bool,
      *     isOrganizer: bool,
+     *     submitLabel: string,
      *     editUrl: string|null
      * }
      */
@@ -108,6 +109,7 @@ class ProposalSubmissionOverview
             // Attempting submission is what tells OSA a reviewer is missing.
             'canAlertOsa' => $isOrganizer && $readiness['is_submittable'] && collect($route)->contains('unassigned', true),
             'isOrganizer' => $isOrganizer,
+            'submitLabel' => $this->workflows->submissionNeedsPresident($event, $user) ? 'Submit to President' : 'Submit proposal',
             'editUrl' => $editUrl,
         ];
     }

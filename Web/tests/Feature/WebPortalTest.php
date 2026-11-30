@@ -2439,6 +2439,7 @@ class WebPortalTest extends TestCase
     {
         $h = $this->createHierarchy();
         $societyAdmin = $this->createAdmin('Society Admin', $h['org']);
+        $this->ensureWorkflowApprovers($h['org'], $societyAdmin);
         $eventDate = today()->addDays(12)->toDateString();
 
         Livewire::actingAs($societyAdmin)
@@ -2490,7 +2491,11 @@ class WebPortalTest extends TestCase
         $this->assertSame($event->target_demographics['collaborating_office'], $packet->collaborating_office);
         $this->assertSame($event->budget_allocations['source_of_fund'], $packet->source_of_fund);
         $this->assertSame('3750.00', $packet->budget_cost);
-        $this->assertSame('Jane Secretary', $packet->proponent_name);
+        $this->assertSame($societyAdmin->name, $packet->proponent_name);
+        $this->assertSame($societyAdmin->email, $packet->proponent_email);
+        $this->assertSame('President', $packet->proponent_position);
+        $this->assertSame($societyAdmin->id, $packet->prepared_by_user_id);
+        $this->assertSame('09171234567', $packet->proponent_contact_number);
         $this->assertSame(['Orient committee members', 'Validate activity logistics'], $packet->specific_objectives);
         $this->assertSame(['Committee briefing', 'Output review'], $packet->major_activities);
         $this->assertSame(Event::STATUS_DRAFT, $event->status);

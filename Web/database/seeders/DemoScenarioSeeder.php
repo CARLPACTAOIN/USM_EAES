@@ -234,20 +234,6 @@ class DemoScenarioSeeder extends Seeder
             'reason' => 'The incoming secretary will take over after the current officer begins their internship.',
         ], $president->fresh());
 
-        app(OsaAuthorityOverrideService::class)->execute([
-            'action' => OsaAuthorityOverride::ACTION_GRANT,
-            'target_user_id' => $secretary->id,
-            'role_name' => 'LSG Admin',
-            'organization_id' => $lsg->id,
-            'college_id' => $college->id,
-            'school_year_id' => $year->id,
-            'academic_year' => $year->label,
-            'position_title' => 'Acting LSG Records Officer',
-            'is_primary_admin' => false,
-            'reason' => 'Temporary LSG records coverage while the elected officer is on field placement.',
-            'expires_at' => $year->ends_on->copy()->endOfDay(),
-        ], $osa);
-
         $venues = collect([
             'Mabini Student Activity Hall', 'Kadayawan Conference Room', 'Tamarind Lecture Theatre',
             'Bayanihan Covered Court', 'Pahimakas Learning Commons', 'Mindanao Extension Pavilion',
@@ -271,7 +257,6 @@ class DemoScenarioSeeder extends Seeder
         $this->proposal($president, $venues[0], 'Barangay Mapping Clinic (near submission)', now()->addWeeks(2), draft: true);
 
         $reviewScenarios = [
-            'Campus Open Data Clinic' => 'proponent',
             'Youth Researchers Colloquium' => 'organization_head',
             'Digital Literacy Roadshow' => 'adviser',
             'Student Project Showcase' => 'dept_chair',
@@ -282,9 +267,24 @@ class DemoScenarioSeeder extends Seeder
         ];
 
         foreach ($reviewScenarios as $index => $role) {
-            $event = $this->proposal($president, $venues[0], $index, now()->addWeeks(3));
+            $event = $this->proposal($role === 'organization_head' ? $secretary : $president, $venues[0], $index, now()->addWeeks(3));
             $this->advance($event, $role);
         }
+
+        // A second authority makes the Secretary's organization context ambiguous, so grant it after they submit.
+        app(OsaAuthorityOverrideService::class)->execute([
+            'action' => OsaAuthorityOverride::ACTION_GRANT,
+            'target_user_id' => $secretary->id,
+            'role_name' => 'LSG Admin',
+            'organization_id' => $lsg->id,
+            'college_id' => $college->id,
+            'school_year_id' => $year->id,
+            'academic_year' => $year->label,
+            'position_title' => 'Acting LSG Records Officer',
+            'is_primary_admin' => false,
+            'reason' => 'Temporary LSG records coverage while the elected officer is on field placement.',
+            'expires_at' => $year->ends_on->copy()->endOfDay(),
+        ], $osa);
 
         $revision = $this->proposal($president, $venues[0], 'Digital Access Outreach (revision requested)', now()->addWeeks(4));
         $task = $this->advance($revision, 'adviser');
@@ -496,19 +496,17 @@ class DemoScenarioSeeder extends Seeder
         $steps = $source->steps()->with('prerequisiteSteps')->orderBy('display_order')->get()->keyBy('step_key');
         $society = ProposalProcessTemplate::create(['name' => 'Eventia Demo Society Workflow', 'status' => 'active']);
         $version = $society->versions()->create(['version_number' => 1, 'status' => 'draft']);
-        $previous = null;
-        foreach (['proponent' => 'Proponent confirmation', 'organization_head' => 'President endorsement'] as $role => $title) {
-            $step = $this->workflowStep($version, $role, $title, $previous ? 2 : 1, 'organization', $previous);
-            $previous = $step;
+        $copies = [];
+        foreach ($steps as $key => $original) {
+            $copy = $original->replicate()->withoutRelations();
+            $copy->template_version_id = $version->id;
+            $copy->save();
+            $copies[$key] = $copy;
         }
-        foreach ($steps as $original) {
-            $step = $original->replicate()->fill([
-                'template_version_id' => $version->id,
-                'display_order' => $original->display_order + 2,
-            ]);
-            $step->save();
-            $this->dependency($step, $previous);
-            $previous = $step;
+        foreach ($steps as $key => $original) {
+            foreach ($original->prerequisiteSteps as $prerequisite) {
+                $this->dependency($copies[$key], $copies[$prerequisite->step_key]);
+            }
         }
         $this->publish($version, ['college_id' => $college->id, 'organization_type' => 'society']);
         $society->versions()->create(['version_number' => 2, 'status' => 'draft']);
@@ -516,7 +514,7 @@ class DemoScenarioSeeder extends Seeder
         $office = ProposalProcessTemplate::create(['name' => 'Eventia Demo Extension Workflow', 'status' => 'active']);
         $officeVersion = $office->versions()->create(['version_number' => 1, 'status' => 'draft']);
         $previous = null;
-        foreach ($steps->whereIn('condition_config.assigned_role', ['chief_security', 'venue_custodian', 'osa']) as $original) {
+        foreach ($steps->whereIn('condition_config.assigned_role', ['organization_head', 'chief_security', 'venue_custodian', 'osa']) as $original) {
             $step = $original->replicate()->fill(['template_version_id' => $officeVersion->id]);
             $step->save();
             if ($previous) {

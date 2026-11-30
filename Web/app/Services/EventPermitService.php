@@ -30,6 +30,7 @@ class EventPermitService
         private readonly AdminScopeService $adminScopes,
         private readonly EventNotificationService $notifications,
         private readonly ProposalWorkflowService $proposalWorkflows,
+        private readonly ProposalWorkflowAssignmentResolver $assignments,
     ) {}
 
     /** @param array<string, string|null> $revisionResponses */
@@ -292,7 +293,8 @@ class EventPermitService
 
         $requiredTasks = ProposalWorkflowTask::query()
             ->where('workflow_run_id', $run->id)
-            ->whereHas('processStep', fn ($query) => $query->where('is_required', true))
+            ->where(fn ($query) => $query->whereHas('processStep', fn ($step) => $step->where('is_required', true))
+                ->when(data_get($run->metadata, 'submitter_based_endorsement'), fn ($required) => $required->orWhere('assigned_role', 'organization_head')))
             ->with('processStep')
             ->lockForUpdate()
             ->get();
@@ -300,6 +302,13 @@ class EventPermitService
         $hasUnsatisfiedRequiredTask = $requiredTasks->contains(function (ProposalWorkflowTask $workflowTask) use ($event, $run): bool {
             if ($workflowTask->status === ProposalWorkflowTask::STATUS_APPROVED) {
                 return false;
+            }
+
+            if (data_get($run->metadata, 'submitter_based_endorsement')
+                && $this->assignments->normalizeRoleKey(data_get($workflowTask->processStep?->condition_config, 'assigned_role')) === 'organization_head') {
+                return $workflowTask->status !== ProposalWorkflowTask::STATUS_NOT_REQUIRED
+                    || (ProposalProcessStep::requiresOrganizationEndorsement(data_get($run->metadata, 'organization_type'))
+                        && ! $this->hasPresidentSubmissionEvidence($workflowTask, $run));
             }
 
             if ($workflowTask->assigned_role === 'venue_custodian') {
@@ -316,7 +325,6 @@ class EventPermitService
                     return true;
                 }
 
-                // Submitter-based endorsement may add a separate system exemption here.
             }
 
             return $workflowTask->status !== ProposalWorkflowTask::STATUS_NOT_REQUIRED
@@ -326,6 +334,26 @@ class EventPermitService
         if ($hasUnsatisfiedRequiredTask) {
             throw new DomainException('Digital Permit is locked until all latest applicable required workflow tasks are approved or validly marked Not Required.');
         }
+    }
+
+    private function hasPresidentSubmissionEvidence(ProposalWorkflowTask $task, ProposalWorkflowRun $run): bool
+    {
+        $trailId = data_get($run->metadata, 'president_submission_trail_id');
+        $trail = $trailId ? $task->approvalTrails()->whereKey($trailId)->first() : null;
+        $metadata = $trail?->metadata;
+
+        return $trail?->workflow_run_id === $run->id
+            && $trail->decision === ProposalWorkflowTask::DECISION_NOT_REQUIRED
+            && $trail->resulting_status === ProposalWorkflowTask::STATUS_NOT_REQUIRED
+            && $trail->assigned_role === 'organization_head'
+            && filled($trail->actor_id)
+            && data_get($metadata, 'actor_kind') === 'system'
+            && data_get($metadata, 'reason') === ProposalProcessStep::SUBMITTED_BY_ORGANIZATION_HEAD
+            && data_get($metadata, 'triggered_by') === $trail->actor_id
+            && data_get($metadata, 'president_assignment.assigned_user_snapshot.id') === $trail->actor_id
+            && data_get($metadata, 'president_assignment.source.type') === 'verified_officer_roster'
+            && filled(data_get($metadata, 'president_assignment.source.id'))
+            && data_get($metadata, 'organization_type') === data_get($run->metadata, 'organization_type');
     }
 
     /**
@@ -395,6 +423,7 @@ class EventPermitService
             'department_name_snapshot' => $event->department_name_snapshot ?: data_get($event->governance_snapshots, 'department_name_snapshot') ?: $event->department?->name ?: $event->organization?->department?->name,
             'program_name_snapshot' => $event->program_name_snapshot ?: data_get($event->governance_snapshots, 'program_name_snapshot') ?: $event->program?->name,
             'proponent_name_snapshot' => $event->proponent_name_snapshot ?: data_get($event->governance_snapshots, 'proponent_name_snapshot') ?: $event->proponent?->name,
+            'submitted_by_name' => $event->organizerParticipationScope?->submittedBy?->name,
             'school_year_id' => $event->school_year_id,
             'school_year_label' => data_get($event->governance_snapshots, 'metadata.school_year_label') ?: $event->schoolYear?->label,
             'start_date' => $event->start_date?->toDateString(),

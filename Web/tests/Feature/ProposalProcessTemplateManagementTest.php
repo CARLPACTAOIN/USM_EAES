@@ -22,6 +22,7 @@ use App\Models\User;
 use App\Models\Venue;
 use App\Services\AdminAssignmentService;
 use App\Services\EventPermitService;
+use App\Services\OrganizerStepApplicabilityTemplateCutover;
 use App\Services\ProposalWorkflowService;
 use Database\Seeders\RolePermissionSeeder;
 use DomainException;
@@ -116,6 +117,7 @@ class ProposalProcessTemplateManagementTest extends TestCase
 
     public function test_publishing_locks_the_version_and_future_edits_require_a_new_draft(): void
     {
+        app(ProposalWorkflowService::class)->ensureDefaultPublishedTemplate();
         $version = $this->createDraftVersion();
 
         $this->actingAs($this->osa)
@@ -151,6 +153,7 @@ class ProposalProcessTemplateManagementTest extends TestCase
 
     public function test_new_draft_from_published_version_preserves_locked_version_and_can_be_edited(): void
     {
+        app(ProposalWorkflowService::class)->ensureDefaultPublishedTemplate();
         $version = $this->createDraftVersion();
         $this->actingAs($this->osa)->post(route('dashboard.proposal-process-template-versions.publish', $version));
         $version->refresh();
@@ -182,6 +185,7 @@ class ProposalProcessTemplateManagementTest extends TestCase
     public function test_retiring_prevents_new_bindings_but_preserves_existing_workflow_runs(): void
     {
         [$organization, $organizer] = $this->setupOrganizationWithOrganizer();
+        app(ProposalWorkflowService::class)->ensureDefaultPublishedTemplate();
         $version = $this->createDraftVersion(null, [
             'rules' => [[
                 'priority' => '50',
@@ -312,12 +316,18 @@ class ProposalProcessTemplateManagementTest extends TestCase
     public static function invalidPublicationCases(): array
     {
         return [
-            'unsupported reviewer' => ['role', 'steps.0.assigned_role'],
+            'unsupported reviewer' => ['role', 'steps.1.assigned_role'],
             'missing Custodian' => ['custodian', 'steps'],
             'missing OSA' => ['osa', 'steps'],
-            'list on Custodian' => ['custodian_list', 'steps.1.organization_types'],
-            'list on OSA' => ['osa_list', 'steps.2.organization_types'],
+            'list on Custodian' => ['custodian_list', 'steps.2.organization_types'],
+            'list on OSA' => ['osa_list', 'steps.3.organization_types'],
             'broken order' => ['order', 'steps'],
+            'Proponent reviewer' => ['proponent', 'steps.1.assigned_role'],
+            'missing President step' => ['head_missing', 'steps'],
+            'optional President step' => ['head_optional', 'steps.0.is_required'],
+            'President applicability override' => ['head_types', 'steps.0.organization_types'],
+            'President exemption override' => ['head_exemption', 'steps'],
+            'parallel root before President' => ['head_bypass', 'steps'],
         ];
     }
 
@@ -326,10 +336,17 @@ class ProposalProcessTemplateManagementTest extends TestCase
     {
         $version = $this->createDraftVersion();
         $steps = $version->steps()->get()->keyBy('step_key');
+        $head = $steps['organization_head_endorsement'];
         $adviser = $steps['adviser_endorsement'];
         $custodian = $steps['venue_custodian'];
         $osa = $steps['osa_review'];
         match ($defect) {
+            'proponent' => $adviser->update(['condition_config' => ['assigned_role' => 'proponent']]),
+            'head_missing' => $head->delete(),
+            'head_optional' => $head->update(['is_required' => false]),
+            'head_types' => $head->update(['condition_config' => $head->condition_config + ['organization_types' => ['usg']]]),
+            'head_exemption' => $head->update(['condition_config' => $head->condition_config + ['allow_not_required' => true]]),
+            'head_bypass' => $adviser->dependencies()->delete(),
             'role' => $adviser->update(['condition_config' => ['assigned_role' => 'osas_director']]),
             'custodian' => $custodian->delete(),
             'osa' => $osa->delete(),
@@ -353,17 +370,17 @@ class ProposalProcessTemplateManagementTest extends TestCase
     {
         [$organization, $organizer] = $this->setupOrganizationWithOrganizer();
         $payload = $this->publishablePayload($organization->college);
-        $payload['steps'][0]['organization_types'] = ['', 'usg'];
+        $payload['steps'][1]['organization_types'] = ['', 'usg'];
         $this->actingAs($this->osa)
             ->post(route('dashboard.proposal-process-templates.store'), $payload)
             ->assertSessionHasNoErrors();
         $version = ProposalProcessTemplateVersion::query()->sole();
-        $adviser = $version->steps()->firstOrFail();
+        $adviser = $version->steps()->where('step_key', 'adviser_endorsement')->firstOrFail();
         $adviser->update(['condition_config' => $adviser->condition_config + ['venue_dependent' => true, 'allow_not_required' => false]]);
 
-        $payload['steps'][0]['id'] = $adviser->id;
-        $payload['steps'][0]['step_key'] = 'faculty_review';
-        $payload['steps'][1]['prerequisites'] = ['faculty_review'];
+        $payload['steps'][1]['id'] = $adviser->id;
+        $payload['steps'][1]['step_key'] = 'faculty_review';
+        $payload['steps'][2]['prerequisites'] = ['faculty_review'];
         $this->put(route('dashboard.proposal-process-template-versions.update', $version), $payload)
             ->assertSessionHasNoErrors();
 
@@ -373,10 +390,11 @@ class ProposalProcessTemplateManagementTest extends TestCase
             'organization_types' => ['usg'],
             'venue_dependent' => true,
             'allow_not_required' => false,
-        ], $version->steps()->firstOrFail()->condition_config);
+        ], $version->steps()->where('step_key', 'faculty_review')->firstOrFail()->condition_config);
 
         $this->get(route('dashboard.proposal-process-templates.index', ['version' => $version->id]))
             ->assertOk()->assertSee('Saved route preview by organization type')->assertSee('Applies to');
+        app(ProposalWorkflowService::class)->ensureDefaultPublishedTemplate();
         $this->post(route('dashboard.proposal-process-template-versions.publish', $version))
             ->assertSessionHasNoErrors();
 
@@ -436,6 +454,14 @@ class ProposalProcessTemplateManagementTest extends TestCase
         ];
         $payload['steps'][] = array_replace($osa, ['display_order' => 3, 'prerequisites' => ['venue_custodian']]);
 
+        $head = OrganizerStepApplicabilityTemplateCutover::headAttributes();
+        foreach ($payload['steps'] as &$step) {
+            $step['display_order']++;
+            $step['prerequisites'] = $step['prerequisites'] ?: [$head['step_key']];
+        }
+        unset($step);
+        array_unshift($payload['steps'], $head['condition_config'] + $head + ['prerequisites' => []]);
+
         return $payload;
     }
 
@@ -447,7 +473,7 @@ class ProposalProcessTemplateManagementTest extends TestCase
             ->post(route('dashboard.proposal-process-templates.store'), $this->publishablePayload($college, $overrides))
             ->assertSessionHasNoErrors();
 
-        return ProposalProcessTemplateVersion::query()->latest()->firstOrFail();
+        return ProposalProcessTemplateVersion::query()->where('status', ProposalProcessTemplateVersion::STATUS_DRAFT)->latest()->firstOrFail();
     }
 
     private function templatePayload(?College $college, array $overrides = []): array

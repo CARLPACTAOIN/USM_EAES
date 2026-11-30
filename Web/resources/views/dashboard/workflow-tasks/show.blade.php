@@ -117,6 +117,12 @@
                             <dt class="proposal-detail-label">Proponent Lead</dt>
                             <dd class="proposal-detail-value">{{ $packet?->proponent_name ?? $event->proponent_name_snapshot ?? 'N/A' }}</dd>
                         </div>
+                        @if(! $task->workflowRun->event_participation_scope_id)
+                            <div>
+                                <dt class="proposal-detail-label">Submitted by</dt>
+                                <dd class="proposal-detail-value">{{ $event->organizerParticipationScope?->submittedBy?->name ?? 'N/A' }}</dd>
+                            </div>
+                        @endif
                         <div>
                             <dt class="proposal-detail-label">Proponent Position</dt>
                             <dd class="proposal-detail-value">{{ $packet?->proponent_position ?? 'Officer' }}</dd>
@@ -352,6 +358,9 @@
                                 <p class="mt-1 text-xs text-(--color-text-tertiary)">
                                     Decided by {{ data_get($trail->metadata, 'actor_kind') === 'system' ? 'System' : ($trail->actor?->name ?? 'System') }} &bull; Role: {{ str($trail->assigned_role ?: 'Approver')->replace('_', ' ')->title() }}
                                 </p>
+                                @if($reason = \App\Models\ProposalProcessStep::notRequiredLabel(data_get($trail->metadata, 'reason')))
+                                    <p class="mt-1 text-xs text-(--color-text-secondary)">{{ $reason }}</p>
+                                @endif
                                 @if(data_get($trail->metadata, 'revision_target.label'))
                                     <p class="mt-2 text-xs font-semibold text-rose-700">
                                         Target for correction: {{ data_get($trail->metadata, 'revision_target.label') }}
@@ -403,7 +412,7 @@
                                     <label><input type="radio" name="decision" value="{{ $decisionApproved }}" x-model="outcome" required><span><strong>Approved</strong><small>The proposal moves to the next step.</small></span></label>
                                     <label><input type="radio" name="decision" value="{{ $decisionRevisionRequested }}" x-model="outcome"><span><strong>Revision Requested</strong><small>Returns to the organizer with your corrections.</small></span></label>
                                     <label><input type="radio" name="decision" value="{{ $decisionRejected }}" x-model="outcome"><span><strong>Rejected</strong><small>Stops this proposal. Remarks are required.</small></span></label>
-                                    @if($task->assigned_role !== 'venue_custodian' && (! $task->processStep?->is_required || data_get($task->processStep?->condition_config, 'allow_not_required')))
+                                    @if($task->assigned_role !== 'venue_custodian' && ! ($task->assigned_role === 'organization_head' && data_get($task->workflowRun->metadata, 'submitter_based_endorsement')) && (! $task->processStep?->is_required || data_get($task->processStep?->condition_config, 'allow_not_required')))
                                         <label><input type="radio" name="decision" value="{{ $decisionNotRequired }}" x-model="outcome"><span><strong>Not Required</strong><small>This step does not apply to the proposal.</small></span></label>
                                     @endif
                                 </fieldset>

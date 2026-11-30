@@ -15,6 +15,7 @@ use App\Models\EventParticipationScope;
 use App\Models\EventScannerAssignment;
 use App\Models\Organization;
 use App\Models\PendingStudentLink;
+use App\Models\ProposalProcessStep;
 use App\Models\ProposalWorkflowRun;
 use App\Models\RawScan;
 use App\Models\ScannerSession;
@@ -42,6 +43,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
@@ -168,6 +170,11 @@ class DashboardController extends Controller
         $user = $request->user();
         abort_unless($user->can('create-proposals'), 403);
 
+        $scope = $this->adminScopes->forUser($user);
+        $organizerId = $scope?->isSuperAdmin() ? $request->input('organization_id') : $scope?->organizationId;
+        $usesRosterProponent = Str::isUuid($organizerId)
+            && ProposalProcessStep::requiresOrganizationEndorsement(Organization::whereKey($organizerId)->value('type'));
+
         $validator = Validator::make($request->all(), [
             'organization_id' => [$user->hasRole('Super Admin (OSA)') ? 'required' : 'nullable', 'uuid', 'exists:organizations,id'],
             'title' => 'required|string|max:255',
@@ -188,10 +195,10 @@ class DashboardController extends Controller
             'source_of_fund' => 'nullable|string|max:255',
             'budget_cost' => 'nullable|numeric|min:0',
             'resolution_number' => 'nullable|string|max:100',
-            'proponent_name' => 'nullable|string|max:255',
-            'proponent_position' => 'nullable|string|max:255',
+            'proponent_name' => $usesRosterProponent ? 'exclude' : 'nullable|string|max:255',
+            'proponent_position' => $usesRosterProponent ? 'exclude' : 'nullable|string|max:255',
             'proponent_organization' => 'nullable|string|max:255',
-            'proponent_email' => 'nullable|email|max:255',
+            'proponent_email' => $usesRosterProponent ? 'exclude' : 'nullable|email|max:255',
             'proponent_contact_number' => 'nullable|string|max:50',
             'rationale' => 'nullable|string|max:5000',
             'general_objective' => 'nullable|string|max:2000',
@@ -298,8 +305,6 @@ class DashboardController extends Controller
             return redirect()->back()->withErrors($validator)->withInput();
         }
 
-        $scope = $this->adminScopes->forUser($user);
-
         $organizationId = $scope?->isSuperAdmin()
             ? $request->input('organization_id')
             : $scope?->organizationId;
@@ -349,6 +354,7 @@ class DashboardController extends Controller
             return redirect()->back()->with('error', 'Only draft or revision-requested proposals can be edited.');
         }
 
+        $usesRosterProponent = $event->usesRosterProponent();
         $validator = Validator::make($request->all(), [
             'title' => 'required|string|max:255',
             'proposal_category' => 'required|in:program,project,activity',
@@ -368,10 +374,10 @@ class DashboardController extends Controller
             'source_of_fund' => 'nullable|string|max:255',
             'budget_cost' => 'nullable|numeric|min:0',
             'resolution_number' => 'nullable|string|max:100',
-            'proponent_name' => 'nullable|string|max:255',
-            'proponent_position' => 'nullable|string|max:255',
+            'proponent_name' => $usesRosterProponent ? 'exclude' : 'nullable|string|max:255',
+            'proponent_position' => $usesRosterProponent ? 'exclude' : 'nullable|string|max:255',
             'proponent_organization' => 'nullable|string|max:255',
-            'proponent_email' => 'nullable|email|max:255',
+            'proponent_email' => $usesRosterProponent ? 'exclude' : 'nullable|email|max:255',
             'proponent_contact_number' => 'nullable|string|max:50',
             'rationale' => 'nullable|string|max:5000',
             'general_objective' => 'nullable|string|max:2000',

@@ -194,7 +194,8 @@ class ProposalWorkflowTaskService
             $restoreStatus = $lockedTask->status === ProposalWorkflowTask::STATUS_PAUSED && data_get($metadata, 'custodian_eligibility.paused')
                 ? data_get($metadata, 'custodian_eligibility.previous_status', ProposalWorkflowTask::STATUS_BLOCKED)
                 : $lockedTask->status;
-            if ($restoreStatus === ProposalWorkflowTask::STATUS_BLOCKED && data_get($metadata, 'custodian_eligibility.paused')) {
+            if (data_get($metadata, 'custodian_eligibility.paused')
+                && ($restoreStatus === ProposalWorkflowTask::STATUS_BLOCKED || data_get($run->metadata, 'submitter_based_endorsement'))) {
                 $prerequisiteTasks = ProposalWorkflowTask::query()->where('workflow_run_id', $lockedTask->workflow_run_id);
                 if (data_get($metadata, 'legacy_venue_amendment_gate')) {
                     $prerequisiteTasks->where('assigned_role', 'chief_security');
@@ -202,11 +203,15 @@ class ProposalWorkflowTaskService
                 } else {
                     $prerequisiteIds = $lockedTask->processStep->dependencies()->pluck('prerequisite_step_id');
                     $tasksByStep = $prerequisiteTasks->with('processStep.dependencies')->get()->keyBy('process_step_id');
-                    $allSatisfied = $prerequisiteIds->every(fn (string $id): bool => $tasksByStep->get($id)?->satisfiesDependents($tasksByStep) === true);
+                    $allSatisfied = ! $run->organizationEndorsementIsPending($tasksByStep)
+                        && $prerequisiteIds->every(fn (string $id): bool => $tasksByStep->get($id)?->satisfiesDependents($tasksByStep) === true);
                 }
                 if ($allSatisfied) {
                     $restoreStatus = ProposalWorkflowTask::STATUS_AVAILABLE;
                     $lockedTask->available_at = now();
+                } else {
+                    $restoreStatus = ProposalWorkflowTask::STATUS_BLOCKED;
+                    $lockedTask->available_at = null;
                 }
             }
             data_set($metadata, 'custodian_eligibility.paused', false);
@@ -568,6 +573,7 @@ class ProposalWorkflowTaskService
         }
 
         DB::transaction(function () use ($task): void {
+            Event::query()->lockForUpdate()->findOrFail($task->workflowRun->event_id);
             $run = ProposalWorkflowRun::query()->lockForUpdate()->findOrFail($task->workflow_run_id);
             $locked = $run->tasks()->lockForUpdate()->findOrFail($task->id);
             if ($run->status !== ProposalWorkflowRun::STATUS_REJECTED) {
@@ -689,7 +695,8 @@ class ProposalWorkflowTaskService
     {
         $task->loadMissing('processStep');
 
-        if ($task->assigned_role === 'venue_custodian') {
+        if ($task->assigned_role === 'venue_custodian'
+            || ($task->assigned_role === 'organization_head' && data_get($task->workflowRun->metadata, 'submitter_based_endorsement'))) {
             return false;
         }
 
@@ -822,6 +829,10 @@ class ProposalWorkflowTaskService
             ->lockForUpdate()
             ->get()
             ->keyBy('process_step_id');
+
+        if ($task->workflowRun->organizationEndorsementIsPending($tasks)) {
+            return new Collection;
+        }
 
         $blockedTasks = $tasks->filter(
             fn (ProposalWorkflowTask $candidate): bool => $candidate->status === ProposalWorkflowTask::STATUS_BLOCKED

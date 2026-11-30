@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Exceptions\WorkflowAssignmentResolutionException;
+use App\Livewire\Dashboard\EventProposalWorkflow;
 use App\Models\AdminAssignment;
 use App\Models\CanonicalPpaPacket;
 use App\Models\College;
@@ -13,6 +14,7 @@ use App\Models\EventParticipationScope;
 use App\Models\Organization;
 use App\Models\OrganizationOfficer;
 use App\Models\OrganizationOfficerRoster;
+use App\Models\OsaAuthorityOverride;
 use App\Models\ProposalProcessStep;
 use App\Models\ProposalProcessStepDependency;
 use App\Models\ProposalProcessTemplate;
@@ -24,6 +26,7 @@ use App\Models\ProposalWorkflowTask;
 use App\Models\SchoolYear;
 use App\Models\User;
 use App\Models\Venue;
+use App\Notifications\EventWorkflowNotification;
 use App\Services\AdminAssignmentService;
 use App\Services\EventPermitService;
 use App\Services\OrganizerStepApplicabilityTemplateCutover;
@@ -36,8 +39,11 @@ use App\Support\EventEvaluationForm;
 use Database\Seeders\RolePermissionSeeder;
 use DomainException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use Laravel\Sanctum\Sanctum;
+use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -81,7 +87,7 @@ class ProposalWorkflowTest extends TestCase
         $applicable = [...$endorsements, 'chief_security', 'venue_custodian', 'osa'];
         $this->assertSame($version->id, $run->template_version_id);
         $this->assertSame($type, $run->metadata['organization_type']);
-        $this->assertCount(6, $tasks);
+        $this->assertCount(7, $tasks);
         $this->assertSame($applicable, $tasks->where('status', '!=', ProposalWorkflowTask::STATUS_NOT_REQUIRED)->pluck('assigned_role')->values()->all());
         $this->assertSame($applicable, collect($preview)->where('not_required', false)->pluck('role_key')->values()->all());
         $this->assertSame($tasks->pluck('title')->all(), array_column($preview, 'title'));
@@ -90,12 +96,14 @@ class ProposalWorkflowTest extends TestCase
         $draft = $management->createDraftFrom($version, $osa);
         $savedPreview = $management->previewRoute($draft, $type);
         $this->assertSame(
-            $tasks->where('status', ProposalWorkflowTask::STATUS_NOT_REQUIRED)->pluck('step_key')->values()->all(),
+            $tasks->where('status', ProposalWorkflowTask::STATUS_NOT_REQUIRED)->where('metadata.reason', ProposalProcessStep::ORGANIZATION_TYPE_EXCLUDED)->pluck('step_key')->values()->all(),
             collect($savedPreview)->where('not_required', true)->pluck('step_key')->values()->all()
         );
         $this->assertNotContains(true, array_column($preview, 'unassigned'));
         foreach (collect($preview)->where('not_required', true) as $row) {
-            $this->assertSame('organization_type_excluded', $row['not_required_reason']);
+            $expectedReason = $row['role_key'] === 'organization_head' && ProposalProcessStep::requiresOrganizationEndorsement($type)
+                ? ProposalProcessStep::SUBMITTED_BY_ORGANIZATION_HEAD : ProposalProcessStep::ORGANIZATION_TYPE_EXCLUDED;
+            $this->assertSame($expectedReason, $row['not_required_reason']);
         }
 
         foreach ($tasks->where('status', ProposalWorkflowTask::STATUS_NOT_REQUIRED) as $task) {
@@ -106,7 +114,9 @@ class ProposalWorkflowTest extends TestCase
             $this->assertSame(ProposalWorkflowTask::DECISION_NOT_REQUIRED, $trail->decision);
             $this->assertSame($task->assigned_role, $trail->assigned_role);
             $this->assertNotNull($trail->decided_at);
-            $this->assertSame('organization_type_excluded', $trail->metadata['reason']);
+            $expectedReason = $task->assigned_role === 'organization_head' && ProposalProcessStep::requiresOrganizationEndorsement($type)
+                ? ProposalProcessStep::SUBMITTED_BY_ORGANIZATION_HEAD : ProposalProcessStep::ORGANIZATION_TYPE_EXCLUDED;
+            $this->assertSame($expectedReason, $trail->metadata['reason']);
             $this->assertSame($type, $trail->metadata['organization_type']);
         }
 
@@ -357,9 +367,43 @@ class ProposalWorkflowTest extends TestCase
         $osaUser = User::role('Super Admin (OSA)')->sole();
         $event = $this->createSubmittableEvent($organization, $organizer);
         $version = $workflow->ensureDefaultPublishedTemplate();
+        $olderVersions = collect();
         foreach (range(1, 4) as $revision) {
+            $olderVersions->push($version);
             $version = $management->publish($management->createDraftFrom($version, $osaUser), $osaUser);
             $this->assertSame($version->id, $workflow->resolveApplicableTemplateVersion($event)->id);
+            $this->assertSame('inactive', $olderVersions->last()->applicabilityRules()->sole()->status);
+        }
+
+        try {
+            $management->retire($version, $osaUser);
+            $this->fail('The final default version cannot retire.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('version', $exception->errors());
+        }
+        $this->assertSame($version->id, $workflow->resolveApplicableTemplateVersion($event)->id);
+
+        $noDefault = $management->createDraftFrom($version, $osaUser);
+        $noDefault->applicabilityRules()->update(['status' => 'inactive']);
+        try {
+            $management->publish($noDefault, $osaUser);
+            $this->fail('Publishing cannot remove the final default route.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('rules', $exception->errors());
+        }
+        $this->assertSame('draft', $noDefault->fresh()->status);
+        $this->assertSame('active', $version->applicabilityRules()->sole()->status);
+
+        $newTemplate = ProposalProcessTemplate::factory()->create(['status' => 'active']);
+        $fallback = $management->createDraftFrom($version, $osaUser);
+        $fallback->update(['template_id' => $newTemplate->id, 'version_number' => 1]);
+        $this->travel(2)->seconds();
+        $fallback = $management->publish($fallback, $osaUser);
+        $this->assertSame($fallback->id, $workflow->resolveApplicableTemplateVersion($event)->id);
+        $management->retire($version, $osaUser);
+        $this->assertSame($fallback->id, $workflow->resolveApplicableTemplateVersion($event)->id);
+        foreach ($olderVersions as $older) {
+            $this->assertSame('inactive', $older->applicabilityRules()->sole()->status);
         }
     }
 
@@ -369,6 +413,633 @@ class ProposalWorkflowTest extends TestCase
         $version->template->update(['name' => 'Renamed Organizer Workflow']);
         $this->expectException(ValidationException::class);
         app(ProposalProcessTemplateManagementService::class)->retire($version->fresh(), User::factory()->create());
+    }
+
+    public static function submissionChannels(): array
+    {
+        return ['Web' => ['web'], 'Livewire' => ['livewire'], 'API' => ['api']];
+    }
+
+    #[DataProvider('submissionChannels')]
+    public function test_secretary_submission_only_exposes_president_review(string $channel): void
+    {
+        [$organization, $president] = $this->setupOrganizationWithOrganizer('lsg');
+        $secretary = $this->secretaryFor($organization, $president);
+        $event = $this->createSubmittableEvent($organization, $president);
+        $adviser = OrganizationOfficer::where('position_key', 'adviser')->sole()->user;
+        $dean = AdminAssignment::where('role_name', 'College Dean')->sole()->user;
+        $workflow = app(ProposalWorkflowService::class);
+        $workflow->ensureDefaultPublishedTemplate();
+        $this->assertSame('organization_head', $workflow->previewOrganizerRoute($event, $secretary)[0]['role_key']);
+        $this->assertFalse($workflow->previewOrganizerRoute($event, $secretary)[0]['not_required']);
+        $this->assertSame(ProposalProcessStep::SUBMITTED_BY_ORGANIZATION_HEAD, $workflow->previewOrganizerRoute($event, $president)[0]['not_required_reason']);
+
+        match ($channel) {
+            'web' => $this->actingAs($secretary)->post(route('dashboard.events.submit', $event))->assertRedirect()->assertSessionHasNoErrors(),
+            'livewire' => Livewire::actingAs($secretary)->test(EventProposalWorkflow::class, ['eventId' => $event->id])
+                ->assertSee('Submit to President')->call('submitProposal')->assertSet('errorNotice', null),
+            'api' => $this->submitThroughApi($event, $secretary),
+        };
+
+        $event->refresh();
+        $this->assertSame($president->id, $event->proponent_user_id);
+        $this->assertSame($secretary->id, $event->organizerParticipationScope->submitted_by);
+        $this->assertSame($secretary->id, $event->workflowRun->started_by);
+        $tasks = $event->workflowRun->tasks()->get()->keyBy('assigned_role');
+        $head = $tasks['organization_head'];
+        $this->assertSame([$head->id], $tasks->where('status', ProposalWorkflowTask::STATUS_AVAILABLE)->pluck('id')->values()->all());
+        $this->assertSame($president->id, $head->assigned_user_id);
+        $this->assertSame([$head->id], $this->taskNotifications($president));
+        $service = app(ProposalWorkflowTaskService::class);
+
+        foreach ($tasks->where('status', ProposalWorkflowTask::STATUS_BLOCKED) as $task) {
+            $this->assertNotContains($task->id, $this->taskNotifications($task->assignedUser));
+            $this->assertFalse($service->inboxFor($task->assignedUser)->getCollection()->where('status', 'available')->contains('id', $task->id));
+        }
+        try {
+            $service->decide($tasks['college_dean'], $dean, 'approved');
+            $this->fail('The skipped Chair must carry the prerequisite chain through to President endorsement.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('task', $exception->errors());
+        }
+        try {
+            $service->decide($head, $president, 'not_required');
+            $this->fail('A reviewer cannot exempt the President endorsement.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('decision', $exception->errors());
+        }
+
+        $service->decide($head, $president, 'approved');
+        $this->assertSame(ProposalWorkflowTask::STATUS_AVAILABLE, $tasks['adviser']->fresh()->status);
+        $this->assertContains($tasks['adviser']->id, $this->taskNotifications($adviser));
+        $this->assertSame(ProposalWorkflowTask::STATUS_BLOCKED, $tasks['college_dean']->fresh()->status);
+        $this->assertSame([], $this->taskNotifications($dean));
+        $service->decide($tasks['adviser']->fresh(), $adviser, 'approved');
+        $this->assertSame(ProposalWorkflowTask::STATUS_AVAILABLE, $tasks['college_dean']->fresh()->status);
+    }
+
+    public static function endorsementResubmissions(): array
+    {
+        return [
+            'President to Secretary' => [true, false],
+            'Secretary to President' => [false, false],
+            'legacy President to Secretary' => [true, true],
+            'legacy Secretary to President' => [false, true],
+        ];
+    }
+
+    #[DataProvider('endorsementResubmissions')]
+    public function test_resubmission_recalculates_endorsement_and_holds_open_reviews(bool $firstIsPresident, bool $legacy): void
+    {
+        [$organization, $president] = $this->setupOrganizationWithOrganizer('lsg');
+        $secretary = $this->secretaryFor($organization, $president);
+        $first = $firstIsPresident ? $president : $secretary;
+        $second = $firstIsPresident ? $secretary : $president;
+        $permit = app(EventPermitService::class);
+        $event = $permit->submit($this->createSubmittableEvent($organization, $first), $first);
+        $run = $event->workflowRun;
+        $tasks = $run->tasks()->get()->keyBy('assigned_role');
+        $service = app(ProposalWorkflowTaskService::class);
+        $returned = $firstIsPresident ? $tasks['adviser'] : $tasks['organization_head'];
+        $service->decide($returned, $returned->assignedUser, 'revision_requested', 'Update venue details.', ['type' => 'packet_section', 'key' => 'venue']);
+        if ($legacy) {
+            $run->revisionCycles()->delete();
+        }
+        $this->travel(2)->seconds();
+        $event->canonicalPpaPacket()->update(['location_details' => 'New venue details']);
+        $organization->update(['type' => 'administrative_office']);
+        $head = $tasks['organization_head'];
+        $returns = $this->taskNotifications($tasks['adviser']->assignedUser);
+
+        $headApprover = $president;
+        if ($firstIsPresident && ! $legacy) {
+            $headApprover = $this->replacePresident($president);
+        }
+
+        $resubmitted = $permit->submit($event->fresh(), $second, legacyReturnedTasksAddressed: $legacy);
+        $this->assertSame($run->id, $resubmitted->workflowRun->id);
+        $this->assertSame('lsg', $resubmitted->workflowRun->metadata['organization_type']);
+        $this->assertSame($second->id, $resubmitted->organizerParticipationScope->submitted_by);
+        $this->assertSame(ProposalWorkflowTask::STATUS_NOT_REQUIRED, $tasks['dept_chair']->fresh()->status);
+        $this->assertSame(ProposalWorkflowTask::STATUS_BLOCKED, $tasks['college_dean']->fresh()->status);
+
+        if ($firstIsPresident) {
+            $this->assertSame([$head->id], $run->tasks()->where('status', 'available')->pluck('id')->all());
+            $this->assertSame(ProposalWorkflowTask::STATUS_BLOCKED, $tasks['chief_security']->fresh()->status);
+            $this->assertSame($returns, $this->taskNotifications($tasks['adviser']->assignedUser));
+            $this->assertNull(data_get($run->fresh()->metadata, 'president_submission_trail_id'));
+            $this->assertSame($first->id, $head->approvalTrails()->sole()->actor_id);
+            $this->assertSame($headApprover->id, $head->fresh()->assigned_user_id);
+            $service->decide($head->fresh(), $headApprover, 'approved');
+        } else {
+            $this->assertSame(ProposalWorkflowTask::STATUS_NOT_REQUIRED, $head->fresh()->status);
+            $trail = $head->approvalTrails()->where('decision', 'not_required')->sole();
+            $this->assertSame($president->id, $trail->actor_id);
+            $this->assertSame($trail->id, $run->fresh()->metadata['president_submission_trail_id']);
+        }
+        $this->assertSame(ProposalWorkflowTask::STATUS_AVAILABLE, $tasks['adviser']->fresh()->status);
+        $this->assertSame(ProposalWorkflowTask::STATUS_BLOCKED, $tasks['college_dean']->fresh()->status);
+    }
+
+    public static function venueAmendmentEndorsements(): array
+    {
+        return ['President submission' => [true], 'President review decision' => [false]];
+    }
+
+    #[DataProvider('venueAmendmentEndorsements')]
+    public function test_secretary_venue_amendment_keeps_endorsement_after_president_is_replaced(bool $presidentSubmitted): void
+    {
+        [$organization, $president] = $this->setupOrganizationWithOrganizer('usg');
+        $secretary = $this->secretaryFor($organization, $president);
+        $submitter = $presidentSubmitted ? $president : $secretary;
+        $permit = app(EventPermitService::class);
+        $event = $this->createSubmittableEvent($organization, $submitter);
+        EventEvaluationForm::createForEvent($event, $submitter, EvaluationQuestions::defaultSchema(), 'Evaluation');
+        $event = $permit->submit($event, $submitter);
+        if (! $presidentSubmitted) {
+            $this->approveByRole($event, 'organization_head');
+        }
+        foreach (['adviser', 'chief_security', 'venue_custodian', 'osa'] as $role) {
+            $this->approveByRole($event, $role);
+        }
+        $this->assertSame(1, $event->fresh()->permit_version);
+        $head = $event->workflowRun->tasks()->where('assigned_role', 'organization_head')->sole();
+        $before = $head->getAttributes();
+        $this->replacePresident($president);
+
+        $event = $permit->beginVenueAmendment($event->fresh(), $secretary, 'Move the event online.');
+        $this->travel(2)->seconds();
+        $location = ['location_type' => 'online', 'venue_id' => null, 'location_details' => 'Remote meeting'];
+        $event->update($location);
+        $event->canonicalPpaPacket()->update($location);
+        $event = $permit->submit($event->fresh(), $secretary);
+        $this->assertSame($secretary->id, $event->organizerParticipationScope->submitted_by);
+        foreach (['chief_security', 'osa'] as $role) {
+            $this->approveByRole($event, $role);
+        }
+
+        $this->assertSame(2, $event->fresh()->permit_version);
+        $this->assertSame($before, $head->fresh()->getAttributes());
+        $this->assertSame($president->id, $head->approvalTrails()->sole()->actor_id);
+        $this->assertSame($secretary->name, $event->fresh()->currentPermitVersion->proposal_snapshot['submitted_by_name']);
+    }
+
+    public function test_forged_president_submission_metadata_cannot_issue_a_permit(): void
+    {
+        [$organization, $president] = $this->setupOrganizationWithOrganizer('usg');
+        $secretary = $this->secretaryFor($organization, $president);
+        $event = $this->createSubmittableEvent($organization, $secretary);
+        EventEvaluationForm::createForEvent($event, $secretary, EvaluationQuestions::defaultSchema(), 'Evaluation');
+        $event = app(EventPermitService::class)->submit($event, $secretary);
+        $head = $event->workflowRun->tasks()->where('assigned_role', 'organization_head')->sole();
+        $head->update([
+            'status' => ProposalWorkflowTask::STATUS_NOT_REQUIRED,
+            'metadata' => $head->metadata + [
+                'system_not_required' => true,
+                'reason' => ProposalProcessStep::SUBMITTED_BY_ORGANIZATION_HEAD,
+                'triggered_by' => $president->id,
+                'president_assignment' => $head->metadata['assignment'],
+            ],
+        ]);
+        // Emulate an improperly opened downstream review with every other required task satisfied.
+        $event->workflowRun->tasks()->where('assigned_role', '!=', 'organization_head')
+            ->update(['status' => ProposalWorkflowTask::STATUS_APPROVED]);
+        $event->workflowRun->tasks()->where('assigned_role', 'osa')->update(['status' => ProposalWorkflowTask::STATUS_AVAILABLE]);
+        try {
+            $this->approveByRole($event, 'osa');
+            $this->fail('Forged task state must not unlock the permit.');
+        } catch (DomainException $exception) {
+            $this->assertStringContainsString('Digital Permit is locked', $exception->getMessage());
+        }
+        $this->assertSame(0, $event->fresh()->permit_version);
+        $this->assertSame(0, $head->approvalTrails()->count());
+    }
+
+    public function test_president_can_return_or_reject_before_any_other_reviewer_gets_work(): void
+    {
+        [$organization, $president] = $this->setupOrganizationWithOrganizer('lsg');
+        $secretary = $this->secretaryFor($organization, $president);
+        $permit = app(EventPermitService::class);
+        $service = app(ProposalWorkflowTaskService::class);
+        foreach (['revision_requested', 'rejected'] as $decision) {
+            $event = $permit->submit($this->createSubmittableEvent($organization, $secretary), $secretary);
+            $head = $event->workflowRun->tasks()->where('assigned_role', 'organization_head')->sole();
+            $service->decide($head, $president, $decision, 'Proponent section needs corrections.', ['type' => 'packet_section', 'key' => 'proponent']);
+            $this->assertSame($decision, $event->fresh()->status);
+            $this->assertSame(0, $event->workflowRun->tasks()->where('status', 'available')->count());
+            foreach ($event->workflowRun->tasks()->where('status', 'blocked')->with('assignedUser')->get() as $task) {
+                $this->assertNotContains($task->id, $this->taskNotifications($task->assignedUser));
+                $this->assertFalse($service->inboxFor($task->assignedUser)->getCollection()->where('status', 'available')->contains('id', $task->id));
+            }
+        }
+    }
+
+    public function test_paused_custodian_reassignment_cannot_bypass_endorsement_through_skipped_prerequisites(): void
+    {
+        [$organization, $president] = $this->setupOrganizationWithOrganizer('lsg');
+        $secretary = $this->secretaryFor($organization, $president);
+        $workflow = app(ProposalWorkflowService::class);
+        $management = app(ProposalProcessTemplateManagementService::class);
+        $osa = User::role('Super Admin (OSA)')->sole();
+        $version = $management->createDraftFrom($workflow->ensureDefaultPublishedTemplate(), $osa);
+        $steps = $version->steps()->get()->keyBy(fn ($step) => $step->condition_config['assigned_role']);
+        $steps['dept_chair']->dependencies()->delete();
+        $steps['dept_chair']->dependencies()->create(['prerequisite_step_id' => $steps['organization_head']->id]);
+        $steps['chief_security']->dependencies()->delete();
+        $steps['chief_security']->update(['condition_config' => $steps['chief_security']->condition_config + ['organization_types' => ['society']]]);
+        $steps['chief_security']->dependencies()->create(['prerequisite_step_id' => $steps['dept_chair']->id]);
+        $management->publish($version, $osa);
+
+        $event = app(EventPermitService::class)->submit($this->createSubmittableEvent($organization, $president), $secretary);
+        $custodian = $event->workflowRun->tasks()->where('assigned_role', 'venue_custodian')->sole();
+        $oldAssignment = $event->venue->custodianAssignments()->sole();
+        $oldAssignment->update(['term_end' => today()->subDay()]);
+        $replacement = User::factory()->create();
+        $assignment = app(AdminAssignmentService::class)->createAssignment($replacement, 'Venue Custodian', null, null, '2026-2027', null, null, 'Custodian', $osa, false);
+        $event->venue->custodianAssignments()->attach($assignment);
+
+        $service = app(ProposalWorkflowTaskService::class);
+        $this->assertFalse($service->userCanViewTask($custodian->assignedUser, $custodian));
+        $this->assertSame(ProposalWorkflowTask::STATUS_PAUSED, $custodian->fresh()->status);
+        $service->reassign($custodian->fresh(), $replacement, $osa, 'The former custodian assignment expired.');
+        $this->assertSame(ProposalWorkflowTask::STATUS_BLOCKED, $custodian->fresh()->status);
+        $this->assertSame([], $this->taskNotifications($replacement));
+        $this->approveByRole($event, 'organization_head');
+        $this->assertSame(ProposalWorkflowTask::STATUS_AVAILABLE, $custodian->fresh()->status);
+        $this->assertSame([$custodian->id], $this->taskNotifications($replacement));
+    }
+
+    public function test_proponent_is_the_verified_officer_who_started_the_draft(): void
+    {
+        [$organization, $president] = $this->setupOrganizationWithOrganizer('usg');
+        $secretary = $this->secretaryFor($organization, $president);
+        $forgery = [
+            'canonical_packet' => [
+                'proponent_name' => 'Invented Proponent',
+                'proponent_email' => 'ignored malformed identity',
+                'proponent_position' => 'Vice President',
+                'proponent_contact_number' => '09170009999',
+            ],
+        ];
+
+        $this->actingAs($president)->post(route('dashboard.proposal-drafts.start'))->assertRedirect();
+        $web = Event::query()->sole();
+        $this->actingAs($secretary)->patch(route('dashboard.proposal-drafts.save', $web), $forgery)->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame($president->id, $web->proponent_user_id);
+        $this->assertSame($president->id, $web->fresh()->canonicalPpaPacket->prepared_by_user_id);
+        $this->assertSame('President', $web->fresh()->canonicalPpaPacket->proponent_position);
+        $this->assertSame($president->email, $web->fresh()->canonicalPpaPacket->proponent_email);
+        $this->get(route('dashboard.proposal-drafts.edit', $web))->assertOk()
+            ->assertSee($president->name)->assertSee($president->email)->assertDontSee('Invented Proponent');
+
+        Sanctum::actingAs($secretary);
+        $id = $this->postJson('/api/v1/proposal-drafts')->assertCreated()->json('event.id');
+        Sanctum::actingAs($president);
+        $this->patchJson("/api/v1/proposal-drafts/{$id}", $forgery)->assertOk()
+            ->assertJsonPath('event.canonical_ppa_packet.proponent_name', $secretary->name)
+            ->assertJsonPath('event.canonical_ppa_packet.proponent_position', 'Secretary')
+            ->assertJsonPath('event.canonical_ppa_packet.proponent_email', $secretary->email)
+            ->assertJsonPath('event.canonical_ppa_packet.proponent_contact_number', '09170009999')
+            ->assertJsonPath('event.canonical_ppa_packet.prepared_by_user_id', $secretary->id);
+        $this->assertSame($secretary->id, Event::findOrFail($id)->proponent_user_id);
+
+        // Completing the draft fixture leaves its actual creator and proponent in place.
+        $event = $this->createSubmittableEvent($organization, $secretary);
+        $this->submitThroughApi($event, $president);
+        $this->assertSame($secretary->id, $event->fresh()->proponent_user_id);
+        $this->assertSame($president->id, $event->fresh()->organizerParticipationScope->submitted_by);
+        $this->assertSame(ProposalWorkflowTask::STATUS_NOT_REQUIRED, $event->fresh()->workflowRun->tasks()->where('assigned_role', 'organization_head')->sole()->status);
+    }
+
+    public function test_osa_override_cannot_substitute_for_a_verified_president(): void
+    {
+        [$organization, $president] = $this->setupOrganizationWithOrganizer();
+        $osa = User::role('Super Admin (OSA)')->sole();
+        $event = $this->createSubmittableEvent($organization, $president);
+        OrganizationOfficer::where('position_key', 'president')->update(['status' => OrganizationOfficer::STATUS_REVOKED]);
+        $replacement = User::factory()->create(['user_type' => 'student', 'college_id' => $organization->college_id]);
+        $this->actingAs($osa)->post(route('dashboard.osa-authority-overrides.store'), [
+            'action' => OsaAuthorityOverride::ACTION_GRANT,
+            'target_user_id' => $replacement->id,
+            'role_name' => 'Society Admin',
+            'organization_id' => $organization->id,
+            'college_id' => $organization->college_id,
+            'school_year_id' => $event->school_year_id,
+            'academic_year' => $event->schoolYear->label,
+            'term_start' => today()->subDay()->toDateString(),
+            'term_end' => today()->addMonth()->toDateString(),
+            'position_title' => 'Acting President',
+            'is_primary_admin' => false,
+            'reason' => 'OSA is restoring proposal drafting access while the roster is corrected.',
+        ])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('osa_authority_overrides', ['target_user_id' => $replacement->id]);
+
+        try {
+            app(EventPermitService::class)->submit($event, $replacement->fresh());
+            $this->fail('Override-only administrative authority cannot endorse an organizer proposal.');
+        } catch (WorkflowAssignmentResolutionException $exception) {
+            $this->assertSame('organization_head', $exception->roleKey);
+        }
+        $this->assertSame(Event::STATUS_DRAFT, $event->fresh()->status);
+        $this->assertNull($event->workflowRun()->first());
+        $this->assertTrue($osa->notifications()->where('data->role_key', 'organization_head')->exists());
+    }
+
+    public function test_an_applicable_draft_cannot_bind_a_route_without_a_president_step(): void
+    {
+        [$organization, $president] = $this->setupOrganizationWithOrganizer();
+        $workflow = app(ProposalWorkflowService::class);
+        $management = app(ProposalProcessTemplateManagementService::class);
+        $osa = User::role('Super Admin (OSA)')->sole();
+        $version = $management->createDraftFrom($workflow->ensureDefaultPublishedTemplate(), $osa);
+        $version->steps()->where('step_key', 'organization_head_endorsement')->sole()->delete();
+        $version->update(['status' => 'published', 'published_at' => now()->addMinute()]);
+        $event = $this->createSubmittableEvent($organization, $president);
+        try {
+            app(EventPermitService::class)->submit($event, $president);
+            $this->fail('A route with no President task cannot bind.');
+        } catch (DomainException $exception) {
+            $this->assertStringContainsString('President endorsement', $exception->getMessage());
+        }
+
+        $this->assertSame(Event::STATUS_DRAFT, $event->fresh()->status);
+        $this->assertNull($event->workflowRun()->first());
+    }
+
+    public function test_combined_migration_rewires_proponent_dependents_and_keeps_existing_runs(): void
+    {
+        $migration = require database_path('migrations/2026_11_30_000000_publish_organization_endorsement_template_successors.php');
+        $migration->up();
+        $this->assertDatabaseCount('proposal_process_template_versions', 0);
+
+        [$organization, $president] = $this->setupOrganizationWithOrganizer();
+        $secretary = $this->secretaryFor($organization, $president);
+        $event = $this->createSubmittableEvent($organization, $president);
+        $workflow = app(ProposalWorkflowService::class);
+        $management = app(ProposalProcessTemplateManagementService::class);
+        $osa = User::role('Super Admin (OSA)')->sole();
+        $source = $management->createDraftFrom($workflow->ensureDefaultPublishedTemplate(), $osa);
+        $steps = $source->steps()->get()->keyBy(fn ($step) => $step->condition_config['assigned_role']);
+        $steps['chief_security']->dependencies()->delete();
+        $steps['college_dean']->dependencies()->delete();
+        $head = $steps['organization_head'];
+        $head->update(['is_required' => false, 'condition_config' => $head->condition_config + [
+            'organization_types' => ['usg'],
+            'allow_not_required' => true,
+        ]]);
+        $proponent = $source->steps()->create([
+            'step_key' => 'legacy_proponent',
+            'title' => 'Proponent Confirmation',
+            'step_type' => 'endorsement',
+            'display_order' => 7,
+            'condition_config' => ['assigned_role' => 'proponent', 'assigned_scope' => 'organization'],
+        ]);
+        $proponent->dependencies()->create(['prerequisite_step_id' => $steps['adviser']->id]);
+        $steps['osa']->update(['display_order' => 8]);
+        $steps['osa']->dependencies()->create(['prerequisite_step_id' => $proponent->id]);
+        $source->update(['status' => 'published', 'published_at' => now()]);
+        $run = ProposalWorkflowRun::factory()->for($event)->create(['template_version_id' => $source->id]);
+        $legacyTask = ProposalWorkflowTask::factory()->for($run, 'workflowRun')->create([
+            'process_step_id' => $head->id,
+            'assigned_user_id' => $president->id,
+            'assigned_role' => 'organization_head',
+        ]);
+        $participant = $workflow->ensureDefaultPublishedParticipantTemplate();
+        $before = $legacyTask->fresh()->getAttributes();
+
+        $migration->up();
+        app(OrganizerStepApplicabilityTemplateCutover::class)->apply();
+        $migration->up();
+        $successor = $source->template->publishedVersion()->firstOrFail();
+        $this->assertSame($source->version_number + 1, $successor->version_number);
+        $this->assertSame($source->id, $run->fresh()->template_version_id);
+        $this->assertSame($before, $legacyTask->fresh()->getAttributes());
+        $this->assertFalse($head->fresh()->is_required);
+        $this->assertSame(['usg'], $head->fresh()->condition_config['organization_types']);
+        $this->assertSame(1, $participant->template->versions()->count());
+
+        $copies = $successor->steps()->with('prerequisiteSteps')->get()->keyBy('step_key');
+        $this->assertFalse($copies->has('legacy_proponent'));
+        $this->assertTrue($copies[$head->step_key]->is_required);
+        $this->assertSame(['assigned_role' => 'organization_head', 'assigned_scope' => 'organization'], $copies[$head->step_key]->condition_config);
+        $this->assertTrue($copies[$head->step_key]->prerequisiteSteps->isEmpty());
+        $this->assertTrue($copies[$steps['osa']->step_key]->prerequisiteSteps->contains('step_key', $steps['adviser']->step_key));
+
+        $event->update(['status' => Event::STATUS_REVISION_REQUESTED]);
+        $run->update(['status' => ProposalWorkflowRun::STATUS_REVISION_REQUESTED]);
+        $legacyTask->update(['status' => ProposalWorkflowTask::STATUS_REVISION_REQUESTED, 'decided_at' => now()->subMinute()]);
+        $event->canonicalPpaPacket()->update(['location_details' => 'Clarified historic venue']);
+        app(EventPermitService::class)->submit($event->fresh(), $president, legacyReturnedTasksAddressed: true);
+        $this->assertSame($president->id, $legacyTask->fresh()->assigned_user_id);
+        $this->assertSame(ProposalWorkflowTask::STATUS_AVAILABLE, $legacyTask->fresh()->status);
+        $this->assertNull($run->fresh()->metadata);
+
+        $bound = $workflow->bindFirstSubmission($this->createSubmittableEvent($organization, $president), $secretary);
+        $this->assertSame($successor->id, $bound->template_version_id);
+        $this->assertSame([$head->step_key], $bound->tasks()->where('status', 'available')->pluck('step_key')->all());
+        $boundHead = $bound->tasks()->where('assigned_role', 'organization_head')->sole();
+        app(ProposalWorkflowTaskService::class)->decide($boundHead, $president, 'approved');
+        $this->assertEqualsCanonicalizing(
+            ['adviser', 'chief_security', 'college_dean'],
+            $bound->tasks()->where('status', 'available')->pluck('assigned_role')->all()
+        );
+    }
+
+    public function test_cutover_keeps_the_order_around_a_president_step_that_was_mid_route(): void
+    {
+        [$version] = $this->publishedRoute(['adviser', 'organization_head', 'college_dean', 'venue_custodian', 'osa']);
+
+        app(OrganizerStepApplicabilityTemplateCutover::class)->apply();
+
+        $copies = $version->template->publishedVersion()->firstOrFail()->steps()->with('prerequisiteSteps')->get()->keyBy('step_key');
+        $this->assertTrue($copies['organization_head_step']->prerequisiteSteps->isEmpty());
+        $this->assertSame(['organization_head_step'], $copies['adviser_step']->prerequisiteSteps->pluck('step_key')->all());
+        $this->assertContains('adviser_step', $copies['college_dean_step']->prerequisiteSteps->pluck('step_key')->all());
+    }
+
+    public function test_hr_event_on_a_shared_template_does_not_gain_a_president_review(): void
+    {
+        [$organization, $actor] = $this->setupOrganizationWithOrganizer('usg');
+        $this->publishedRoute(['chief_security', 'venue_custodian', 'osa'], 2000);
+        app(OrganizerStepApplicabilityTemplateCutover::class)->apply();
+
+        $event = $this->createSubmittableEvent($organization, $actor);
+        OrganizationOfficer::query()->delete();
+        $organization->update(['type' => 'hr_unit']);
+        $event->update(['event_domain' => 'hr', 'status' => Event::STATUS_SUBMITTED]);
+        EventEvaluationForm::createForEvent($event, $actor, EvaluationQuestions::defaultSchema(), 'Evaluation');
+
+        $run = app(ProposalWorkflowService::class)->bindFirstSubmission($event->fresh(), $actor);
+        $tasks = $run->tasks()->get()->keyBy('assigned_role');
+        $this->assertSame(ProposalWorkflowTask::STATUS_NOT_REQUIRED, $tasks['organization_head']->status);
+        $this->assertSame(ProposalWorkflowTask::STATUS_AVAILABLE, $tasks['chief_security']->status);
+        $this->approveByRole($event->fresh(), 'chief_security');
+        $this->approveByRole($event->fresh(), 'osa');
+        $this->assertSame(1, $event->fresh()->permit_version);
+    }
+
+    public function test_publishing_any_version_leaves_only_that_version_active(): void
+    {
+        $management = app(ProposalProcessTemplateManagementService::class);
+        $this->setupOrganizationWithOrganizer('usg');
+        $osa = User::role('Super Admin (OSA)')->sole();
+        $source = app(ProposalWorkflowService::class)->ensureDefaultPublishedTemplate();
+        $older = $management->createDraftFrom($source, $osa);
+        $newer = $management->createDraftFrom($source, $osa);
+        $management->publish($newer, $osa);
+        $management->publish($older, $osa);
+
+        $this->assertSame([$older->id], ProposalTemplateApplicabilityRule::where('status', 'active')
+            ->whereHas('templateVersion', fn ($query) => $query->where('template_id', $source->template_id))
+            ->pluck('template_version_id')->unique()->values()->all());
+    }
+
+    public function test_reviews_interrupted_by_a_secretary_resubmission_reopen_after_the_president(): void
+    {
+        [$organization, $president] = $this->setupOrganizationWithOrganizer('usg');
+        $secretary = $this->secretaryFor($organization, $president);
+        $this->publishedRoute(['organization_head', 'adviser', 'chief_security', 'venue_custodian', 'osa'], 2000, ['chief_security']);
+        $permit = app(EventPermitService::class);
+        $event = $this->createSubmittableEvent($organization, $president);
+        EventEvaluationForm::createForEvent($event, $president, EvaluationQuestions::defaultSchema(), 'Evaluation');
+        $event = $permit->submit($event, $president);
+        $tasks = $event->workflowRun->tasks()->get()->keyBy('assigned_role');
+        $this->assertSame(ProposalWorkflowTask::STATUS_AVAILABLE, $tasks['chief_security']->status);
+        app(ProposalWorkflowTaskService::class)->decide($tasks['adviser'], $tasks['adviser']->assignedUser, 'revision_requested', 'Fix venue.', ['type' => 'packet_section', 'key' => 'venue']);
+        $this->travel(2)->seconds();
+        $event->canonicalPpaPacket()->update(['location_details' => 'Corrected']);
+
+        $permit->submit($event->fresh(), $secretary);
+        $available = fn () => $event->workflowRun->tasks()->where('status', 'available')->pluck('assigned_role')->all();
+        $this->assertSame(['organization_head'], $available());
+        $this->approveByRole($event->fresh(), 'organization_head');
+        $this->assertEqualsCanonicalizing(['adviser', 'chief_security'], $available());
+        foreach (['adviser', 'chief_security', 'venue_custodian', 'osa'] as $role) {
+            $this->approveByRole($event->fresh(), $role);
+        }
+        $this->assertSame(1, $event->fresh()->permit_version);
+    }
+
+    public function test_a_route_without_a_president_step_is_reported_instead_of_crashing_the_pages(): void
+    {
+        [$organization, $president] = $this->setupOrganizationWithOrganizer('usg');
+        $this->publishedRoute(['adviser', 'venue_custodian', 'osa'], 2000);
+        $event = $this->createSubmittableEvent($organization, $president);
+
+        $this->actingAs($president);
+        Livewire::test(EventProposalWorkflow::class, ['eventId' => $event->id])->assertOk();
+        $this->get(route('dashboard.events.checklist', $event))->assertOk();
+        $this->post(route('dashboard.events.submit', $event))->assertRedirect();
+        $this->assertSame(Event::STATUS_DRAFT, $event->fresh()->status);
+        $this->assertNull($event->fresh()->workflowRun);
+    }
+
+    public function test_endorsement_guards_hold_when_the_bound_steps_are_tampered_with(): void
+    {
+        [$organization, $president] = $this->setupOrganizationWithOrganizer('usg');
+        $event = app(EventPermitService::class)->submit($this->createSubmittableEvent($organization, $president), $this->secretaryFor($organization, $president));
+        $tasks = $event->workflowRun->tasks()->get()->keyBy('assigned_role');
+        $headStepId = $tasks['organization_head']->process_step_id;
+        DB::table('proposal_process_steps')->where('id', $headStepId)->update(['condition_config' => json_encode([
+            'assigned_role' => 'organization_head', 'assigned_scope' => 'organization', 'allow_not_required' => true,
+        ])]);
+        DB::table('proposal_process_step_dependencies')->where('step_id', $tasks['chief_security']->process_step_id)->delete();
+
+        $run = $event->workflowRun->fresh();
+        $this->assertTrue($run->organizationEndorsementIsPending($run->tasks()->get()->keyBy('process_step_id')));
+        $open = new \ReflectionMethod(ProposalWorkflowService::class, 'openReactivatedTasks');
+        $open->invoke(app(ProposalWorkflowService::class), $run, $run->tasks()->with('processStep.dependencies')->get(), collect(), now());
+        $this->assertSame(ProposalWorkflowTask::STATUS_BLOCKED, $tasks['chief_security']->fresh()->status);
+
+        $this->expectException(ValidationException::class);
+        app(ProposalWorkflowTaskService::class)->decide($tasks['organization_head']->fresh(), $president, 'not_required', 'Skip it.');
+    }
+
+    public function test_legacy_secretary_resubmission_closes_reviews_that_were_still_open(): void
+    {
+        [$organization, $president] = $this->setupOrganizationWithOrganizer('usg');
+        $secretary = $this->secretaryFor($organization, $president);
+        $this->publishedRoute(['organization_head', 'adviser', 'chief_security', 'venue_custodian', 'osa'], 2000, ['chief_security']);
+        $permit = app(EventPermitService::class);
+        $event = $permit->submit($this->createSubmittableEvent($organization, $president), $president);
+        $adviser = $event->workflowRun->tasks()->where('assigned_role', 'adviser')->sole();
+        app(ProposalWorkflowTaskService::class)->decide($adviser, $adviser->assignedUser, 'revision_requested', 'Fix venue.', ['type' => 'packet_section', 'key' => 'venue']);
+        $event->workflowRun->revisionCycles()->delete();
+        $this->travel(2)->seconds();
+        $event->canonicalPpaPacket()->update(['location_details' => 'Corrected']);
+
+        $permit->submit($event->fresh(), $secretary, legacyReturnedTasksAddressed: true);
+        $this->assertSame(['organization_head'], $event->workflowRun->tasks()->where('status', 'available')->pluck('assigned_role')->all());
+    }
+
+    /** @return array{ProposalProcessTemplateVersion} */
+    private function publishedRoute(array $roles, int $priority = 1000, array $afterFirst = []): array
+    {
+        $version = ProposalProcessTemplate::create(['name' => 'Custom route', 'status' => 'active'])
+            ->versions()->create(['version_number' => 1, 'status' => 'draft']);
+        $first = $previous = null;
+        foreach ($roles as $index => $role) {
+            $step = $version->steps()->create([
+                'step_key' => $role.'_step',
+                'title' => $role,
+                'step_type' => 'approval',
+                'display_order' => $index + 1,
+                'is_required' => true,
+                'is_gate' => in_array($role, ['venue_custodian', 'osa'], true),
+                'condition_config' => ['assigned_role' => $role, 'assigned_scope' => 'organization'],
+            ]);
+            $prerequisite = in_array($role, $afterFirst, true) ? $first : $previous;
+            if ($prerequisite) {
+                $step->dependencies()->create(['prerequisite_step_id' => $prerequisite->id]);
+            }
+            $first ??= $step;
+            $previous = $step;
+        }
+        if ($afterFirst !== []) {
+            $step->dependencies()->create(['prerequisite_step_id' => $version->steps()->where('step_key', 'adviser_step')->sole()->id]);
+        }
+        $version->applicabilityRules()->create(['priority' => $priority, 'organizer_role' => null, 'is_default' => false, 'status' => 'active']);
+        $version->update(['status' => 'published', 'published_at' => now()]);
+
+        return [$version];
+    }
+
+    private function submitThroughApi(Event $event, User $actor): void
+    {
+        Sanctum::actingAs($actor);
+        $this->postJson("/api/v1/events/{$event->id}/submit")->assertOk();
+    }
+
+    private function replacePresident(User $president): User
+    {
+        $officer = OrganizationOfficer::where('position_key', 'president')->where('user_id', $president->id)->sole();
+        $officer->update(['status' => OrganizationOfficer::STATUS_REVOKED]);
+        $replacement = User::factory()->create();
+        OrganizationOfficer::factory()->for($officer->roster, 'roster')->create([
+            'user_id' => $replacement->id,
+            'position_key' => 'president',
+            'status' => OrganizationOfficer::STATUS_ACTIVE,
+        ]);
+
+        return $replacement;
+    }
+
+    private function secretaryFor(Organization $organization, User $president): User
+    {
+        $secretary = OrganizationOfficer::where('position_key', 'secretary')->sole()->user;
+        app(AdminAssignmentService::class)->createAssignment(
+            $secretary, $president->getRoleNames()->first(), $organization, $organization->college,
+            SchoolYear::where('status', SchoolYear::STATUS_ACTIVE)->value('label'), null, null, 'Secretary', $president, false,
+        );
+
+        return $secretary->fresh();
+    }
+
+    private function taskNotifications(User $user): array
+    {
+        return $user->notifications()->where('type', EventWorkflowNotification::class)->get()
+            ->filter(fn ($notice): bool => filled($notice->data['workflow_task_id'] ?? null))
+            ->pluck('data.workflow_task_id')->unique()->values()->all();
     }
 
     private function approveByRole(Event $event, string $role): void
@@ -527,8 +1198,10 @@ class ProposalWorkflowTest extends TestCase
         $event = $this->createSubmittableEvent($organization, $organizer, false);
         $template = ProposalProcessTemplate::create(['name' => 'Venue test', 'status' => 'active']);
         $version = ProposalProcessTemplateVersion::create(['template_id' => $template->id, 'version_number' => 1, 'status' => 'draft']);
-        $custodianStep = ProposalProcessStep::create(['template_version_id' => $version->id, 'step_key' => 'custodian', 'title' => 'Venue Custodian', 'step_type' => 'approval', 'display_order' => 1, 'is_required' => true, 'condition_config' => ['assigned_role' => 'venue_custodian', 'assigned_scope' => 'venue', 'allow_unassigned_required' => true]]);
-        $osaStep = ProposalProcessStep::create(['template_version_id' => $version->id, 'step_key' => 'osa', 'title' => 'OSA', 'step_type' => 'approval', 'display_order' => 2, 'is_gate' => true, 'condition_config' => ['assigned_role' => 'osa']]);
+        $head = $version->steps()->create(OrganizerStepApplicabilityTemplateCutover::headAttributes());
+        $custodianStep = ProposalProcessStep::create(['template_version_id' => $version->id, 'step_key' => 'custodian', 'title' => 'Venue Custodian', 'step_type' => 'approval', 'display_order' => 2, 'is_required' => true, 'condition_config' => ['assigned_role' => 'venue_custodian', 'assigned_scope' => 'venue', 'allow_unassigned_required' => true]]);
+        $osaStep = ProposalProcessStep::create(['template_version_id' => $version->id, 'step_key' => 'osa', 'title' => 'OSA', 'step_type' => 'approval', 'display_order' => 3, 'is_gate' => true, 'condition_config' => ['assigned_role' => 'osa']]);
+        $custodianStep->dependencies()->create(['prerequisite_step_id' => $head->id]);
         ProposalProcessStepDependency::create(['step_id' => $osaStep->id, 'prerequisite_step_id' => $custodianStep->id]);
         ProposalTemplateApplicabilityRule::create(['template_version_id' => $version->id, 'priority' => 100, 'status' => 'active']);
         $version->update(['status' => 'published', 'published_at' => now()]);
@@ -615,45 +1288,49 @@ class ProposalWorkflowTest extends TestCase
 
         // Assert tasks were created with expected prerequisite states
         $tasks = $run->tasks()->orderBy('display_order')->get();
-        $this->assertCount(6, $tasks);
+        $this->assertCount(7, $tasks);
 
-        // Task 1: Adviser Endorsement (no prereqs -> available)
+        $head = $tasks->firstWhere('assigned_role', 'organization_head');
+        $this->assertSame(ProposalWorkflowTask::STATUS_NOT_REQUIRED, $head->status);
+        $this->assertSame($organizer->id, $head->approvalTrails()->sole()->actor_id);
+
+        // President submission endorses the proposal and opens Adviser review.
         $adviserTask = $tasks->firstWhere('step_key', 'adviser_endorsement');
         $this->assertNotNull($adviserTask);
         $this->assertSame(ProposalWorkflowTask::STATUS_AVAILABLE, $adviserTask->status);
-        $this->assertSame(1, $adviserTask->display_order);
+        $this->assertSame(2, $adviserTask->display_order);
         $this->assertSame(ProposalProcessStep::TYPE_ENDORSEMENT, $adviserTask->step_type);
         $this->assertNotNull($adviserTask->available_at);
 
-        // Task 2: Department Chair Endorsement (blocked by adviser)
+        // Department Chair Endorsement (blocked by adviser)
         $chairTask = $tasks->firstWhere('step_key', 'dept_chair_endorsement');
         $this->assertNotNull($chairTask);
         $this->assertSame(ProposalWorkflowTask::STATUS_BLOCKED, $chairTask->status);
-        $this->assertSame(2, $chairTask->display_order);
+        $this->assertSame(3, $chairTask->display_order);
         $this->assertSame(ProposalProcessStep::TYPE_ENDORSEMENT, $chairTask->step_type);
         $this->assertNull($chairTask->available_at);
 
-        // Task 3: College Dean Endorsement (blocked by chair)
+        // College Dean Endorsement (blocked by chair)
         $deanTask = $tasks->firstWhere('step_key', 'college_dean_endorsement');
         $this->assertNotNull($deanTask);
         $this->assertSame(ProposalWorkflowTask::STATUS_BLOCKED, $deanTask->status);
-        $this->assertSame(3, $deanTask->display_order);
+        $this->assertSame(4, $deanTask->display_order);
         $this->assertSame(ProposalProcessStep::TYPE_ENDORSEMENT, $deanTask->step_type);
         $this->assertNull($deanTask->available_at);
 
-        // Task 4: Security Clearance (blocked by adviser)
+        // Security Clearance (blocked by adviser)
         $securityTask = $tasks->firstWhere('step_key', 'security_clearance');
         $this->assertNotNull($securityTask);
         $this->assertSame(ProposalWorkflowTask::STATUS_BLOCKED, $securityTask->status);
-        $this->assertSame(4, $securityTask->display_order);
+        $this->assertSame(5, $securityTask->display_order);
         $this->assertSame(ProposalProcessStep::TYPE_CLEARANCE, $securityTask->step_type);
         $this->assertNull($securityTask->available_at);
 
-        // Task 5: OSA Review & Approval (blocked by dean & venue clearance)
+        // OSA Review & Approval (blocked by dean & venue clearance)
         $osaTask = $tasks->firstWhere('step_key', 'osa_review_and_approval');
         $this->assertNotNull($osaTask);
         $this->assertSame(ProposalWorkflowTask::STATUS_BLOCKED, $osaTask->status);
-        $this->assertSame(6, $osaTask->display_order);
+        $this->assertSame(7, $osaTask->display_order);
         $this->assertSame(ProposalProcessStep::TYPE_APPROVAL, $osaTask->step_type);
         $this->assertNull($osaTask->available_at);
     }
@@ -798,7 +1475,7 @@ class ProposalWorkflowTest extends TestCase
 
         $this->assertSame($run1->id, $run2->id);
         $this->assertSame(1, ProposalWorkflowRun::where('event_id', $event->id)->count());
-        $this->assertSame(6, ProposalWorkflowTask::where('workflow_run_id', $run1->id)->count());
+        $this->assertSame(7, ProposalWorkflowTask::where('workflow_run_id', $run1->id)->count());
     }
 
     public function test_failed_first_submission_rolls_back_the_event_and_workflow_records(): void
@@ -913,6 +1590,7 @@ class ProposalWorkflowTest extends TestCase
             'step_type' => ProposalProcessStep::TYPE_INTAKE,
             'display_order' => 1,
             'is_required' => true,
+            'condition_config' => ['assigned_role' => 'adviser', 'assigned_scope' => 'organization'],
         ]);
 
         $customStep2 = ProposalProcessStep::create([
@@ -945,7 +1623,8 @@ class ProposalWorkflowTest extends TestCase
         ]);
 
         app(VenueCustodianTemplateCutover::class)->apply();
-        $successor = $customTemplate->versions()->where('version_number', 2)->firstOrFail();
+        app(OrganizerStepApplicabilityTemplateCutover::class)->apply();
+        $successor = $customTemplate->versions()->where('version_number', 3)->firstOrFail();
 
         // Event from an organization with organization_type = 'lsg'
         $organization->update(['type' => 'lsg']);
@@ -956,11 +1635,11 @@ class ProposalWorkflowTest extends TestCase
 
         $this->assertSame($successor->id, $run->template_version_id);
         $tasks = $run->tasks()->orderBy('display_order')->get();
-        $this->assertCount(3, $tasks);
-        $this->assertSame('council_internal_clearance', $tasks[0]->step_key);
-        $this->assertSame(ProposalWorkflowTask::STATUS_AVAILABLE, $tasks[0]->status);
-        $this->assertSame('osa_direct_approval', $tasks[2]->step_key);
-        $this->assertSame(ProposalWorkflowTask::STATUS_BLOCKED, $tasks[2]->status);
+        $this->assertCount(4, $tasks);
+        $this->assertSame('council_internal_clearance', $tasks[1]->step_key);
+        $this->assertSame(ProposalWorkflowTask::STATUS_AVAILABLE, $tasks[1]->status);
+        $this->assertSame('osa_direct_approval', $tasks[3]->step_key);
+        $this->assertSame(ProposalWorkflowTask::STATUS_BLOCKED, $tasks[3]->status);
     }
 
     /**

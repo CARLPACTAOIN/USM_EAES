@@ -40,7 +40,7 @@
                 @if($submission['canSubmit'] || $submission['canAlertOsa'])
                     <a class="btn btn-ghost" href="{{ $submission['editUrl'] }}" wire:loading.class="is-disabled" wire:target="submitProposal">Edit proposal</a>
                     <button type="button" class="btn btn-primary" wire:click="submitProposal" wire:loading.attr="disabled" wire:target="submitProposal">
-                        <span wire:loading.remove wire:target="submitProposal">{{ $submission['canSubmit'] ? 'Submit for review' : 'Try to submit' }}</span>
+                        <span wire:loading.remove wire:target="submitProposal">{{ $submission['canSubmit'] ? $submission['submitLabel'] : 'Try to submit' }}</span>
                         <span wire:loading wire:target="submitProposal" role="status">Submitting…</span>
                     </button>
                 @elseif($missing)

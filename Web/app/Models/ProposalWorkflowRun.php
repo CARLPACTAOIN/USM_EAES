@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 
 class ProposalWorkflowRun extends Model
 {
@@ -50,6 +51,17 @@ class ProposalWorkflowRun extends Model
             'cancelled_at' => 'datetime',
             'metadata' => 'array',
         ];
+    }
+
+    /** @param Collection<string, ProposalWorkflowTask> $tasksByStep */
+    public function organizationEndorsementIsPending(Collection $tasksByStep): bool
+    {
+        if (! data_get($this->metadata, 'submitter_based_endorsement')
+            || ! ProposalProcessStep::requiresOrganizationEndorsement(data_get($this->metadata, 'organization_type'))) {
+            return false;
+        }
+
+        return $tasksByStep->firstWhere('assigned_role', 'organization_head')?->satisfiesDependents($tasksByStep) !== true;
     }
 
     public function event(): BelongsTo

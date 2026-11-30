@@ -74,6 +74,14 @@
                 'prerequisites' => ['venue_custodian_approval'],
             ],
         ];
+        foreach ($cleanSteps as &$presetStep) {
+            $presetStep['display_order']++;
+            $presetStep['organization_types'] = \App\Services\OrganizerStepApplicabilityTemplateCutover::DEFAULT_TYPES[$presetStep['assigned_role']] ?? [];
+            $presetStep['prerequisites'] = $presetStep['prerequisites'] ?: ['organization_head_endorsement'];
+        }
+        unset($presetStep);
+        $head = \App\Services\OrganizerStepApplicabilityTemplateCutover::headAttributes();
+        array_unshift($cleanSteps, $head['condition_config'] + $head + ['prerequisites' => [], 'is_gate' => false]);
     }
 
     // Normalize and filter rules to eliminate empty ghost rows
@@ -154,6 +162,11 @@
                 summary: config.summary || '',
                 steps: config.steps.map(step => ({ organization_types: [], ...step })),
                 rules: (config.rules && config.rules.length) ? JSON.parse(JSON.stringify(config.rules)) : [],
+
+                get isOrganizer() {
+                    const activeRules = this.rules.filter(rule => rule.status === 'active');
+                    return !activeRules.length || activeRules.some(rule => rule.organizer_role !== 'participant' && rule.event_domain !== 'hr');
+                },
 
                 addStep() {
                     if (this.steps.length >= 20) return;
@@ -271,7 +284,16 @@
                             { display_order: 6, step_key: 'osa_approval', title: 'OSA Approval', description: 'Final institutional approval and digital permit generation.', step_type: 'approval', phase: 'approval', assigned_role: 'osa', assigned_scope: 'university', is_required: true, is_gate: true, prerequisites: ['venue_custodian_approval'] }
                         ];
                     }
-                    this.steps.forEach(step => { step.organization_types = [...(config.defaultTypes[step.assigned_role] || [])]; });
+                    this.steps.forEach(step => {
+                        step.display_order++;
+                        step.prerequisites = step.prerequisites.length ? step.prerequisites : ['organization_head_endorsement'];
+                        step.organization_types = [...(config.defaultTypes[step.assigned_role] || [])];
+                    });
+                    this.steps.unshift({
+                        display_order: 1, step_key: 'organization_head_endorsement', title: 'President Endorsement',
+                        description: '', step_type: 'endorsement', phase: 'endorsement', assigned_role: 'organization_head',
+                        assigned_scope: 'organization', is_required: true, is_gate: false, prerequisites: [], organization_types: [],
+                    });
                     this.syncOrdersAndPrereqs();
                 }
             };
@@ -388,12 +410,12 @@
                     <button type="button"
                             @click="applyPreset('standard')"
                             class="px-2.5 py-1 text-xs font-medium text-(--color-text-secondary) bg-(--color-surface) border border-(--color-border) rounded-l-md hover:bg-(--color-surface-raised)">
-                        Simple 3-Step (Adviser to OSA)
+                        Simple 4-Step (President to OSA)
                     </button>
                     <button type="button"
                             @click="applyPreset('multi_tier')"
                             class="px-2.5 py-1 text-xs font-medium text-(--color-text-secondary) bg-(--color-surface) border-t border-b border-r border-(--color-border) rounded-r-md hover:bg-(--color-surface-raised)">
-                        Complete 6-Step (Adviser to OSA)
+                        Complete 7-Step (President to OSA)
                     </button>
                 </div>
                 <button type="button"
@@ -513,7 +535,7 @@
                             <select :id="'{{ $formUid }}_reviewer_' + index"
                                     :name="'steps[' + index + '][assigned_role]'"
                                     x-model="step.assigned_role"
-                                    @change="if (fixedApplicabilityRoles.includes(step.assigned_role)) step.organization_types = []"
+                                    @change="if (fixedApplicabilityRoles.includes(step.assigned_role)) step.organization_types = []; if (step.assigned_role === 'organization_head' && isOrganizer) step.is_required = true"
                                     :aria-describedby="'{{ $formUid }}_reviewer_error_' + index"
                                     :aria-invalid="!!stepError(index, 'assigned_role') || (!!step.assigned_role && !Object.hasOwn(roleLabels, step.assigned_role))"
                                     class="form-input form-select text-xs">
@@ -522,7 +544,11 @@
                                     <option :value="step.assigned_role" x-text="step.assigned_role" selected></option>
                                 </template>
                                 @foreach ($roleLabels as $role => $label)
-                                    <option value="{{ $role }}">{{ $label }}</option>
+                                    @if($role === 'proponent')
+                                        <template x-if="!isOrganizer"><option value="{{ $role }}">{{ $label }}</option></template>
+                                    @else
+                                        <option value="{{ $role }}">{{ $label }}</option>
+                                    @endif
                                 @endforeach
                             </select>
                             <p :id="'{{ $formUid }}_reviewer_error_' + index" class="form-error" role="alert"
@@ -548,8 +574,7 @@
                             <legend class="form-label text-xs">Applies to</legend>
                             <p :id="'{{ $formUid }}_applies_hint_' + index" class="text-xs text-(--color-text-tertiary) mb-2"
                                x-text="step.assigned_role === 'organization_head' ? 'Organization Head applicability is set by policy.' : (fixedApplicabilityRoles.includes(step.assigned_role) ? 'This gate applies to every organization type.' : 'Leave all types unchecked to apply to every organization type.')"></p>
-                            <input type="hidden" :name="'steps[' + index + '][organization_types][]'" value=""
-                                   :disabled="step.assigned_role === 'organization_head'">
+                            <input type="hidden" :name="'steps[' + index + '][organization_types][]'" value="">
                             <div class="flex flex-wrap gap-3">
                                 @foreach ($organizationTypes as $type)
                                     <label class="inline-flex items-center gap-2 text-xs text-(--color-text-primary)">
@@ -581,14 +606,18 @@
                         {{-- Flags --}}
                         <div class="flex flex-wrap items-center gap-4">
                             <label class="inline-flex items-center gap-2 text-xs font-medium text-(--color-text-primary) cursor-pointer">
-                                <input type="hidden" :name="`steps[${index}][is_required]`" value="0">
+                                <input type="hidden" :name="`steps[${index}][is_required]`" :value="step.assigned_role === 'organization_head' && isOrganizer ? 1 : 0">
                                 <input type="checkbox"
                                        :name="`steps[${index}][is_required]`"
                                        value="1"
                                        x-model="step.is_required"
+                                       :disabled="step.assigned_role === 'organization_head' && isOrganizer"
+                                       :aria-describedby="'{{ $formUid }}_required_error_' + index"
+                                       :aria-invalid="!!stepError(index, 'is_required')"
                                        class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
-                                <span>Required step (Proposal cannot complete without this approval)</span>
+                                <span x-text="step.assigned_role === 'organization_head' && isOrganizer ? 'Required President endorsement' : 'Required step (Proposal cannot complete without this approval)'"></span>
                             </label>
+                            <p :id="'{{ $formUid }}_required_error_' + index" class="form-error" role="alert" x-text="stepError(index, 'is_required')"></p>
 
                             <label class="inline-flex items-center gap-2 text-xs font-medium text-rose-700 dark:text-rose-400 cursor-pointer" title="Must be approved before an official event permit can be issued">
                                 <input type="hidden" :name="`steps[${index}][is_gate]`" value="0">

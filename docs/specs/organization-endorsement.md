@@ -1,6 +1,6 @@
 # Codex spec: organization endorsement and decision integrity
 
-Status: phases 1 and 2A implemented. Phase 2B ready for implementation.
+Status: phases 1, 2A and 2B implemented.
 Governs: PRD Epic 2, "Submitter-Based Organization Endorsement", "Step Applicability by
 Organization Type", and "Decision Integrity"; Features 2.2-2.5.
 

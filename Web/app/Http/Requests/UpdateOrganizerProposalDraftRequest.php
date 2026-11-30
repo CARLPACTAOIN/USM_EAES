@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Event;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -22,6 +23,9 @@ class UpdateOrganizerProposalDraftRequest extends FormRequest
      */
     public function rules(): array
     {
+        $event = $this->route('event');
+        $usesRosterProponent = $event instanceof Event && $event->usesRosterProponent();
+
         return [
             'title' => ['sometimes', 'nullable', 'string', 'max:255'],
             'proposal_category' => ['sometimes', 'nullable', 'in:program,project,activity'],
@@ -41,7 +45,7 @@ class UpdateOrganizerProposalDraftRequest extends FormRequest
             'activity_role' => ['prohibited'],
 
             'delegate_count' => ['sometimes', 'nullable', 'integer', 'min:0'],
-            'proponent_position' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'proponent_position' => $usesRosterProponent ? ['exclude'] : ['sometimes', 'nullable', 'string', 'max:255'],
             'proponent_contact_number' => ['sometimes', 'nullable', 'string', 'max:50'],
             'implementing_office' => ['sometimes', 'nullable', 'string', 'max:255'],
             'collaborating_office' => ['sometimes', 'nullable', 'string', 'max:255'],
@@ -69,10 +73,10 @@ class UpdateOrganizerProposalDraftRequest extends FormRequest
             'canonical_packet.venue_confirmation_office' => ['sometimes', 'nullable', 'string', 'max:255'],
             'canonical_packet.venue_confirmation_date' => ['sometimes', 'nullable', 'date'],
             'canonical_packet.venue_confirmation_reference_number' => ['sometimes', 'nullable', 'string', 'max:255'],
-            'canonical_packet.proponent_name' => ['sometimes', 'nullable', 'string', 'max:255'],
-            'canonical_packet.proponent_position' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'canonical_packet.proponent_name' => $usesRosterProponent ? ['exclude'] : ['sometimes', 'nullable', 'string', 'max:255'],
+            'canonical_packet.proponent_position' => $usesRosterProponent ? ['exclude'] : ['sometimes', 'nullable', 'string', 'max:255'],
             'canonical_packet.proponent_organization' => ['sometimes', 'nullable', 'string', 'max:255'],
-            'canonical_packet.proponent_email' => ['sometimes', 'nullable', 'email', 'max:255'],
+            'canonical_packet.proponent_email' => $usesRosterProponent ? ['exclude'] : ['sometimes', 'nullable', 'email', 'max:255'],
             'canonical_packet.proponent_contact_number' => ['sometimes', 'nullable', 'string', 'max:50'],
             'canonical_packet.implementing_office' => ['sometimes', 'nullable', 'string', 'max:255'],
             'canonical_packet.collaborating_office' => ['sometimes', 'nullable', 'string', 'max:255'],
