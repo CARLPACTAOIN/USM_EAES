@@ -25,21 +25,13 @@
             'intake' => 'text-sky-700 bg-sky-50 border-sky-200 dark:text-sky-300 dark:bg-sky-950/40 dark:border-sky-800/40',
         ];
 
-        $roleLabels = [
-            'adviser' => 'Faculty Adviser',
-            'dept_chair' => 'Department Chairperson',
-            'college_dean' => 'College Dean',
-            'chief_security' => 'Chief of Campus Security',
-            'osa' => 'Office of Student Affairs (OSA)',
-            'osas_director' => 'OSAS Director',
-            'vp_academic_affairs' => 'VP for Academic Affairs',
-            'university_president' => 'University President',
-        ];
+        $roleLabels = \App\Services\ProposalWorkflowAssignmentResolver::REVIEWER_ROLES;
 
         $scopeLabels = [
             'organization' => 'Club / Organization Level',
             'department' => 'Department Level',
             'college' => 'College Level',
+            'venue' => 'Managed Venue',
             'university' => 'Campus / University-Wide',
         ];
 
@@ -195,7 +187,8 @@
                          x-data="{
                              open: @js($loop->first || ($targetVersionId && $template->versions->contains('id', $targetVersionId))),
                              selectedVersion: @js($initialVersionId),
-                             editingDraft: false,
+                             editingDraft: @js($errors->any() && $targetVersionId && $initialVersionId === $targetVersionId
+                                 && $template->versions->firstWhere('id', $initialVersionId)?->status === 'draft'),
                              templateMeta: {
                                  id: @js($template->id),
                                  name: @js($template->name),
@@ -334,24 +327,29 @@
                                         <form method="POST" action="{{ route('dashboard.proposal-process-template-versions.update', $version) }}" class="space-y-4">
                                             @csrf
                                             @method('PUT')
+                                            @php($draftInput = $targetVersionId === $version->id ? session()->getOldInput() : [])
                                             @include('dashboard.proposal-process-templates.partials.template-version-form', [
-                                                'templateName' => old('template_name', $template->name),
-                                                'templateDescription' => old('template_description', $template->description),
-                                                'summary' => old('summary', $version->summary),
-                                                'steps' => old('steps', $version->steps->map(fn($s) => [
+                                                'previewVersion' => $version,
+                                                'showStepErrors' => $targetVersionId === $version->id,
+                                                'templateName' => data_get($draftInput, 'template_name', $template->name),
+                                                'templateDescription' => data_get($draftInput, 'template_description', $template->description),
+                                                'summary' => data_get($draftInput, 'summary', $version->summary),
+                                                'steps' => data_get($draftInput, 'steps', $version->steps->map(fn($s) => [
                                                     'display_order' => $s->display_order,
+                                                    'id' => $s->id,
                                                     'step_key' => $s->step_key,
                                                     'title' => $s->title,
                                                     'description' => $s->description,
                                                     'step_type' => $s->step_type,
                                                     'phase' => $s->phase,
                                                     'assigned_role' => $s->condition_config['assigned_role'] ?? '',
+                                                    'organization_types' => $s->condition_config['organization_types'] ?? [],
                                                     'assigned_scope' => $s->condition_config['assigned_scope'] ?? 'organization',
                                                     'is_required' => $s->is_required,
                                                     'is_gate' => $s->is_gate,
                                                     'prerequisites' => $s->prerequisiteSteps->pluck('step_key')->all(),
                                                 ])->all()),
-                                                'rules' => old('rules', $version->applicabilityRules->map(fn($r) => [
+                                                'rules' => data_get($draftInput, 'rules', $version->applicabilityRules->map(fn($r) => [
                                                     'priority' => $r->priority,
                                                     'organizer_role' => $r->organizer_role,
                                                     'organization_type' => $r->organization_type,
@@ -398,6 +396,9 @@
                                                 </div>
                                                 @if($step->description)<p>{{ $step->description }}</p>@endif
                                                 <span>Reviewer: {{ $roleLabels[$step->condition_config['assigned_role'] ?? ''] ?? str($step->condition_config['assigned_role'] ?? 'Any Reviewer')->headline() }}. Scope: {{ $scopeLabels[$step->condition_config['assigned_scope'] ?? ''] ?? str($step->condition_config['assigned_scope'] ?? 'organization')->headline() }}.</span>
+                                                @if(! empty($step->condition_config['organization_types']))
+                                                    <span>Applies to: {{ collect($step->condition_config['organization_types'])->map(fn ($type) => \App\Services\OrganizationManagementService::typeLabel($type))->join(', ', ' and ') }}</span>
+                                                @endif
                                                 @if($step->prerequisiteSteps->isNotEmpty())
                                                     <span>Must be signed off first: {{ $step->prerequisiteSteps->map(fn ($prereq) => $prereq->title ?: str($prereq->step_key)->headline())->join(', ', ' and ') }}</span>
                                                 @else
@@ -436,7 +437,7 @@
 
                                                     <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
                                                         @if($rule->organization_type)
-                                                            <span class="workflow-chip">Student Group: {{ str($rule->organization_type)->headline() }}</span>
+                                                            <span class="workflow-chip">Student Group: {{ \App\Services\OrganizationManagementService::typeLabel($rule->organization_type) }}</span>
                                                         @endif
                                                         @if($rule->college)
                                                             <span class="workflow-chip">College: {{ $rule->college->code }}</span>
@@ -531,6 +532,7 @@
 
             <div class="proposal-modal-body p-0">
                 @include('dashboard.proposal-process-templates.partials.template-version-form', [
+                    'showStepErrors' => ! $targetVersionId && ! old('_method'),
                     'templateName' => old('template_name', ''),
                     'templateDescription' => old('template_description', ''),
                     'summary' => old('summary', 'Initial draft version'),
@@ -587,7 +589,7 @@
     </dialog>
 
     {{-- Auto-open create modal if validation errors exist on create submission --}}
-    @if($errors->any() && old('template_name') && !old('_method'))
+    @if(!$targetVersionId && $errors->any() && old('template_name') && !old('_method'))
         <script>
             document.addEventListener('DOMContentLoaded', () => {
                 document.getElementById('create-template-modal')?.showModal();

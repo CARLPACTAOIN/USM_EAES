@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Models\ProposalProcessStep;
 use App\Models\ProposalTemplateApplicabilityRule;
 use App\Services\OrganizationManagementService;
+use App\Services\ProposalWorkflowAssignmentResolver;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -32,6 +33,7 @@ class UpdateProposalProcessTemplateVersionRequest extends FormRequest
             'template_description' => ['nullable', 'string', 'max:2000'],
             'summary' => ['nullable', 'string', 'max:2000'],
             'steps' => ['required', 'array', 'min:1', 'max:20'],
+            'steps.*.id' => ['nullable', 'uuid', 'distinct:strict'],
             'steps.*.step_key' => ['required', 'string', 'max:80', 'regex:/^[A-Za-z0-9_-]+$/', 'distinct:strict'],
             'steps.*.title' => ['required', 'string', 'max:255'],
             'steps.*.description' => ['nullable', 'string', 'max:1000'],
@@ -41,9 +43,11 @@ class UpdateProposalProcessTemplateVersionRequest extends FormRequest
             'steps.*.is_required' => ['nullable', 'boolean'],
             'steps.*.is_gate' => ['nullable', 'boolean'],
             'steps.*.assigned_role' => ['nullable', 'string', 'max:80'],
+            'steps.*.organization_types' => ['sometimes', 'array', 'list'],
+            'steps.*.organization_types.*' => ['required', Rule::in(OrganizationManagementService::ORGANIZATION_TYPES)],
             'steps.*.assigned_scope' => ['nullable', 'string', 'max:80'],
             'steps.*.prerequisites' => ['nullable', 'array', 'max:10'],
-            'steps.*.prerequisites.*' => ['string', 'max:80', 'distinct:strict'],
+            'steps.*.prerequisites.*' => ['string', 'max:80'],
             'rules' => ['nullable', 'array', 'max:12'],
             'rules.*.priority' => ['required', 'integer', 'min:-1000', 'max:1000'],
             'rules.*.organizer_role' => ['nullable', Rule::in(['organizer', 'co_organizer', 'participant'])],
@@ -72,12 +76,22 @@ class UpdateProposalProcessTemplateVersionRequest extends FormRequest
                     ->filter(fn (array $step): bool => filled($step['step_key'] ?? null))
                     ->mapWithKeys(fn (array $step): array => [(string) $step['step_key'] => (int) ($step['display_order'] ?? 0)]);
                 $dependencies = [];
+                $assignments = app(ProposalWorkflowAssignmentResolver::class);
 
                 foreach ($this->input('steps', []) as $index => $step) {
                     $stepKey = (string) ($step['step_key'] ?? '');
                     $dependencies[$stepKey] = [];
+                    $role = $assignments->normalizeRoleKey(is_string($step['assigned_role'] ?? null) ? $step['assigned_role'] : null);
+
+                    if (! empty($step['organization_types']) && in_array($role, ProposalWorkflowAssignmentResolver::FIXED_APPLICABILITY_ROLES, true)) {
+                        $validator->errors()->add("steps.{$index}.organization_types", 'This reviewer has fixed applicability.');
+                    }
 
                     foreach (($step['prerequisites'] ?? []) as $prerequisite) {
+                        if (in_array($prerequisite, $dependencies[$stepKey], true)) {
+                            $validator->errors()->add("steps.{$index}.prerequisites", 'Select each prerequisite once per step.');
+                        }
+
                         if ($prerequisite === $stepKey) {
                             $validator->errors()->add("steps.{$index}.prerequisites", 'A process step cannot depend on itself.');
                         }
@@ -109,6 +123,15 @@ class UpdateProposalProcessTemplateVersionRequest extends FormRequest
         ];
     }
 
+    protected function getRedirectUrl(): string
+    {
+        $version = $this->route('version');
+
+        return $version
+            ? route('dashboard.proposal-process-templates.index', ['version' => $version->id])
+            : parent::getRedirectUrl();
+    }
+
     protected function prepareForValidation(): void
     {
         $steps = collect($this->input('steps', []))
@@ -120,6 +143,11 @@ class UpdateProposalProcessTemplateVersionRequest extends FormRequest
                     ->map(fn (mixed $value): string => str((string) $value)->trim()->lower()->replace('-', '_')->toString())
                     ->values()
                     ->all();
+
+                if (is_array($step['organization_types'] ?? null)) {
+                    // The form sends a blank sentinel when no boxes are selected.
+                    $step['organization_types'] = array_values(array_filter($step['organization_types'], fn (mixed $type): bool => $type !== null && $type !== ''));
+                }
 
                 return $step;
             })

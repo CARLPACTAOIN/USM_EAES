@@ -26,6 +26,8 @@ class ProposalProcessStep extends Model
 
     public const TYPE_REVIEW = 'review';
 
+    public const ORGANIZATION_TYPE_EXCLUDED = 'organization_type_excluded';
+
     protected $fillable = [
         'template_version_id',
         'step_key',
@@ -67,6 +69,13 @@ class ProposalProcessStep extends Model
                 throw new DomainException('Cannot delete steps of a published template version.');
             }
         });
+    }
+
+    public function excludesOrganizationType(?string $organizationType): bool
+    {
+        $types = $this->condition_config['organization_types'] ?? null;
+
+        return filled($organizationType) && is_array($types) && ! in_array($organizationType, $types, true);
     }
 
     public function templateVersion(): BelongsTo

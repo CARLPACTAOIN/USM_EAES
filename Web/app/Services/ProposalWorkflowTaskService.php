@@ -201,8 +201,8 @@ class ProposalWorkflowTaskService
                     $allSatisfied = ! $prerequisiteTasks->whereNotIn('status', self::SATISFIED_PREREQUISITE_STATUSES)->exists();
                 } else {
                     $prerequisiteIds = $lockedTask->processStep->dependencies()->pluck('prerequisite_step_id');
-                    $satisfiedCount = $prerequisiteTasks->whereIn('process_step_id', $prerequisiteIds)->whereIn('status', self::SATISFIED_PREREQUISITE_STATUSES)->count();
-                    $allSatisfied = $satisfiedCount === $prerequisiteIds->count();
+                    $tasksByStep = $prerequisiteTasks->with('processStep.dependencies')->get()->keyBy('process_step_id');
+                    $allSatisfied = $prerequisiteIds->every(fn (string $id): bool => $tasksByStep->get($id)?->satisfiesDependents($tasksByStep) === true);
                 }
                 if ($allSatisfied) {
                     $restoreStatus = ProposalWorkflowTask::STATUS_AVAILABLE;
@@ -817,7 +817,7 @@ class ProposalWorkflowTaskService
     private function unblockSatisfiedDependents(ProposalWorkflowTask $task, \DateTimeInterface $availableAt): Collection
     {
         $tasks = ProposalWorkflowTask::query()
-            ->with(['workflowRun.event.organization', 'assignedUser'])
+            ->with(['workflowRun.event.organization', 'assignedUser', 'processStep.dependencies'])
             ->where('workflow_run_id', $task->workflow_run_id)
             ->lockForUpdate()
             ->get()
@@ -841,8 +841,7 @@ class ProposalWorkflowTaskService
             $prerequisitesSatisfied = $prerequisiteStepIds->every(function (string $prerequisiteStepId) use ($tasks): bool {
                 $prerequisiteTask = $tasks->get($prerequisiteStepId);
 
-                return $prerequisiteTask !== null
-                    && in_array($prerequisiteTask->status, self::SATISFIED_PREREQUISITE_STATUSES, true);
+                return $prerequisiteTask?->satisfiesDependents($tasks) === true;
             });
 
             if (data_get($blockedTask->metadata, 'legacy_venue_amendment_gate')) {

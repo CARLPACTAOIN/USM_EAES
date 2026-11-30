@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 
 class ProposalWorkflowTask extends Model
 {
@@ -76,6 +77,27 @@ class ProposalWorkflowTask extends Model
     protected $attributes = [
         'status' => self::STATUS_BLOCKED,
     ];
+
+    /**
+     * A step the system skipped passes its own prerequisites on, so skipping never lets later reviews start early.
+     *
+     * @param  Collection<string, ProposalWorkflowTask>  $tasksByStep
+     */
+    public function satisfiesDependents(Collection $tasksByStep): bool
+    {
+        if ($this->status === self::STATUS_APPROVED) {
+            return true;
+        }
+
+        if ($this->status !== self::STATUS_NOT_REQUIRED) {
+            return false;
+        }
+
+        return ! data_get($this->metadata, 'system_not_required')
+            || $this->processStep->dependencies->every(
+                fn (ProposalProcessStepDependency $dependency): bool => $tasksByStep->get($dependency->prerequisite_step_id)?->satisfiesDependents($tasksByStep) === true
+            );
+    }
 
     protected function casts(): array
     {

@@ -15,6 +15,8 @@ class ProposalProcessTemplate extends Model
     /** @use HasFactory<ProposalProcessTemplateFactory> */
     use HasFactory, HasUuids;
 
+    public const STANDARD_ORGANIZER_NAME = 'Standard Event Proposal Workflow';
+
     public const STATUS_DRAFT = 'draft';
 
     public const STATUS_ACTIVE = 'active';

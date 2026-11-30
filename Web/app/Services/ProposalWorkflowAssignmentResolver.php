@@ -16,6 +16,19 @@ use App\Models\User;
 
 class ProposalWorkflowAssignmentResolver
 {
+    public const REVIEWER_ROLES = [
+        'proponent' => 'Proponent',
+        'organization_head' => 'Organization Head',
+        'adviser' => 'Faculty Adviser',
+        'dept_chair' => 'Department Chairperson',
+        'college_dean' => 'College Dean',
+        'chief_security' => 'Chief of Campus Security',
+        'venue_custodian' => 'Venue Custodian',
+        'osa' => 'Office of Student Affairs (OSA)',
+    ];
+
+    public const FIXED_APPLICABILITY_ROLES = ['organization_head', 'venue_custodian', 'osa'];
+
     public function __construct(private readonly ProposalGovernanceService $governance) {}
 
     /**

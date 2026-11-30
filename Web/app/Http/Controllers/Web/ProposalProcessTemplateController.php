@@ -12,6 +12,7 @@ use App\Models\ProposalProcessTemplateVersion;
 use App\Models\ProposalWorkflowRun;
 use App\Services\OrganizationManagementService;
 use App\Services\ProposalProcessTemplateManagementService;
+use App\Services\ProposalWorkflowAssignmentResolver;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -19,8 +20,11 @@ use Illuminate\View\View;
 
 class ProposalProcessTemplateController extends Controller
 {
-    public function index(Request $request): View
-    {
+    public function index(
+        Request $request,
+        ProposalWorkflowAssignmentResolver $assignments,
+        ProposalProcessTemplateManagementService $service
+    ): View {
         $this->authorizeOsa($request);
 
         $templates = ProposalProcessTemplate::query()
@@ -48,6 +52,8 @@ class ProposalProcessTemplateController extends Controller
             'stepTypes' => $this->stepTypes(),
             'organizationTypes' => OrganizationManagementService::ORGANIZATION_TYPES,
             'stats' => $stats,
+            'assignments' => $assignments,
+            'templateManagement' => $service,
         ]);
     }
 
@@ -71,7 +77,7 @@ class ProposalProcessTemplateController extends Controller
             $version = $service->updateDraft($version, $request->validated(), $request->user());
         } catch (ValidationException $exception) {
             return redirect()
-                ->back()
+                ->route('dashboard.proposal-process-templates.index', ['version' => $version->id])
                 ->withErrors($exception->errors())
                 ->withInput();
         }
@@ -92,7 +98,7 @@ class ProposalProcessTemplateController extends Controller
             $version = $service->publish($version, $request->user());
         } catch (ValidationException $exception) {
             return redirect()
-                ->back()
+                ->route('dashboard.proposal-process-templates.index', ['version' => $version->id])
                 ->withErrors($exception->errors());
         }
 

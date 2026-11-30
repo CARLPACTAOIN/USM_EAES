@@ -75,7 +75,9 @@ Paths are under `Web/app/Services/`.
    | College Dean | society, lsg, academic_unit |
    | Chief Security, Venue Custodian, OSA | every type |
 
-   Preserve prerequisites; skipped steps count as satisfied. Custom templates get no lists added.
+   Preserve prerequisites. A system-skipped step satisfies its dependents only once its own
+   prerequisites are satisfied, so skipping never lets a later review start early. Custom templates
+   get no lists added.
 
 ## Phase 2B: organization endorsement
 

@@ -25,7 +25,7 @@ class VenueCustodianTemplateCutover
                 ->lockForUpdate()->get();
 
             $groups = $rules->groupBy('template_version_id');
-            $standard = ProposalProcessTemplate::query()->where('name', 'Standard Event Proposal Workflow')->where('status', ProposalProcessTemplate::STATUS_ACTIVE)->first()?->publishedVersion;
+            $standard = ProposalProcessTemplate::query()->where('name', ProposalProcessTemplate::STANDARD_ORGANIZER_NAME)->where('status', ProposalProcessTemplate::STATUS_ACTIVE)->first()?->publishedVersion;
             if ($standard && ! $groups->has($standard->id)) {
                 $groups->put($standard->id, collect());
             }

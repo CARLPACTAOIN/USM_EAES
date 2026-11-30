@@ -9,11 +9,17 @@ use App\Models\ProposalProcessTemplate;
 use App\Models\ProposalProcessTemplateVersion;
 use App\Models\ProposalTemplateApplicabilityRule;
 use App\Models\User;
+use DomainException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class ProposalProcessTemplateManagementService
 {
+    public function __construct(
+        private readonly ProposalWorkflowAssignmentResolver $assignments,
+        private readonly VenueCustodianTemplateCutover $custodian,
+    ) {}
+
     public function create(array $data, User $actor): ProposalProcessTemplateVersion
     {
         return DB::transaction(function () use ($data, $actor): ProposalProcessTemplateVersion {
@@ -41,6 +47,7 @@ class ProposalProcessTemplateManagementService
     public function updateDraft(ProposalProcessTemplateVersion $version, array $data, User $actor): ProposalProcessTemplateVersion
     {
         return DB::transaction(function () use ($version, $data, $actor): ProposalProcessTemplateVersion {
+            ProposalProcessTemplate::query()->lockForUpdate()->findOrFail($version->template_id);
             $version = ProposalProcessTemplateVersion::query()
                 ->whereKey($version->id)
                 ->lockForUpdate()
@@ -67,9 +74,10 @@ class ProposalProcessTemplateManagementService
     public function publish(ProposalProcessTemplateVersion $version, User $actor): ProposalProcessTemplateVersion
     {
         return DB::transaction(function () use ($version, $actor): ProposalProcessTemplateVersion {
+            ProposalProcessTemplate::query()->lockForUpdate()->findOrFail($version->template_id);
             $version = ProposalProcessTemplateVersion::query()
                 ->whereKey($version->id)
-                ->with(['steps', 'applicabilityRules'])
+                ->with(['steps.dependencies', 'applicabilityRules'])
                 ->lockForUpdate()
                 ->firstOrFail();
 
@@ -77,9 +85,11 @@ class ProposalProcessTemplateManagementService
 
             if ($version->steps->isEmpty()) {
                 throw ValidationException::withMessages([
-                    'version' => 'Add at least one process step before publishing.',
+                    'steps' => 'Add at least one process step before publishing.',
                 ]);
             }
+
+            $this->validateForPublication($version);
 
             $version->update([
                 'status' => ProposalProcessTemplateVersion::STATUS_PUBLISHED,
@@ -96,6 +106,7 @@ class ProposalProcessTemplateManagementService
     public function retire(ProposalProcessTemplateVersion $version, User $actor): ProposalProcessTemplateVersion
     {
         return DB::transaction(function () use ($version, $actor): ProposalProcessTemplateVersion {
+            $template = ProposalProcessTemplate::query()->lockForUpdate()->findOrFail($version->template_id);
             $version = ProposalProcessTemplateVersion::query()
                 ->whereKey($version->id)
                 ->lockForUpdate()
@@ -104,6 +115,20 @@ class ProposalProcessTemplateManagementService
             if ($version->status !== ProposalProcessTemplateVersion::STATUS_PUBLISHED) {
                 throw ValidationException::withMessages([
                     'version' => 'Only published template versions can be retired.',
+                ]);
+            }
+
+            // Judged by rules rather than template name, because OSA can rename templates.
+            if ($template->status === ProposalProcessTemplate::STATUS_ACTIVE
+                && $version->applicabilityRules()->activeOrganizerDefaults()->exists()
+                && ! ProposalProcessTemplateVersion::query()
+                    ->whereKeyNot($version->id)
+                    ->where('status', ProposalProcessTemplateVersion::STATUS_PUBLISHED)
+                    ->whereHas('template', fn ($query) => $query->where('status', ProposalProcessTemplate::STATUS_ACTIVE))
+                    ->whereHas('applicabilityRules', fn ($rules) => $rules->activeOrganizerDefaults())
+                    ->exists()) {
+                throw ValidationException::withMessages([
+                    'version' => 'Publish a replacement default organizer version before retiring this version.',
                 ]);
             }
 
@@ -122,6 +147,7 @@ class ProposalProcessTemplateManagementService
     public function createDraftFrom(ProposalProcessTemplateVersion $source, User $actor): ProposalProcessTemplateVersion
     {
         return DB::transaction(function () use ($source, $actor): ProposalProcessTemplateVersion {
+            ProposalProcessTemplate::query()->lockForUpdate()->findOrFail($source->template_id);
             $source = ProposalProcessTemplateVersion::query()
                 ->whereKey($source->id)
                 ->with(['template', 'steps.prerequisiteSteps', 'applicabilityRules'])
@@ -193,6 +219,10 @@ class ProposalProcessTemplateManagementService
     {
         $this->assertDraft($version);
 
+        $existingSteps = $version->steps()->get(['id', 'step_key', 'condition_config']);
+        $stepsById = $existingSteps->keyBy('id');
+        $stepsByKey = $existingSteps->keyBy('step_key');
+
         $version->steps()->each(function (ProposalProcessStep $step): void {
             $step->dependencies()->delete();
         });
@@ -201,10 +231,20 @@ class ProposalProcessTemplateManagementService
 
         $stepByKey = [];
         foreach ($data['steps'] as $stepData) {
-            $config = collect([
-                'assigned_role' => $stepData['assigned_role'] ?? null,
-                'assigned_scope' => $stepData['assigned_scope'] ?? null,
-            ])->filter(fn (mixed $value): bool => filled($value))->all();
+            $existingStep = $stepsById->get($stepData['id'] ?? '') ?? $stepsByKey->get($stepData['step_key']);
+            $config = $existingStep?->condition_config ?? [];
+            foreach (['assigned_role', 'assigned_scope', 'organization_types'] as $field) {
+                if (! array_key_exists($field, $stepData)) {
+                    continue;
+                }
+
+                $value = $stepData[$field];
+                if (blank($value)) {
+                    unset($config[$field]);
+                } else {
+                    $config[$field] = is_array($value) ? array_values(array_unique($value)) : $value;
+                }
+            }
 
             $step = ProposalProcessStep::create([
                 'template_version_id' => $version->id,
@@ -248,6 +288,63 @@ class ProposalProcessTemplateManagementService
                 'effective_start' => $ruleData['effective_start'] ?? null,
                 'effective_end' => $ruleData['effective_end'] ?? null,
             ]);
+        }
+    }
+
+    public function previewRoute(ProposalProcessTemplateVersion $version, string $organizationType): array
+    {
+        return $version->steps->map(fn (ProposalProcessStep $step): array => [
+            'title' => $step->title,
+            'step_key' => $step->step_key,
+            'not_required' => $step->excludesOrganizationType($organizationType),
+            'venue_gate' => $this->assignments->normalizeRoleKey($step->condition_config['assigned_role'] ?? null) === 'venue_custodian',
+        ])->values()->all();
+    }
+
+    private function validateForPublication(ProposalProcessTemplateVersion $version): void
+    {
+        $activeRules = $version->applicabilityRules->where('status', ProposalTemplateApplicabilityRule::STATUS_ACTIVE);
+        $isOrganizer = $version->template->name === ProposalProcessTemplate::STANDARD_ORGANIZER_NAME
+            || $activeRules->isEmpty()
+            || $activeRules->contains(fn (ProposalTemplateApplicabilityRule $rule): bool => $rule->organizer_role !== 'participant'
+                && $rule->event_domain !== 'hr');
+
+        if (! $isOrganizer) {
+            return;
+        }
+
+        $errors = [];
+        foreach ($version->steps->values() as $index => $step) {
+            $config = $step->condition_config ?? [];
+            $role = $this->assignments->normalizeRoleKey($config['assigned_role'] ?? null);
+            if (! isset(ProposalWorkflowAssignmentResolver::REVIEWER_ROLES[$role])) {
+                $errors["steps.{$index}.assigned_role"] = 'Select a supported reviewer role.';
+            }
+
+            if ($role === 'venue_custodian' && ! $step->is_gate) {
+                $errors["steps.{$index}.is_gate"] = 'Mark the Venue Custodian step as a gate.';
+            }
+
+            if (array_key_exists('organization_types', $config)) {
+                $types = $config['organization_types'];
+                if (in_array($role, ['osa', 'venue_custodian'], true)) {
+                    $errors["steps.{$index}.organization_types"] = 'OSA and Venue Custodian must apply to every organization type.';
+                } elseif (! is_array($types) || ! array_is_list($types) || ! collect($types)->every(fn (mixed $type): bool => in_array($type, OrganizationManagementService::ORGANIZATION_TYPES, true))) {
+                    $errors["steps.{$index}.organization_types"] = 'Select valid organization types.';
+                }
+            }
+        }
+
+        // Every matched organization type shares this graph. An excluded step
+        // satisfies its prerequisite links, and the two final gates are unconditional.
+        try {
+            $this->custodian->assertSafeGraph($version);
+        } catch (DomainException $exception) {
+            $errors['steps'] = $exception->getMessage();
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
         }
     }
 

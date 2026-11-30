@@ -13,6 +13,7 @@ use App\Models\Organization;
 use App\Models\OrganizationOfficer;
 use App\Models\OrganizationOfficerRoster;
 use App\Models\ProposalProcessStep;
+use App\Models\ProposalProcessStepDependency;
 use App\Models\ProposalProcessTemplateVersion;
 use App\Models\ProposalTemplateApplicabilityRule;
 use App\Models\ProposalWorkflowRun;
@@ -21,11 +22,12 @@ use App\Models\User;
 use App\Models\Venue;
 use App\Services\AdminAssignmentService;
 use App\Services\EventPermitService;
-use App\Services\VenueCustodianTemplateCutover;
+use App\Services\ProposalWorkflowService;
 use Database\Seeders\RolePermissionSeeder;
 use DomainException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class ProposalProcessTemplateManagementTest extends TestCase
@@ -193,8 +195,6 @@ class ProposalProcessTemplateManagementTest extends TestCase
 
         $this->actingAs($this->osa)->post(route('dashboard.proposal-process-template-versions.publish', $version));
         $version->refresh();
-        app(VenueCustodianTemplateCutover::class)->apply();
-        $version = $version->template->versions()->where('version_number', 2)->firstOrFail();
 
         $firstEvent = $this->createSubmittableEvent($organization, $organizer, 'First Event');
         app(EventPermitService::class)->submit($firstEvent, $organizer);
@@ -309,12 +309,142 @@ class ProposalProcessTemplateManagementTest extends TestCase
             ->assertForbidden();
     }
 
+    public static function invalidPublicationCases(): array
+    {
+        return [
+            'unsupported reviewer' => ['role', 'steps.0.assigned_role'],
+            'missing Custodian' => ['custodian', 'steps'],
+            'missing OSA' => ['osa', 'steps'],
+            'list on Custodian' => ['custodian_list', 'steps.1.organization_types'],
+            'list on OSA' => ['osa_list', 'steps.2.organization_types'],
+            'broken order' => ['order', 'steps'],
+        ];
+    }
+
+    #[DataProvider('invalidPublicationCases')]
+    public function test_invalid_organizer_drafts_cannot_publish(string $defect, string $field): void
+    {
+        $version = $this->createDraftVersion();
+        $steps = $version->steps()->get()->keyBy('step_key');
+        $adviser = $steps['adviser_endorsement'];
+        $custodian = $steps['venue_custodian'];
+        $osa = $steps['osa_review'];
+        match ($defect) {
+            'role' => $adviser->update(['condition_config' => ['assigned_role' => 'osas_director']]),
+            'custodian' => $custodian->delete(),
+            'osa' => $osa->delete(),
+            'custodian_list' => $custodian->update(['condition_config' => $custodian->condition_config + ['organization_types' => ['society']]]),
+            'osa_list' => $osa->update(['condition_config' => $osa->condition_config + ['organization_types' => ['society']]]),
+            'order' => ProposalProcessStepDependency::create(['step_id' => $adviser->id, 'prerequisite_step_id' => $osa->id]),
+        };
+
+        $this->actingAs($this->osa)
+            ->post(route('dashboard.proposal-process-template-versions.publish', $version))
+            ->assertSessionHasErrors($field);
+
+        $this->assertSame(ProposalProcessTemplateVersion::STATUS_DRAFT, $version->fresh()->status);
+        if ($defect === 'role') {
+            $this->get(route('dashboard.proposal-process-templates.index', ['version' => $version->id]))
+                ->assertOk()->assertSee('osas_director')->assertSee('Select a supported reviewer role');
+        }
+    }
+
+    public function test_saved_form_preserves_unedited_conditions_and_publishes_a_route_that_binds(): void
+    {
+        [$organization, $organizer] = $this->setupOrganizationWithOrganizer();
+        $payload = $this->publishablePayload($organization->college);
+        $payload['steps'][0]['organization_types'] = ['', 'usg'];
+        $this->actingAs($this->osa)
+            ->post(route('dashboard.proposal-process-templates.store'), $payload)
+            ->assertSessionHasNoErrors();
+        $version = ProposalProcessTemplateVersion::query()->sole();
+        $adviser = $version->steps()->firstOrFail();
+        $adviser->update(['condition_config' => $adviser->condition_config + ['venue_dependent' => true, 'allow_not_required' => false]]);
+
+        $payload['steps'][0]['id'] = $adviser->id;
+        $payload['steps'][0]['step_key'] = 'faculty_review';
+        $payload['steps'][1]['prerequisites'] = ['faculty_review'];
+        $this->put(route('dashboard.proposal-process-template-versions.update', $version), $payload)
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame([
+            'assigned_role' => 'adviser',
+            'assigned_scope' => 'organization',
+            'organization_types' => ['usg'],
+            'venue_dependent' => true,
+            'allow_not_required' => false,
+        ], $version->steps()->firstOrFail()->condition_config);
+
+        $this->get(route('dashboard.proposal-process-templates.index', ['version' => $version->id]))
+            ->assertOk()->assertSee('Saved route preview by organization type')->assertSee('Applies to');
+        $this->post(route('dashboard.proposal-process-template-versions.publish', $version))
+            ->assertSessionHasNoErrors();
+
+        $event = $this->createSubmittableEvent($organization, $organizer, 'Configurable Workflow');
+        $run = app(EventPermitService::class)->submit($event, $organizer)->workflowRun;
+        $this->assertSame($version->id, $run->template_version_id);
+        $this->assertSame('not_required', $run->tasks()->where('step_key', 'faculty_review')->sole()->status);
+        $this->assertSame('available', $run->tasks()->where('step_key', 'venue_custodian')->sole()->status);
+    }
+
+    public function test_only_active_default_organizer_version_cannot_be_retired(): void
+    {
+        $version = app(ProposalWorkflowService::class)->ensureDefaultPublishedTemplate();
+
+        $this->actingAs($this->osa)
+            ->post(route('dashboard.proposal-process-template-versions.retire', $version))
+            ->assertSessionHasErrors('version');
+        $this->assertSame(ProposalProcessTemplateVersion::STATUS_PUBLISHED, $version->fresh()->status);
+    }
+
+    public static function exemptRoutes(): array
+    {
+        return [
+            'participant' => ['participant', 'student_affairs'],
+            'HR' => ['organizer', 'hr'],
+        ];
+    }
+
+    #[DataProvider('exemptRoutes')]
+    public function test_non_organizer_graphs_remain_publishable(string $role, string $domain): void
+    {
+        $this->actingAs($this->osa)
+            ->post(route('dashboard.proposal-process-templates.store'), $this->templatePayload(null, [
+                'rules' => [['organizer_role' => $role, 'event_domain' => $domain, 'priority' => 10, 'status' => 'active']],
+            ]))
+            ->assertSessionHasNoErrors();
+        $version = ProposalProcessTemplateVersion::query()->sole();
+        $this->post(route('dashboard.proposal-process-template-versions.publish', $version))
+            ->assertSessionHasNoErrors();
+        $this->assertSame(ProposalProcessTemplateVersion::STATUS_PUBLISHED, $version->fresh()->status);
+    }
+
+    private function publishablePayload(?College $college, array $overrides = []): array
+    {
+        $payload = $this->templatePayload($college, $overrides);
+        $osa = array_pop($payload['steps']);
+        $payload['steps'][] = [
+            'step_key' => 'venue_custodian',
+            'title' => 'Venue Custodian',
+            'step_type' => ProposalProcessStep::TYPE_APPROVAL,
+            'display_order' => 2,
+            'is_required' => '1',
+            'is_gate' => '1',
+            'assigned_role' => 'venue_custodian',
+            'assigned_scope' => 'venue',
+            'prerequisites' => ['adviser_endorsement'],
+        ];
+        $payload['steps'][] = array_replace($osa, ['display_order' => 3, 'prerequisites' => ['venue_custodian']]);
+
+        return $payload;
+    }
+
     private function createDraftVersion(?College $college = null, array $overrides = []): ProposalProcessTemplateVersion
     {
         $college ??= College::factory()->create();
 
         $this->actingAs($this->osa)
-            ->post(route('dashboard.proposal-process-templates.store'), $this->templatePayload($college, $overrides))
+            ->post(route('dashboard.proposal-process-templates.store'), $this->publishablePayload($college, $overrides))
             ->assertSessionHasNoErrors();
 
         return ProposalProcessTemplateVersion::query()->latest()->firstOrFail();

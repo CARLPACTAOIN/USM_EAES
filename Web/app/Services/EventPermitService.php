@@ -10,6 +10,7 @@ use App\Models\Event;
 use App\Models\EventParticipationScope;
 use App\Models\EventPermitVersion;
 use App\Models\PermitCopyOwner;
+use App\Models\ProposalProcessStep;
 use App\Models\ProposalRevisionCycle;
 use App\Models\ProposalWorkflowRun;
 use App\Models\ProposalWorkflowTask;
@@ -296,7 +297,7 @@ class EventPermitService
             ->lockForUpdate()
             ->get();
 
-        $hasUnsatisfiedRequiredTask = $requiredTasks->contains(function (ProposalWorkflowTask $workflowTask) use ($event): bool {
+        $hasUnsatisfiedRequiredTask = $requiredTasks->contains(function (ProposalWorkflowTask $workflowTask) use ($event, $run): bool {
             if ($workflowTask->status === ProposalWorkflowTask::STATUS_APPROVED) {
                 return false;
             }
@@ -304,6 +305,18 @@ class EventPermitService
             if ($workflowTask->assigned_role === 'venue_custodian') {
                 return $workflowTask->status !== ProposalWorkflowTask::STATUS_NOT_REQUIRED
                     || ($event->event_domain !== 'hr' && $event->location_type === 'on-campus');
+            }
+
+            if ($workflowTask->status === ProposalWorkflowTask::STATUS_NOT_REQUIRED) {
+                if ($workflowTask->processStep?->excludesOrganizationType(data_get($run->metadata, 'organization_type'))) {
+                    return false;
+                }
+
+                if (data_get($workflowTask->metadata, 'reason') === ProposalProcessStep::ORGANIZATION_TYPE_EXCLUDED) {
+                    return true;
+                }
+
+                // Submitter-based endorsement may add a separate system exemption here.
             }
 
             return $workflowTask->status !== ProposalWorkflowTask::STATUS_NOT_REQUIRED

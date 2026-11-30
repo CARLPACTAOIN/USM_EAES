@@ -47,6 +47,19 @@ class OrganizationManagementService
         'academic_unit',
     ];
 
+    public static function typeLabel(string $type): string
+    {
+        return match ($type) {
+            'usg' => 'USG',
+            'lsg' => 'LSG',
+            'non_academic_org' => 'Non-academic organization',
+            'academic_unit' => 'Academic unit',
+            'administrative_office' => 'Administrative office',
+            'hr_unit' => 'HR unit',
+            default => str($type)->headline()->toString(),
+        };
+    }
+
     /**
      * @param  array{name: string, acronym: string, type: string, college_id?: string|null, department_id?: string|null, program_ids?: array<int, string>, logo?: UploadedFile|null, status?: string|null}  $data
      */

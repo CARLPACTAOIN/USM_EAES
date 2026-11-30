@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Database\Factories\ProposalTemplateApplicabilityRuleFactory;
 use DomainException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -73,6 +74,16 @@ class ProposalTemplateApplicabilityRule extends Model
                 throw new DomainException('Cannot delete applicability rules of a locked template version.');
             }
         });
+    }
+
+    public function scopeActiveOrganizerDefaults(Builder $query): void
+    {
+        $query->where('status', self::STATUS_ACTIVE)
+            ->where('is_default', true)
+            ->where(fn (Builder $roles) => $roles->whereNull('organizer_role')->orWhereIn('organizer_role', ['organizer', 'co_organizer']))
+            ->where(fn (Builder $domains) => $domains->whereNull('event_domain')->orWhere('event_domain', '!=', 'hr'))
+            ->where(fn (Builder $start) => $start->whereNull('effective_start')->orWhere('effective_start', '<=', now()))
+            ->where(fn (Builder $end) => $end->whereNull('effective_end')->orWhere('effective_end', '>=', now()));
     }
 
     public function templateVersion(): BelongsTo

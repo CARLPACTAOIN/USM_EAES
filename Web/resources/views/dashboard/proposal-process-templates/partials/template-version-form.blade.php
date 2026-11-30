@@ -1,21 +1,31 @@
 @php
     $formUid = $formId ?? ('wf_' . substr(md5(uniqid('', true)), 0, 8));
 
+    $fixedApplicabilityRoles = \App\Services\ProposalWorkflowAssignmentResolver::FIXED_APPLICABILITY_ROLES;
+    $savedRoutes = isset($previewVersion) ? collect($organizationTypes)->mapWithKeys(fn ($type) => [
+        $type => $templateManagement->previewRoute($previewVersion, $type),
+    ])->all() : [];
+
     // Normalize and filter steps to eliminate empty ghost rows
     $cleanSteps = collect($steps ?? [])->filter(function ($s) {
         return filled($s['step_key'] ?? null)
             || filled($s['title'] ?? null)
             || filled($s['description'] ?? null)
             || !empty($s['prerequisites'] ?? []);
-    })->values()->map(function ($s, $idx) {
+    })->values()->map(function ($s, $idx) use ($assignments, $roleLabels) {
+        $role = (string) ($s['assigned_role'] ?? '');
+        $normalizedRole = $assignments->normalizeRoleKey($role);
+
         return [
+            'id' => $s['id'] ?? null,
             'display_order' => (int) ($s['display_order'] ?? ($idx + 1)),
             'step_key' => (string) ($s['step_key'] ?? ''),
             'title' => (string) ($s['title'] ?? ''),
             'description' => (string) ($s['description'] ?? ''),
             'step_type' => (string) ($s['step_type'] ?? 'approval'),
             'phase' => (string) ($s['phase'] ?? ($s['step_type'] ?? 'approval')),
-            'assigned_role' => (string) ($s['assigned_role'] ?? ''),
+            'assigned_role' => isset($roleLabels[$normalizedRole]) ? $normalizedRole : $role,
+            'organization_types' => array_values(array_filter((array) ($s['organization_types'] ?? []))),
             'assigned_scope' => (string) ($s['assigned_scope'] ?? 'organization'),
             'is_required' => (bool) ($s['is_required'] ?? true),
             'is_gate' => (bool) ($s['is_gate'] ?? false),
@@ -40,6 +50,18 @@
             ],
             [
                 'display_order' => 2,
+                'step_key' => 'venue_custodian_approval',
+                'title' => 'Venue Custodian Approval',
+                'step_type' => 'approval',
+                'phase' => 'venue',
+                'assigned_role' => 'venue_custodian',
+                'assigned_scope' => 'venue',
+                'is_required' => true,
+                'is_gate' => true,
+                'prerequisites' => ['adviser_endorsement'],
+            ],
+            [
+                'display_order' => 3,
                 'step_key' => 'osa_review',
                 'title' => 'OSA Review',
                 'description' => 'Final review and institutional approval by OSA.',
@@ -49,7 +71,7 @@
                 'assigned_scope' => 'university',
                 'is_required' => true,
                 'is_gate' => true,
-                'prerequisites' => ['adviser_endorsement'],
+                'prerequisites' => ['venue_custodian_approval'],
             ],
         ];
     }
@@ -116,10 +138,21 @@
         window.workflowBuilder = function(config) {
             return {
                 activeTab: 'steps',
+                previewType: config.organizationTypes[0],
+                savedRoutes: config.savedRoutes,
+                fieldErrors: config.fieldErrors,
+                roleLabels: config.roleLabels,
+                fixedApplicabilityRoles: config.fixedApplicabilityRoles,
+
+                stepError(index, field) {
+                    const key = 'steps.' + index + '.' + field;
+                    return Object.entries(this.fieldErrors)
+                        .find(([name]) => name === key || name.startsWith(key + '.'))?.[1]?.[0] || '';
+                },
                 templateName: config.templateName || '',
                 templateDescription: config.templateDescription || '',
                 summary: config.summary || '',
-                steps: (config.steps && config.steps.length) ? JSON.parse(JSON.stringify(config.steps)) : [],
+                steps: config.steps.map(step => ({ organization_types: [], ...step })),
                 rules: (config.rules && config.rules.length) ? JSON.parse(JSON.stringify(config.rules)) : [],
 
                 addStep() {
@@ -133,6 +166,7 @@
                         step_type: 'approval',
                         phase: 'approval',
                         assigned_role: '',
+                        organization_types: [],
                         assigned_scope: 'organization',
                         is_required: true,
                         is_gate: false,
@@ -224,7 +258,8 @@
                     if (type === 'standard') {
                         this.steps = [
                             { display_order: 1, step_key: 'adviser_endorsement', title: 'Adviser Endorsement', description: 'Review and endorsement by the faculty adviser.', step_type: 'endorsement', phase: 'endorsement', assigned_role: 'adviser', assigned_scope: 'organization', is_required: true, is_gate: false, prerequisites: [] },
-                            { display_order: 2, step_key: 'osa_review', title: 'OSA Review', description: 'Final review and institutional approval by OSA.', step_type: 'approval', phase: 'approval', assigned_role: 'osa', assigned_scope: 'university', is_required: true, is_gate: true, prerequisites: ['adviser_endorsement'] }
+                            { display_order: 2, step_key: 'venue_custodian_approval', title: 'Venue Custodian Approval', description: '', step_type: 'approval', phase: 'venue', assigned_role: 'venue_custodian', assigned_scope: 'venue', is_required: true, is_gate: true, prerequisites: ['adviser_endorsement'] },
+                            { display_order: 3, step_key: 'osa_review', title: 'OSA Review', description: 'Final review and institutional approval by OSA.', step_type: 'approval', phase: 'approval', assigned_role: 'osa', assigned_scope: 'university', is_required: true, is_gate: true, prerequisites: ['venue_custodian_approval'] }
                         ];
                     } else if (type === 'multi_tier') {
                         this.steps = [
@@ -232,9 +267,11 @@
                             { display_order: 2, step_key: 'dept_chair_endorsement', title: 'Department Chair Endorsement', description: 'Academic department head endorsement.', step_type: 'endorsement', phase: 'endorsement', assigned_role: 'dept_chair', assigned_scope: 'department', is_required: true, is_gate: false, prerequisites: ['adviser_endorsement'] },
                             { display_order: 3, step_key: 'dean_clearance', title: 'College Dean Clearance', description: 'College dean academic and facility clearance.', step_type: 'clearance', phase: 'clearance', assigned_role: 'college_dean', assigned_scope: 'college', is_required: true, is_gate: false, prerequisites: ['dept_chair_endorsement'] },
                             { display_order: 4, step_key: 'security_clearance', title: 'Security Clearance', description: 'Campus security office safety clearance.', step_type: 'clearance', phase: 'clearance', assigned_role: 'chief_security', assigned_scope: 'university', is_required: true, is_gate: false, prerequisites: ['dean_clearance'] },
-                            { display_order: 5, step_key: 'osa_approval', title: 'OSA Approval', description: 'Final institutional approval and digital permit generation.', step_type: 'approval', phase: 'approval', assigned_role: 'osa', assigned_scope: 'university', is_required: true, is_gate: true, prerequisites: ['security_clearance'] }
+                            { display_order: 5, step_key: 'venue_custodian_approval', title: 'Venue Custodian Approval', description: '', step_type: 'approval', phase: 'venue', assigned_role: 'venue_custodian', assigned_scope: 'venue', is_required: true, is_gate: true, prerequisites: ['security_clearance'] },
+                            { display_order: 6, step_key: 'osa_approval', title: 'OSA Approval', description: 'Final institutional approval and digital permit generation.', step_type: 'approval', phase: 'approval', assigned_role: 'osa', assigned_scope: 'university', is_required: true, is_gate: true, prerequisites: ['venue_custodian_approval'] }
                         ];
                     }
+                    this.steps.forEach(step => { step.organization_types = [...(config.defaultTypes[step.assigned_role] || [])]; });
                     this.syncOrdersAndPrereqs();
                 }
             };
@@ -247,6 +284,12 @@
     templateDescription: @js($templateDescription ?? ''),
     summary: @js($summary ?? ''),
     steps: @js($cleanSteps),
+    organizationTypes: @js($organizationTypes),
+    roleLabels: @js($roleLabels),
+    fixedApplicabilityRoles: @js($fixedApplicabilityRoles),
+    defaultTypes: @js(\App\Services\OrganizerStepApplicabilityTemplateCutover::DEFAULT_TYPES),
+    savedRoutes: @js($savedRoutes),
+    fieldErrors: @js(($showStepErrors ?? false) ? $errors->getMessages() : []),
     rules: @js($cleanRules),
 })" class="workflow-builder-wrapper">
 
@@ -345,12 +388,12 @@
                     <button type="button"
                             @click="applyPreset('standard')"
                             class="px-2.5 py-1 text-xs font-medium text-(--color-text-secondary) bg-(--color-surface) border border-(--color-border) rounded-l-md hover:bg-(--color-surface-raised)">
-                        Simple 2-Step (Adviser OSA)
+                        Simple 3-Step (Adviser to OSA)
                     </button>
                     <button type="button"
                             @click="applyPreset('multi_tier')"
                             class="px-2.5 py-1 text-xs font-medium text-(--color-text-secondary) bg-(--color-surface) border-t border-b border-r border-(--color-border) rounded-r-md hover:bg-(--color-surface-raised)">
-                        Complete 5-Step (Adviser to OSA)
+                        Complete 6-Step (Adviser to OSA)
                     </button>
                 </div>
                 <button type="button"
@@ -363,14 +406,15 @@
             </div>
         </div>
 
-        @error('steps')
-            <div class="rounded-md border border-red-200 bg-red-50 p-3 text-xs text-red-700" role="alert">
-                {{ $message }}
-            </div>
-        @enderror
+        @if ($showStepErrors ?? false)
+            @error('steps')
+                <p id="{{ $formUid }}_steps_error" class="form-error" role="alert">{{ $message }}</p>
+            @enderror
+        @endif
 
         {{-- Step Cards List --}}
-        <div class="space-y-3">
+        <div class="space-y-3" aria-label="Review steps" role="group"
+             @if (($showStepErrors ?? false) && $errors->has('steps')) aria-describedby="{{ $formUid }}_steps_error" @endif>
             <template x-for="(step, index) in steps" :key="index">
                 <div class="workflow-builder-step-card" :class="`workflow-pipeline-node--${step.step_type}`">
                     {{-- Hidden order input ensuring 1-based order is submitted --}}
@@ -452,6 +496,8 @@
                                 <option value="approval">Official Approval (Administrative sign-off)</option>
                                 <option value="intake">Submission Intake (Initial submission verification)</option>
                             </select>
+                        </div>
+
                         <div>
                             <label class="form-label text-xs">Approval Stage</label>
                             <input type="text"
@@ -462,26 +508,63 @@
                         </div>
 
                         <div>
-                            <label class="form-label text-xs">Who Reviews This Step?</label>
-                            <input type="text"
-                                   :name="`steps[${index}][assigned_role]`"
-                                   x-model="step.assigned_role"
-                                   list="assigned-roles-list"
-                                   class="form-input text-xs"
-                                   placeholder="e.g. adviser, college_dean, osa">
+                            <input type="hidden" :name="'steps[' + index + '][id]'" :value="step.id || ''">
+                            <label :for="'{{ $formUid }}_reviewer_' + index" class="form-label text-xs">Who Reviews This Step?</label>
+                            <select :id="'{{ $formUid }}_reviewer_' + index"
+                                    :name="'steps[' + index + '][assigned_role]'"
+                                    x-model="step.assigned_role"
+                                    @change="if (fixedApplicabilityRoles.includes(step.assigned_role)) step.organization_types = []"
+                                    :aria-describedby="'{{ $formUid }}_reviewer_error_' + index"
+                                    :aria-invalid="!!stepError(index, 'assigned_role') || (!!step.assigned_role && !Object.hasOwn(roleLabels, step.assigned_role))"
+                                    class="form-input form-select text-xs">
+                                <option value="">Select a reviewer</option>
+                                <template x-if="step.assigned_role && !Object.hasOwn(roleLabels, step.assigned_role)">
+                                    <option :value="step.assigned_role" x-text="step.assigned_role" selected></option>
+                                </template>
+                                @foreach ($roleLabels as $role => $label)
+                                    <option value="{{ $role }}">{{ $label }}</option>
+                                @endforeach
+                            </select>
+                            <p :id="'{{ $formUid }}_reviewer_error_' + index" class="form-error" role="alert"
+                               x-text="stepError(index, 'assigned_role') || (step.assigned_role && !Object.hasOwn(roleLabels, step.assigned_role) ? 'Select a supported reviewer role before publishing.' : '')"></p>
                         </div>
 
                         <div>
-                            <label class="form-label text-xs">Office / Scope Level</label>
+                            <label :for="'{{ $formUid }}_scope_' + index" class="form-label text-xs">Office / Scope Level</label>
                             <select :name="`steps[${index}][assigned_scope]`"
+                                    :id="'{{ $formUid }}_scope_' + index"
                                     x-model="step.assigned_scope"
                                     class="form-input form-select text-xs">
                                 <option value="organization">Within the Student Organization</option>
                                 <option value="department">Academic Department</option>
                                 <option value="college">Academic College</option>
+                                <option value="venue">Managed Venue</option>
                                 <option value="university">University-Wide (OSA / Admin)</option>
                             </select>
                         </div>
+
+                        <fieldset class="sm:col-span-2"
+                                  :aria-describedby="'{{ $formUid }}_applies_hint_' + index + ' {{ $formUid }}_applies_error_' + index">
+                            <legend class="form-label text-xs">Applies to</legend>
+                            <p :id="'{{ $formUid }}_applies_hint_' + index" class="text-xs text-(--color-text-tertiary) mb-2"
+                               x-text="step.assigned_role === 'organization_head' ? 'Organization Head applicability is set by policy.' : (fixedApplicabilityRoles.includes(step.assigned_role) ? 'This gate applies to every organization type.' : 'Leave all types unchecked to apply to every organization type.')"></p>
+                            <input type="hidden" :name="'steps[' + index + '][organization_types][]'" value=""
+                                   :disabled="step.assigned_role === 'organization_head'">
+                            <div class="flex flex-wrap gap-3">
+                                @foreach ($organizationTypes as $type)
+                                    <label class="inline-flex items-center gap-2 text-xs text-(--color-text-primary)">
+                                        <input type="checkbox" value="{{ $type }}"
+                                               :name="'steps[' + index + '][organization_types][]'"
+                                               x-model="step.organization_types"
+                                               :disabled="fixedApplicabilityRoles.includes(step.assigned_role)"
+                                               class="rounded border-(--color-border) text-(--color-accent) focus:ring-(--color-accent)">
+                                        {{ \App\Services\OrganizationManagementService::typeLabel($type) }}
+                                    </label>
+                                @endforeach
+                            </div>
+                            <p :id="'{{ $formUid }}_applies_error_' + index" class="form-error" role="alert"
+                               x-text="stepError(index, 'organization_types')"></p>
+                        </fieldset>
 
                         <div class="sm:col-span-2">
                             <label class="form-label text-xs">Reviewer Guidelines &amp; Instructions</label>
@@ -494,9 +577,9 @@
                     </div>
 
                     {{-- Step Flags & Prerequisites Dependencies --}}
-                    <div class="mt-3 pt-3 border-t border-(--color-border) flex flex-col md:flex-row md:items-start justify-between gap-4">
+                    <div class="mt-3 pt-3 border-t border-(--color-border) flex flex-col gap-4">
                         {{-- Flags --}}
-                        <div class="flex items-center gap-4">
+                        <div class="flex flex-wrap items-center gap-4">
                             <label class="inline-flex items-center gap-2 text-xs font-medium text-(--color-text-primary) cursor-pointer">
                                 <input type="hidden" :name="`steps[${index}][is_required]`" value="0">
                                 <input type="checkbox"
@@ -513,20 +596,26 @@
                                        :name="`steps[${index}][is_gate]`"
                                        value="1"
                                        x-model="step.is_gate"
+                                       :aria-describedby="'{{ $formUid }}_gate_error_' + index"
+                                       :aria-invalid="!!stepError(index, 'is_gate')"
                                        class="rounded border-slate-300 text-rose-600 focus:ring-rose-500">
                                 <span class="flex items-center gap-1">
                                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
                                     Permit Gate (Must be approved before official permit can be issued)
                                 </span>
                             </label>
+                            <p :id="'{{ $formUid }}_gate_error_' + index" class="form-error" role="alert" x-show="stepError(index, 'is_gate')"
+                               x-text="stepError(index, 'is_gate')"></p>
                         </div>
 
                         {{-- Prerequisites Selection from Earlier Steps --}}
-                        <div class="flex-1 max-w-xl">
-                            <p class="text-xs font-semibold text-(--color-text-secondary) mb-1.5 flex items-center justify-between">
+                        <fieldset class="w-full min-w-0" :aria-describedby="'{{ $formUid }}_prerequisites_error_' + index">
+                            <legend class="text-xs font-semibold text-(--color-text-secondary) mb-1.5 flex items-center gap-2">
                                 <span>Steps that must finish first:</span>
                                 <span class="text-2xs text-(--color-text-tertiary)" x-show="getEarlierSteps(index).length > 0">Select any earlier steps that must approve first</span>
-                            </p>
+                            </legend>
+                            <p :id="'{{ $formUid }}_prerequisites_error_' + index" class="form-error" role="alert"
+                               x-text="stepError(index, 'prerequisites')"></p>
 
                             {{-- Render submitted hidden inputs for prerequisites --}}
                             <template x-for="prereq in (step.prerequisites || [])" :key="prereq">
@@ -549,12 +638,32 @@
                                     First step (Review begins immediately as soon as the student submits the proposal)
                                 </span>
                             </div>
-                        </div>
+                        </fieldset>
                     </div>
                 </div>
             </template>
         </div>
 
+        @if ($savedRoutes !== [])
+            <div class="p-4 rounded-lg bg-(--color-surface-raised) border border-(--color-border)">
+                <label for="{{ $formUid }}_preview_type" class="form-label text-xs">Saved route preview by organization type</label>
+                <select id="{{ $formUid }}_preview_type" x-model="previewType" class="form-input form-select text-xs">
+                    @foreach ($organizationTypes as $type)
+                        <option value="{{ $type }}">{{ \App\Services\OrganizationManagementService::typeLabel($type) }}</option>
+                    @endforeach
+                </select>
+                <p class="text-xs text-(--color-text-tertiary) mt-2">Save changes to refresh this preview.</p>
+                <ol class="grid gap-1 mt-2 text-xs" aria-live="polite">
+                    <template x-for="step in savedRoutes[previewType]" :key="step.step_key">
+                        <li>
+                            <span class="font-semibold text-(--color-text-primary)" x-text="step.title"></span>
+                            <span class="text-(--color-text-tertiary)"
+                                  x-text="step.not_required ? ' · Not Required' : (step.venue_gate ? ' · Managed on-campus venues only' : ' · Applies')"></span>
+                        </li>
+                    </template>
+                </ol>
+            </div>
+        @else
         {{-- Live Stepper Flow Preview --}}
         <div class="p-4 rounded-lg bg-(--color-surface-raised) border border-(--color-border)">
             <h5 class="text-xs font-bold text-(--color-text-tertiary) mb-3 flex items-center gap-1.5">
@@ -575,6 +684,8 @@
                 </template>
             </div>
         </div>
+
+        @endif
 
         <div class="flex justify-between pt-2">
             <button type="button" @click="activeTab = 'general'" class="btn btn-secondary text-xs">
@@ -657,7 +768,7 @@
                                     class="form-input form-select text-xs">
                                 <option value="">Any Organization Type</option>
                                 @foreach($organizationTypes as $type)
-                                    <option value="{{ $type }}">{{ str($type)->headline() }}</option>
+                                    <option value="{{ $type }}">{{ \App\Services\OrganizationManagementService::typeLabel($type) }}</option>
                                 @endforeach
                             </select>
                         </div>
@@ -763,15 +874,4 @@
         </div>
     </div>
 
-    {{-- Datalist for Assigned Roles Autocomplete --}}
-    <datalist id="assigned-roles-list">
-        <option value="adviser">Faculty Adviser</option>
-        <option value="dept_chair">Department Chairperson</option>
-        <option value="college_dean">College Dean</option>
-        <option value="chief_security">Chief of Security</option>
-        <option value="osa">OSA Review Officer</option>
-        <option value="osas_director">OSAS Director</option>
-        <option value="vp_academic_affairs">Vice President for Academic Affairs</option>
-        <option value="university_president">University President</option>
-    </datalist>
 </div>
