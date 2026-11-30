@@ -1,20 +1,20 @@
 # Codex spec: organization endorsement and decision integrity
 
-Status: ready for implementation, not implemented.
-Governs: PRD Epic 2, "Submitter-Based Organization Endorsement" and "Decision Integrity"; Features 2.2-2.5.
+Status: phase 1 implemented (`0f8a204`, `89415bb`). Phase 2 ready for implementation.
+Governs: PRD Epic 2, "Submitter-Based Organization Endorsement", "Step Applicability by
+Organization Type", and "Decision Integrity"; Features 2.2-2.5.
 
 ## Objective
 
 Secretary-submitted proposals require President endorsement. A President's own submission
-counts as endorsement. Fix the decision-integrity defects that would undermine that rule.
+counts as endorsement. Fix the decision-integrity defects that would undermine that rule. Let one
+template serve every organizer type through explicit step applicability.
 
 ## Before starting
 
-- The working tree has uncommitted changes in files this spec edits (`EventPermitService`,
-  `ProposalWorkflowService`, `OrganizerChecklistService`, and others). Build on them. Do not
-  revert, stash, reformat, or commit them.
+- Build on `89415bb` or later. Leave untracked files alone. Do not commit, stash, or reset.
 - Read `docs/agents/laravel.md`. Run commands from `Web/`.
-- Deliver phase 1 with passing tests before phase 2.
+- Phase 1 is done; reuse its officer lookup and lock order. Deliver 2A with passing tests before 2B.
 
 ## Phase 1: decision integrity
 
@@ -42,7 +42,42 @@ Paths are under `Web/app/Services/`.
    role, scope, School Year, and `currentlyEffective()`. LSG Admin is not a Dean; Academic Unit
    Admin is not a Chair. No eligible account: existing missing-assignee failure and OSA alert.
 
-## Phase 2: organization endorsement
+## Phase 2A: flexible step applicability
+
+1. **Model.** Store the list as `condition_config.organization_types`; absent means every type.
+   Copy it in draft revisions and cutovers. Saving a draft must preserve every existing
+   `condition_config` key the form does not edit.
+2. **Binding and resubmission** (`ProposalWorkflowService`). Snapshot the organization type in run
+   metadata at binding. An excluded step becomes system Not Required with reason
+   `organization_type_excluded` and is not resolved to a user. Resubmission and amendment use the
+   snapshot and never reopen an excluded step. Runs without a snapshot behave as today.
+3. **Never skip on missing data.** An applicable step without an approver keeps the existing
+   missing-assignee failure and OSA alert.
+4. **Publish validation** (`ProposalProcessTemplateManagementService`, form requests). For each
+   type the version's rules can match: every reviewer role has a dedicated resolver; the required
+   Custodian and OSA gates exist and satisfy `assertSafeGraph`; OSA and Custodian steps have no
+   list. Return field-level validation errors. Existing participant and HR templates remain
+   publishable under their own rules. Refuse retiring the only active default organizer version.
+5. **OSA form.** Reviewer is a select of supported roles, including Organization Head and Venue
+   Custodian; remove OSAS Director, VP Academic Affairs, and University President suggestions.
+   Add a venue scope. Add an "Applies to" checklist per step, disabled with an explanation for
+   OSA, Custodian, and Organization Head. Fix built-in presets so they pass validation.
+   Opening a draft with an unsupported role keeps the value visible as an error.
+6. **Route preview.** Before publishing, OSA picks an organization type and sees which steps apply,
+   using the same applicability code as binding. Reuse existing components; no redesign.
+7. **Default template** successor (one cutover shared with 2B.1), provisional until OSA confirms:
+
+   | Step | Applies to |
+   | --- | --- |
+   | Organization Head | fixed by PRD |
+   | Adviser | society, lsg, usg, non_academic_org |
+   | Department Chairperson | society, academic_unit |
+   | College Dean | society, lsg, academic_unit |
+   | Chief Security, Venue Custodian, OSA | every type |
+
+   Preserve prerequisites; skipped steps count as satisfied. Custom templates get no lists added.
+
+## Phase 2B: organization endorsement
 
 1. **Templates.** Add a successor cutover service and forward migration, following
    `VenueCustodianTemplateCutover`. For each active non-HR organizer/co-organizer template with
@@ -58,7 +93,8 @@ Paths are under `Web/app/Services/`.
    template with a Proponent step, or whose rules can match an applicable organization type
    without a required Organization Head step preceding every Adviser step.
 3. **Submission** (`ProposalWorkflowService::createRunFromTemplate`). Decide from `$actor`:
-   - organization type outside `society`, `usg`, `lsg`, `non_academic_org`: system Not Required;
+   - organization type outside `society`, `usg`, `lsg`, `non_academic_org`: system Not Required
+     through the 2A mechanism;
    - no verified President: `WorkflowAssignmentResolutionException`, proposal stays draft;
    - `$actor` is the verified President: system Not Required;
    - otherwise: task assigned to the President.
@@ -66,27 +102,56 @@ Paths are under `Web/app/Services/`.
    An applicable type must never bind to a template without an Organization Head step; fail
    closed through the existing configuration error path.
 4. **Evidence.** Store the reason (`submitted_by_organization_head` or
-   `organization_type_exempt`), submitter, and time in task metadata and the Approval Trail.
+   `organization_type_excluded`), submitter, and time in task metadata and the Approval Trail.
    Generalize `recordSystemNotRequired`. Humans cannot choose Not Required for this step.
 5. **Resubmission** (`reopenReturnedTasksForResubmission`, including the no-cycle legacy path).
    Re-evaluate with the current actor and re-resolve the President live. For a non-President
    submitter the task is required again and Adviser waits for it. For a President submitter it
    becomes Not Required. Venue amendments leave the task untouched. Pre-cutover runs without the
    step are unchanged; pre-cutover runs with one keep their assignee.
-6. **Permit gate** (`EventPermitService::assertDigitalPermitGateSatisfied`). Accept Organization
-   Head Not Required only with a system reason that is valid for the recorded submitter or
-   organization type. Do not set `allow_not_required`.
-7. **UI.** Route preview, checklist, and review screens share the submission rule; the preview
+6. **Permit gate** (`EventPermitService::assertDigitalPermitGateSatisfied`). Accept a system Not
+   Required only after re-deriving it: the bound step's list excludes the snapshotted type, or the
+   recorded submitter was the President at submission. Do not trust task metadata alone and do not
+   set `allow_not_required`. Keep the stricter Custodian rule.
+7. **Proponent.** For the four applicable types, the Proponent of a new organizer draft is the
+   verified Secretary or President who starts it, and does not change when the other officer edits
+   or submits. If an admin holding neither office starts it, keep the existing Secretary-then-
+   President default. Derive proponent name, email, and position (from the roster office) on the
+   server for Web, Livewire, and API drafts and show them read-only; ignore client values. Contact
+   number stays editable. `prepared_by_user_id` is the account that started the draft: stop
+   `EventProposalDraftService` overwriting it with `proponent_user_id`. The submitter stays the
+   submit actor. Show Proponent and Submitted by separately on review and permit views. Existing
+   drafts, events, and permits keep their stored values. Other organization types and participant
+   packets keep current behavior.
+8. **UI.** Route preview, checklist, and review screens share the submission rule; the preview
    reflects the viewer. Submit label: "Submit to President" when the President must endorse,
-   otherwise "Submit proposal". Not Required text: "Endorsed by President's submission". Reuse
+   otherwise "Submit proposal". Not Required text: "Endorsed by President's submission" or
+   "Not part of this organization's route". Reuse
    existing components; no redesign. Web, Livewire, and API submissions behave identically.
 
 ## Acceptance tests
+
+Phase 2A:
+
+- The default template binds, without a custom template, for a USG with no department or college,
+  an LSG with no department, and each other organizer type, producing exactly the table's steps.
+- A USG proposal runs from submission to an issued permit.
+- A society with no Chair is blocked and OSA is alerted.
+- Changing an organization's type after binding does not change its run or its resubmission.
+- A forged excluded-step Not Required does not pass the permit gate.
+- Publishing fails for: an unsupported role, a missing Custodian or OSA gate, a list on OSA or
+  Custodian, and a broken order. A template built through the form publishes and binds.
+- Editing and saving a draft preserves unedited condition keys.
+- The route preview matches the bound run for every organizer type.
+
+Phases 1 and 2B:
 
 - Secretary submits: President task available, Adviser blocked; President approves, Adviser opens.
 - President submits: Organization Head Not Required with trail, Adviser available.
 - President starts a draft, Secretary submits: President task required. Reverse: Not Required.
 - President submits, revision requested, Secretary resubmits: President task required.
+- The officer who starts the draft is the Proponent and stays so when the other officer edits or
+  submits. Client-sent proponent identity is ignored.
 - Secretary submits, revision requested, President resubmits: Not Required.
 - Secretary-submitted venue amendment: existing endorsement preserved.
 - No President, including with an OSA override or a "Vice President" primary admin: blocked.
