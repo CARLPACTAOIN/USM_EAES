@@ -237,15 +237,19 @@ Alpine.data('ppaPacketWorkspace', ({
     },
 
     async submitAfterFlushing(event) {
+        const form = event.target;
         const saved = await this.flushPendingChanges();
         if (!saved) {
             this.status = 'Resolve the save error before submitting';
             return;
         }
 
-        if (window.confirm('Confirm first submission of this Canonical PPA Packet. It will bind the active Published Template Version to this workflow and start the institutional approval route.')) {
-            event.target.submit();
-        }
+        const confirmed = await window.eventiaConfirm({
+            title: 'Submit this proposal?',
+            message: 'Confirm first submission of this Canonical PPA Packet. It will bind the active Published Template Version to this workflow and start the institutional approval route.',
+            action: 'Submit proposal',
+        });
+        if (confirmed) form.submit();
     },
 
     async uploadFile(fileInput, fieldName) {
@@ -1059,3 +1063,62 @@ Alpine.data('confirmAction', () => ({
 }));
 
 Livewire.start();
+
+// A table that does not fit its container reads as a list of records, so each cell carries its column name.
+const stackTables = () => document.querySelectorAll('.analytics-table, .data-table').forEach((table) => {
+    if (table.closest('.events-table-card')) return;
+    const heads = [...table.querySelectorAll('thead th')].map((cell) => cell.textContent.trim());
+    table.querySelectorAll('tbody tr').forEach((row) => [...row.children].forEach((cell, index) => {
+        if (heads[index] && !cell.hasAttribute('colspan')) cell.dataset.label = heads[index];
+    }));
+    fitTable(table);
+    if (!table.dataset.watched) {
+        table.dataset.watched = '1';
+        new ResizeObserver(() => fitTable(table)).observe(table.parentElement);
+    }
+});
+function fitTable(table) {
+    const container = table.parentElement;
+    if (!container?.clientWidth || container.dataset.fitted === String(container.clientWidth)) return;
+    table.classList.remove('is-record');
+    table.classList.toggle('is-record', window.innerWidth < 768 || container.scrollWidth > container.clientWidth + 1);
+    container.dataset.fitted = String(container.clientWidth);
+}
+window.addEventListener('resize', () => document.querySelectorAll('[data-fitted]').forEach((container) => delete container.dataset.fitted) || stackTables());
+document.addEventListener('DOMContentLoaded', stackTables);
+document.addEventListener('livewire:init', () => window.Livewire.hook('morphed', () => queueMicrotask(() => {
+    document.querySelectorAll('[data-fitted]').forEach((container) => delete container.dataset.fitted);
+    stackTables();
+})));
+
+// One confirmation for every consequential action; resolves true only when the person confirms.
+window.eventiaConfirm = ({ title, message, action = 'Continue', destructive = false, cancel = 'Cancel' }) => new Promise((resolve) => {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'confirm-modal';
+    dialog.setAttribute('aria-labelledby', 'eventia-confirm-title');
+    dialog.setAttribute('aria-describedby', 'eventia-confirm-message');
+    dialog.innerHTML = `<form method="dialog" class="confirm-modal-panel">
+        <div class="confirm-modal-header"><div><h2 id="eventia-confirm-title" class="confirm-modal-title"></h2><p id="eventia-confirm-message" class="confirm-modal-description"></p></div></div>
+        <div class="confirm-modal-actions"><button value="cancel" class="btn btn-secondary"></button><button value="ok" class="btn"></button></div></form>`;
+    const [cancelButton, actionButton] = dialog.querySelectorAll('button');
+    dialog.querySelector('h2').textContent = title;
+    dialog.querySelector('p').textContent = message;
+    cancelButton.textContent = cancel;
+    cancelButton.hidden = !cancel;
+    actionButton.textContent = action;
+    actionButton.classList.add(destructive ? 'btn-destructive' : 'btn-primary');
+    dialog.addEventListener('click', (event) => event.target === dialog && dialog.close('cancel'));
+    dialog.addEventListener('close', () => { dialog.remove(); resolve(dialog.returnValue === 'ok'); });
+    document.body.append(dialog);
+    dialog.showModal();
+});
+document.addEventListener('submit', async (event) => {
+    const form = event.target;
+    if (!form.dataset.confirm) return;
+    event.preventDefault();
+    const confirmed = await window.eventiaConfirm({
+        title: form.dataset.confirmTitle, message: form.dataset.confirm,
+        action: form.dataset.confirmAction, destructive: 'confirmDestructive' in form.dataset,
+    });
+    if (confirmed) form.submit();
+});

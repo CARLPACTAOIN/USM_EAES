@@ -1,9 +1,8 @@
 <x-layouts.app :title="'PPA Proposal Preview - '.$event->title">
     <div class="dashboard-page-header">
         <div>
-            <p class="text-sm font-semibold uppercase text-(--color-text-tertiary)">Generated from Canonical PPA Packet</p>
             <h1 class="dashboard-page-title">Program / Project / Activity Proposal</h1>
-            <p class="dashboard-page-subtitle">{{ $event->organization?->name ?? 'Organizer unavailable' }}</p>
+            <p class="dashboard-page-subtitle">{{ $event->organization?->name ?? 'Organizer unavailable' }}. Generated from Canonical PPA Packet.</p>
         </div>
         <a href="{{ route('dashboard.events') }}" class="btn btn-secondary">Back to Events</a>
     </div>

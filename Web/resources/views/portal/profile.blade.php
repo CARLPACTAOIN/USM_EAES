@@ -65,21 +65,11 @@
         <!-- Header Section (Outside and above the main content grid) -->
         <div class="portal-page-header mb-6 flex flex-wrap items-start justify-between gap-4">
             <div>
-                <p class="portal-page-kicker" x-text="isEditing && !@js($profileComplete) ? 'Student onboarding' : 'Student workspace'"></p>
                 <h1 class="text-2xl font-display text-(--color-text-primary)">My Profile</h1>
                 <p class="text-sm text-(--color-text-secondary) mt-1 max-w-2xl"
                    x-text="isEditing ? 'Register your academic details and physical ID QR code so attendance scans can be matched to your account.' : 'View your academic profile and attendance identity information.'">
                 </p>
-                <div class="portal-page-meta mt-2 flex flex-wrap gap-2">
-                    <span class="portal-meta-chip">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
-                        {{ $user->name }}
-                    </span>
-                    <span class="portal-meta-chip">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
-                        {{ $user->email }}
-                    </span>
-                </div>
+                <p class="profile-identity">{{ $user->name }}, {{ $user->email }}</p>
             </div>
             <button type="button"
                     x-show="!isEditing"
@@ -94,108 +84,18 @@
             <!-- Left Side: Read-Only OR Edit Form -->
             <div class="min-w-0">
                 <!-- Read-Only Profile View Mode -->
-                <div x-show="!isEditing" x-cloak class="card portal-form-stack overflow-hidden">
-                    <div class="admin-access-section-header">
-                        <div>
-                            <h2 class="font-semibold text-(--color-text-primary)">Profile Summary</h2>
-                            <p class="text-xs text-(--color-text-secondary) mt-0.5">Your official academic and scanning identity</p>
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <span class="badge badge-approved">Complete</span>
-                        </div>
-                    </div>
-
-                    <div class="card-body p-6 space-y-6">
-                        <!-- Profile Summary Row -->
-                        <div class="flex items-center gap-4 p-4 rounded-xl bg-(--color-surface-raised) border border-(--color-border)">
-                            <div class="eaes-avatar w-16 h-16 rounded-xl flex items-center justify-center text-xl font-bold text-white shrink-0" style="background: linear-gradient(135deg, var(--color-accent), #6366f1);">
-                                {{ $initials ?: 'ST' }}
-                            </div>
-                            <div class="min-w-0">
-                                <h3 class="text-lg font-bold text-(--color-text-primary) truncate">{{ $user->name }}</h3>
-                                <p class="text-sm text-(--color-text-secondary) truncate">{{ $user->email }}</p>
-                                <div class="flex items-center gap-2 mt-2 flex-wrap">
-                                    <span class="badge badge-approved text-[10px] px-2 py-0.5 font-semibold">Profile Complete</span>
-                                    <span class="badge badge-approved text-[10px] px-2 py-0.5 font-semibold">QR Registered</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Academic Affiliation Info -->
-                        <div class="space-y-3">
-                            <h3 class="text-xs font-semibold uppercase tracking-wider text-(--color-text-tertiary) flex items-center gap-1.5">
-                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
-                                Academic Affiliation
-                            </h3>
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div class="p-4 rounded-xl border border-(--color-border) bg-(--color-surface)">
-                                    <p class="text-xs text-(--color-text-secondary) font-medium">College</p>
-                                    <p class="font-semibold text-(--color-text-primary) mt-1 text-sm">{{ $user->college?->name ?? 'Not set' }}</p>
-                                    @if($user->college?->code)
-                                        <span class="text-xs text-(--color-text-tertiary) font-data block mt-1">{{ $user->college->code }}</span>
-                                    @endif
-                                </div>
-                                <div class="p-4 rounded-xl border border-(--color-border) bg-(--color-surface)">
-                                    <p class="text-xs text-(--color-text-secondary) font-medium">Department</p>
-                                    <p class="font-semibold text-(--color-text-primary) mt-1 text-sm">{{ $user->department?->name ?? $user->program?->department?->name ?? 'Not set' }}</p>
-                                    @if($user->department?->code ?? $user->program?->department?->code)
-                                        <span class="text-xs text-(--color-text-tertiary) font-data block mt-1">{{ $user->department?->code ?? $user->program?->department?->code }}</span>
-                                    @endif
-                                </div>
-                                <div class="p-4 rounded-xl border border-(--color-border) bg-(--color-surface)">
-                                    <p class="text-xs text-(--color-text-secondary) font-medium">Academic Program</p>
-                                    <p class="font-semibold text-(--color-text-primary) mt-1 text-sm">{{ $user->program?->name ?? 'Not set' }}</p>
-                                    @if($user->program?->code)
-                                        <span class="text-xs text-(--color-text-tertiary) font-data block mt-1">{{ $user->program->code }}</span>
-                                    @endif
-                                </div>
-                                <div class="p-4 rounded-xl border border-(--color-border) bg-(--color-surface)">
-                                    <p class="text-xs text-(--color-text-secondary) font-medium">Year Level</p>
-                                    <p class="font-semibold text-(--color-text-primary) mt-1 text-sm">{{ \App\Support\YearLevels::label($user->year_level) }}</p>
-                                    <span class="text-xs text-(--color-text-tertiary) block mt-1">Used for analytics and report filters</span>
-                                </div>
-                                <div class="p-4 rounded-xl border border-(--color-border) bg-(--color-surface) md:col-span-2">
-                                    <p class="text-xs text-(--color-text-secondary) font-medium">Organization / Society</p>
-                                    <p class="font-semibold text-(--color-text-primary) mt-1 text-sm">{{ $user->organization?->name ?? 'Not set' }}</p>
-                                    @if($user->organization?->acronym)
-                                        <span class="text-xs text-(--color-text-tertiary) font-data block mt-1">{{ $user->organization->acronym }} · {{ ucfirst($user->organization->type) }}</span>
-                                    @endif
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Attendance Identity Info -->
-                        <div class="space-y-3">
-                            <h3 class="text-xs font-semibold uppercase tracking-wider text-(--color-text-tertiary) flex items-center gap-1.5">
-                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m0 11v1m5-10v.01M7 4v.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                                Attendance Identity
-                            </h3>
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div class="p-4 rounded-xl border border-(--color-border) bg-(--color-surface)">
-                                    <p class="text-xs text-(--color-text-secondary) font-medium">Student ID Number</p>
-                                    <p class="font-data font-bold text-(--color-text-primary) mt-1.5 text-base">{{ $user->student_id_number ?? 'Not set' }}</p>
-                                </div>
-                                <div class="p-4 rounded-xl border border-(--color-border) bg-(--color-surface)">
-                                    <p class="text-xs text-(--color-text-secondary) font-medium">Physical QR Registration</p>
-                                    <div class="flex items-center gap-2 mt-1.5">
-                                        <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                                        </svg>
-                                        <span class="font-semibold text-emerald-400 text-sm">QR Code Registered</span>
-                                    </div>
-                                    <span class="text-xs text-(--color-text-tertiary) block mt-1">Matched scans will automatically credit attendance</span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="card-footer border-t border-(--color-border) bg-(--color-surface-raised) p-4 flex justify-end">
-                        <button type="button" @click="isEditing = true" class="btn btn-primary">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                            Edit Profile
-                        </button>
-                    </div>
-                </div>
+                <section x-show="!isEditing" x-cloak aria-labelledby="profile-summary">
+                    <div class="section-head"><h2 id="profile-summary">Profile Summary</h2></div>
+                    <dl class="facts">
+                        <div><dt>College</dt><dd>{{ $user->college?->name ?? 'Not set' }}@if($user->college?->code) ({{ $user->college->code }})@endif</dd></div>
+                        <div><dt>Department</dt><dd>{{ $user->department?->name ?? $user->program?->department?->name ?? 'Not set' }}</dd></div>
+                        <div><dt>Academic Program</dt><dd>{{ $user->program?->name ?? 'Not set' }}@if($user->program?->code) ({{ $user->program->code }})@endif</dd></div>
+                        <div><dt>Year Level</dt><dd>{{ \App\Support\YearLevels::label($user->year_level) }}</dd></div>
+                        <div><dt>Organization / Society</dt><dd>{{ $user->organization?->name ?? 'Not set' }}</dd></div>
+                        <div><dt>Student ID Number</dt><dd>{{ $user->student_id_number ?? 'Not set' }}</dd></div>
+                        <div><dt>Physical QR Registration</dt><dd>{{ filled($qrValue) ? 'QR Code Registered' : 'Not registered' }}</dd></div>
+                    </dl>
+                </section>
 
                 <!-- Onboarding/Edit Mode -->
                 <form method="POST" action="{{ route('portal.profile.update') }}" class="card portal-form-stack" x-show="isEditing" x-transition x-cloak>
@@ -331,21 +231,10 @@
                             </h2>
 
                             @if(filled($qrValue))
-                                <div x-show="!showQrInputs" class="p-4 rounded-xl border border-emerald-500/20 bg-emerald-500/5 mb-4">
-                                    <div class="flex items-start gap-3">
-                                        <div class="w-8 h-8 rounded-full bg-emerald-500/10 text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">
-                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                                            </svg>
-                                        </div>
-                                        <div class="min-w-0 flex-1">
-                                            <p class="text-sm font-semibold text-emerald-400">QR Code Registered</p>
-                                            <p class="text-xs text-(--color-text-secondary) mt-0.5">Your physical ID QR code value is securely registered. You do not need to scan again unless you are changing IDs.</p>
-                                            <button type="button" @click="showQrInputs = true; startScanner();" class="btn btn-secondary btn-sm mt-3">
-                                                Update / Rescan QR Code
-                                            </button>
-                                        </div>
-                                    </div>
+                                <div x-show="!showQrInputs">
+                                    <p><strong>QR Code Registered</strong></p>
+                                    <p class="form-helper">Your physical ID QR code value is securely registered. You do not need to scan again unless you are changing IDs.</p>
+                                    <button type="button" @click="showQrInputs = true; startScanner();" class="btn btn-secondary mt-3">Update / Rescan QR Code</button>
                                 </div>
                             @endif
 
@@ -429,91 +318,19 @@
             </div>
 
             <!-- Right Column: Sidebar (Progress and Info) -->
-            <aside class="portal-side-panel">
-                <!-- Progress Card -->
-                <div class="card portal-progress-card">
-                    <div class="portal-progress-ring">
-                        <div class="portal-progress-meter" aria-hidden="true">
-                            <svg viewBox="0 0 36 36">
-                                <circle class="portal-progress-track" cx="18" cy="18" r="15.9155"></circle>
-                                <circle class="portal-progress-fill" cx="18" cy="18" r="15.9155"
-                                        stroke-dasharray="100"
-                                        stroke-dashoffset="{{ $progressOffset }}"></circle>
-                            </svg>
-                            <span class="portal-progress-value">{{ $progressPercent }}%</span>
-                        </div>
-                        <div>
-                            <p class="font-semibold text-(--color-text-primary)"
-                               x-text="isEditing ? '{{ $profileComplete ? 'Profile complete' : 'Profile in progress' }}' : 'Identity Verified'">
-                            </p>
-                            <p class="text-xs text-(--color-text-secondary) mt-0.5"
-                               x-text="isEditing ? '{{ $completedSteps }} of {{ $totalSteps }} required items saved' : 'All required academic and identity records are linked.'">
-                            </p>
-                        </div>
-                    </div>
-                    <div class="portal-checklist" x-show="isEditing">
-                        @foreach($checklist as $item)
-                            <div class="portal-check-item {{ $item['done'] ? 'is-complete' : '' }}">
-                                <span class="portal-check-icon {{ $item['done'] ? 'is-complete' : 'is-pending' }}">
-                                    @if($item['done'])
-                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
-                                    @else
-                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01"/></svg>
-                                    @endif
-                                </span>
-                                <div>
-                                    <p class="portal-check-label">{{ $item['label'] }}</p>
-                                    <p class="portal-check-note">{{ $item['note'] }}</p>
-                                </div>
-                            </div>
-                        @endforeach
-                    </div>
-                </div>
-
-                <!-- Account snapshot card -->
-                <div class="card">
-                    <div class="card-header">
-                        <h2 class="font-semibold text-(--color-text-primary)"
-                            x-text="isEditing ? 'Account snapshot' : 'Identity summary'">
-                        </h2>
-                    </div>
-                    <div class="card-body space-y-4">
-                        <div class="flex items-center gap-3">
-                            <div class="eaes-avatar w-12 h-12 rounded-lg flex items-center justify-center text-sm font-bold text-white shrink-0">
-                                {{ $initials ?: 'ST' }}
-                            </div>
-                            <div class="min-w-0">
-                                <p class="font-semibold text-(--color-text-primary) truncate">{{ $user->name }}</p>
-                                <p class="text-xs text-(--color-text-secondary) truncate">{{ $user->email }}</p>
-                            </div>
-                        </div>
-
-                        <div class="proposal-detail-grid">
-                            <div class="proposal-detail-item">
-                                <span class="proposal-detail-label">Student ID</span>
-                                <span class="proposal-detail-value font-data">{{ $studentId ?: 'Not set' }}</span>
-                            </div>
-                            <div class="proposal-detail-item">
-                                <span class="proposal-detail-label">Organization</span>
-                                <span class="proposal-detail-value">{{ $user->organization?->acronym ?? 'Not linked' }}</span>
-                            </div>
-                            <div class="proposal-detail-item proposal-detail-wide">
-                                <span class="proposal-detail-label">QR status</span>
-                                <span class="proposal-detail-value">{{ filled($qrValue) ? 'Registered' : 'Pending registration' }}</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Privacy card/callout -->
-                <div class="portal-info-callout">
-                    <svg class="w-5 h-5 shrink-0" style="color: var(--color-accent);" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-                    <div>
-                        <strong>Your data stays private</strong>
-                        <p class="text-sm">Profile details are used only for attendance matching and event evaluation within Eventia.</p>
-                    </div>
-                </div>
-            </aside>
+            <aside class="profile-route" aria-labelledby="profile-progress">
+            <h2 id="profile-progress">{{ $profileComplete ? 'Profile complete' : 'Profile in progress' }}</h2>
+            <p>{{ $completedSteps }} of {{ $totalSteps }} required items saved</p>
+            <ol class="route" role="list">
+                @foreach($checklist as $item)
+                    <li @class(['is-done' => $item['done']])>
+                        <strong>{{ $item['label'] }}</strong>
+                        <span>{{ $item['done'] ? 'Saved' : $item['note'] }}</span>
+                    </li>
+                @endforeach
+            </ol>
+            <p class="profile-privacy"><strong>Your data stays private</strong> Profile details are used only for attendance matching and event evaluation within Eventia.</p>
+        </aside>
         </div>
     </div>
 </x-layouts.app>

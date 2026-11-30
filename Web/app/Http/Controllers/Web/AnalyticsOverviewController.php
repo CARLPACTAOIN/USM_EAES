@@ -144,6 +144,7 @@ class AnalyticsOverviewController extends Controller
 
         $orgMetrics = [];
         $globalAttendanceSum = 0.0;
+        $globalAttendanceCount = 0;
         $globalEvaluationSum = 0.0;
         $globalEvaluationCount = 0;
 
@@ -159,7 +160,11 @@ class AnalyticsOverviewController extends Controller
                 $selectedCollegeId,
             );
             $orgMetrics[$organization->id] = $metrics;
-            $globalAttendanceSum += $metrics['avg_attendance_rate'];
+            // An organization without completed events has no rate to average.
+            if ($metrics['total_events'] > 0) {
+                $globalAttendanceSum += $metrics['avg_attendance_rate'];
+                $globalAttendanceCount++;
+            }
 
             if ($metrics['avg_evaluation_score'] > 0) {
                 $globalEvaluationSum += $metrics['avg_evaluation_score'];
@@ -170,7 +175,7 @@ class AnalyticsOverviewController extends Controller
         $organizationCount = $organizations->count();
         $summary = [
             'total_orgs' => $organizationCount,
-            'avg_attendance_rate' => $organizationCount > 0 ? round($globalAttendanceSum / $organizationCount, 2) : 0,
+            'avg_attendance_rate' => $globalAttendanceCount > 0 ? round($globalAttendanceSum / $globalAttendanceCount, 2) : 0,
             'avg_eval_score' => $globalEvaluationCount > 0 ? round($globalEvaluationSum / $globalEvaluationCount, 2) : 0,
         ];
         $ranked = $organizations
@@ -186,6 +191,10 @@ class AnalyticsOverviewController extends Controller
                 );
             })
             ->sortByDesc('composite_score')
+            ->values();
+        // Organizations with results come first; the rest keep their alphabetical order.
+        $organizations = $organizations
+            ->sortBy(fn (Organization $organization): bool => $orgMetrics[$organization->id]['total_events'] === 0)
             ->values();
 
         $programsForComparison = Program::query()

@@ -1,12 +1,6 @@
 <x-layouts.app :title="'Workflow Tasks - Eventia'">
     <div class="space-y-6">
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-                <p class="portal-page-kicker">Institutional approvals</p>
-                <h1 class="text-2xl font-display text-(--color-text-primary)">Workflow Tasks</h1>
-                <p class="text-sm text-(--color-text-secondary)">Assigned proposal tasks for your current approval authority.</p>
-            </div>
-        </div>
+        <x-page-header title="Workflow Tasks" description="Assigned proposal tasks for your current approval authority." />
 
         <div class="card overflow-hidden">
             <div class="overflow-x-auto">
@@ -34,10 +28,10 @@
                                     <div class="text-xs text-(--color-text-tertiary)">{{ $event->proposal_category ?: 'Activity' }}</div>
                                 </td>
                                 <td data-label="Organizer">{{ $event->organization?->acronym ?? $event->organization?->name ?? 'N/A' }}</td>
-                                <td data-label="Status"><span class="badge badge-pending">{{ str($task->status)->replace('_', ' ')->title() }}</span></td>
+                                <td data-label="Status"><span class="badge {{ $task->status === \App\Models\ProposalWorkflowTask::STATUS_BLOCKED ? 'badge-neutral' : 'badge-pending' }}">{{ str($task->status)->replace('_', ' ')->title() }}</span></td>
                                 <td data-label="Available">{{ $task->available_at?->format('M d, Y g:i A') ?? 'After prerequisites' }}</td>
                                 <td data-label="Action" class="text-right">
-                                    <a class="btn btn-sm btn-secondary" href="{{ route('dashboard.workflow-tasks.show', $task) }}">Open</a>
+                                    <a class="btn btn-sm {{ $task->status === \App\Models\ProposalWorkflowTask::STATUS_BLOCKED ? 'btn-ghost' : 'btn-secondary' }}" href="{{ route('dashboard.workflow-tasks.show', $task) }}">{{ $task->status === \App\Models\ProposalWorkflowTask::STATUS_BLOCKED ? 'View' : 'Review' }}</a>
                                 </td>
                             </tr>
                         @empty

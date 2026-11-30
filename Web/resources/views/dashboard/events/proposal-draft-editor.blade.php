@@ -23,141 +23,65 @@
         initialEvaluationQuestions: @js($event->target_demographics['evaluation_questions'] ?? $defaultEvaluationQuestions ?? []),
     })">
         <p class="sr-only" role="alert" aria-live="assertive" x-text="focusedIssue"></p>
-        <!-- ─── Page Header ────────────────────────────────────── -->
-        <header class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between border-b border-(--color-border) pb-5">
+        <header class="page-header packet-header">
             <div>
-                <p class="text-xs font-semibold uppercase tracking-wider text-(--color-accent)">Canonical PPA Packet · Proposal draft</p>
-                <h1 class="text-2xl font-bold tracking-tight text-(--color-text-primary)">
-                    {{ $event->title ?: 'Untitled Proposal Draft' }}
-                </h1>
-                <p class="mt-1 text-sm text-(--color-text-secondary)">
-                    Prepare the proposal and permit from one guided packet. You can exit at any time; your draft remains available from Events.
-                </p>
+                <h1>{{ $event->title ?: 'Untitled Proposal Draft' }}</h1>
+                <p>Proposal draft{{ $event->title ? '' : ', unsaved' }} for SY {{ $event->schoolYear?->label ?? 'Active' }}. You can exit at any time; your draft remains available from Events.</p>
             </div>
-            <div class="flex flex-wrap items-center gap-3">
-                <div class="flex items-center gap-2 px-3 py-1.5 rounded-full border border-(--color-border) bg-(--color-surface-raised) text-xs font-medium" role="status" aria-live="polite">
-                    <span class="inline-block w-2 h-2 rounded-full" :class="{
-                        'bg-(--color-success)': status === 'Saved just now',
-                        'bg-amber-500 animate-pulse': status === 'Saving…' || status === 'Unsaved changes',
-                        'bg-red-500': status === 'Could not save' || saveFailed
-                    }"></span>
-                    <span x-text="status">Saved just now</span>
-                    <button x-show="saveFailed" @click="retrySave()" type="button" class="ml-1 font-semibold text-(--color-accent) hover:underline">Retry</button>
-                </div>
-                <button type="button" @click="flushPendingBefore('{{ route('dashboard.events.proposal-preview', $event) }}')" class="btn btn-secondary text-sm">
-                    Proposal preview
-                </button>
-                <button type="button" @click="flushPendingBefore('{{ route('dashboard.events.permit-preview', $event) }}')" class="btn btn-secondary text-sm">
-                    Permit preview
-                </button>
-                <a href="{{ route('dashboard.events') }}" class="btn btn-secondary text-sm">
-                    Exit draft
-                </a>
+            <div class="page-header-actions">
+                <button type="button" @click="flushPendingBefore('{{ route('dashboard.events.proposal-preview', $event) }}')" class="btn btn-secondary">Proposal preview</button>
+                <button type="button" @click="flushPendingBefore('{{ route('dashboard.events.permit-preview', $event) }}')" class="btn btn-secondary">Permit preview</button>
+                <a href="{{ route('dashboard.events') }}" class="btn btn-ghost">Exit draft</a>
             </div>
         </header>
 
-        <!-- ─── Compact Draft Status Banner ───────────────────── -->
-        <section class="card p-4 sm:p-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between bg-gradient-to-r from-emerald-950/20 to-transparent border border-emerald-800/30">
-            <div class="space-y-1">
-                <div class="flex items-center gap-2">
-                    <span class="badge badge-success text-xs font-bold uppercase tracking-wider">
-                        Draft • {{ $event->title ?: 'Unsaved Draft' }}
-                    </span>
-                    <span class="text-xs text-(--color-text-tertiary)">
-                        SY {{ $event->schoolYear?->label ?? 'Active' }}
-                    </span>
-                </div>
-                <h2 class="text-lg font-semibold text-(--color-text-primary)">One packet, two official views</h2>
-                <p class="text-xs sm:text-sm text-(--color-text-secondary)">
-                    Work through the packet like a document; validation and previews stay alongside it.
-                </p>
-            </div>
-            <div class="flex items-center gap-4 sm:border-l sm:border-(--color-border) sm:pl-6">
-                <div class="text-right">
-                    <div class="text-2xl font-black text-(--color-accent)" x-text="score + '%'">{{ $readiness['score'] }}%</div>
-                    <p class="text-xs text-(--color-text-secondary)">Authoritative completion</p>
-                </div>
-                <div class="text-xs text-(--color-text-tertiary) pl-2 border-l border-(--color-border)">
-                    <p class="font-medium text-(--color-text-primary)" x-text="missingCount + ' items missing'">{{ $readiness['missing_count'] }} items missing</p>
-                    <p x-text="status">Saved just now</p>
-                </div>
-            </div>
-        </section>
+        <div class="packet-status">
+            <p>Packet state <strong x-text="missingCount ? 'Needs attention' : 'Ready'">{{ $readiness['missing_count'] ? 'Needs attention' : 'Ready' }}</strong></p>
+            <p><strong x-text="score + '%'">{{ $readiness['score'] }}%</strong> complete, <span x-text="missingCount + (missingCount === 1 ? ' item missing' : ' items missing')">{{ $readiness['missing_count'] }} {{ Str::plural('item', $readiness['missing_count']) }} missing</span></p>
+            <div class="packet-meter" role="progressbar" aria-label="Packet completion" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="score"><span style="width: {{ $readiness['score'] }}%" :style="`width: ${score}%`"></span></div>
+            <p role="status" aria-live="polite" :class="{ 'is-failed': saveFailed }"><span x-text="status">Saved just now</span>
+                <button x-show="saveFailed" x-cloak @click="retrySave()" type="button" class="text-link">Retry</button></p>
+        </div>
 
-        <!-- ─── Horizontal 6-Section Process Rail ─────────────── -->
-        <nav class="card p-1 overflow-x-auto" aria-label="Packet sections" role="tablist">
-            <div class="flex min-w-[720px] divide-x divide-(--color-border)">
-                <button type="button" role="tab" :aria-selected="activeSection === 1" @click="setSection(1)"
-                    class="flex-1 px-4 py-3 text-left transition-colors text-xs font-medium focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-(--color-accent)"
-                    :class="activeSection === 1 ? 'bg-(--color-surface-raised) text-(--color-accent) font-semibold border-b-2 border-(--color-accent)' : 'text-(--color-text-secondary) hover:text-(--color-text-primary)'">
-                    <span class="block text-[10px] uppercase tracking-wider opacity-75">01 Basics</span>
-                    <span class="block text-sm font-semibold text-(--color-text-primary) mt-0.5">Basics</span>
-                    <span class="text-[11px] text-(--color-text-tertiary)" x-text="groupedIssues.basics && groupedIssues.basics.length ? (groupedIssues.basics.length + ' missing') : 'Complete'">
-                        {{ count($readiness['grouped_issues']['basics'] ?? []) ? count($readiness['grouped_issues']['basics']).' missing' : 'Complete' }}
-                    </span>
-                </button>
-
-                <button type="button" role="tab" :aria-selected="activeSection === 2" @click="setSection(2)"
-                    class="flex-1 px-4 py-3 text-left transition-colors text-xs font-medium focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-(--color-accent)"
-                    :class="activeSection === 2 ? 'bg-(--color-surface-raised) text-(--color-accent) font-semibold border-b-2 border-(--color-accent)' : 'text-(--color-text-secondary) hover:text-(--color-text-primary)'">
-                    <span class="block text-[10px] uppercase tracking-wider opacity-75">02 Schedule</span>
-                    <span class="block text-sm font-semibold text-(--color-text-primary) mt-0.5">Schedule &amp; venue</span>
-                    <span class="text-[11px] text-(--color-text-tertiary)" x-text="groupedIssues.schedule_and_venue && groupedIssues.schedule_and_venue.length ? (groupedIssues.schedule_and_venue.length + ' missing') : 'Complete'">
-                        {{ count($readiness['grouped_issues']['schedule_and_venue'] ?? []) ? count($readiness['grouped_issues']['schedule_and_venue']).' missing' : 'Complete' }}
-                    </span>
-                </button>
-
-                <button type="button" role="tab" :aria-selected="activeSection === 3" @click="setSection(3)"
-                    class="flex-1 px-4 py-3 text-left transition-colors text-xs font-medium focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-(--color-accent)"
-                    :class="activeSection === 3 ? 'bg-(--color-surface-raised) text-(--color-accent) font-semibold border-b-2 border-(--color-accent)' : 'text-(--color-text-secondary) hover:text-(--color-text-primary)'">
-                    <span class="block text-[10px] uppercase tracking-wider opacity-75">03 Program</span>
-                    <span class="block text-sm font-semibold text-(--color-text-primary) mt-0.5">Program &amp; beneficiaries</span>
-                    <span class="text-[11px] text-(--color-text-tertiary)" x-text="groupedIssues.program_and_beneficiaries && groupedIssues.program_and_beneficiaries.length ? (groupedIssues.program_and_beneficiaries.length + ' missing') : 'Complete'">
-                        {{ count($readiness['grouped_issues']['program_and_beneficiaries'] ?? []) ? count($readiness['grouped_issues']['program_and_beneficiaries']).' missing' : 'Complete' }}
-                    </span>
-                </button>
-
-                <button type="button" role="tab" :aria-selected="activeSection === 4" @click="setSection(4)"
-                    class="flex-1 px-4 py-3 text-left transition-colors text-xs font-medium focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-(--color-accent)"
-                    :class="activeSection === 4 ? 'bg-(--color-surface-raised) text-(--color-accent) font-semibold border-b-2 border-(--color-accent)' : 'text-(--color-text-secondary) hover:text-(--color-text-primary)'">
-                    <span class="block text-[10px] uppercase tracking-wider opacity-75">04 Budget</span>
-                    <span class="block text-sm font-semibold text-(--color-text-primary) mt-0.5">Budget</span>
-                    <span class="text-[11px] text-(--color-text-tertiary)" x-text="groupedIssues.budget && groupedIssues.budget.length ? (groupedIssues.budget.length + ' missing') : 'Complete'">
-                        {{ count($readiness['grouped_issues']['budget'] ?? []) ? count($readiness['grouped_issues']['budget']).' missing' : 'Complete' }}
-                    </span>
-                </button>
-
-                <button type="button" role="tab" :aria-selected="activeSection === 5" @click="setSection(5)"
-                    class="flex-1 px-4 py-3 text-left transition-colors text-xs font-medium focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-(--color-accent)"
-                    :class="activeSection === 5 ? 'bg-(--color-surface-raised) text-(--color-accent) font-semibold border-b-2 border-(--color-accent)' : 'text-(--color-text-secondary) hover:text-(--color-text-primary)'">
-                    <span class="block text-[10px] uppercase tracking-wider opacity-75">05 Files</span>
-                    <span class="block text-sm font-semibold text-(--color-text-primary) mt-0.5">Evaluation &amp; files</span>
-                    <span class="text-[11px] text-(--color-text-tertiary)" x-text="groupedIssues.evaluation_and_supporting_files && groupedIssues.evaluation_and_supporting_files.length ? (groupedIssues.evaluation_and_supporting_files.length + ' missing') : 'Ready'">
-                        {{ count($readiness['grouped_issues']['evaluation_and_supporting_files'] ?? []) ? count($readiness['grouped_issues']['evaluation_and_supporting_files']).' missing' : 'Ready' }}
-                    </span>
-                </button>
-
-                <button type="button" role="tab" :aria-selected="activeSection === 6" @click="setSection(6)"
-                    class="flex-1 px-4 py-3 text-left transition-colors text-xs font-medium focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-(--color-accent)"
-                    :class="activeSection === 6 ? 'bg-(--color-surface-raised) text-(--color-accent) font-semibold border-b-2 border-(--color-accent)' : 'text-(--color-text-secondary) hover:text-(--color-text-primary)'">
-                    <span class="block text-[10px] uppercase tracking-wider opacity-75">06 Submit</span>
-                    <span class="block text-sm font-semibold text-(--color-text-primary) mt-0.5">Review &amp; submit</span>
-                    <span class="text-[11px] font-semibold" :class="missingCount === 0 ? 'text-(--color-success)' : 'text-amber-500'" x-text="missingCount === 0 ? 'Ready' : (missingCount + ' issues')">
-                        {{ $readiness['is_submittable'] ? 'Ready' : $readiness['missing_count'] . ' issues' }}
-                    </span>
-                </button>
-            </div>
-        </nav>
+        
 
         <!-- ─── Main Two-Column Document Layout ───────────────── -->
-        <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-6 items-start">
+        <div class="packet-layout">
+        <nav class="packet-nav" aria-label="Packet sections" x-data="{ open: false }" :class="{ 'is-open': open }" @click.outside="open = false">
+            <button type="button" class="packet-nav-toggle" @click="open = !open" :aria-expanded="open.toString()"><span>Section <span x-text="activeSection">1</span> of 6</span><strong x-text="['Basics', 'Schedule & venue', 'Program & beneficiaries', 'Budget', 'Evaluation & files', 'Review & submit'][activeSection - 1]">Basics</strong></button>
+            <ol class="route" role="tablist" aria-label="Packet sections">
+                <li role="presentation" :class="{ 'is-current': activeSection === 1, 'is-done': (groupedIssues.basics || []).length === 0 }">
+                    <button type="button" role="tab" :aria-selected="activeSection === 1" @click="setSection(1); open = false"><strong>Basics</strong>
+                        <span x-text="(groupedIssues.basics || []).length ? (groupedIssues.basics || []).length + ' missing' : 'Complete'">{{ count($readiness['grouped_issues']['basics'] ?? []) ? count($readiness['grouped_issues']['basics']).' missing' : 'Complete' }}</span></button>
+                </li>
+                <li role="presentation" :class="{ 'is-current': activeSection === 2, 'is-done': (groupedIssues.schedule_and_venue || []).length === 0 }">
+                    <button type="button" role="tab" :aria-selected="activeSection === 2" @click="setSection(2); open = false"><strong>Schedule &amp; venue</strong>
+                        <span x-text="(groupedIssues.schedule_and_venue || []).length ? (groupedIssues.schedule_and_venue || []).length + ' missing' : 'Complete'">{{ count($readiness['grouped_issues']['schedule_and_venue'] ?? []) ? count($readiness['grouped_issues']['schedule_and_venue']).' missing' : 'Complete' }}</span></button>
+                </li>
+                <li role="presentation" :class="{ 'is-current': activeSection === 3, 'is-done': (groupedIssues.program_and_beneficiaries || []).length === 0 }">
+                    <button type="button" role="tab" :aria-selected="activeSection === 3" @click="setSection(3); open = false"><strong>Program &amp; beneficiaries</strong>
+                        <span x-text="(groupedIssues.program_and_beneficiaries || []).length ? (groupedIssues.program_and_beneficiaries || []).length + ' missing' : 'Complete'">{{ count($readiness['grouped_issues']['program_and_beneficiaries'] ?? []) ? count($readiness['grouped_issues']['program_and_beneficiaries']).' missing' : 'Complete' }}</span></button>
+                </li>
+                <li role="presentation" :class="{ 'is-current': activeSection === 4, 'is-done': (groupedIssues.budget || []).length === 0 }">
+                    <button type="button" role="tab" :aria-selected="activeSection === 4" @click="setSection(4); open = false"><strong>Budget</strong>
+                        <span x-text="(groupedIssues.budget || []).length ? (groupedIssues.budget || []).length + ' missing' : 'Complete'">{{ count($readiness['grouped_issues']['budget'] ?? []) ? count($readiness['grouped_issues']['budget']).' missing' : 'Complete' }}</span></button>
+                </li>
+                <li role="presentation" :class="{ 'is-current': activeSection === 5, 'is-done': (groupedIssues.evaluation_and_supporting_files || []).length === 0 }">
+                    <button type="button" role="tab" :aria-selected="activeSection === 5" @click="setSection(5); open = false"><strong>Evaluation &amp; files</strong>
+                        <span x-text="(groupedIssues.evaluation_and_supporting_files || []).length ? (groupedIssues.evaluation_and_supporting_files || []).length + ' missing' : 'Complete'">{{ count($readiness['grouped_issues']['evaluation_and_supporting_files'] ?? []) ? count($readiness['grouped_issues']['evaluation_and_supporting_files']).' missing' : 'Complete' }}</span></button>
+                </li>
+                <li role="presentation" :class="{ 'is-current': activeSection === 6 }">
+                    <button type="button" role="tab" :aria-selected="activeSection === 6" @click="setSection(6); open = false"><strong>Review &amp; submit</strong>
+                        <span x-text="missingCount ? missingCount + ' to resolve' : 'Ready'">{{ $readiness['missing_count'] ? $readiness['missing_count'].' to resolve' : 'Ready' }}</span></button>
+                </li>
+            </ol>
+        </nav>
             <!-- ── Central Document Editor ── -->
             <article class="card p-6 sm:p-8 space-y-8" aria-labelledby="section-heading">
 
                 <!-- ════════ SECTION 1: BASICS ════════ -->
                 <section x-show="activeSection === 1" class="space-y-6" aria-labelledby="basics-heading">
                     <div>
-                        <p class="text-xs font-semibold uppercase tracking-wider text-(--color-accent)">Section 1 of 6</p>
                         <h2 id="basics-heading" class="text-xl font-bold text-(--color-text-primary)">Basics</h2>
                         <p class="mt-1 text-sm text-(--color-text-secondary)">Identify the activity, proponent, PPA category, and implementing offices.</p>
                     </div>
@@ -165,7 +89,7 @@
                     <!-- Read-Only Prefilled Governance Context -->
                     <div class="rounded-lg border border-(--color-border) bg-(--color-surface-raised) p-4 text-xs sm:text-sm text-(--color-text-secondary) space-y-2">
                         <div class="flex items-center justify-between border-b border-(--color-border) pb-2">
-                            <span class="font-semibold text-(--color-text-primary) uppercase text-[11px] tracking-wider">Governance context (prefilled &amp; read-only)</span>
+                            <span class="font-semibold text-(--color-text-primary) text-[11px] ">Governance context (prefilled &amp; read-only)</span>
                             <span class="badge badge-neutral text-[10px]">Verified authority</span>
                         </div>
                         <div class="grid sm:grid-cols-2 gap-3 pt-1">
@@ -244,7 +168,6 @@
                 <!-- ════════ SECTION 2: SCHEDULE AND VENUE ════════ -->
                 <section x-show="activeSection === 2" class="space-y-6" aria-labelledby="schedule-heading">
                     <div>
-                        <p class="text-xs font-semibold uppercase tracking-wider text-(--color-accent)">Section 2 of 6</p>
                         <h2 id="schedule-heading" class="text-xl font-bold text-(--color-text-primary)">Schedule and venue</h2>
                         <p class="mt-1 text-sm text-(--color-text-secondary)">Set when and where the activity will happen. Venue requirements adapt automatically to location type.</p>
                     </div>
@@ -360,7 +283,7 @@
                                     Private venue confirmation evidence <span class="text-red-500">*</span>
                                 </label>
                                 @if($event->venue_confirmation_document_path)
-                                    <div class="flex items-center justify-between p-3 rounded-lg border border-emerald-800/40 bg-emerald-950/20 text-xs">
+                                    <div class="flex items-center justify-between p-3 rounded-lg border border-(--color-border) bg-(--color-surface-raised) text-xs">
                                         <div class="flex items-center gap-2">
                                             <span class="text-(--color-success)">✓ Attached:</span>
                                             <span class="font-medium text-(--color-text-primary)">{{ $event->venue_confirmation_document_original_name ?: 'Venue evidence' }}</span>
@@ -398,7 +321,6 @@
                 <!-- ════════ SECTION 3: PROGRAM AND BENEFICIARIES ════════ -->
                 <section x-show="activeSection === 3" class="space-y-6" aria-labelledby="program-heading">
                     <div>
-                        <p class="text-xs font-semibold uppercase tracking-wider text-(--color-accent)">Section 3 of 6</p>
                         <h2 id="program-heading" class="text-xl font-bold text-(--color-text-primary)">Program and beneficiaries</h2>
                         <p class="mt-1 text-sm text-(--color-text-secondary)">Describe the rationale, objectives, methodology, program flow, and intended beneficiaries.</p>
                     </div>
@@ -531,7 +453,6 @@
                 <!-- ════════ SECTION 4: BUDGET ════════ -->
                 <section x-show="activeSection === 4" class="space-y-6" aria-labelledby="budget-heading">
                     <div>
-                        <p class="text-xs font-semibold uppercase tracking-wider text-(--color-accent)">Section 4 of 6</p>
                         <h2 id="budget-heading" class="text-xl font-bold text-(--color-text-primary)">Budget</h2>
                         <p class="mt-1 text-sm text-(--color-text-secondary)">Record funding sources and an itemized expense plan.</p>
                     </div>
@@ -608,7 +529,6 @@
                 <!-- ════════ SECTION 5: EVALUATION AND SUPPORTING FILES ════════ -->
                 <section x-show="activeSection === 5" class="space-y-6" aria-labelledby="files-heading">
                     <div>
-                        <p class="text-xs font-semibold uppercase tracking-wider text-(--color-accent)">Section 5 of 6</p>
                         <h2 id="files-heading" class="text-xl font-bold text-(--color-text-primary)">Evaluation and supporting files</h2>
                         <p class="mt-1 text-sm text-(--color-text-secondary)">Review evaluation questions and attach only the evidence required for this packet.</p>
                     </div>
@@ -643,7 +563,7 @@
                                 The Canonical PPA Packet is the official source of truth. An external proposal document remains optional supporting evidence.
                             </p>
                             @if($event->proposal_document_path)
-                                <div class="flex items-center justify-between p-3 rounded-lg border border-emerald-800/40 bg-emerald-950/20 text-xs">
+                                <div class="flex items-center justify-between p-3 rounded-lg border border-(--color-border) bg-(--color-surface-raised) text-xs">
                                     <div class="flex items-center gap-2">
                                         <span class="text-(--color-success)">✓ Attached:</span>
                                         <span class="font-medium text-(--color-text-primary)">{{ $event->proposal_document_original_name ?: 'Proposal softcopy' }}</span>
@@ -669,7 +589,7 @@
                                 <span class="badge badge-neutral text-[10px]">Optional</span>
                             </div>
                             @if($packet?->supporting_document_path)
-                                <div class="flex items-center justify-between p-3 rounded-lg border border-emerald-800/40 bg-emerald-950/20 text-xs">
+                                <div class="flex items-center justify-between p-3 rounded-lg border border-(--color-border) bg-(--color-surface-raised) text-xs">
                                     <div class="flex items-center gap-2">
                                         <span class="text-(--color-success)">✓ Attached:</span>
                                         <span class="font-medium text-(--color-text-primary)">{{ $packet->supporting_document_original_name ?: 'Supporting document' }}</span>
@@ -690,7 +610,6 @@
                 <!-- ════════ SECTION 6: REVIEW AND SUBMIT ════════ -->
                 <section x-show="activeSection === 6" class="space-y-6" aria-labelledby="review-heading">
                     <div>
-                        <p class="text-xs font-semibold uppercase tracking-wider text-(--color-accent)">Section 6 of 6</p>
                         <h2 id="review-heading" class="text-xl font-bold text-(--color-text-primary)">Review and submit</h2>
                         <p class="mt-1 text-sm text-(--color-text-secondary)">Review your completion score, resolve linked items, and confirm workflow binding.</p>
                     </div>
@@ -698,30 +617,30 @@
                     <!-- Authoritative Readiness Card -->
                     <div class="p-5 rounded-lg border border-(--color-border) bg-(--color-surface-raised) space-y-4">
                         <div class="flex items-center justify-between">
-                            <h3 class="text-base font-semibold text-(--color-text-primary)">Authoritative Readiness</h3>
+                            <h3 class="text-base font-semibold text-(--color-text-primary)">Authoritative completion</h3>
                             <span class="text-2xl font-black text-(--color-accent)" x-text="score + '%'">{{ $readiness['score'] }}%</span>
                         </div>
 
                         <div x-show="missingCount > 0" class="space-y-3">
-                            <p class="text-xs font-semibold text-amber-400 uppercase tracking-wider">
-                                <span x-text="missingCount"></span> items must be resolved before submission:
+                            <p class="text-xs font-semibold text-amber-400 ">
+                                <span x-text="missingCount"></span> <span x-text="missingCount === 1 ? 'item' : 'items'">items</span> to resolve before submission
                             </p>
                             <div class="space-y-2">
                                 <template x-for="(issue, idx) in issues" :key="idx">
-                                    <div class="flex items-center justify-between p-2.5 rounded bg-black/20 border border-(--color-border) text-xs">
+                                    <div class="flex items-center justify-between p-2.5 rounded bg-(--color-surface-raised) border border-(--color-border) text-xs">
                                         <div class="space-y-0.5">
                                             <span class="font-semibold text-(--color-text-primary)" x-text="issue.label"></span>
                                             <p class="text-(--color-text-tertiary)" x-text="issue.message"></p>
                                         </div>
                                     <button type="button" @click="jumpTo(issue)" :aria-label="'Fix ' + issue.label + ': ' + issue.message" class="text-xs text-(--color-accent) font-semibold hover:underline shrink-0 ml-3">
-                                            Fix in <span x-text="issue.section_title"></span> →
+                                            Fix in <span x-text="issue.section_title"></span>
                                         </button>
                                     </div>
                                 </template>
                             </div>
                         </div>
 
-                        <div x-show="missingCount === 0" class="p-4 rounded bg-emerald-950/20 border border-emerald-800/40 text-xs text-(--color-success) flex items-center gap-2">
+                        <div x-show="missingCount === 0" class="p-4 rounded bg-(--color-surface-raised) border border-(--color-border) text-xs text-(--color-success) flex items-center gap-2">
                             <span class="text-base">✓</span>
                             <span>All mandatory Canonical PPA Packet requirements have been satisfied. Ready for submission.</span>
                         </div>
@@ -748,125 +667,14 @@
                     </div>
                 </section>
 
-                <!-- ════════ SECTION FOOTER CONTROLS ════════ -->
-                <div class="flex items-center justify-between pt-6 border-t border-(--color-border)">
-                    <button type="button" @click="setSection(activeSection - 1)" :disabled="activeSection === 1"
-                        class="btn btn-secondary text-xs sm:text-sm" :class="{ 'opacity-50 cursor-not-allowed': activeSection === 1 }">
-                        ← Previous section
-                    </button>
-                    <span class="text-xs font-medium text-(--color-text-tertiary)" x-text="status" aria-live="polite">Saved just now</span>
-                    <button type="button" @click="setSection(activeSection + 1)" :disabled="activeSection === 6"
-                        class="btn btn-primary text-xs sm:text-sm" :class="{ 'opacity-50 cursor-not-allowed': activeSection === 6 }">
-                        Next section →
-                    </button>
+                <div class="packet-footer">
+                    <button type="button" @click="setSection(activeSection - 1)" :disabled="activeSection === 1" class="btn btn-secondary">Previous section</button>
+                    <span>Section <span x-text="activeSection">1</span> of 6</span>
+                    <button type="button" x-show="activeSection < 6" @click="setSection(activeSection + 1)" class="btn btn-primary">Next section</button>
                 </div>
             </article>
 
-            <!-- ── Right Column: Persistent Review Drawer ── -->
-            <aside class="card divide-y divide-(--color-border) sticky top-6 self-start text-xs" aria-label="Review drawer">
-                <!-- Drawer Section 1: Packet State -->
-                <div class="p-4 space-y-3">
-                    <h3 class="font-bold text-sm text-(--color-text-primary)">Packet state</h3>
-                    <div class="space-y-2 text-xs">
-                        <div class="flex justify-between items-center">
-                            <span class="text-(--color-text-secondary)">Authoritative completion</span>
-                            <strong class="text-(--color-accent) font-black text-sm" x-text="score + '%'">{{ $readiness['score'] }}%</strong>
-                        </div>
-                        <div class="flex justify-between items-center">
-                            <span class="text-(--color-text-secondary)">Location branch</span>
-                            <strong class="font-semibold text-(--color-text-primary) capitalize" x-text="locationType.replace('-', ' ')">
-                                {{ str_replace('-', ' ', $currentLocationType) }}
-                            </strong>
-                        </div>
-                        <div class="flex justify-between items-center">
-                            <span class="text-(--color-text-secondary)">Missing items</span>
-                            <strong :class="missingCount > 0 ? 'text-amber-500' : 'text-(--color-success)'" x-text="missingCount + ' items'">
-                                {{ $readiness['missing_count'] }} items
-                            </strong>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Drawer Section 2: Needs Attention -->
-                <div class="p-4 space-y-3">
-                    <h3 class="font-bold text-sm text-(--color-text-primary)">Needs attention</h3>
-
-                    <template x-if="missingCount === 0">
-                        <p class="text-xs text-(--color-success)">✓ All requirements complete</p>
-                    </template>
-
-                    <div class="space-y-3" x-show="missingCount > 0">
-                        <!-- Group: Basics -->
-                        <div x-show="groupedIssues.basics && groupedIssues.basics.length" class="space-y-1">
-                            <h4 class="text-[10px] font-bold uppercase tracking-wider text-(--color-text-tertiary)">Basics</h4>
-                            <template x-for="(item, i) in (groupedIssues.basics || [])" :key="i">
-                                <button type="button" @click="jumpTo(item)" :aria-label="'Fix ' + item.label + ': ' + item.message"
-                                    class="block w-full text-left py-1 text-xs text-(--color-accent) hover:underline truncate">
-                                    • <span x-text="item.label"></span>
-                                </button>
-                            </template>
-                        </div>
-
-                        <!-- Group: Schedule & Venue -->
-                        <div x-show="groupedIssues.schedule_and_venue && groupedIssues.schedule_and_venue.length" class="space-y-1">
-                            <h4 class="text-[10px] font-bold uppercase tracking-wider text-(--color-text-tertiary)">Schedule &amp; venue</h4>
-                            <template x-for="(item, i) in (groupedIssues.schedule_and_venue || [])" :key="i">
-                                <button type="button" @click="jumpTo(item)" :aria-label="'Fix ' + item.label + ': ' + item.message"
-                                    class="block w-full text-left py-1 text-xs text-(--color-accent) hover:underline truncate">
-                                    • <span x-text="item.label"></span>
-                                </button>
-                            </template>
-                        </div>
-
-                        <!-- Group: Program & Beneficiaries -->
-                        <div x-show="groupedIssues.program_and_beneficiaries && groupedIssues.program_and_beneficiaries.length" class="space-y-1">
-                            <h4 class="text-[10px] font-bold uppercase tracking-wider text-(--color-text-tertiary)">Program &amp; beneficiaries</h4>
-                            <template x-for="(item, i) in (groupedIssues.program_and_beneficiaries || [])" :key="i">
-                                <button type="button" @click="jumpTo(item)" :aria-label="'Fix ' + item.label + ': ' + item.message"
-                                    class="block w-full text-left py-1 text-xs text-(--color-accent) hover:underline truncate">
-                                    • <span x-text="item.label"></span>
-                                </button>
-                            </template>
-                        </div>
-
-                        <!-- Group: Budget -->
-                        <div x-show="groupedIssues.budget && groupedIssues.budget.length" class="space-y-1">
-                            <h4 class="text-[10px] font-bold uppercase tracking-wider text-(--color-text-tertiary)">Budget</h4>
-                            <template x-for="(item, i) in (groupedIssues.budget || [])" :key="i">
-                                <button type="button" @click="jumpTo(item)" :aria-label="'Fix ' + item.label + ': ' + item.message"
-                                    class="block w-full text-left py-1 text-xs text-(--color-accent) hover:underline truncate">
-                                    • <span x-text="item.label"></span>
-                                </button>
-                            </template>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Drawer Section 3: Generated Views -->
-                <div class="p-4 space-y-2">
-                    <h3 class="font-bold text-sm text-(--color-text-primary)">Generated views</h3>
-                    <div class="grid gap-2">
-                        <button type="button" @click="flushPendingBefore('{{ route('dashboard.events.proposal-preview', $event) }}')"
-                            class="btn btn-secondary text-xs w-full justify-center">
-                            Open proposal preview
-                        </button>
-                        <button type="button" @click="flushPendingBefore('{{ route('dashboard.events.permit-preview', $event) }}')"
-                            class="btn btn-secondary text-xs w-full justify-center">
-                            Open permit preview
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Drawer Section 4: Workflow Binding & Submit Navigation -->
-                <div class="p-4 space-y-3">
-                    <div class="rounded bg-black/20 p-2.5 text-[11px] text-(--color-text-secondary) border border-(--color-border)">
-                        Submitting binds the active Published Template Version to one Workflow Run. Later template edits will not change it.
-                    </div>
-                    <button type="button" @click="setSection(6)" class="btn btn-primary w-full text-xs font-semibold justify-center">
-                        Review submission
-                    </button>
-                </div>
-            </aside>
+            
         </div>
     </div>
 </x-layouts.app>

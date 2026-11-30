@@ -1,25 +1,10 @@
 <div class="space-y-6">
-    <section class="card p-5">
-        <div class="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
-            <div>
-                <p class="text-xs font-semibold uppercase text-(--color-text-tertiary)">System-recorded usage</p>
-                <h1 class="text-2xl font-semibold text-(--color-text-primary)">Venue Availability</h1>
-                <p class="mt-1 max-w-3xl text-sm text-(--color-text-secondary)">
-                    Compare catalog venues and manual campus venue names against Eventia proposals for the selected date and time.
-                    {{ $availability['disclaimer'] }}
-                </p>
-            </div>
-
-            <a href="{{ route('dashboard.events') }}"
-               class="btn btn-secondary">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 7l-4 5 4 5M5 12h14"/></svg>
-                Event Proposals
-            </a>
-        </div>
-    </section>
+    <x-page-header title="Venue Availability" :description="'Compare catalog venues and manual campus venue names against Eventia proposals for the selected date and time. '.$availability['disclaimer']">
+        <x-slot:actions><a href="{{ route('dashboard.events') }}" class="btn btn-secondary">Event Proposals</a></x-slot:actions>
+    </x-page-header>
 
     <section class="card p-5">
-        <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
+        <div class="grid gap-4 sm:grid-cols-2 md:grid-cols-3">
             <div>
                 <label class="form-label" for="availability-date">Date</label>
                 <input id="availability-date" type="date" class="form-input" wire:model.live="date" required>
@@ -59,23 +44,11 @@
         </div>
     </section>
 
-    <section class="grid gap-4 md:grid-cols-3">
-        <div class="card p-5">
-            <p class="text-xs font-semibold uppercase text-(--color-text-tertiary)">Used</p>
-            <p class="mt-2 text-3xl font-semibold text-(--color-text-primary)">{{ $availability['summary']['used'] }}</p>
-            <p class="mt-1 text-sm text-(--color-text-secondary)">Approved or scheduled usage, including one-hour buffers.</p>
-        </div>
-        <div class="card p-5">
-            <p class="text-xs font-semibold uppercase text-(--color-text-tertiary)">Tentative</p>
-            <p class="mt-2 text-3xl font-semibold text-(--color-text-primary)">{{ $availability['summary']['tentative'] }}</p>
-            <p class="mt-1 text-sm text-(--color-text-secondary)">Submitted or under-review proposals.</p>
-        </div>
-        <div class="card p-5">
-            <p class="text-xs font-semibold uppercase text-(--color-text-tertiary)">Available</p>
-            <p class="mt-2 text-3xl font-semibold text-(--color-text-primary)">{{ $availability['summary']['available'] }}</p>
-            <p class="mt-1 text-sm text-(--color-text-secondary)">Active catalog venues without matching usage.</p>
-        </div>
-    </section>
+    <x-ledger :items="[
+        ['label' => 'Used, including one-hour buffers', 'value' => $availability['summary']['used']],
+        ['label' => 'Tentative, not yet approved', 'value' => $availability['summary']['tentative']],
+        ['label' => 'Available in the catalog', 'value' => $availability['summary']['available']],
+    ]" />
 
     <section class="card overflow-hidden">
         <div class="table-wrapper">

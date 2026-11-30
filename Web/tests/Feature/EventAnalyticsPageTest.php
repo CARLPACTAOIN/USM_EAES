@@ -367,6 +367,60 @@ class EventAnalyticsPageTest extends TestCase
         $this->assertSame(1, $response->json('scanner_sync.raw_scans.unresolved'));
     }
 
+    public function test_walk_ins_count_toward_attendance_totals_but_not_expected_audience_rates(): void
+    {
+        $fixture = $this->createAnalyticsFixture();
+        $event = $fixture['event'];
+        $day = $event->eventDays()->where('day_number', 1)->sole();
+        $visitors = $this->createHierarchy('College of Arts', 'COA', 'Arts Guild', 'AG');
+        foreach (range(1, 3) as $index) {
+            $walkIn = $this->createStudent($visitors['org'], $visitors['program'], "Walk In {$index}", "24-008{$index}");
+            AttendanceRecord::create([
+                'event_id' => $event->id,
+                'event_day_id' => $day->id,
+                'event_participation_scope_id' => $fixture['participantScope']->id,
+                'student_id' => $walkIn->id,
+                'time_in' => now()->subHours(2),
+                'time_out' => now()->subHour(),
+                'society_status' => 'present_on_time',
+                'competition_status' => 'present_on_time',
+                'completion_status' => 'complete',
+            ]);
+            Evaluation::create([
+                'event_id' => $event->id,
+                'student_id' => $walkIn->id,
+                'section_scores' => ['activity_relevance' => 4],
+                'submitted_at' => now(),
+            ]);
+        }
+
+        Sanctum::actingAs($fixture['admin']);
+        $response = $this->getJson('/api/v1/events/'.$event->id.'/analytics')->assertOk();
+
+        foreach (['attendance', 'daily_attendance.0'] as $path) {
+            $response->assertJsonPath($path.'.expected_audience', 3)
+                ->assertJsonPath($path.'.attended', 5)
+                ->assertJsonPath($path.'.attended_expected', 2)
+                ->assertJsonPath($path.'.attended_unexpected', 3)
+                ->assertJsonPath($path.'.attendance_rate', 66.67)
+                ->assertJsonPath($path.'.students_with_complete_session', 4)
+                ->assertJsonPath($path.'.students_with_complete_session_rate', 33.33)
+                ->assertJsonPath($path.'.status_counts.absent', 1);
+        }
+
+        $scope = collect($response->json('participant_scopes'))->firstWhere('id', $fixture['participantScope']->id);
+        $this->assertSame(4, $scope['attended']);
+        $this->assertSame(1, $scope['attended_expected']);
+        $this->assertSame(3, $scope['attended_unexpected']);
+        $this->assertSame(1, $scope['missing_expected']);
+        $this->assertEquals(50, $scope['attendance_rate']);
+        $this->assertEquals(0, $scope['students_with_complete_session_rate']);
+        $this->assertEquals(50, $scope['evaluation_rate']);
+        $response->assertJsonPath('evaluations.unique_evaluators', 5)
+            ->assertJsonPath('evaluations.missing_from_expected', 1)
+            ->assertJsonPath('evaluations.response_rate_expected', 66.67);
+    }
+
     public function test_events_and_organization_analytics_link_to_full_event_analytics_page(): void
     {
         $fixture = $this->createAnalyticsFixture();

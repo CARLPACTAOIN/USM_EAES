@@ -74,7 +74,7 @@ class AppServiceProvider extends ServiceProvider
             URL::forceScheme('https');
         }
 
-        View::composer('components.layouts.app', function ($view): void {
+        View::composer(['components.layouts.app', 'dashboard.index'], function ($view): void {
             $summary = [
                 'unread_count' => 0,
                 'needs_action_count' => 0,

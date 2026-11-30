@@ -4,6 +4,13 @@ See the [PRD Progress Audit](../../PRD_PROGRESS_AUDIT.md) for current status, ev
 
 ## Sprint Notes
 
+- **2026-11-30 (Web UI/UX redesign):**
+  - Redesigned the proposal editor, workflow tasks, organizer checklist, workflow templates, admin access, organization and student profiles, evaluations, event and organization analytics, event dialogs, and authority switching. Approval semantics, role authorization, and schema are unchanged. See the [design system](design-system.md).
+  - Attendance rates (PRD Epic 6) use the expected-audience intersection; walk-ins are reported separately. The overview average skips organizations without completed events. The demo seeder now gives baseline students active School Year memberships, so event and organization pages report the same rate.
+  - Behavior fixes: available tasks sort before blocked ones on PostgreSQL; approvers without an organizing role land on their task inbox; first submission and resubmission from the workspace open the checklist; OSA people search ignores case; the override form picks people and assignments instead of UUIDs.
+  - `DemoScenarioSeeder` covers every web role and proposal stage. Opt-in local login at `/dev/login/as/{email}` accepts only its allowlisted accounts.
+  - Not verified: live camera QR scanning, Google OAuth, physical iOS and Android browsers, and screen readers.
+
 - **2026-09-28 (Legacy signature compatibility projection contraction - Issue #46):**
   - Added `LegacyProposalCompatibilityProjection` so retired organizer and participant hardcopy/signature columns are recalculated from Workflow Run and Workflow Task decisions rather than accepted as direct writes.
   - Removed legacy signature/hardcopy booleans from Livewire, web fallback, and API proposal draft persistence; deprecated hardcopy actions now report that those fields are read-only workflow projections.

@@ -134,7 +134,7 @@ The [issue #91 evidence](docs/issue-91-verification.md) records disposable Postg
 
 | Feature | Status | Evidence / Notes |
 |---------|--------|------------------|
-| 6.1 Aggregated analytics dashboards | Done | Scoped event and organization dashboards provide deterministic attendance, session completion, evaluation response and rating metrics. Authorized event pages show comments; aggregate web/API responses exclude them. Verified by `EventAnalyticsPageTest`, `EventAnalyticsCacheTest` and tenant isolation tests (PRD Epic 6; issue #85). The [issue #91 recheck](docs/issue-91-verification.md) covers the scoped dashboard and cutover on PostgreSQL. |
+| 6.1 Aggregated analytics dashboards | Done | Scoped event and organization dashboards provide deterministic attendance, session completion, evaluation response and rating metrics. Event, day, and scope rates use expected-audience intersections, absences use the expected audience minus attendees, and walk-ins remain in total attendance. Authorized event pages show comments; aggregate web/API responses exclude them. The organization average covers only organizations with completed events. Verified by `EventAnalyticsPageTest`, `EventAnalyticsCacheTest` and tenant isolation tests (PRD Epic 6; issue #85). The [issue #91 recheck](docs/issue-91-verification.md) covers the scoped dashboard and cutover on PostgreSQL. |
 | 6.2 PDF/Excel export engine | Done | Scoped attendance exports retain event and attendance details; evaluation PDF and XLSX contain aggregate question results without individual comments. Historical event and governance snapshots remain available. Verified by `WebPortalTest` and `HistoricalScopeOutputFidelityTest` (PRD Epic 6; issue #85). |
 | 6.3 Gawad Parangal metrics | Done | Web analytics and the Gawad API (`/api/v1/organizations/{id}/gawad-metrics`) share `OrganizationAnalyticsService`, consuming the corrected School Year, College, Department, Program, and Organization hierarchy models. Attendance denominators and active-member ratios strictly resolve from active School Year memberships within the selected scope (excluding inactive and out-of-year students), while tenant boundary enforcement blocks cross-college or cross-department access for LSG, Academic Unit, and Society Admins, verified in `CascadingAnalyticsHierarchyTest` and `OrganizationAnalyticsTest`. Issue #91 fixed the School Year membership and filter queries and verified the organization reporting routes on PostgreSQL. |
 
@@ -227,6 +227,7 @@ The [issue #91 evidence](docs/issue-91-verification.md) records disposable Postg
 
 ## Sprint Notes
 
+- **2026-11-30 (Web UI/UX redesign)** — Signed-in web app redesigned without changing PRD scope; detail, verification, and unverified items are in the [sprint history](docs/agents/audit-history.md#sprint-notes).
 - **2026-11-30** — Android-only scope approved for the whole release. Post-rename rerun: Laravel 506 tests and 3,546 assertions, Flutter analysis and 76 tests passed.
 - **2026-11-26 (Issue #91)** — [Integrated outline-defense verification](docs/issue-91-verification.md).
 

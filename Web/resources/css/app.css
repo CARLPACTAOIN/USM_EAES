@@ -1,5 +1,8 @@
 @import 'tailwindcss';
 
+/* Eventia ships a light interface only; the OS colour preference must not switch utilities. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 @source '../**/*.blade.php';
@@ -144,8 +147,8 @@ body {
 }
 
 .font-data {
-    font-family: var(--font-mono);
-    font-variant-numeric: tabular-nums;
+    font-variant-numeric: normal;
+    font-variant-numeric: normal;
 }
 
 /* ─── Status Badge Utilities ─────────────────────────────── */
@@ -177,12 +180,12 @@ body {
     background-color: var(--color-surface);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-card);
+    box-shadow: none;
     transition: box-shadow var(--duration-normal) var(--ease-out);
 }
 
 .card:hover {
-    box-shadow: var(--shadow-md);
+    box-shadow: none;
 }
 
 .card-header {
@@ -237,7 +240,7 @@ body {
 
 .btn-primary:hover:not(:disabled) {
     background-color: var(--color-accent-hover);
-    box-shadow: var(--shadow-md);
+    box-shadow: none;
     transform: translateY(-1px);
 }
 
@@ -260,7 +263,7 @@ body {
 
 .btn-destructive:hover:not(:disabled) {
     background-color: #b91c1c;
-    box-shadow: var(--shadow-md);
+    box-shadow: none;
 }
 
 .btn-ghost {
@@ -399,13 +402,13 @@ body {
     font-weight: 500;
     color: var(--color-text-primary);
     letter-spacing: -0.01em;
-    font-variant-numeric: tabular-nums;
+    font-variant-numeric: normal;
 }
 
 .date-cell-time {
     font-size: 0.75rem;
     color: var(--color-text-secondary);
-    font-variant-numeric: tabular-nums;
+    font-variant-numeric: normal;
 }
 
 .date-cell-days {
@@ -460,10 +463,6 @@ body {
     color: var(--color-warning);
 }
 
-.ppa-status-item--error {
-    color: var(--color-destructive);
-}
-
 .ppa-status-item--muted {
     color: var(--color-text-tertiary);
 }
@@ -489,77 +488,6 @@ body {
 }
 
 /* ─── Stat Card ──────────────────────────────────────────── */
-.stat-card {
-    --stat-ink: var(--color-accent);
-    --stat-tint: var(--color-accent-subtle);
-    --stat-border: color-mix(in srgb, var(--stat-ink) 28%, var(--color-border));
-    position: relative;
-    min-height: 8.25rem;
-    overflow: hidden;
-    background:
-        linear-gradient(135deg, color-mix(in srgb, var(--stat-ink) 8%, transparent), transparent 62%),
-        var(--color-surface);
-    border: 1px solid var(--stat-border);
-    border-radius: var(--radius-md);
-    box-shadow: var(--shadow-xs);
-    padding: 1.25rem 1.5rem;
-    transition: border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
-}
-
-.stat-card::before {
-    content: "";
-    position: absolute;
-    inset: 0 auto 0 0;
-    width: 0.25rem;
-    background: var(--stat-ink);
-}
-
-.stat-card:hover {
-    border-color: var(--stat-ink);
-    box-shadow: var(--shadow-card);
-    transform: translateY(-1px);
-}
-
-.stat-card--accent {
-    --stat-ink: var(--color-accent);
-    --stat-tint: var(--color-accent-subtle);
-}
-
-.stat-card--success {
-    --stat-ink: var(--color-success);
-    --stat-tint: var(--color-success-light);
-}
-
-.stat-card--info {
-    --stat-ink: var(--color-info);
-    --stat-tint: var(--color-info-light);
-}
-
-.stat-card--warning {
-    --stat-ink: var(--color-warning);
-    --stat-tint: var(--color-warning-light);
-}
-
-.stat-card--danger {
-    --stat-ink: var(--color-destructive);
-    --stat-tint: var(--color-destructive-light);
-}
-
-.stat-value {
-    font-size: 1.875rem;
-    font-weight: 700;
-    line-height: 1.2;
-    letter-spacing: 0;
-    font-family: var(--font-mono);
-    font-variant-numeric: tabular-nums;
-}
-
-.stat-label {
-    font-size: 0.8125rem;
-    color: var(--color-text-secondary);
-    font-weight: 500;
-    margin-top: 0.25rem;
-}
 
 /* ─── Admin Access (OSA governance) ─────────────────────── */
 .admin-access-page {
@@ -588,139 +516,6 @@ body {
     gap: 0.75rem;
     flex-wrap: wrap;
     flex-shrink: 0;
-}
-
-.admin-access-metrics {
-    display: grid;
-    grid-template-columns: repeat(1, minmax(0, 1fr));
-    gap: 0.875rem;
-}
-
-.admin-access-metric {
-    --metric-ink: var(--color-accent);
-    --metric-tint: var(--color-accent-subtle);
-    --metric-border: var(--color-border);
-    position: relative;
-    min-height: 8.25rem;
-    padding: 1rem;
-    border-radius: var(--radius-md);
-    border: 1px solid var(--metric-border);
-    background:
-        linear-gradient(135deg, color-mix(in srgb, var(--metric-ink) 8%, transparent), transparent 62%),
-        var(--color-surface);
-    box-shadow: var(--shadow-xs);
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 0.875rem;
-    overflow: hidden;
-    transition: border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
-}
-
-.admin-access-metric::before {
-    content: "";
-    position: absolute;
-    inset: 0 auto 0 0;
-    width: 0.25rem;
-    background: var(--metric-ink);
-}
-
-.admin-access-metric:hover {
-    border-color: var(--metric-ink);
-    box-shadow: var(--shadow-card);
-    transform: translateY(-1px);
-}
-
-.admin-access-metric--assignments {
-    --metric-ink: var(--color-accent);
-    --metric-tint: var(--color-accent-subtle);
-    --metric-border: color-mix(in srgb, var(--color-accent) 28%, var(--color-border));
-}
-
-.admin-access-metric--organizations {
-    --metric-ink: var(--color-info);
-    --metric-tint: var(--color-info-light);
-    --metric-border: color-mix(in srgb, var(--color-info) 28%, var(--color-border));
-}
-
-.admin-access-metric--roles {
-    --metric-ink: var(--color-warning);
-    --metric-tint: var(--color-warning-light);
-    --metric-border: color-mix(in srgb, var(--color-warning) 28%, var(--color-border));
-}
-
-.admin-access-metric--audit {
-    --metric-ink: var(--color-success);
-    --metric-tint: var(--color-success-light);
-    --metric-border: color-mix(in srgb, var(--color-success) 28%, var(--color-border));
-}
-
-.admin-access-metric-top,
-.admin-access-metric-main {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    min-width: 0;
-}
-
-.admin-access-metric-icon {
-    width: 2rem;
-    height: 2rem;
-    border-radius: var(--radius-md);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex: 0 0 auto;
-    color: var(--metric-ink);
-    background: color-mix(in srgb, var(--metric-tint) 84%, var(--color-surface));
-    border: 1px solid color-mix(in srgb, var(--metric-ink) 18%, transparent);
-}
-
-.admin-access-metric-label {
-    font-size: 0.75rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0;
-    color: var(--color-text-tertiary);
-    line-height: 1.25;
-    overflow-wrap: anywhere;
-}
-
-.admin-access-metric-value {
-    font-family: var(--font-mono);
-    font-size: 2rem;
-    line-height: 1;
-    letter-spacing: 0;
-    color: var(--color-text-primary);
-    font-variant-numeric: tabular-nums;
-}
-
-.admin-access-metric-badge {
-    display: inline-flex;
-    align-items: center;
-    min-height: 1.625rem;
-    padding: 0.25rem 0.5rem;
-    border-radius: var(--radius-full);
-    background: color-mix(in srgb, var(--metric-tint) 88%, var(--color-surface));
-    color: var(--metric-ink);
-    border: 1px solid color-mix(in srgb, var(--metric-ink) 20%, transparent);
-    font-size: 0.6875rem;
-    font-weight: 700;
-    line-height: 1.2;
-    white-space: nowrap;
-}
-
-.admin-access-metric-note {
-    font-size: 0.8125rem;
-    color: var(--color-text-secondary);
-    line-height: 1.35;
-}
-
-.admin-access-record-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1.5rem;
 }
 
 .admin-access-section-header {
@@ -781,8 +576,6 @@ body {
 .admin-access-detail-label {
     font-size: 0.6875rem;
     font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
     color: var(--color-text-tertiary);
 }
 
@@ -813,19 +606,6 @@ body {
     min-width: 0;
 }
 
-.admin-access-table-scroll {
-    overflow-x: auto;
-}
-
-.admin-access-table th,
-.admin-access-table td {
-    white-space: nowrap;
-}
-
-.admin-access-table td:first-child {
-    min-width: 15rem;
-}
-
 .admin-access-entity {
     display: flex;
     align-items: center;
@@ -841,7 +621,7 @@ body {
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    font-family: var(--font-mono);
+    font-variant-numeric: normal;
     font-size: 0.6875rem;
     font-weight: 700;
     color: var(--color-accent);
@@ -855,7 +635,7 @@ body {
     height: 1.5rem;
     padding: 0 0.5rem;
     border-radius: 9999px;
-    font-family: var(--font-mono);
+    font-variant-numeric: normal;
     font-size: 0.6875rem;
     font-weight: 700;
     color: var(--color-text-secondary);
@@ -886,32 +666,6 @@ body {
     align-items: flex-start;
 }
 
-.admin-access-assign {
-    overflow: hidden;
-}
-
-.admin-access-assign-header {
-    display: flex;
-    align-items: flex-start;
-    gap: 1rem;
-    padding: 1.5rem 1.5rem 1.25rem;
-    border-bottom: 1px solid var(--color-border);
-    background: linear-gradient(180deg, var(--color-surface-raised) 0%, var(--color-surface) 100%);
-}
-
-.admin-access-assign-icon {
-    width: 2.75rem;
-    height: 2.75rem;
-    border-radius: var(--radius-lg);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    background: var(--color-accent-subtle);
-    color: var(--color-accent);
-    border: 1px solid color-mix(in srgb, var(--color-accent) 20%, transparent);
-}
-
 .admin-access-zone {
     padding: 1.25rem 1.5rem;
     border-bottom: 1px solid var(--color-border);
@@ -937,7 +691,7 @@ body {
     justify-content: center;
     font-size: 0.6875rem;
     font-weight: 700;
-    font-family: var(--font-mono);
+    font-variant-numeric: normal;
     background: var(--color-accent-subtle);
     color: var(--color-accent);
     border: 1px solid color-mix(in srgb, var(--color-accent) 25%, transparent);
@@ -946,8 +700,6 @@ body {
 .admin-access-zone-title {
     font-size: 0.8125rem;
     font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
     color: var(--color-text-secondary);
 }
 
@@ -992,7 +744,7 @@ body {
     font-weight: 700;
     font-size: 0.875rem;
     color: white;
-    background: linear-gradient(135deg, var(--color-accent), color-mix(in srgb, var(--color-accent) 70%, #6366f1));
+    background: var(--color-surface);
     flex-shrink: 0;
 }
 
@@ -1031,7 +783,7 @@ body {
 .admin-access-role-card.is-active {
     border-color: var(--color-accent);
     background: color-mix(in srgb, var(--color-accent) 8%, var(--color-surface));
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-accent) 20%, transparent);
+    box-shadow: none;
 }
 
 .admin-access-role-card:focus-within {
@@ -1093,34 +845,9 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .stat-card,
-    .admin-access-metric,
     .admin-access-role-card,
     .admin-access-role-icon {
         transition: none;
-    }
-
-    .stat-card:hover,
-    .admin-access-metric:hover {
-        transform: none;
-    }
-}
-
-@media (min-width: 768px) {
-    .admin-access-metrics {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
-
-@media (min-width: 1024px) {
-    .admin-access-metrics {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
-}
-
-@media (min-width: 1280px) {
-    .admin-access-record-grid {
-        grid-template-columns: minmax(26rem, 0.95fr) minmax(34rem, 1.35fr);
     }
 }
 
@@ -1305,12 +1032,6 @@ button.sidebar-link {
     color: var(--color-destructive);
 }
 
-.toast-info {
-    background-color: var(--color-info-light);
-    border: 1px solid var(--color-info);
-    color: var(--color-info);
-}
-
 @keyframes toast-in {
     from {
         transform: translateX(100%);
@@ -1374,53 +1095,6 @@ button.sidebar-link {
 }
 
 /* ─── Likert Scale Radio Group ───────────────────────────── */
-.likert-group {
-    display: flex;
-    gap: 0.25rem;
-}
-
-.likert-option {
-    position: relative;
-}
-
-.likert-option input[type="radio"] {
-    position: absolute;
-    opacity: 0;
-    width: 0;
-    height: 0;
-}
-
-.likert-option label {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 2.75rem;
-    height: 2.75rem;
-    border: 2px solid var(--color-border);
-    border-radius: var(--radius-md);
-    font-size: 0.875rem;
-    font-weight: 600;
-    color: var(--color-text-secondary);
-    cursor: pointer;
-    transition: all var(--duration-fast) var(--ease-out);
-}
-
-.likert-option input[type="radio"]:checked + label {
-    background-color: var(--color-accent);
-    border-color: var(--color-accent);
-    color: white;
-    box-shadow: var(--shadow-xs);
-}
-
-.likert-option label:hover {
-    border-color: var(--color-accent);
-    color: var(--color-accent);
-}
-
-.likert-option input[type="radio"]:focus-visible + label {
-    outline: 2px solid var(--color-ring);
-    outline-offset: 2px;
-}
 
 /* ─── QR Scanner Container ───────────────────────────────── */
 .qr-scanner-container {
@@ -1468,14 +1142,6 @@ button.sidebar-link {
 }
 
 /* ─── Spinner ────────────────────────────────────────────── */
-.spinner {
-    width: 1.25rem;
-    height: 1.25rem;
-    border: 2px solid var(--color-border);
-    border-top-color: var(--color-accent);
-    border-radius: 50%;
-    animation: spin 0.6s linear infinite;
-}
 
 @keyframes spin {
     to { transform: rotate(360deg); }

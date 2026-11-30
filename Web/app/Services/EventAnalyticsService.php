@@ -51,17 +51,18 @@ class EventAnalyticsService
             ->get();
         $scannerSync = $this->scannerSync($event);
 
-        $attendance = $this->attendanceSummary($event, $attendanceRecords, $audience['ids']);
-        $evaluationSummary = $this->evaluationSummary($event, $evaluations, $attendance['global_unique_attended'], $audience['count']);
+        $attendance = $this->attendanceSummary($attendanceRecords, $audience['ids']);
+        $scopeRollups = $this->scopeRollups($event, $analyticsScopes, $attendanceRecords, $evaluations);
+        $evaluationSummary = $this->evaluationSummary($event, $evaluations, $attendance['global_unique_attended'], $audience['ids']);
 
         return [
             'event' => $this->eventPayload($event, $audience, $scannerSync),
             'attendance' => $attendance + [
-                'participant_scopes' => $this->scopeRollups($event, $analyticsScopes, $attendanceRecords, $evaluations),
+                'participant_scopes' => $scopeRollups,
             ],
-            'daily_attendance' => $this->dailyAttendance($event, $attendanceRecords, $audience['count']),
+            'daily_attendance' => $this->dailyAttendance($event, $attendanceRecords, $audience['ids']),
             'evaluations' => $evaluationSummary,
-            'participant_scopes' => $this->scopeRollups($event, $analyticsScopes, $attendanceRecords, $evaluations),
+            'participant_scopes' => $scopeRollups,
             'scanner_sync' => $scannerSync,
             'demographics' => $this->demographics($attendanceRecords),
             'year_levels' => $this->yearLevelDemographics($attendanceRecords),
@@ -207,82 +208,81 @@ class EventAnalyticsService
         ];
     }
 
-    private function attendanceSummary(Event $event, Collection $records, Collection $audienceIds): array
+    private function audienceAttendance(Collection $records, Collection $audienceIds): array
     {
+        $attendedIds = $records->whereNotNull('time_in')->pluck('student_id')->filter()->unique();
+        $completeIds = $records->where('completion_status', 'complete')->pluck('student_id')->filter()->unique();
         $expected = $audienceIds->count();
-        $attendedIds = $records->whereNotNull('time_in')->pluck('student_id')->filter()->unique()->values();
-        $validIds = $records->where('completion_status', 'complete')->pluck('student_id')->filter()->unique()->values();
-        $timeInRecords = $records->whereNotNull('time_in');
-        $timeOutRecords = $records->whereNotNull('time_out');
-        $recordedAbsent = $records->where('society_status', 'absent')->count();
-        $estimatedAbsent = max($expected - $attendedIds->count(), 0);
+        $attendedExpected = $audienceIds->intersect($attendedIds)->count();
 
         return [
-            'total_demographic' => $expected,
             'expected_audience' => $expected,
-            'denominator_label' => $expected.' people expected',
             'attended' => $attendedIds->count(),
-            'global_unique_attended' => $attendedIds->count(),
-            'missing_expected' => $estimatedAbsent,
-            'attendance_rate' => $this->rate($attendedIds->count(), $expected),
-            'students_with_complete_session' => $validIds->count(),
-            'students_with_complete_session_rate' => $this->rate($validIds->count(), $expected),
-            'students_without_complete_session' => max($attendedIds->diff($validIds)->count(), 0),
-            'complete_session_records' => $records->where('completion_status', 'complete')->count(),
-            'incomplete_session_records' => $records->where('completion_status', 'partial')->count(),
-            'time_in_records' => $timeInRecords->count(),
-            'time_out_records' => $timeOutRecords->count(),
-            'missing_time_out_records' => $timeInRecords->whereNull('time_out')->count(),
-            'status_counts' => [
-                'present_on_time' => $records->where('society_status', 'present_on_time')->count(),
-                'late' => $records->where('society_status', 'late')->count(),
-                'late_cutoff' => $records->where('society_status', 'late_cutoff')->count(),
-                'absent' => max($recordedAbsent, $estimatedAbsent),
-                'recorded_absent' => $recordedAbsent,
-            ],
-            'left_early_records' => $records->where('left_early', true)->count(),
+            'attended_expected' => $attendedExpected,
+            'attended_unexpected' => $attendedIds->diff($audienceIds)->count(),
+            'missing_expected' => $audienceIds->diff($attendedIds)->count(),
+            'attendance_rate' => $this->rate($attendedExpected, $expected),
+            'students_with_complete_session' => $completeIds->count(),
+            'students_with_complete_session_rate' => $this->rate($audienceIds->intersect($completeIds)->count(), $expected),
+            'students_without_complete_session' => $attendedIds->diff($completeIds)->count(),
         ];
     }
 
-    private function dailyAttendance(Event $event, Collection $records, int $expected): Collection
+    private function attendanceSummary(Collection $records, Collection $audienceIds): array
     {
-        return $event->eventDays->map(function ($day) use ($records, $expected) {
-            $dayRecords = $records->where('event_day_id', $day->id);
-            $attended = $dayRecords->whereNotNull('time_in')->pluck('student_id')->filter()->unique()->count();
-            $valid = $dayRecords->where('completion_status', 'complete')->pluck('student_id')->filter()->unique()->count();
-            $recordedAbsent = $dayRecords->where('society_status', 'absent')->count();
-            $estimatedAbsent = max($expected - $attended, 0);
+        $attendance = $this->audienceAttendance($records, $audienceIds);
 
-            return [
+        return $attendance + [
+            'total_demographic' => $attendance['expected_audience'],
+            'denominator_label' => $attendance['expected_audience'].' people expected',
+            'global_unique_attended' => $attendance['attended'],
+            'complete_session_records' => $records->where('completion_status', 'complete')->count(),
+            'incomplete_session_records' => $records->where('completion_status', 'partial')->count(),
+            ...$this->attendanceRecordCounts($records, $attendance['missing_expected']),
+        ];
+    }
+
+    private function dailyAttendance(Event $event, Collection $records, Collection $audienceIds): Collection
+    {
+        return $event->eventDays->map(function ($day) use ($records, $audienceIds) {
+            $dayRecords = $records->where('event_day_id', $day->id);
+            $attendance = $this->audienceAttendance($dayRecords, $audienceIds);
+
+            return $attendance + [
                 'id' => $day->id,
                 'label' => 'Day '.$day->day_number,
                 'date' => $day->date?->toDateString(),
                 'start_time' => $day->start_time,
                 'end_time' => $day->end_time,
-                'expected_audience' => $expected,
-                'attended' => $attended,
-                'attendance_rate' => $this->rate($attended, $expected),
-                'students_with_complete_session' => $valid,
-                'students_with_complete_session_rate' => $this->rate($valid, $expected),
-                'time_in_records' => $dayRecords->whereNotNull('time_in')->count(),
-                'time_out_records' => $dayRecords->whereNotNull('time_out')->count(),
-                'missing_time_out_records' => $dayRecords->whereNotNull('time_in')->whereNull('time_out')->count(),
-                'status_counts' => [
-                    'present_on_time' => $dayRecords->where('society_status', 'present_on_time')->count(),
-                    'late' => $dayRecords->where('society_status', 'late')->count(),
-                    'late_cutoff' => $dayRecords->where('society_status', 'late_cutoff')->count(),
-                    'absent' => max($recordedAbsent, $estimatedAbsent),
-                    'recorded_absent' => $recordedAbsent,
-                ],
-                'left_early_records' => $dayRecords->where('left_early', true)->count(),
+                ...$this->attendanceRecordCounts($dayRecords, $attendance['missing_expected']),
             ];
         })->values();
     }
 
-    private function evaluationSummary(Event $event, Collection $evaluations, int $attended, int $expected): array
+    private function attendanceRecordCounts(Collection $records, int $absent): array
+    {
+        $timeInRecords = $records->whereNotNull('time_in');
+
+        return [
+            'time_in_records' => $timeInRecords->count(),
+            'time_out_records' => $records->whereNotNull('time_out')->count(),
+            'missing_time_out_records' => $timeInRecords->whereNull('time_out')->count(),
+            'status_counts' => [
+                'present_on_time' => $records->where('society_status', 'present_on_time')->count(),
+                'late' => $records->where('society_status', 'late')->count(),
+                'late_cutoff' => $records->where('society_status', 'late_cutoff')->count(),
+                'absent' => $absent,
+                'recorded_absent' => $records->where('society_status', 'absent')->count(),
+            ],
+            'left_early_records' => $records->where('left_early', true)->count(),
+        ];
+    }
+
+    private function evaluationSummary(Event $event, Collection $evaluations, int $attended, Collection $audienceIds): array
     {
         $questions = EventEvaluationForm::questionMapForEvent($event);
-        $uniqueEvaluators = $evaluations->pluck('student_id')->filter()->unique()->count();
+        $evaluatorIds = $evaluations->pluck('student_id')->filter()->unique();
+        $uniqueEvaluators = $evaluatorIds->count();
         $allScores = collect();
         $categoryMetrics = collect($questions)->map(function (array $meta, string $key) use ($evaluations, $allScores) {
             $scores = $evaluations
@@ -311,9 +311,9 @@ class EventAnalyticsService
             'unique_evaluators' => $uniqueEvaluators,
             'submitted' => $uniqueEvaluators,
             'missing_from_attended' => max($attended - $uniqueEvaluators, 0),
-            'missing_from_expected' => max($expected - $uniqueEvaluators, 0),
+            'missing_from_expected' => $audienceIds->diff($evaluatorIds)->count(),
             'response_rate_attended' => $this->rate($uniqueEvaluators, $attended),
-            'response_rate_expected' => $this->rate($uniqueEvaluators, $expected),
+            'response_rate_expected' => $this->rate($audienceIds->intersect($evaluatorIds)->count(), $audienceIds->count()),
             'average_rating' => $allScores->isNotEmpty() ? round($allScores->avg(), 2) : 0,
             'category_averages' => $categoryMetrics,
             'rating_distribution' => $categoryMetrics->mapWithKeys(fn (array $metric) => [$metric['key'] => $metric['distribution']]),
@@ -345,8 +345,7 @@ class EventAnalyticsService
         return $analyticsScopes->map(function (EventParticipationScope $scope) use ($event, $records, $evaluations) {
             $audienceIds = $this->audienceIdsForScope($scope);
             $scopeRecords = $records->where('event_participation_scope_id', $scope->id);
-            $attended = $scopeRecords->whereNotNull('time_in')->pluck('student_id')->filter()->unique()->count();
-            $valid = $scopeRecords->where('completion_status', 'complete')->pluck('student_id')->filter()->unique()->count();
+            $attendance = $this->audienceAttendance($scopeRecords, $audienceIds);
             $evaluationCount = $evaluations
                 ->filter(fn (Evaluation $evaluation) => $audienceIds->contains($evaluation->student_id))
                 ->pluck('student_id')
@@ -372,12 +371,8 @@ class EventAnalyticsService
                 'ppa_status' => $scope->ppa_status,
                 'analytics_rollup_enabled' => (bool) $scope->analytics_rollup_enabled,
                 'registered' => $audienceIds->count(),
-                'expected_audience' => $audienceIds->count(),
-                'attended' => $attended,
-                'attendance_rate' => $this->rate($attended, $audienceIds->count()),
-                'students_with_complete_session' => $valid,
+                ...$attendance,
                 'complete_session_records' => $scopeRecords->where('completion_status', 'complete')->count(),
-                'students_with_complete_session_rate' => $this->rate($valid, $audienceIds->count()),
                 'evaluation_submissions' => $evaluationCount,
                 'evaluation_rate' => $this->rate($evaluationCount, $audienceIds->count()),
                 'scanner_assignments' => $assignments,

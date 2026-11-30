@@ -1,0 +1,620 @@
+/* Eventia landing page. Loaded only by the guest layout, unlayered so it wins over Tailwind's base. */
+.landing {
+    --field: #0e5d36;
+    --canopy: #0a3d25;
+    --gold: #f3b229;
+    --leaf: #f3f8ef;
+    --ink: #11291c;
+    --ink-soft: #43584b;
+    --on-canopy: #d3e3d6;
+    margin: 0;
+    background: var(--canopy);
+    color: var(--ink);
+    font-family: 'Mona Sans', ui-sans-serif, system-ui, sans-serif;
+    font-size: 1rem;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+}
+
+.landing h1,
+.landing h2 {
+    font-stretch: 112%;
+    font-weight: 700;
+    letter-spacing: -.025em;
+    line-height: 1.04;
+    text-wrap: balance;
+}
+
+.landing a:focus-visible { outline: 3px solid var(--field); outline-offset: 3px; }
+
+/* ── Gate: mobile ─────────────────────────────────────────── */
+.gate { display: flex; flex-direction: column; min-height: 100svh; background: var(--leaf); }
+.gate-photo { position: relative; flex: 1 1 190px; min-height: 190px; overflow: hidden; }
+.gate-photo img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; object-position: 34% 88%; filter: saturate(.86); }
+
+.photo-credit {
+    z-index: 1;
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    padding: 3px 8px;
+    border-radius: 3px;
+    background: rgb(10 61 37 / .85);
+    color: #fff;
+    font-size: .75rem;
+    line-height: 1.4;
+}
+
+.gate-panel { position: relative; background: var(--leaf); }
+
+/* The seam: the flared, gold-edged pillar of the USM gate */
+.seam { position: absolute; max-width: none; overflow: visible; pointer-events: none; }
+.seam-fill { fill: var(--leaf); }
+.seam-gold,
+.seam-green { fill: none; vector-effect: non-scaling-stroke; }
+.seam-gold { stroke: var(--gold); stroke-width: 8px; }
+.seam-green { stroke: var(--field); stroke-width: 4px; }
+.seam-side { display: none; }
+.seam-top { left: 0; bottom: calc(100% - 1px); width: 100%; height: 44px; }
+
+.gate-content { position: relative; display: grid; gap: 22px; padding: 14px 24px 16px; }
+
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand img { width: 58px; height: auto; }
+.brand p { display: grid; line-height: 1.2; }
+.brand strong { color: var(--field); font-size: 1.375rem; font-stretch: 112%; font-weight: 750; letter-spacing: -.03em; }
+.brand span { color: var(--ink-soft); font-size: .8125rem; }
+
+.gate h1 { color: var(--canopy); font-size: clamp(2.125rem, 10vw, 2.75rem); }
+.gate-lead { display: none; text-wrap: pretty; }
+
+.google-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    min-height: 56px;
+    padding: 10px 12px;
+    border: 1.5px solid #747775;
+    border-radius: 8px;
+    background: #fff;
+    color: #1f1f1f;
+    font-size: clamp(.875rem, 4vw, 1rem);
+    font-weight: 600;
+    line-height: 1.25;
+    text-decoration: none;
+    text-wrap: balance;
+    transition: background-color 150ms, border-color 150ms;
+}
+.google-button svg { flex: none; width: 22px; height: 22px; }
+.google-button:hover { border-color: var(--field); box-shadow: inset 0 0 0 1px var(--field); }
+.google-button:active { background: #e6efe1; }
+
+.sign-in-help { margin-top: 10px; color: var(--ink-soft); font-size: .875rem; }
+.sign-in-help strong { color: var(--ink); font-weight: 650; }
+.sign-in-error {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 14px;
+    padding: 12px 14px;
+    border-radius: 8px;
+    background: #fde4e2;
+    color: #8c1d18;
+    font-size: .9375rem;
+    line-height: 1.4;
+}
+.sign-in-error svg { flex: none; width: 20px; height: 20px; }
+
+/* ── Way down: smaller screens ────────────────────────────── */
+.descend { position: relative; display: block; width: 240px; height: 60px; margin: 0 auto; color: var(--field); text-decoration: none; }
+.descend-hill { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.descend-hill-fill { fill: var(--canopy); }
+.descend-hill-edge { fill: none; stroke: var(--gold); stroke-width: 4; }
+.descend-mark { position: absolute; top: 35px; left: 50%; width: 28px; height: 28px; margin: -14px 0 0 -14px; }
+.descend-mark::before { content: ''; position: absolute; inset: 0; background: var(--gold); transform: rotate(45deg); }
+.descend-mark svg { position: absolute; inset: 3px; width: 22px; height: 22px; }
+.descend-mark path { fill: none; stroke: var(--canopy); stroke-width: 3; stroke-linecap: square; }
+.descend-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.descend:hover .descend-mark::before { background: #ffc64d; }
+.landing .descend:focus-visible { outline-offset: -3px; }
+.lap:focus { outline: none; }
+.seam-light { fill: none; stroke: var(--field); stroke-width: 5px; stroke-linecap: round; stroke-dasharray: 0 9999; vector-effect: non-scaling-stroke; opacity: 0; }
+
+/* ── Lap: mobile ──────────────────────────────────────────── */
+.lap {
+    --rail-x: 5.5cqw; /* matches x=77 in the 1400-unit oval drawing */
+    --rail-w: .72cqw; /* matches its stroke-width of 10 */
+    container-type: inline-size;
+    overflow: clip;
+    background: var(--canopy);
+    color: #fff;
+}
+.lap-inner { --rail-x: 5.5cqw; --rail-w: .72cqw; }
+.lap-heading { padding: 56px 24px 32px; }
+.lap h2 { font-size: clamp(1.875rem, 4.4vw, 3.5rem); }
+.lap-heading p { display: none; }
+
+.lap-photo { position: relative; }
+.lap-photo img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
+.lap-photo .lap-route { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.lap-route path { fill: none; stroke: var(--gold); stroke-width: 10; stroke-dasharray: 1; }
+.lap-photo .photo-credit { right: 12px; left: auto; }
+
+.stages { position: relative; }
+.stages li { position: relative; padding: 0 24px 30px calc(var(--rail-x) + 28px); }
+.stages li:first-child { padding-top: 40px; }
+.stages li:last-child { padding-bottom: 56px; }
+.stages li::before {
+    content: '';
+    position: absolute;
+    top: -1px;
+    bottom: 0;
+    left: calc(var(--rail-x) - var(--rail-w) / 2);
+    width: var(--rail-w);
+    background: var(--gold);
+}
+.stages li:last-child::before { bottom: auto; height: 14px; }
+/* Stops use the diamond of the Eventia mark */
+.stages li::after {
+    content: '';
+    position: absolute;
+    top: 6px;
+    left: calc(var(--rail-x) - 8px);
+    box-sizing: border-box;
+    width: 16px;
+    height: 16px;
+    border: 3px solid var(--gold);
+    background: var(--canopy);
+    transform: rotate(45deg);
+}
+.stages li:first-child::after { top: 46px; }
+.stages li:last-child::after { background: var(--gold); }
+.stages h3 { font-size: 1.1875rem; font-weight: 650; line-height: 1.4; }
+.stages p { max-width: 46ch; margin-top: 4px; color: var(--on-canopy); font-size: .9375rem; }
+
+.landing-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 32px;
+    padding: 16px 24px 24px;
+    border-top: 1px solid #2b5a41;
+    color: var(--on-canopy);
+    font-size: .875rem;
+}
+.landing-footer a { display: inline-flex; align-items: center; min-height: 44px; color: #fff; text-decoration: underline; text-underline-offset: 4px; }
+.landing .landing-footer a:focus-visible { outline-color: var(--gold); }
+
+/* ── Tablet: wide photograph over a two-column gate ───────── */
+@media (min-width: 640px) {
+    .gate-photo img { object-position: 22% 86%; }
+    .seam-top { height: 72px; }
+    .gate-content { grid-template-columns: minmax(0, 1fr) 336px; align-items: start; gap: 28px 32px; padding: 20px 5.5vw 28px; }
+    .brand { grid-column: 1 / -1; }
+    .brand img { width: 72px; }
+    .brand strong { font-size: 1.625rem; }
+    .brand span { font-size: .9375rem; }
+    .gate h1 { font-size: clamp(1.875rem, 4.4vw, 2.75rem); }
+    .gate-lead { display: block; max-width: 40ch; margin-top: 16px; color: var(--ink-soft); font-size: 1.0625rem; }
+
+    .lap-inner { --rail-w: .5cqw; }
+    .lap-heading { padding: 72px 5.5vw 40px; }
+    .lap-heading p { display: block; max-width: 54ch; margin-top: 14px; color: var(--on-canopy); font-size: 1.125rem; }
+    .lap-route path { stroke-width: 7; }
+    .landing-footer { padding-inline: 5.5vw; }
+}
+
+/* Landscape phones keep sign-in within the first view */
+@media (min-width: 640px) and (max-width: 1023px) and (max-height: 520px) {
+    .gate-photo { flex-basis: 84px; min-height: 84px; }
+    .seam-top { height: 36px; }
+    .gate-content { gap: 12px 32px; padding-block: 6px 8px; }
+    .brand img { width: 56px; }
+    .gate-lead { display: none; }
+}
+
+/* ── Desktop: photograph and panel meet at the curve ──────── */
+@media (min-width: 1024px) {
+    .gate {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(430px, 37%);
+        height: 100svh;
+        min-height: 540px;
+        overflow: clip;
+    }
+    .gate-photo { min-height: 0; overflow: visible; }
+    /* Taller than its column so the gate fills the frame and the LED board sits behind the panel */
+    .gate-photo img { inset: auto auto 0 0; width: 130%; height: 130%; object-position: 12% 100%; }
+    .gate-photo .photo-credit { top: auto; bottom: 16px; left: 16px; }
+    .gate-panel { display: flex; align-items: center; }
+    .seam-top { display: none; }
+    .seam-side { display: block; top: 0; right: calc(100% - 1px); width: clamp(110px, 11vw, 190px); height: 100%; }
+
+    .gate-content {
+        grid-template-columns: minmax(0, 1fr);
+        gap: clamp(24px, 5.2vh, 56px);
+        width: 100%;
+        max-width: 680px;
+        padding: 24px clamp(32px, 4.5vw, 88px) 24px 8px;
+    }
+    .brand img { width: 84px; }
+    .brand strong { font-size: 1.875rem; }
+    .gate h1 { font-size: clamp(2.375rem, 3.5vw, 4rem); }
+    .gate-lead { font-size: 1.125rem; }
+
+    .gate-content { padding-bottom: 72px; }
+    .gate:has(.sign-in-error) .gate-content { padding-bottom: 96px; }
+    .gate-panel { --seam-w: clamp(110px, 11vw, 190px); --mark: clamp(42px, 2.9vw, 60px); }
+    .descend {
+        position: absolute;
+        bottom: 6.7%;
+        left: 8px;
+        display: flex;
+        align-items: center;
+        width: auto;
+        height: 48px;
+        margin: 0 0 -24px;
+        font-weight: 600;
+    }
+    .descend-hill { display: none; }
+    /* Centred where the gold line passes: 93.3% down and 51.5% across the seam */
+    .descend-mark { top: 50%; left: calc(var(--seam-w) * -.485 - 7px); width: var(--mark); height: var(--mark); margin: calc(var(--mark) / -2) 0 0 calc(var(--mark) / -2); }
+    .descend-mark::before { border: 4px solid var(--leaf); box-sizing: border-box; outline: 3px solid var(--gold); }
+    .descend-mark svg { inset: 11%; width: 78%; height: 78%; }
+    .descend-label { position: static; width: auto; height: auto; overflow: visible; clip-path: none; text-decoration: underline 2px var(--gold); text-underline-offset: 6px; }
+    .descend:hover .descend-label { text-decoration-color: var(--field); }
+    .landing .descend:focus-visible { outline: none; }
+    .landing .descend:focus-visible .descend-label { outline: 3px solid var(--field); outline-offset: 6px; border-radius: 2px; }
+    .landing .descend:focus-visible .descend-mark::before { outline: 4px solid var(--field); }
+
+    .lap-inner { --rail-w: .4cqw; }
+    .lap-heading { padding: 40px 5.5vw 40px; }
+    .lap-route path { stroke-width: 5.6; }
+
+    .stages {
+        --inset: 64px;
+        --gap: 28px;
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: var(--gap);
+        padding: 84px 5.5cqw 72px calc(var(--rail-x) + var(--inset));
+    }
+    /* Continues the lap: down out of the photograph, then right to the last stop */
+    .stages::before {
+        content: '';
+        position: absolute;
+        top: -1px;
+        left: calc(var(--rail-x) - var(--rail-w) / 2);
+        box-sizing: border-box;
+        width: calc(var(--inset) + .8 * (89cqw - var(--inset) + var(--gap)) + 10px);
+        height: 49px;
+        border: solid var(--gold);
+        border-width: 0 0 var(--rail-w) var(--rail-w);
+        border-bottom-left-radius: 48px;
+    }
+    .stages li,
+    .stages li:first-child,
+    .stages li:last-child { padding: 0; }
+    .stages li::before { display: none; }
+    .stages li::after,
+    .stages li:first-child::after {
+        top: calc(-46px - var(--rail-w) / 2);
+        left: 4px;
+        width: 20px;
+        height: 20px;
+    }
+    .stages h3 { font-size: 1.25rem; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    html { scroll-behavior: smooth; }
+
+    /* A light runs down the seam, the diamond takes it and dips. Repeats until the visitor scrolls on. */
+    .descend-mark { animation: descend-dip 1.8s var(--cue, 600ms) infinite; }
+    .descend-mark path { animation: descend-chevron 1.8s var(--cue, 600ms) infinite; }
+    .descend-mark path + path { animation-delay: calc(var(--cue, 600ms) + 120ms); }
+    /* The cue holds still while someone is on the sign-in button */
+    .gate:has(.google-button:is(:hover, :focus-visible)) :is(.seam-light, .descend-mark, .descend-mark path, .descend-hill) { animation-play-state: paused !important; }
+    .descend-hill { transform-origin: 50% 100%; animation: descend-swell 1.8s var(--cue, 600ms) infinite; }
+    .seam:has(~ .descend) .seam-light { animation: descend-light 1.8s var(--cue, 600ms) infinite cubic-bezier(.5, 0, .8, .6); }
+    .seam:has(~ .descend.is-away) .seam-light,
+    .descend.is-away :is(.descend-mark, .descend-mark path, .descend-hill) { animation: none; }
+    .descend:is(:hover, :focus-visible) .descend-mark { animation: descend-dip-again 1.1s; }
+    .descend:is(:hover, :focus-visible) .descend-mark path { animation: descend-chevron-again 1.1s; }
+
+    @supports (animation-timeline: view()) {
+        .lap-photo { view-timeline: --lap; }
+        .lap-route path {
+            animation: run-lap linear both;
+            animation-timeline: --lap;
+            animation-range: entry 10% cover 55%;
+        }
+    }
+}
+
+@keyframes run-lap {
+    from { stroke-dashoffset: 1; }
+    to { stroke-dashoffset: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .google-button { transition: none; }
+}
+
+/* ── Scroll story ─────────────────────────────────────────
+   landing.js adds .is-story; without it the section above stands on its own. */
+.story,
+.lap .seam { display: none; }
+
+.is-story { height: 480svh; }
+.is-story .lap-inner { position: sticky; top: 0; display: grid; height: 100svh; overflow: hidden; }
+.is-story .lap-route { display: none; }
+.story-marker { display: none; }
+.is-story .story-marker { position: relative; z-index: 2; display: block; grid-area: 1 / 1 / -1 / 2; width: 100%; height: 100%; max-width: none; overflow: visible; pointer-events: none; }
+.is-story .lap-photo { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: var(--canopy); }
+.is-story .lap-photo img { position: absolute; top: 0; left: 0; max-width: none; aspect-ratio: auto; transform-origin: 0 0; will-change: transform; }
+.is-story .seam { overflow: hidden; }
+.is-story .seam-fill { fill: var(--canopy); }
+
+.is-story .story { position: absolute; inset: 0; display: block; }
+/* Darkens the edges so the line, the stop, and the crowd around it hold the eye */
+.story-tint { position: absolute; inset: 0; background: radial-gradient(ellipse 60% 62% at 46% 50%, rgb(10 61 37 / .2), rgb(10 61 37 / .95)); will-change: opacity; }
+/* Follows the photograph's lower edge up into the scene */
+.story-ground { position: absolute; top: -220px; left: 0; width: 100%; height: 900px; background: linear-gradient(rgb(10 61 37 / 0), var(--canopy) 219px); will-change: transform, opacity; }
+.story svg { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; overflow: hidden; }
+.story-track { fill: none; stroke: #fff; stroke-opacity: .6; }
+.story-line { fill: none; stroke: var(--gold); stroke-linejoin: round; }
+.story-head circle { fill: var(--gold); fill-opacity: .4; }
+.story-head path { fill: #fff; stroke: var(--canopy); stroke-width: 3; }
+
+.story-flag { position: absolute; top: 0; left: 0; width: 0; height: 0; will-change: transform; }
+.story-flag::before {
+    content: '';
+    position: absolute;
+    top: -8px;
+    left: -8px;
+    box-sizing: border-box;
+    width: 16px;
+    height: 16px;
+    border: 3px solid #fff;
+    background: var(--canopy);
+    transform: rotate(45deg);
+    transition: transform 350ms cubic-bezier(.16, 1, .3, 1), background-color 200ms, border-color 200ms;
+}
+.story-flag:not([data-state='next'])::before { border-color: var(--canopy); background: var(--gold); transform: rotate(45deg) scale(1.35); }
+.story-flag span { display: none; }
+
+/* Small screens: the photograph travels above, one stage at a time below */
+.is-story .lap-inner { grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr); }
+.is-story .lap-photo { grid-area: 1 / 1; }
+.is-story .seam-top { position: relative; bottom: auto; display: block; grid-area: 1 / 1; align-self: end; margin-bottom: -1px; }
+.is-story .lap-heading { grid-area: 2 / 1; padding: 14px 24px 0; }
+.is-story .lap-heading h2 { color: var(--on-canopy); font-size: 1.125rem; line-height: 1.2; letter-spacing: -.01em; }
+.is-story .lap-heading p { display: none; }
+.is-story .stages { grid-area: 3 / 1; display: grid; margin: 16px 24px max(28px, env(safe-area-inset-bottom)); padding: 24px 0 0; }
+.is-story .stages::before,
+.is-story .stages::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 4px;
+    border: 0;
+    border-radius: 0;
+    background: #2f6148;
+    transform-origin: 0 0;
+}
+.is-story .stages::after { background: var(--gold); transform: scaleX(var(--fill, 0)); }
+.is-story .stages li { grid-area: 1 / 1; padding: 0; opacity: 0; transform: translateY(10px); transition: opacity 140ms, transform 140ms; }
+.is-story .stages li[data-state='done'] { transform: translateY(-10px); }
+.is-story .stages li[data-state~='now'] { opacity: 1; transform: none; transition: opacity 260ms 120ms, transform 380ms 120ms cubic-bezier(.16, 1, .3, 1); }
+.is-story .stages li::before,
+.is-story .stages li::after { display: none; }
+.is-story .stages h3 { font-size: 1.625rem; font-stretch: 112%; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; }
+.is-story .stages p { min-height: 3.1em; margin-top: 8px; font-size: 1rem; }
+
+@media (min-width: 640px) and (max-width: 1023px) {
+    .is-story .lap-inner { grid-template: minmax(0, 1fr) auto / minmax(0, 2fr) minmax(0, 3fr); }
+    .is-story .lap-photo,
+    .is-story .seam-top { grid-column: 1 / -1; }
+    .is-story .lap-heading { grid-area: 2 / 1; padding: 24px 0 56px 5.5vw; }
+    .is-story .lap-heading h2 { color: #fff; font-size: 2rem; line-height: 1.08; }
+    .is-story .stages { grid-area: 2 / 2; align-self: start; margin: 32px 5.5vw 56px 40px; }
+}
+
+/* Desktop: the seam carries on from the gate, with every stage beside the photograph */
+@media (min-width: 1024px) {
+    .is-story { height: 560svh; }
+    .is-story .lap-inner { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(430px, 37%); }
+    .is-story .lap-photo { grid-area: 1 / 1 / -1 / 2; }
+    .is-story .lap-photo .photo-credit { top: auto; right: auto; bottom: 16px; left: 16px; }
+    .is-story .seam-top { display: none; }
+    .is-story .seam-side { position: relative; right: auto; display: block; grid-area: 1 / 1 / -1 / 2; justify-self: end; margin-right: -1px; }
+    .is-story .lap-heading { grid-area: 1 / 2; max-width: 680px; padding: clamp(28px, 8.4vh, 120px) clamp(32px, 4.5vw, 88px) 0 8px; }
+    .is-story .lap-heading h2 { color: #fff; font-size: clamp(1.875rem, 2.7vw, 3.25rem); line-height: 1.04; letter-spacing: -.025em; }
+    .is-story .stages {
+        grid-area: 2 / 2;
+        grid-template-columns: minmax(0, 1fr);
+        align-self: start;
+        gap: 0;
+        max-width: 560px;
+        margin: clamp(18px, 5vh, 64px) clamp(32px, 4.5vw, 88px) 0 8px;
+        padding: 0;
+    }
+    .is-story .stages::before,
+    .is-story .stages::after { top: 14px; left: 8px; width: 4px; height: calc(100% - 14px); }
+    .is-story .stages::before { transform: scaleY(var(--end, 0)); }
+    .is-story .stages::after { transform: scaleY(var(--fill, 0)); }
+    .is-story .stages li { grid-area: auto; padding: 0 0 clamp(8px, 2.4vh, 36px) 40px; opacity: 1; }
+    .is-story .stages li[data-state] { transform: none; }
+    .is-story .stages li::after {
+        top: 6px;
+        left: 2px;
+        z-index: 1;
+        display: block;
+        width: 16px;
+        height: 16px;
+        border: 3px solid #5d8a72;
+        background: var(--canopy);
+        transition: transform 350ms cubic-bezier(.16, 1, .3, 1), background-color 200ms, border-color 200ms;
+    }
+    .is-story .stages li:is([data-state='done'], [data-state='now'])::after { border-color: var(--gold); background: var(--gold); }
+    .is-story .stages li[data-state='now']::after { transform: rotate(45deg) scale(1.35); }
+    .is-story .stages h3 { color: #9dbca9; font-size: clamp(1.0625rem, 1.5vw, 1.625rem); letter-spacing: -.01em; line-height: 28px; transform-origin: 0 50%; transition: color 250ms, transform 400ms cubic-bezier(.16, 1, .3, 1); }
+    .is-story .stages p { min-height: 0; margin-top: 2px; color: #9dbca9; font-size: clamp(.875rem, 1.06vw, 1.125rem); line-height: 1.4; transition: color 250ms; }
+    .is-story .stages li[data-state='done'] h3 { color: #fff; }
+    .is-story .stages li[data-state='now'] h3 { color: var(--gold); transform: scale(1.1); }
+    .is-story .stages li[data-state='now'] p,
+    .is-story[data-complete] .stages li p { color: #e4efe6; }
+    .is-story[data-complete] .stages li[data-state] h3 { color: #fff; transform: none; }
+
+    .story-flag span {
+        position: absolute;
+        bottom: 22px;
+        left: 0;
+        display: block;
+        padding: 5px 12px;
+        border-radius: 4px;
+        background: var(--canopy);
+        color: #fff;
+        font-size: .9375rem;
+        font-weight: 650;
+        white-space: nowrap;
+        opacity: 0;
+        transform: translate(-50%, 10px);
+        transition: opacity 200ms, transform 350ms cubic-bezier(.16, 1, .3, 1);
+    }
+    .story-flag:not([data-state='next']) span { opacity: 1; transform: translate(-50%, 0); }
+    .story-flag[data-state='now'] span { background: var(--gold); color: var(--ink); }
+    [data-complete] .story-flag[data-state] span { background: var(--canopy); color: #fff; }
+}
+
+@media (min-width: 1024px) and (min-height: 760px) {
+    .is-story .stages li { padding-bottom: clamp(24px, 3.8vh, 48px); }
+}
+
+/* Too narrow to show the whole oval at the end: the panel names the stages instead */
+@media (min-width: 1024px) and (max-width: 1199px) {
+    .is-story[data-complete] .story-flag[data-state] span { opacity: 0; }
+}
+
+@keyframes descend-light {
+    0% { stroke-dasharray: 130 9999; stroke-dashoffset: 130px; opacity: 0; }
+    8% { opacity: 1; }
+    52% { opacity: 1; }
+    56%, 100% { stroke-dasharray: 130 9999; stroke-dashoffset: -96svh; opacity: 0; }
+}
+@keyframes descend-dip {
+    0%, 50%, 100% { transform: none; }
+    62% { transform: translateY(9px) scale(1.08); }
+    76% { transform: translateY(-2px); }
+    88% { transform: translateY(3px); }
+}
+@keyframes descend-dip-again {
+    0%, 100% { transform: none; }
+    30% { transform: translateY(8px); }
+    60% { transform: translateY(-2px); }
+}
+@keyframes descend-chevron {
+    0%, 48%, 100% { opacity: 1; transform: none; }
+    56% { opacity: 0; transform: translateY(-5px); }
+    74% { opacity: 1; transform: none; }
+}
+@keyframes descend-chevron-again {
+    0%, 70%, 100% { opacity: 1; transform: none; }
+    20% { opacity: 0; transform: translateY(-5px); }
+}
+@keyframes descend-swell {
+    0%, 46%, 88%, 100% { transform: none; }
+    62% { transform: scaleY(1.14); }
+}
+
+/* ── Entrance ─────────────────────────────────────────────
+   One gesture: the gold seam is drawn, then its curve sweeps across and lays the panel down.
+   Everything in the panel is uncovered by that same edge, so it shares one clock and one easing.
+   The guest layout adds .enter before first paint; landing.js removes it when the sequence ends.
+   The sign-in button is never hidden, masked, or moved. */
+.seam-sweep { display: none !important; }
+.enter, .entered { --cue: 1900ms; }
+
+.enter {
+    --draw: 1000ms;
+    --sweep-at: 560ms;
+    --sweep: 1250ms;
+    --sweep-ease: cubic-bezier(.66, 0, .12, 1);
+}
+.enter .gate { overflow: clip; background: var(--canopy); }
+.enter .gate-panel { --seam-h: 44px; background: none; }
+.enter .gate-panel::before { content: ''; position: absolute; inset: calc(1px - var(--seam-h)) 0 0; background: var(--leaf); animation: enter-sheet-top var(--sweep) var(--sweep-at) var(--sweep-ease) both; }
+.enter .gate .seam-fill { visibility: hidden; }
+.enter .gate .seam :is(.seam-gold, .seam-green) { stroke-dasharray: 130vw; animation: enter-draw var(--draw) cubic-bezier(.6, 0, .3, 1) both; --from: 130vw; }
+.enter .gate .seam .seam-green { animation-delay: 120ms; }
+.enter .gate .seam-sweep.seam-top { display: block !important; animation: enter-sweep-down var(--sweep) var(--sweep-at) var(--sweep-ease) both; }
+
+.enter .gate-photo { z-index: 0; }
+.enter .gate-photo::after { content: ''; position: absolute; inset: 0; background: var(--canopy); pointer-events: none; animation: enter-dawn 1100ms cubic-bezier(.3, 0, .2, 1) both; }
+.enter .gate-photo img { transform-origin: 30% 80%; will-change: transform; animation: enter-camera 2700ms both; --zoom: 1.22; }
+
+.enter :is(.brand, .gate h1, .gate-lead, .sign-in-help) { animation: enter-uncover var(--sweep) var(--sweep-at) var(--sweep-ease) both; }
+.enter .google-button { position: relative; }
+.enter .google-button::after { content: ''; position: absolute; inset: -5px; border: 3px solid var(--gold); border-radius: 12px; pointer-events: none; animation: enter-trace-down var(--sweep) var(--sweep-at) var(--sweep-ease) both; }
+.enter .descend { animation: enter-rise 800ms calc(var(--sweep-at) + 640ms) cubic-bezier(.2, .8, .2, 1) both; }
+
+.enter:not(.enter-go) :is(.brand, .gate h1, .gate-lead, .sign-in-help, .descend-label) { visibility: hidden; }
+.enter .google-button:focus-visible { outline: 3px solid var(--gold); }
+.enter:not(.enter-go) *, .enter:not(.enter-go) *::before, .enter:not(.enter-go) *::after { animation-play-state: paused !important; }
+
+@media (min-width: 640px) { .enter .gate-panel { --seam-h: 72px; } }
+@media (min-width: 640px) and (max-width: 1023px) and (max-height: 520px) { .enter .gate-panel { --seam-h: 36px; } }
+
+@media (min-width: 1024px) {
+    .enter .gate-panel::before { inset: 0 0 0 calc(1px - var(--seam-w)); animation-name: enter-sheet-side; }
+    .enter .gate .seam :is(.seam-gold, .seam-green) { --from: max(135svh, 730px); stroke-dasharray: max(135svh, 730px); }
+    .enter .gate .seam-sweep.seam-top { display: none !important; }
+    .enter .gate .seam-sweep.seam-side { display: block !important; animation: enter-sweep-across var(--sweep) var(--sweep-at) var(--sweep-ease) both; }
+    /* Held close enough that the photograph spans the window before the panel arrives */
+    .enter .gate-photo img { --zoom: 1.36; transform-origin: 0 72%; }
+    .enter .gate-photo::after { width: 100vw; }
+    .enter .gate-photo .photo-credit { z-index: 1; }
+    .enter .google-button::after { animation-name: enter-trace-across; }
+    .enter .descend { animation: none; }
+    .enter .descend-label { animation: enter-uncover var(--sweep) var(--sweep-at) var(--sweep-ease) both; }
+    /* The tip of the line seats the diamond */
+    .enter .descend-mark::before { animation: enter-seat 620ms 780ms cubic-bezier(.2, .9, .2, 1) both; }
+    .enter .descend-mark svg { animation: enter-chevrons 420ms 1060ms cubic-bezier(.2, .8, .2, 1) both; }
+}
+
+@keyframes enter-draw { from { stroke-dashoffset: var(--from); } to { stroke-dashoffset: 0; } }
+@keyframes enter-dawn { from { opacity: .78; } to { opacity: 0; } }
+/* Drifts while the line is drawn, then pulls back once the sweeping edge has passed the photograph */
+@keyframes enter-camera {
+    from { transform: scale(calc(var(--zoom) * 1.045)); animation-timing-function: cubic-bezier(.3, .3, .6, .9); }
+    38% { transform: scale(var(--zoom)); animation-timing-function: cubic-bezier(.5, .04, .1, 1); }
+    to { transform: none; }
+}
+@keyframes enter-sweep-across { from { transform: none; } to { transform: translateX(var(--travel, 60vw)); } }
+@keyframes enter-sweep-down { from { transform: none; } to { transform: translateY(var(--travel, 70svh)); } }
+/* The curve segment that crosses each element, measured by landing.js */
+@keyframes enter-uncover { from { clip-path: var(--clip-from); } to { clip-path: var(--clip-to); } }
+/* A short band of gold that travels with the edge */
+@keyframes enter-trace-across {
+    from { clip-path: polygon(calc(var(--edge, 0px) - 150px) 0, var(--edge, 0px) 0, var(--edge, 0px) 100%, calc(var(--edge, 0px) - 150px) 100%); }
+    to { clip-path: polygon(calc(var(--edge, 0px) + var(--travel, 60vw) - 150px) 0, calc(var(--edge, 0px) + var(--travel, 60vw)) 0, calc(var(--edge, 0px) + var(--travel, 60vw)) 100%, calc(var(--edge, 0px) + var(--travel, 60vw) - 150px) 100%); }
+}
+@keyframes enter-trace-down {
+    from { clip-path: polygon(0 calc(var(--edge, 0px) - 60px), 100% calc(var(--edge, 0px) - 60px), 100% var(--edge, 0px), 0 var(--edge, 0px)); }
+    to { clip-path: polygon(0 calc(var(--edge, 0px) + var(--travel, 70svh) - 60px), 100% calc(var(--edge, 0px) + var(--travel, 70svh) - 60px), 100% calc(var(--edge, 0px) + var(--travel, 70svh)), 0 calc(var(--edge, 0px) + var(--travel, 70svh))); }
+}
+@keyframes enter-rise { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes enter-seat { from { transform: rotate(-45deg) scale(0); } to { transform: rotate(45deg); } }
+@keyframes enter-chevrons { from { transform: translateY(-40%) scale(0); } to { transform: none; } }
+@keyframes enter-sheet-side {
+    from { clip-path: polygon(calc(0.0625 * var(--seam-w)) -1.25%, calc(0.1075 * var(--seam-w)) 8.67%, calc(0.1858 * var(--seam-w)) 16.99%, calc(0.2870 * var(--seam-w)) 24.07%, calc(0.4009 * var(--seam-w)) 30.26%, calc(0.5171 * var(--seam-w)) 35.90%, calc(0.6255 * var(--seam-w)) 41.34%, calc(0.7156 * var(--seam-w)) 46.94%, calc(0.7772 * var(--seam-w)) 53.04%, calc(0.8000 * var(--seam-w)) 60.00%, calc(0.7871 * var(--seam-w)) 67.07%, calc(0.7516 * var(--seam-w)) 73.43%, calc(0.6987 * var(--seam-w)) 79.25%, calc(0.6332 * var(--seam-w)) 84.75%, calc(0.5604 * var(--seam-w)) 90.12%, calc(0.4851 * var(--seam-w)) 95.55%, calc(0.4125 * var(--seam-w)) 101.25%, calc(0.4125 * var(--seam-w)) 101.25%, calc(0.4851 * var(--seam-w)) 95.55%, calc(0.5604 * var(--seam-w)) 90.12%, calc(0.6332 * var(--seam-w)) 84.75%, calc(0.6987 * var(--seam-w)) 79.25%, calc(0.7516 * var(--seam-w)) 73.43%, calc(0.7871 * var(--seam-w)) 67.07%, calc(0.8000 * var(--seam-w)) 60.00%, calc(0.7772 * var(--seam-w)) 53.04%, calc(0.7156 * var(--seam-w)) 46.94%, calc(0.6255 * var(--seam-w)) 41.34%, calc(0.5171 * var(--seam-w)) 35.90%, calc(0.4009 * var(--seam-w)) 30.26%, calc(0.2870 * var(--seam-w)) 24.07%, calc(0.1858 * var(--seam-w)) 16.99%, calc(0.1075 * var(--seam-w)) 8.67%, calc(0.0625 * var(--seam-w)) -1.25%); }
+    to { clip-path: polygon(calc(0.0625 * var(--seam-w)) -1.25%, calc(0.1075 * var(--seam-w)) 8.67%, calc(0.1858 * var(--seam-w)) 16.99%, calc(0.2870 * var(--seam-w)) 24.07%, calc(0.4009 * var(--seam-w)) 30.26%, calc(0.5171 * var(--seam-w)) 35.90%, calc(0.6255 * var(--seam-w)) 41.34%, calc(0.7156 * var(--seam-w)) 46.94%, calc(0.7772 * var(--seam-w)) 53.04%, calc(0.8000 * var(--seam-w)) 60.00%, calc(0.7871 * var(--seam-w)) 67.07%, calc(0.7516 * var(--seam-w)) 73.43%, calc(0.6987 * var(--seam-w)) 79.25%, calc(0.6332 * var(--seam-w)) 84.75%, calc(0.5604 * var(--seam-w)) 90.12%, calc(0.4851 * var(--seam-w)) 95.55%, calc(0.4125 * var(--seam-w)) 101.25%, calc(0.4125 * var(--seam-w) + 100%) 101.25%, calc(0.4851 * var(--seam-w) + 100%) 95.55%, calc(0.5604 * var(--seam-w) + 100%) 90.12%, calc(0.6332 * var(--seam-w) + 100%) 84.75%, calc(0.6987 * var(--seam-w) + 100%) 79.25%, calc(0.7516 * var(--seam-w) + 100%) 73.43%, calc(0.7871 * var(--seam-w) + 100%) 67.07%, calc(0.8000 * var(--seam-w) + 100%) 60.00%, calc(0.7772 * var(--seam-w) + 100%) 53.04%, calc(0.7156 * var(--seam-w) + 100%) 46.94%, calc(0.6255 * var(--seam-w) + 100%) 41.34%, calc(0.5171 * var(--seam-w) + 100%) 35.90%, calc(0.4009 * var(--seam-w) + 100%) 30.26%, calc(0.2870 * var(--seam-w) + 100%) 24.07%, calc(0.1858 * var(--seam-w) + 100%) 16.99%, calc(0.1075 * var(--seam-w) + 100%) 8.67%, calc(0.0625 * var(--seam-w) + 100%) -1.25%); }
+}
+@keyframes enter-sheet-top {
+    from { clip-path: polygon(-1.25% calc(0.1000 * var(--seam-h)), 8.01% calc(0.1420 * var(--seam-h)), 15.99% calc(0.2123 * var(--seam-h)), 22.96% calc(0.3019 * var(--seam-h)), 29.23% calc(0.4019 * var(--seam-h)), 35.08% calc(0.5036 * var(--seam-h)), 40.79% calc(0.5981 * var(--seam-h)), 46.65% calc(0.6766 * var(--seam-h)), 52.96% calc(0.7302 * var(--seam-h)), 60.00% calc(0.7500 * var(--seam-h)), 67.14% calc(0.7356 * var(--seam-h)), 73.64% calc(0.6964 * var(--seam-h)), 79.65% calc(0.6378 * var(--seam-h)), 85.28% calc(0.5657 * var(--seam-h)), 90.67% calc(0.4858 * var(--seam-h)), 95.95% calc(0.4036 * var(--seam-h)), 101.25% calc(0.3250 * var(--seam-h)), 101.25% calc(0.3250 * var(--seam-h)), 95.95% calc(0.4036 * var(--seam-h)), 90.67% calc(0.4858 * var(--seam-h)), 85.28% calc(0.5657 * var(--seam-h)), 79.65% calc(0.6378 * var(--seam-h)), 73.64% calc(0.6964 * var(--seam-h)), 67.14% calc(0.7356 * var(--seam-h)), 60.00% calc(0.7500 * var(--seam-h)), 52.96% calc(0.7302 * var(--seam-h)), 46.65% calc(0.6766 * var(--seam-h)), 40.79% calc(0.5981 * var(--seam-h)), 35.08% calc(0.5036 * var(--seam-h)), 29.23% calc(0.4019 * var(--seam-h)), 22.96% calc(0.3019 * var(--seam-h)), 15.99% calc(0.2123 * var(--seam-h)), 8.01% calc(0.1420 * var(--seam-h)), -1.25% calc(0.1000 * var(--seam-h))); }
+    to { clip-path: polygon(-1.25% calc(0.1000 * var(--seam-h)), 8.01% calc(0.1420 * var(--seam-h)), 15.99% calc(0.2123 * var(--seam-h)), 22.96% calc(0.3019 * var(--seam-h)), 29.23% calc(0.4019 * var(--seam-h)), 35.08% calc(0.5036 * var(--seam-h)), 40.79% calc(0.5981 * var(--seam-h)), 46.65% calc(0.6766 * var(--seam-h)), 52.96% calc(0.7302 * var(--seam-h)), 60.00% calc(0.7500 * var(--seam-h)), 67.14% calc(0.7356 * var(--seam-h)), 73.64% calc(0.6964 * var(--seam-h)), 79.65% calc(0.6378 * var(--seam-h)), 85.28% calc(0.5657 * var(--seam-h)), 90.67% calc(0.4858 * var(--seam-h)), 95.95% calc(0.4036 * var(--seam-h)), 101.25% calc(0.3250 * var(--seam-h)), 101.25% calc(0.3250 * var(--seam-h) + 100%), 95.95% calc(0.4036 * var(--seam-h) + 100%), 90.67% calc(0.4858 * var(--seam-h) + 100%), 85.28% calc(0.5657 * var(--seam-h) + 100%), 79.65% calc(0.6378 * var(--seam-h) + 100%), 73.64% calc(0.6964 * var(--seam-h) + 100%), 67.14% calc(0.7356 * var(--seam-h) + 100%), 60.00% calc(0.7500 * var(--seam-h) + 100%), 52.96% calc(0.7302 * var(--seam-h) + 100%), 46.65% calc(0.6766 * var(--seam-h) + 100%), 40.79% calc(0.5981 * var(--seam-h) + 100%), 35.08% calc(0.5036 * var(--seam-h) + 100%), 29.23% calc(0.4019 * var(--seam-h) + 100%), 22.96% calc(0.3019 * var(--seam-h) + 100%), 15.99% calc(0.2123 * var(--seam-h) + 100%), 8.01% calc(0.1420 * var(--seam-h) + 100%), -1.25% calc(0.1000 * var(--seam-h) + 100%)); }
+}

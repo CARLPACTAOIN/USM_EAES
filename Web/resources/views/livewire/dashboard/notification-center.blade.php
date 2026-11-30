@@ -20,7 +20,7 @@
         <section class="notification-action-strip mb-6" aria-label="Needs action">
             <div>
                 <p class="notification-strip-kicker">Needs Action</p>
-                <h2 class="notification-strip-title">{{ $needsActionItems->count() }} item(s) waiting</h2>
+                <h2 class="notification-strip-title">{{ $needsActionItems->count() }} {{ Str::plural('item', $needsActionItems->count()) }} waiting</h2>
             </div>
             <div class="notification-strip-list">
                 @foreach($needsActionItems->take(3) as $item)
@@ -71,7 +71,7 @@
                     </div>
                     <div class="notification-actions">
                         @if(!empty($data['action_url']))
-                            <a href="{{ $data['action_url'] }}" wire:navigate class="btn btn-sm btn-primary">{{ $data['action_label'] ?? 'Open' }}</a>
+                            <a href="{{ $data['action_url'] }}" wire:navigate class="btn btn-sm btn-secondary">{{ $data['action_label'] ?? 'Open' }}</a>
                         @endif
                         @if($isUnread)
                             <button type="button"

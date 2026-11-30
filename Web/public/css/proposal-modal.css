@@ -51,23 +51,8 @@ dialog.proposal-modal[open] {
     gap: 0.875rem;
 }
 
-.proposal-modal-icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 2.5rem;
-    height: 2.5rem;
-    border-radius: var(--radius-md);
-    color: var(--color-accent);
-    background: var(--color-accent-light);
-    flex: 0 0 auto;
-}
-
 .proposal-modal-kicker {
     margin-bottom: 0.125rem;
-    color: var(--color-text-tertiary);
-    font-size: 0.75rem;
-    font-weight: 600;
 }
 
 .proposal-modal-title {
@@ -155,15 +140,10 @@ dialog.proposal-modal[open] {
 .proposal-detail-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.75rem;
 }
 
 .proposal-detail-item {
     min-width: 0;
-    padding: 0.75rem;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    background: var(--color-surface-raised);
 }
 
 .proposal-detail-wide {
@@ -177,15 +157,10 @@ dialog.proposal-modal[open] {
 
 .proposal-detail-label {
     margin-bottom: 0.25rem;
-    color: var(--color-text-tertiary);
-    font-size: 0.6875rem;
-    font-weight: 700;
-    text-transform: uppercase;
 }
 
 .proposal-detail-value {
     color: var(--color-text-primary);
-    font-size: 0.875rem;
     line-height: 1.45;
     overflow-wrap: anywhere;
 }
@@ -210,7 +185,7 @@ dialog.proposal-modal[open] {
     border-radius: var(--radius-full);
     color: var(--color-accent);
     background: var(--color-accent-light);
-    font-family: var(--font-mono);
+    font-variant-numeric: normal;
     font-size: 0.75rem;
     font-weight: 700;
     flex: 0 0 auto;
@@ -246,63 +221,6 @@ dialog.proposal-modal[open] {
     border-radius: var(--radius-md);
     color: var(--color-accent);
     background: var(--color-surface);
-}
-
-.proposal-check-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.75rem;
-}
-
-.proposal-check-item {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.625rem;
-    min-height: 3rem;
-    padding: 0.75rem;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    color: var(--color-text-secondary);
-    background: var(--color-surface-raised);
-    cursor: pointer;
-    transition: border-color var(--duration-fast) var(--ease-out),
-                background-color var(--duration-fast) var(--ease-out),
-                box-shadow var(--duration-fast) var(--ease-out);
-}
-
-.proposal-check-item:hover,
-.proposal-check-item:focus-within {
-    border-color: color-mix(in srgb, var(--color-accent) 24%, var(--color-border));
-    background: #ffffff;
-    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.05);
-}
-
-.proposal-check-item:has(input:checked) {
-    border-color: color-mix(in srgb, var(--color-accent) 38%, var(--color-border));
-    background: var(--color-accent-subtle);
-}
-
-.proposal-check-item input {
-    width: 1rem;
-    height: 1rem;
-    margin-top: 0.125rem;
-    accent-color: var(--color-accent);
-    flex: 0 0 auto;
-}
-
-.proposal-check-title {
-    display: block;
-    color: var(--color-text-primary);
-    font-size: 0.875rem;
-    font-weight: 600;
-    line-height: 1.3;
-}
-
-.proposal-check-note {
-    display: block;
-    margin-top: 0.125rem;
-    font-size: 0.75rem;
-    line-height: 1.35;
 }
 
 .proposal-days-header {
@@ -406,7 +324,7 @@ dialog.proposal-modal[open] {
     border-radius: var(--radius-md);
     color: var(--color-text-secondary);
     background: var(--color-surface);
-    font-family: var(--font-mono);
+    font-variant-numeric: normal;
     font-size: 0.75rem;
     font-weight: 700;
 }
@@ -450,7 +368,7 @@ dialog.proposal-modal[open] {
     border-radius: var(--radius-md);
     color: var(--color-accent);
     background: var(--color-accent-light);
-    font-family: var(--font-mono);
+    font-variant-numeric: normal;
     font-size: 0.6875rem;
     font-weight: 700;
 }
@@ -566,7 +484,7 @@ dialog.proposal-modal[open] {
 }
 
 .export-option-pdf .export-option-icon {
-    color: #dc2626;
+    color: var(--color-destructive);
     background: #fee2e2;
 }
 
@@ -624,7 +542,6 @@ dialog.proposal-modal[open] {
     }
 
     .proposal-grid,
-    .proposal-check-grid,
     .proposal-detail-grid,
     .proposal-file-box,
     .proposal-question-preview,

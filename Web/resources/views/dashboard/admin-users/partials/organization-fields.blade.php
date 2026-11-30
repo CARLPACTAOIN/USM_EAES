@@ -29,7 +29,7 @@
     </div>
     <div>
         <label class="form-label">Acronym <span class="text-(--color-destructive)">*</span></label>
-        <input type="text" name="acronym" value="{{ old('acronym') }}" class="form-input uppercase @error('acronym', 'organization') form-input-error @enderror" required>
+        <input type="text" name="acronym" value="{{ old('acronym') }}" class="form-input @error('acronym', 'organization') form-input-error @enderror" required>
         @error('acronym', 'organization') <p class="form-error" role="alert">{{ $message }}</p> @enderror
     </div>
     <div>

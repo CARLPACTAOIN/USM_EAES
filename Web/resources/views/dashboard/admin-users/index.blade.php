@@ -27,116 +27,29 @@
     @endphp
 
     <div class="admin-access-page">
-        <header class="admin-access-hero">
-            <div class="admin-access-hero-main">
-                <div class="admin-access-assign-icon" aria-hidden="true">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/>
-                    </svg>
-                </div>
-                <div>
-                    <p class="portal-page-kicker">OSA workspace</p>
-                    <h1 class="text-2xl font-display text-(--color-text-primary)">Admin Access</h1>
-                    <p class="text-sm text-(--color-text-secondary) mt-1 max-w-2xl">Manage official organizations and term-bound admin authority from one controlled surface.</p>
-                </div>
-            </div>
-            <div class="admin-access-hero-actions">
-                <button type="button"
-                        onclick="document.getElementById('authority-override-modal')?.showModal()"
-                        class="btn btn-secondary cursor-pointer">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 6v6l3 3m5.66-6.66l-1.41 1.41M4.75 9.75L3.34 8.34m15.91 7.91l1.41 1.41M3.34 17.66l1.41-1.41M12 2.75v2M12 19.25v2"/></svg>
-                    OSA Override
-                </button>
+        <x-page-header title="Admin Access" description="Manage official organizations and term-bound admin authority from one controlled surface.">
+            <x-slot:actions>
                 <button type="button"
                         onclick="document.getElementById('assign-admin-modal')?.showModal()"
                         class="btn btn-primary cursor-pointer">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 4v16m8-8H4"/></svg>
                     Assign Admin
                 </button>
                 <button type="button" onclick="document.getElementById('create-org-modal')?.showModal()" class="btn btn-secondary cursor-pointer">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0H5m14 0h2m-2 0h-4m-5 0H3m2 0h4M9 7h6m-6 4h6m-6 4h6"/></svg>
                     New Organization
                 </button>
-            </div>
-        </header>
+                <button type="button"
+                        onclick="document.getElementById('authority-override-modal')?.showModal()"
+                        class="btn btn-ghost cursor-pointer">
+                    OSA Override
+                </button>
+            </x-slot:actions>
+        </x-page-header>
 
-        <div class="admin-access-metrics" aria-label="Admin access summary">
-            <article class="admin-access-metric admin-access-metric--assignments">
-                <div class="admin-access-metric-top">
-                    <span class="admin-access-metric-icon" aria-hidden="true">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/>
-                        </svg>
-                    </span>
-                    <span class="admin-access-metric-label">Active Assignments</span>
-                </div>
-                <div class="admin-access-metric-main">
-                    <strong class="admin-access-metric-value">{{ $stats['active_assignments'] }}</strong>
-                    <span class="admin-access-metric-badge">Term-bound</span>
-                </div>
-                <span class="admin-access-metric-note">{{ $stats['total_assignments'] }} total authority records</span>
-            </article>
-            <article class="admin-access-metric admin-access-metric--organizations">
-                <div class="admin-access-metric-top">
-                    <span class="admin-access-metric-icon" aria-hidden="true">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0H5m14 0h2m-2 0h-4m-5 0H3m2 0h4M9 7h6m-6 4h6m-6 4h6"/>
-                        </svg>
-                    </span>
-                    <span class="admin-access-metric-label">Active Organizations</span>
-                </div>
-                <div class="admin-access-metric-main">
-                    <strong class="admin-access-metric-value">{{ $stats['active_organizations'] }}</strong>
-                    <span class="admin-access-metric-badge">Official</span>
-                </div>
-                <span class="admin-access-metric-note">{{ $stats['total_organizations'] }} official organization records</span>
-            </article>
-            <article class="admin-access-metric admin-access-metric--roles">
-                <div class="admin-access-metric-top">
-                    <span class="admin-access-metric-icon" aria-hidden="true">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 6.75a3 3 0 013 3v.75h.75A2.25 2.25 0 0118 12.75v4.5a2.25 2.25 0 01-2.25 2.25h-7.5A2.25 2.25 0 016 17.25v-4.5a2.25 2.25 0 012.25-2.25H9v-.75a3 3 0 013-3zm0 0V4.5m0 0h3m-3 0H9"/>
-                        </svg>
-                    </span>
-                    <span class="admin-access-metric-label">Assignable Roles</span>
-                </div>
-                <div class="admin-access-metric-main">
-                    <strong class="admin-access-metric-value">{{ count($assignableRoles) }}</strong>
-                    <span class="admin-access-metric-badge">OSA allowlist</span>
-                </div>
-                <span class="admin-access-metric-note">USG, LSG, Society, Academic, Office</span>
-            </article>
-            <article class="admin-access-metric admin-access-metric--audit">
-                <div class="admin-access-metric-top">
-                    <span class="admin-access-metric-icon" aria-hidden="true">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 6v6l4 2m6-2a10 10 0 11-20 0 10 10 0 0120 0z"/>
-                        </svg>
-                    </span>
-                    <span class="admin-access-metric-label">Audit History</span>
-                </div>
-                <div class="admin-access-metric-main">
-                    <strong class="admin-access-metric-value">{{ $stats['audit_logs'] }}</strong>
-                    <span class="admin-access-metric-badge">Logged</span>
-                </div>
-                <span class="admin-access-metric-note">governance actions available for review</span>
-            </article>
-            <article class="admin-access-metric admin-access-metric--roles">
-                <div class="admin-access-metric-top">
-                    <span class="admin-access-metric-icon" aria-hidden="true">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 6v6l3 3m5.66-6.66l-1.41 1.41M4.75 9.75L3.34 8.34m15.91 7.91l1.41 1.41M3.34 17.66l1.41-1.41M12 2.75v2M12 19.25v2"/>
-                        </svg>
-                    </span>
-                    <span class="admin-access-metric-label">Active Overrides</span>
-                </div>
-                <div class="admin-access-metric-main">
-                    <strong class="admin-access-metric-value">{{ $stats['active_overrides'] }}</strong>
-                    <span class="admin-access-metric-badge">Reasoned</span>
-                </div>
-                <span class="admin-access-metric-note">exceptional authority records</span>
-            </article>
-        </div>
+        <x-ledger :items="[
+            ['label' => 'Active organizations', 'value' => $stats['active_organizations']],
+            ['label' => 'Active assignments', 'value' => $stats['active_assignments']],
+            ['label' => 'Active overrides', 'value' => $stats['active_overrides'], 'attention' => true],
+        ]" />
 
         {{-- Assignment creation --}}
         @include('dashboard.admin-users.partials.assign-admin-form', [
@@ -169,11 +82,7 @@
             @csrf
             <div class="proposal-modal-header">
                 <div class="proposal-modal-title-row">
-                    <span class="proposal-modal-icon" aria-hidden="true">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16"/></svg>
-                    </span>
                     <div>
-                        <p class="proposal-modal-kicker">OSA governance</p>
                         <h2 id="create-org-modal-title" class="proposal-modal-title">Create Organization</h2>
                     </div>
                 </div>
@@ -205,11 +114,7 @@
             <input type="hidden" name="override_form" value="1">
             <div class="proposal-modal-header">
                 <div class="proposal-modal-title-row">
-                    <span class="proposal-modal-icon" aria-hidden="true">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 6v6l3 3m5.66-6.66l-1.41 1.41M4.75 9.75L3.34 8.34m15.91 7.91l1.41 1.41M3.34 17.66l1.41-1.41M12 2.75v2M12 19.25v2"/></svg>
-                    </span>
                     <div>
-                        <p class="proposal-modal-kicker">OSA exception control</p>
                         <h2 id="authority-override-modal-title" class="proposal-modal-title">Authority Override</h2>
                     </div>
                 </div>
@@ -217,29 +122,58 @@
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
             </div>
-            <div class="proposal-modal-body space-y-4">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="proposal-modal-body space-y-5"
+                 x-data="{
+                     action: @js(old('action', 'grant')),
+                     query: '', people: [], person: @js($overridePerson), searched: false,
+                     async search() {
+                         if (this.query.trim().length < 2) { this.people = []; this.searched = false; return; }
+                         const response = await fetch(@js(route('dashboard.admin-users.search')) + '?q=' + encodeURIComponent(this.query.trim()), { headers: { Accept: 'application/json' } });
+                         this.people = response.ok ? await response.json() : [];
+                         this.searched = true;
+                     },
+                 }">
+                <fieldset class="choice-list">
+                    <legend class="form-label">What needs to change?</legend>
+                    @foreach([
+                        'grant' => ['Grant authority', 'Give a person authority in a scope that has no active primary admin.'],
+                        'replace' => ['Replace the current admin', 'Revoke the active primary admin in the scope and install another person.'],
+                        'lock' => ['Lock the roster', 'Record a roster lock for an organization and school year.'],
+                        'revoke' => ['Revoke an assignment', 'End one active assignment now.'],
+                    ] as $actionValue => [$actionLabel, $actionHelp])
+                        <label><input type="radio" name="action" value="{{ $actionValue }}" x-model="action" required><span><strong>{{ $actionLabel }}</strong><small>{{ $actionHelp }}</small></span></label>
+                    @endforeach
+                    @error('action') <p class="form-error" role="alert">{{ $message }}</p> @enderror
+                </fieldset>
+
+                <fieldset x-show="action === 'revoke'" x-cloak :disabled="action !== 'revoke'">
+                    <label class="form-label" for="override-assignment">Assignment to revoke</label>
+                    <select id="override-assignment" name="assignment_id" class="form-input form-select @error('assignment_id') form-input-error @enderror" required>
+                        <option value="">Select an active assignment</option>
+                        @foreach($overrideAssignments as $assignment)
+                            <option value="{{ $assignment->id }}" @selected(old('assignment_id') === $assignment->id)>{{ $assignment->user?->name }}, {{ $assignment->role_name }}{{ $assignment->organization ? ', '.$assignment->organization->acronym : '' }}</option>
+                        @endforeach
+                    </select>
+                    @error('assignment_id') <p class="form-error" role="alert">{{ $message }}</p> @enderror
+                </fieldset>
+
+                <fieldset class="space-y-4" x-show="['grant', 'replace'].includes(action)" :disabled="!['grant', 'replace'].includes(action)">
                     <div>
-                        <label class="form-label">Action</label>
-                        <select name="action" class="form-input form-select @error('action') form-input-error @enderror" required>
-                            <option value="grant" @selected(old('action', 'grant') === 'grant')>Grant</option>
-                            <option value="replace" @selected(old('action') === 'replace')>Replace</option>
-                            <option value="lock" @selected(old('action') === 'lock')>Lock</option>
-                            <option value="revoke" @selected(old('action') === 'revoke')>Revoke</option>
-                        </select>
-                        @error('action') <p class="form-error" role="alert">{{ $message }}</p> @enderror
-                    </div>
-                    <div>
-                        <label class="form-label">Target User ID</label>
-                        <input type="text" name="target_user_id" value="{{ old('target_user_id') }}" class="form-input @error('target_user_id') form-input-error @enderror" placeholder="UUID for grant or replace">
+                        <label class="form-label" for="override-person">Person</label>
+                        <input type="hidden" name="target_user_id" :value="person?.id ?? ''">
+                        <div class="picked-person" x-show="person" x-cloak><span><strong x-text="person?.name"></strong><small x-text="person?.email"></small></span><button type="button" class="btn btn-ghost btn-sm" @click="person = null; $nextTick(() => $refs.person.focus())">Change</button></div>
+                        <div x-show="!person">
+                            <input id="override-person" x-ref="person" type="search" autocomplete="off" x-model="query" @input.debounce.300ms="search()" @keydown.enter.prevent class="form-input @error('target_user_id') form-input-error @enderror" placeholder="Search by name, email, or student ID">
+                            <ul class="person-results" x-show="people.length" x-cloak>
+                                <template x-for="result in people" :key="result.id"><li><button type="button" @click="person = result; people = []; query = ''"><strong x-text="result.name"></strong><small x-text="result.email"></small></button></li></template>
+                            </ul>
+                            <p class="form-hint" role="status" x-show="searched && !people.length && query" x-cloak>No account matches that search.</p>
+                        </div>
                         @error('target_user_id') <p class="form-error" role="alert">{{ $message }}</p> @enderror
                     </div>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                        <label class="form-label">Role</label>
-                        <select name="role_name" class="form-input form-select @error('role_name') form-input-error @enderror">
+                        <label class="form-label" for="override-role">Role</label>
+                        <select id="override-role" name="role_name" class="form-input form-select @error('role_name') form-input-error @enderror" required>
                             <option value="">Select role</option>
                             @foreach($assignableRoles as $roleName)
                                 <option value="{{ $roleName }}" @selected(old('role_name') === $roleName)>{{ $roleName }}</option>
@@ -247,17 +181,13 @@
                         </select>
                         @error('role_name') <p class="form-error" role="alert">{{ $message }}</p> @enderror
                     </div>
-                    <div>
-                        <label class="form-label">Source Assignment ID</label>
-                        <input type="text" name="assignment_id" value="{{ old('assignment_id') }}" class="form-input @error('assignment_id') form-input-error @enderror" placeholder="Required for revoke">
-                        @error('assignment_id') <p class="form-error" role="alert">{{ $message }}</p> @enderror
-                    </div>
-                </div>
+                </fieldset>
 
-                <div>
-                    <label class="form-label">Organization Scope</label>
-                    <select name="organization_id" class="form-input form-select @error('organization_id') form-input-error @enderror">
-                        <option value="">University-wide or assignment-derived</option>
+                <fieldset class="space-y-4" x-show="action !== 'revoke'" :disabled="action === 'revoke'">
+                    <div>
+                        <label class="form-label" for="override-organization">Organization</label>
+                        <select id="override-organization" name="organization_id" class="form-input form-select @error('organization_id') form-input-error @enderror" required>
+                            <option value="">Select organization</option>
                         @foreach($activeOrganizations as $organization)
                             <option value="{{ $organization->id }}" @selected(old('organization_id') === $organization->id)>{{ $organization->acronym }} - {{ $organization->name }}</option>
                         @endforeach
@@ -267,8 +197,8 @@
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                        <label class="form-label">College Scope</label>
-                        <select name="college_id" class="form-input form-select @error('college_id') form-input-error @enderror">
+                        <label class="form-label" for="override-college-scope">College scope</label>
+                        <select id="override-college-scope" name="college_id" class="form-input form-select @error('college_id') form-input-error @enderror">
                             <option value="">None or organization-derived</option>
                             @foreach($colleges as $college)
                                 <option value="{{ $college->id }}" @selected(old('college_id') === $college->id)>{{ $college->code }} - {{ $college->name }}</option>
@@ -277,8 +207,8 @@
                         @error('college_id') <p class="form-error" role="alert">{{ $message }}</p> @enderror
                     </div>
                     <div>
-                        <label class="form-label">School Year</label>
-                        <select name="school_year_id" class="form-input form-select @error('school_year_id') form-input-error @enderror">
+                        <label class="form-label" for="override-school-year">School year</label>
+                        <select id="override-school-year" name="school_year_id" class="form-input form-select @error('school_year_id') form-input-error @enderror">
                             <option value="">None</option>
                             @foreach($schoolYears as $schoolYear)
                                 <option value="{{ $schoolYear->id }}" @selected(old('school_year_id') === $schoolYear->id)>{{ $schoolYear->label }} - {{ ucfirst($schoolYear->status) }}</option>
@@ -290,31 +220,33 @@
 
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
-                        <label class="form-label">Academic Year</label>
-                        <input type="text" name="academic_year" value="{{ old('academic_year', now()->year . '-' . (now()->year + 1)) }}" class="form-input @error('academic_year') form-input-error @enderror">
+                        <label class="form-label" for="override-academic-year">Academic year</label>
+                        <input id="override-academic-year" type="text" name="academic_year" value="{{ old('academic_year', now()->year . '-' . (now()->year + 1)) }}" class="form-input @error('academic_year') form-input-error @enderror">
                         @error('academic_year') <p class="form-error" role="alert">{{ $message }}</p> @enderror
                     </div>
                     <div>
-                        <label class="form-label">Term Start</label>
-                        <input type="date" name="term_start" value="{{ old('term_start') }}" class="form-input @error('term_start') form-input-error @enderror">
+                        <label class="form-label" for="override-term-start">Term start</label>
+                        <input id="override-term-start" type="date" name="term_start" value="{{ old('term_start') }}" class="form-input @error('term_start') form-input-error @enderror">
                         @error('term_start') <p class="form-error" role="alert">{{ $message }}</p> @enderror
                     </div>
                     <div>
-                        <label class="form-label">Term End</label>
-                        <input type="date" name="term_end" value="{{ old('term_end') }}" class="form-input @error('term_end') form-input-error @enderror">
+                        <label class="form-label" for="override-term-end">Term end</label>
+                        <input id="override-term-end" type="date" name="term_end" value="{{ old('term_end') }}" class="form-input @error('term_end') form-input-error @enderror">
                         @error('term_end') <p class="form-error" role="alert">{{ $message }}</p> @enderror
                     </div>
                 </div>
 
-                <div>
-                    <label class="form-label">Position Title</label>
-                    <input type="text" name="position_title" value="{{ old('position_title') }}" class="form-input @error('position_title') form-input-error @enderror" placeholder="Emergency acting president, locked roster, dispute correction">
+                <div x-show="['grant', 'replace'].includes(action)">
+                    <label class="form-label" for="override-position-title">Position title</label>
+                    <input id="override-position-title" type="text" name="position_title" value="{{ old('position_title') }}" class="form-input @error('position_title') form-input-error @enderror" placeholder="Emergency acting president, locked roster, dispute correction">
                     @error('position_title') <p class="form-error" role="alert">{{ $message }}</p> @enderror
                 </div>
 
+                </fieldset>
+
                 <div>
-                    <label class="form-label">Reason</label>
-                    <textarea name="reason" rows="4" class="form-input @error('reason') form-input-error @enderror" required>{{ old('reason') }}</textarea>
+                    <label class="form-label" for="override-reason">Reason</label>
+                    <textarea id="override-reason" name="reason" rows="4" minlength="15" class="form-input @error('reason') form-input-error @enderror" required>{{ old('reason') }}</textarea>
                     @error('reason') <p class="form-error" role="alert">{{ $message }}</p> @enderror
                 </div>
             </div>

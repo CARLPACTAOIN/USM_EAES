@@ -68,6 +68,11 @@ class DashboardController extends Controller
     {
         $user = $request->user();
 
+        // Approvers without an organizing role have no events to summarize; their work is the task inbox.
+        if (! $user->hasAnyRole(['Super Admin (OSA)', 'USG Admin', 'LSG Admin', 'Society Admin', 'Academic Unit Admin', 'Office Event Admin', 'HR Admin'])) {
+            return redirect()->route('dashboard.workflow-tasks.index');
+        }
+
         // KPI counts scoped by tenant
         $eventsQuery = Event::query();
         $pendingLinksQuery = PendingStudentLink::where('status', 'pending');
@@ -534,7 +539,7 @@ class DashboardController extends Controller
             return redirect()->back()->with('error', $exception->getMessage());
         }
 
-        return redirect()->back()->with('success', 'Proposal submitted for review.');
+        return redirect()->route('dashboard.events.checklist', $event)->with('success', 'Proposal submitted for review.');
     }
 
     public function organizerChecklist(Request $request, Event $event): View

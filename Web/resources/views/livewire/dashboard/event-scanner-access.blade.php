@@ -24,9 +24,9 @@
             @endif
 
             @if($canAssignScanners && $event->status === 'approved')
-                <form wire:submit="assignScanners" class="mt-3 grid items-start gap-3 xl:grid-cols-[minmax(13rem,0.95fr)_minmax(18rem,1.25fr)_minmax(13rem,0.9fr)_auto]">
+                <form wire:submit="assignScanners" class="scanner-form">
                     <div>
-                        <label for="scanner-scope-{{ $event->id }}" class="sr-only">Attendance scope</label>
+                        <label for="scanner-scope-{{ $event->id }}" class="form-label">Attendance scope</label>
                         <select
                             id="scanner-scope-{{ $event->id }}"
                             class="form-input form-select text-sm"
@@ -43,7 +43,7 @@
                     </div>
 
                     <div class="relative" x-data="{ scannerSearchFocused: false }">
-                        <label for="scanner-search-{{ $event->id }}" class="sr-only">Search eligible scanner</label>
+                        <label for="scanner-search-{{ $event->id }}" class="form-label">Search eligible scanner</label>
                         <input
                             id="scanner-search-{{ $event->id }}"
                             type="search"
@@ -85,19 +85,20 @@
                         @error('selectedScannerIds') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
                     </div>
 
-                    <input type="text" wire:model="label" class="form-input text-sm" placeholder="Main Gate, Gym Entrance">
+                    <div><label for="scanner-label-{{ $event->id }}" class="form-label">Post or gate</label>
+<input id="scanner-label-{{ $event->id }}" type="text" wire:model="label" class="form-input text-sm" placeholder="Main Gate, Gym Entrance"></div>
 
-                    <button type="submit" class="btn btn-primary btn-sm self-start whitespace-nowrap" wire:loading.attr="disabled" wire:target="assignScanners">
+                    <button type="submit" class="btn btn-primary whitespace-nowrap" wire:loading.attr="disabled" wire:target="assignScanners">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                         <span wire:loading.remove wire:target="assignScanners">{{ count($selectedScannerIds) > 1 ? 'Assign ' . count($selectedScannerIds) : 'Assign' }}</span>
                         <span wire:loading wire:target="assignScanners">Assigning...</span>
                     </button>
 
                     @if($selectedScanners->isNotEmpty())
-                        <div class="rounded-lg border border-(--color-border) bg-(--color-surface-muted) p-3 xl:col-span-4">
+                        <div class="rounded-lg border border-(--color-border) bg-(--color-surface-muted) p-3 scanner-selected">
                             <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                                 <div>
-                                    <p class="text-xs font-semibold uppercase tracking-wide text-(--color-text-tertiary)">Selected scanners</p>
+                                    <p class="text-xs font-semibold text-(--color-text-tertiary)">Selected scanners</p>
                                     <p class="text-sm font-medium text-(--color-text-primary)">{{ $selectedScanners->count() }} {{ $selectedScanners->count() === 1 ? 'account ready to assign' : 'accounts ready to assign' }}</p>
                                 </div>
                                 <button type="button" class="text-xs font-medium text-(--color-text-tertiary) hover:text-red-600 focus:outline-none" wire:click="clearSelected">
@@ -282,7 +283,7 @@
                                             <tbody>
                                                 @foreach($receipts as $receipt)
                                                     <tr class="border-b border-(--color-border)" wire:key="receipt-{{ $receipt->id }}">
-                                                        <td class="max-w-48 break-all p-2 font-mono">{{ $receipt->dedup_key }}</td>
+                                                        <td class="max-w-48 break-all p-2 tabular-nums">{{ $receipt->dedup_key }}</td>
                                                         <td class="whitespace-nowrap p-2">{{ $receipt->scan_type === 'time_in' ? 'Time-In' : 'Time-Out' }}</td>
                                                         <td class="whitespace-nowrap p-2">{{ $receipt->scanned_at->format('M j, g:i:s A') }}</td>
                                                         <td class="whitespace-nowrap p-2">{{ $receipt->server_received_at?->format('M j, g:i:s A') ?? 'Unknown' }}</td>

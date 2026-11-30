@@ -19,6 +19,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -211,7 +212,18 @@ class AdminAccessController extends Controller
             'active_overrides' => OsaAuthorityOverride::where('status', OsaAuthorityOverride::STATUS_ACTIVE)->count(),
         ];
 
+        $overrideAssignments = AdminAssignment::with(['user', 'organization'])
+            ->where('status', AdminAssignment::STATUS_ACTIVE)
+            ->get()
+            ->sortBy(fn (AdminAssignment $assignment) => $assignment->user?->name)
+            ->values();
+        $overridePerson = Str::isUuid($request->old('target_user_id'))
+            ? User::find($request->old('target_user_id'), ['id', 'name', 'email'])
+            : null;
+
         return view('dashboard.admin-users.index', compact(
+            'overrideAssignments',
+            'overridePerson',
             'assignments',
             'organizations',
             'activeOrganizations',
@@ -243,9 +255,9 @@ class AdminAccessController extends Controller
 
         $users = User::query()
             ->where(function ($builder) use ($like) {
-                $builder->where('email', 'like', $like)
-                    ->orWhere('student_id_number', 'like', $like)
-                    ->orWhere('name', 'like', $like);
+                $builder->whereLike('email', $like)
+                    ->orWhereLike('student_id_number', $like)
+                    ->orWhereLike('name', $like);
             })
             ->orderBy('name')
             ->limit(10)

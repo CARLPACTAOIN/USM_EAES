@@ -4,27 +4,13 @@
     $programs = $organization->programs->sortBy('code')->values();
 @endphp
 
-<div class="flex flex-wrap items-start justify-between gap-4 mb-8">
-    <div>
-        <p class="portal-page-kicker">Organization workspace</p>
-        <h1 class="text-2xl font-display text-(--color-text-primary)">Organization Profile</h1>
-        <p class="text-sm text-(--color-text-secondary) mt-1 max-w-2xl">
-            Manage the public logo used for {{ $organization->acronym }} records while OSA keeps official organization details controlled in Admin Access.
-        </p>
-    </div>
-    <span class="badge {{ $organization->status === 'active' ? 'badge-approved' : 'badge-rejected' }}">
-        {{ ucfirst($organization->status) }}
-    </span>
-</div>
+<x-page-header title="Organization Profile" :description="'Manage the public logo used for '.$organization->acronym.' records while OSA keeps official organization details controlled in Admin Access.'">
+    <x-slot:actions><span class="badge {{ $organization->status === 'active' ? 'badge-approved' : 'badge-rejected' }}">{{ ucfirst($organization->status) }}</span></x-slot:actions>
+</x-page-header>
 
 <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] gap-6">
     <section class="card">
         <div class="card-header flex items-center gap-3">
-            <div class="w-9 h-9 rounded-lg bg-(--color-accent)/10 border border-(--color-accent)/20 flex items-center justify-center text-(--color-accent)" aria-hidden="true">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M3 16.5l4.72-4.72a2.25 2.25 0 013.18 0L15 15.88m-1.5-1.5l1.72-1.72a2.25 2.25 0 013.18 0L21 15.25M4.5 19.5h15A1.5 1.5 0 0021 18V6a1.5 1.5 0 00-1.5-1.5h-15A1.5 1.5 0 003 6v12a1.5 1.5 0 001.5 1.5zm3-11.25h.008v.008H7.5V8.25z"/>
-                </svg>
-            </div>
             <div>
                 <h2 class="font-semibold text-(--color-text-primary)">Organization Logo</h2>
                 <p class="text-xs text-(--color-text-tertiary) mt-0.5">PNG, JPG, or WebP only. Maximum 2MB.</p>
@@ -32,7 +18,7 @@
         </div>
 
         <div class="card-body space-y-6">
-            <div class="rounded-2xl border border-(--color-border) bg-(--color-surface-raised)/70 p-5 flex flex-col sm:flex-row items-center gap-5">
+            <div class="flex flex-col sm:flex-row items-center gap-5">
                 <x-organization-mark
                     :organization="$organization"
                     class="w-32 h-32 rounded-2xl text-3xl"
@@ -138,7 +124,7 @@
                                 <img :src="previewUrl" :alt="'Selected logo preview for ' + fileName" class="w-full h-full object-contain p-3">
                             </div>
                             <div class="min-w-0 text-center sm:text-left flex-1">
-                                <p class="text-xs font-semibold uppercase text-(--color-accent)">Selected logo preview</p>
+                                <p class="text-xs font-semibold text-(--color-accent)">Selected logo preview</p>
                                 <p class="mt-1 text-sm font-semibold text-(--color-text-primary) truncate" x-text="fileName"></p>
                                 <p class="mt-1 text-xs text-(--color-text-tertiary)" x-text="fileSize"></p>
                                 <p class="mt-3 text-xs text-(--color-text-secondary)">This preview is local only. The organization logo changes after you upload it.</p>
@@ -170,14 +156,14 @@
                 </button>
             </form>
 
-            <div class="rounded-xl border border-(--color-destructive)/20 bg-(--color-destructive-light)/50 p-4">
+            <div class="border-t border-(--color-border) pt-5">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                         <p class="text-sm font-semibold text-(--color-text-primary)">Remove current logo</p>
                         <p class="text-xs text-(--color-text-secondary) mt-0.5">This clears the organization logo and returns the profile to its acronym fallback.</p>
                     </div>
                     @if($organization->logo_path)
-                        <form method="POST" action="{{ route('dashboard.organization-profile.logo.destroy') }}" onsubmit="return confirm('Remove the current organization logo?')">
+                        <form method="POST" action="{{ route('dashboard.organization-profile.logo.destroy') }}" data-confirm-title="Remove the logo?" data-confirm="The profile returns to its acronym until you upload another logo." data-confirm-action="Remove logo" data-confirm-destructive>
                             @csrf
                             @method('DELETE')
                             <button type="submit" class="btn btn-destructive btn-sm min-h-10">Remove Logo</button>
@@ -192,11 +178,6 @@
 
     <section class="card">
         <div class="card-header flex items-center gap-3">
-            <div class="w-9 h-9 rounded-lg bg-(--color-success-light) border border-(--color-success)/20 flex items-center justify-center text-(--color-success)" aria-hidden="true">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M3.75 21h16.5M4.5 3h15l-.75 18H5.25L4.5 3zm3.75 4.5h7.5m-7.5 4h7.5m-7.5 4h4"/>
-                </svg>
-            </div>
             <div>
                 <h2 class="font-semibold text-(--color-text-primary)">Official Details</h2>
                 <p class="text-xs text-(--color-text-tertiary) mt-0.5">Read-only data controlled by OSA governance.</p>
@@ -204,26 +185,26 @@
         </div>
 
         <div class="card-body space-y-5">
-            <dl class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div class="rounded-xl border border-(--color-border) bg-(--color-surface-raised)/50 p-4">
-                    <dt class="text-xs font-semibold uppercase text-(--color-text-tertiary)">Name</dt>
+            <dl class="facts">
+                <div>
+                    <dt class="text-xs font-semibold text-(--color-text-tertiary)">Name</dt>
                     <dd class="mt-1 text-sm font-medium text-(--color-text-primary)">{{ $organization->name }}</dd>
                 </div>
-                <div class="rounded-xl border border-(--color-border) bg-(--color-surface-raised)/50 p-4">
-                    <dt class="text-xs font-semibold uppercase text-(--color-text-tertiary)">Acronym</dt>
+                <div>
+                    <dt class="text-xs font-semibold text-(--color-text-tertiary)">Acronym</dt>
                     <dd class="mt-1 text-sm font-data font-semibold text-(--color-text-primary)">{{ $organization->acronym }}</dd>
                 </div>
-                <div class="rounded-xl border border-(--color-border) bg-(--color-surface-raised)/50 p-4">
-                    <dt class="text-xs font-semibold uppercase text-(--color-text-tertiary)">Type</dt>
+                <div>
+                    <dt class="text-xs font-semibold text-(--color-text-tertiary)">Type</dt>
                     <dd class="mt-1 text-sm font-medium text-(--color-text-primary)">{{ $typeLabel }}</dd>
                 </div>
-                <div class="rounded-xl border border-(--color-border) bg-(--color-surface-raised)/50 p-4">
-                    <dt class="text-xs font-semibold uppercase text-(--color-text-tertiary)">College</dt>
+                <div>
+                    <dt class="text-xs font-semibold text-(--color-text-tertiary)">College</dt>
                     <dd class="mt-1 text-sm font-medium text-(--color-text-primary)">{{ $organization->college?->name ?? 'University-wide' }}</dd>
                 </div>
             </dl>
 
-            <div class="rounded-xl border border-(--color-border) bg-(--color-surface-raised)/50 p-4">
+            <div>
                 <div class="flex items-center justify-between gap-3 mb-3">
                     <h3 class="text-sm font-semibold text-(--color-text-primary)">Covered Programs</h3>
                     <span class="badge">{{ $programs->count() }} {{ Str::plural('program', $programs->count()) }}</span>

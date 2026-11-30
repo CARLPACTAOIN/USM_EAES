@@ -11,6 +11,7 @@ use App\Models\Program;
 use App\Models\University;
 use App\Models\User;
 use App\Services\AdminAssignmentService;
+use Database\Seeders\DemoScenarioSeeder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 
@@ -33,6 +34,21 @@ class DevLoginController extends Controller
         return redirect()
             ->route('dashboard')
             ->with('success', 'Logged in as PSITS Society Admin ('.$user->email.')');
+    }
+
+    public function loginAsDemoUser(string $email): RedirectResponse
+    {
+        $this->ensureDevLoginEnabled();
+        abort_unless(in_array($email, DemoScenarioSeeder::LOGIN_EMAILS, true), 404);
+
+        $user = User::where('email', $email)->firstOrFail();
+        Auth::login($user);
+
+        return redirect()->route(match (true) {
+            $user->hasRole('Venue Custodian') => 'dashboard.workflow-tasks.index',
+            $user->hasExactRoles('Student'), $user->hasExactRoles(['Student', 'Scanner']) => 'portal',
+            default => 'dashboard',
+        });
     }
 
     private function ensureDevLoginEnabled(): void

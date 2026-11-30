@@ -6,8 +6,7 @@
     ═══════════════════════════════════════════════════════════════ --}}
     <div class="flex flex-wrap items-start justify-between gap-4">
         <div>
-            <p class="text-xs font-semibold uppercase tracking-widest text-(--color-accent) mb-1">Performance Intelligence</p>
-            <h1 class="text-2xl font-display text-text-primary">Performance Analytics Overview</h1>
+            <h1>Performance Analytics Overview</h1>
             <p class="text-sm text-text-secondary mt-1">
                 Aggregated performance analysis, program-level breakdowns, and multi-scoped filters.
             </p>
@@ -16,17 +15,17 @@
         {{-- Scope badge --}}
         <div>
             @if($scope->isSuperAdmin())
-                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-purple-500/10 text-purple-400 border border-purple-500/20">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-(--color-accent-light) text-(--color-accent-hover)">
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064"/></svg>
                     University-Wide View
                 </span>
             @elseif($scope->isLsgAdmin())
-                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/20">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-(--color-accent-light) text-(--color-accent-hover)">
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
                     College-Level View ({{ $scope->college?->code ?? 'N/A' }})
                 </span>
             @else
-                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-green-500/10 text-green-400 border border-green-500/20">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-(--color-accent-light) text-(--color-accent-hover)">
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                     Organization View ({{ $scope->organization?->acronym ?? 'N/A' }})
                 </span>
@@ -34,14 +33,14 @@
         </div>
     </div>
 <div class="space-y-4" x-data="{ filterOpen: @js($activeFilterCount > 0) }">
-    <div class="card analytics-filter-card border border-(--color-border) bg-(--color-surface-raised)" style="border-left: 3px solid var(--color-accent);">
+    <div class="card analytics-filter-card border border-(--color-border) bg-(--color-surface-raised)">
         <div class="card-body p-5">
             <div class="flex items-center justify-between gap-3 mb-4">
                 <div class="flex items-center gap-2">
                     <svg class="w-4 h-4 text-(--color-accent)" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/>
                     </svg>
-                    <span class="text-xs font-semibold uppercase tracking-widest text-text-secondary">Filter Data</span>
+                    <span class="text-xs font-semibold text-text-secondary">{{ $activeFilterCount > 0 ? "Showing a filtered view" : "Showing every organization in your scope" }}</span>
                     <span wire:loading.flex wire:target="applyFilters,clearFilters" class="items-center gap-1 text-[11px] font-semibold text-(--color-accent)">
                         <svg class="w-3 h-3 animate-spin" fill="none" viewBox="0 0 24 24">
                             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
@@ -51,7 +50,7 @@
                     </span>
                 </div>
                 <button type="button"
-                        class="analytics-filter-toggle btn btn-secondary btn-sm md:hidden"
+                        class="analytics-filter-toggle btn btn-secondary btn-sm"
                         @click="filterOpen = !filterOpen"
                         :aria-expanded="filterOpen.toString()"
                         aria-controls="analytics-filter-panel">
@@ -68,7 +67,7 @@
                   :class="{ 'is-open': filterOpen }">
                 <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-4">
                     <div>
-                        <label for="analytics-school-year" class="block text-xs font-semibold text-text-secondary mb-1.5 uppercase tracking-wider">School Year</label>
+                        <label for="analytics-school-year" class="block text-xs font-semibold text-text-secondary mb-1.5 ">School Year</label>
                         <select id="analytics-school-year" name="school_year" wire:model.live="schoolYear" class="form-input form-select text-sm w-full">
                             <option value="">All School Years</option>
                             @foreach($schoolYears as $sy)
@@ -83,7 +82,7 @@
                     </div>
 
                     <div>
-                        <label for="analytics-college" class="block text-xs font-semibold text-text-secondary mb-1.5 uppercase tracking-wider">College</label>
+                        <label for="analytics-college" class="block text-xs font-semibold text-text-secondary mb-1.5 ">College</label>
                         <select id="analytics-college"
                                 name="college_id"
                                 wire:model.live="collegeId"
@@ -97,7 +96,7 @@
                     </div>
 
                     <div>
-                        <label for="analytics-department" class="block text-xs font-semibold text-text-secondary mb-1.5 uppercase tracking-wider">Department</label>
+                        <label for="analytics-department" class="block text-xs font-semibold text-text-secondary mb-1.5 ">Department</label>
                         <select id="analytics-department"
                                 name="department_id"
                                 wire:model.live="departmentId"
@@ -111,7 +110,7 @@
                     </div>
 
                     <div>
-                        <label for="analytics-program" class="block text-xs font-semibold text-text-secondary mb-1.5 uppercase tracking-wider">Program</label>
+                        <label for="analytics-program" class="block text-xs font-semibold text-text-secondary mb-1.5 ">Program</label>
                         <select id="analytics-program"
                                 name="program_id"
                                 wire:model.live="programId"
@@ -125,7 +124,7 @@
                     </div>
 
                     <div>
-                        <label for="analytics-organization" class="block text-xs font-semibold text-text-secondary mb-1.5 uppercase tracking-wider">Organization</label>
+                        <label for="analytics-organization" class="block text-xs font-semibold text-text-secondary mb-1.5 ">Organization</label>
                         <select id="analytics-organization"
                                 name="organization_id"
                                 wire:model.live="organizationId"
@@ -139,7 +138,7 @@
                     </div>
 
                     <div>
-                        <label for="analytics-year-level" class="block text-xs font-semibold text-text-secondary mb-1.5 uppercase tracking-wider">Year Level</label>
+                        <label for="analytics-year-level" class="block text-xs font-semibold text-text-secondary mb-1.5 ">Year Level</label>
                         <select id="analytics-year-level" name="year_level" wire:model.live="yearLevel" class="form-input form-select text-sm w-full">
                             <option value="">All Years</option>
                             @foreach($yearLevelOptions as $value => $label)
@@ -149,7 +148,7 @@
                     </div>
 
                     <div>
-                        <label for="analytics-semester" class="block text-xs font-semibold text-text-secondary mb-1.5 uppercase tracking-wider">Semester</label>
+                        <label for="analytics-semester" class="block text-xs font-semibold text-text-secondary mb-1.5 ">Semester</label>
                         <select id="analytics-semester" name="semester" wire:model="semester" class="form-input form-select text-sm w-full">
                             <option value="">All Semesters</option>
                             <option value="1st Semester" @selected($semester === '1st Semester')>1st Semester</option>
@@ -159,7 +158,7 @@
                     </div>
 
                     <div>
-                        <label for="analytics-event-type" class="block text-xs font-semibold text-text-secondary mb-1.5 uppercase tracking-wider">Event Type</label>
+                        <label for="analytics-event-type" class="block text-xs font-semibold text-text-secondary mb-1.5 ">Event Type</label>
                         <select id="analytics-event-type" name="event_type" wire:model="eventType" class="form-input form-select text-sm w-full">
                             <option value="">All Types</option>
                             <option value="program" @selected($eventType === 'program')>Program</option>
@@ -198,39 +197,39 @@
 
     @if($activeFilterCount > 0)
         <div class="analytics-active-filters flex flex-wrap items-center gap-2">
-            <span class="text-xs font-semibold uppercase tracking-wider text-text-tertiary mr-1">Active:</span>
+            <span class="text-xs font-semibold text-text-tertiary mr-1">Active:</span>
             @if($schoolYear)
-                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-purple-500/10 text-purple-400 border border-purple-500/20">
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-(--color-accent-light) text-(--color-accent-hover)">
                     <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
                     S.Y. {{ $schoolYear }}
                 </span>
             @endif
             @if($semester)
-                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-purple-500/10 text-purple-400 border border-purple-500/20">{{ $semester }}</span>
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-(--color-accent-light) text-(--color-accent-hover)">{{ $semester }}</span>
             @endif
             @if($collegeId && $selectedCollege)
-                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/20">
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-(--color-accent-light) text-(--color-accent-hover)">
                     <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16"/></svg>
                     College: {{ $selectedCollege->code }}
                 </span>
             @endif
             @if($departmentId && $selectedDepartment)
-                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-(--color-accent-light) text-(--color-accent-hover)">
                     Dept: {{ $selectedDepartment->code ?? $selectedDepartment->name }}
                 </span>
             @endif
             @if($programId && $selectedProgram)
-                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-(--color-accent-light) text-(--color-accent-hover)">
                     Program: {{ $selectedProgram->code }}
                 </span>
             @endif
             @if($organizationId && $selectedOrganization)
-                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/20">
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-(--color-accent-light) text-(--color-accent-hover)">
                     Org: {{ $selectedOrganization->acronym }}
                 </span>
             @endif
             @if($yearLevel)
-                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-(--color-accent-light) text-(--color-accent-hover)">
                     Year: {{ $yearLevelOptions[$yearLevel] ?? $yearLevel }}
                 </span>
             @endif
@@ -245,42 +244,11 @@
 {{-- ═══════════════════════════════════════════════════════════════
          KPI SUMMARY STRIP
     ═══════════════════════════════════════════════════════════════ --}}
-    <div class="analytics-summary-grid grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div class="stat-card analytics-stat-card--organizations group">
-            <div class="flex items-center justify-between mb-3">
-                <div class="w-10 h-10 rounded-xl flex items-center justify-center bg-purple-500/10 border border-purple-500/20 group-hover:bg-purple-500/20 transition-colors">
-                    <svg class="w-5 h-5 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
-                </div>
-                <span class="text-xs text-text-tertiary font-medium">Organizations</span>
-            </div>
-            <p class="stat-value text-purple-400">{{ $summary['total_orgs'] }}</p>
-            <p class="stat-label">Monitored</p>
-        </div>
-
-        <div class="stat-card analytics-stat-card--attendance group">
-            <div class="flex items-center justify-between mb-3">
-                <div class="w-10 h-10 rounded-xl flex items-center justify-center bg-emerald-500/10 border border-emerald-500/20 group-hover:bg-emerald-500/20 transition-colors">
-                    <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                </div>
-                <span class="text-xs font-semibold px-2 py-0.5 rounded-full {{ $summary['avg_attendance_rate'] >= 75 ? 'text-emerald-400 bg-emerald-500/10' : ($summary['avg_attendance_rate'] >= 50 ? 'text-amber-400 bg-amber-500/10' : 'text-red-400 bg-red-500/10') }}">
-                    {{ $summary['avg_attendance_rate'] >= 75 ? 'Good' : ($summary['avg_attendance_rate'] >= 50 ? 'Fair' : 'Low') }}
-                </span>
-            </div>
-            <p class="stat-value text-emerald-400">{{ $summary['avg_attendance_rate'] }}%</p>
-            <p class="stat-label">Avg Attendance Rate</p>
-        </div>
-
-        <div class="stat-card analytics-stat-card--evaluation group">
-            <div class="flex items-center justify-between mb-3">
-                <div class="w-10 h-10 rounded-xl flex items-center justify-center bg-amber-500/10 border border-amber-500/20 group-hover:bg-amber-500/20 transition-colors">
-                    <svg class="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/></svg>
-                </div>
-                <span class="text-xs text-text-tertiary font-medium">out of 5.0</span>
-            </div>
-            <p class="stat-value text-amber-400">{{ $summary['avg_eval_score'] > 0 ? number_format($summary['avg_eval_score'], 2) : '—' }}</p>
-            <p class="stat-label">Avg Evaluation Score</p>
-        </div>
-    </div>
+    <x-ledger :items="[
+        ['label' => 'Organizations monitored', 'value' => $summary['total_orgs']],
+        ['label' => 'Avg Attendance Rate', 'value' => $summary['avg_attendance_rate'].'%'],
+        ['label' => 'Avg Evaluation Score, out of 5.0', 'value' => ($summary['avg_eval_score'] > 0 ? number_format($summary['avg_eval_score'], 2) : '—')],
+    ]" />
 
     {{-- ═══════════════════════════════════════════════════════════════
          TAB NAVIGATION
@@ -344,16 +312,16 @@
                     <div class="card-body p-0">
                         <div class="overflow-x-auto">
                             <div class="max-h-105 overflow-y-auto">
-                                <table class="w-full text-sm">
+                                <table class="analytics-table w-full text-sm">
                                     <thead class="sticky top-0 z-10">
                                         <tr class="border-b border-(--color-border) bg-(--color-surface-raised)">
-                                            <th class="text-left px-5 py-3 text-xs font-semibold text-text-tertiary uppercase tracking-wider w-14">Rank</th>
-                                            <th class="text-left px-5 py-3 text-xs font-semibold text-text-tertiary uppercase tracking-wider">Organization</th>
-                                            <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary uppercase tracking-wider">Events</th>
-                                            <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary uppercase tracking-wider">Avg Attend.</th>
-                                            <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary uppercase tracking-wider">Complete Session Rate</th>
-                                            <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary uppercase tracking-wider">Avg Eval</th>
-                                            <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary uppercase tracking-wider">Composite</th>
+                                            <th class="text-left px-5 py-3 text-xs font-semibold text-text-tertiary w-14">Rank</th>
+                                            <th class="text-left px-5 py-3 text-xs font-semibold text-text-tertiary ">Organization</th>
+                                            <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary ">Events</th>
+                                            <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary ">Avg Attend.</th>
+                                            <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary ">Complete Session Rate</th>
+                                            <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary ">Avg Eval</th>
+                                            <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary ">Composite</th>
                                         </tr>
                                     </thead>
                                     <tbody class="divide-y divide-(--color-border)">
@@ -365,11 +333,11 @@
                                         <tr wire:key="analytics-ranked-row-{{ $row['org']['id'] ?? $i }}" class="hover:bg-(--color-surface-raised)/60 transition-colors">
                                             <td class="px-5 py-3">
                                                 @if($rank == 1)
-                                                    <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-500/20 text-amber-500 border border-amber-500/30 text-xs font-bold font-display" title="1st Place">1</span>
+                                                    <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-(--color-surface-raised) text-text-primary border border-(--color-border) text-xs font-bold font-display" title="1st Place">1</span>
                                                 @elseif($rank == 2)
-                                                    <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-slate-400/20 text-slate-400 border border-slate-400/30 text-xs font-bold font-display" title="2nd Place">2</span>
+                                                    <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-(--color-surface-raised) text-text-primary border border-(--color-border) text-xs font-bold font-display" title="2nd Place">2</span>
                                                 @elseif($rank == 3)
-                                                    <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-700/20 text-amber-700 border border-amber-700/30 text-xs font-bold font-display" title="3rd Place">3</span>
+                                                    <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-(--color-surface-raised) text-text-primary border border-(--color-border) text-xs font-bold font-display" title="3rd Place">3</span>
                                                 @else
                                                     <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-(--color-surface-raised) text-text-tertiary border border-(--color-border) text-xs font-semibold font-display">{{ $rank }}</span>
                                                 @endif
@@ -377,7 +345,7 @@
                                             <td class="px-5 py-3">
                                                 <div class="flex items-center gap-2.5">
                                                     <div class="w-7 h-7 rounded-lg flex items-center justify-center text-[10px] font-bold text-white shrink-0"
-                                                         style="background: linear-gradient(135deg, var(--color-accent), #6366f1);">
+                                                         style="background: var(--color-accent);">
                                                         {{ substr($org->acronym ?? $org->name, 0, 2) }}
                                                     </div>
                                                     <div>
@@ -388,18 +356,18 @@
                                             </td>
                                             <td class="px-5 py-3 text-right font-medium text-text-primary font-data text-xs">{{ $row['total_events'] }}</td>
                                             <td class="px-5 py-3 text-right font-data text-xs">
-                                                <span class="font-semibold {{ $row['avg_attendance_rate'] >= 75 ? 'text-emerald-400' : ($row['avg_attendance_rate'] >= 50 ? 'text-amber-400' : 'text-red-400') }}">
+                                                <span class="font-semibold text-text-primary">
                                                     {{ $row['avg_attendance_rate'] }}%
                                                 </span>
                                             </td>
                                             <td class="px-5 py-3 text-right font-data text-xs">
-                                                <span class="font-semibold {{ $row['avg_students_with_complete_session'] >= 75 ? 'text-emerald-400' : ($row['avg_students_with_complete_session'] >= 50 ? 'text-amber-400' : 'text-red-400') }}">
+                                                <span class="font-semibold text-text-primary">
                                                     {{ $row['avg_students_with_complete_session'] }}%
                                                 </span>
                                             </td>
                                             <td class="px-5 py-3 text-right font-data text-xs">
                                                 @if($row['avg_evaluation_score'] > 0)
-                                                    <span class="font-semibold {{ $row['avg_evaluation_score'] >= 4 ? 'text-emerald-400' : ($row['avg_evaluation_score'] >= 3 ? 'text-amber-400' : 'text-red-400') }}">
+                                                    <span class="font-semibold text-text-primary">
                                                         {{ number_format($row['avg_evaluation_score'], 2) }}
                                                     </span>
                                                     <span class="text-[10px] text-text-tertiary"> /5</span>
@@ -408,8 +376,7 @@
                                                 @endif
                                             </td>
                                             <td class="px-5 py-3 text-right">
-                                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold"
-                                                      style="background: linear-gradient(135deg, rgba(139,92,246,0.15), rgba(99,102,241,0.15)); color: #a78bfa; border: 1px solid rgba(139,92,246,0.2);">
+                                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold">
                                                     {{ $row['composite_score'] }}
                                                 </span>
                                             </td>
@@ -507,7 +474,7 @@
                                     {{ $m['total_events'] }} {{ Str::plural('event', $m['total_events']) }}
                                 </span>
                                 @if($selectedProgramId)
-                                    <span class="badge bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[10px] px-1.5 py-0.5 uppercase tracking-wide">Scoped</span>
+                                    <span class="badge bg-(--color-accent-light) text-(--color-accent-hover) text-[10px] px-1.5 py-0.5 ">Scoped</span>
                                 @endif
                             </div>
                         </div>
@@ -551,15 +518,15 @@
                                 <div class="analytics-quick-stats grid grid-cols-3 gap-2 bg-(--color-surface-raised) border border-(--color-border) p-3 rounded-xl">
                                     <div class="text-center">
                                         <p class="text-sm font-data font-semibold text-text-primary">{{ $m['total_members'] }}</p>
-                                        <p class="text-[10px] text-text-tertiary uppercase tracking-wider mt-0.5">Enrolled</p>
+                                        <p class="text-[10px] text-text-tertiary mt-0.5">Enrolled</p>
                                     </div>
                                     <div class="text-center border-l border-(--color-border)">
                                         <p class="text-sm font-data font-semibold text-text-primary">{{ $m['active_members'] }}</p>
-                                        <p class="text-[10px] text-text-tertiary uppercase tracking-wider mt-0.5">Active</p>
+                                        <p class="text-[10px] text-text-tertiary mt-0.5">Active</p>
                                     </div>
                                     <div class="text-center border-l border-(--color-border)">
                                         <p class="text-sm font-data font-semibold {{ $es >= 4 ? 'text-emerald-400' : ($es >= 3 ? 'text-amber-400' : 'text-red-400') }}">{{ $es > 0 ? number_format($es, 2) : '—' }}</p>
-                                        <p class="text-[10px] text-text-tertiary uppercase tracking-wider mt-0.5">Eval Score</p>
+                                        <p class="text-[10px] text-text-tertiary mt-0.5">Eval Score</p>
                                     </div>
                                 </div>
 
@@ -610,10 +577,10 @@
                                         <table class="w-full text-xs">
                                             <thead class="sticky top-0 z-10">
                                                 <tr class="bg-(--color-surface-raised) border-b border-(--color-border)">
-                                                    <th class="text-left px-4 py-2.5 font-semibold text-text-tertiary uppercase tracking-wider">Code</th>
-                                                    <th class="text-left px-4 py-2.5 font-semibold text-text-tertiary uppercase tracking-wider">Program</th>
-                                                    <th class="text-right px-4 py-2.5 font-semibold text-text-tertiary uppercase tracking-wider">Attend.</th>
-                                                    <th class="text-right px-4 py-2.5 font-semibold text-text-tertiary uppercase tracking-wider">Eval</th>
+                                                    <th class="text-left px-4 py-2.5 font-semibold text-text-tertiary ">Code</th>
+                                                    <th class="text-left px-4 py-2.5 font-semibold text-text-tertiary ">Program</th>
+                                                    <th class="text-right px-4 py-2.5 font-semibold text-text-tertiary ">Attend.</th>
+                                                    <th class="text-right px-4 py-2.5 font-semibold text-text-tertiary ">Eval</th>
                                                 </tr>
                                             </thead>
                                             <tbody class="divide-y divide-(--color-border)">
@@ -636,11 +603,11 @@
                                         <table class="w-full text-xs">
                                             <thead class="sticky top-0 z-10">
                                                 <tr class="bg-(--color-surface-raised) border-b border-(--color-border)">
-                                                    <th class="text-left px-4 py-2.5 font-semibold text-text-tertiary uppercase tracking-wider">Event</th>
-                                                    <th class="text-right px-4 py-2.5 font-semibold text-text-tertiary uppercase tracking-wider">Date</th>
-                                                    <th class="text-right px-4 py-2.5 font-semibold text-text-tertiary uppercase tracking-wider">Attend.</th>
-                                                    <th class="text-right px-4 py-2.5 font-semibold text-text-tertiary uppercase tracking-wider">Eval</th>
-                                                    <th class="text-right px-4 py-2.5 font-semibold text-text-tertiary uppercase tracking-wider"></th>
+                                                    <th class="text-left px-4 py-2.5 font-semibold text-text-tertiary ">Event</th>
+                                                    <th class="text-right px-4 py-2.5 font-semibold text-text-tertiary ">Date</th>
+                                                    <th class="text-right px-4 py-2.5 font-semibold text-text-tertiary ">Attend.</th>
+                                                    <th class="text-right px-4 py-2.5 font-semibold text-text-tertiary ">Eval</th>
+                                                    <th class="text-right px-4 py-2.5 font-semibold text-text-tertiary "></th>
                                                 </tr>
                                             </thead>
                                             <tbody class="divide-y divide-(--color-border)">
@@ -701,19 +668,19 @@
                 <div class="card-body p-0">
                     <div class="overflow-x-auto">
                         <div class="max-h-140 overflow-y-auto">
-                            <table class="w-full text-sm">
+                            <table class="analytics-table w-full text-sm">
                                 <thead class="sticky top-0 z-10">
                                     <tr class="border-b border-(--color-border) bg-(--color-surface-raised)">
-                                        <th class="text-left px-5 py-3 text-xs font-semibold text-text-tertiary uppercase tracking-wider w-14">Rank</th>
-                                        <th class="text-left px-5 py-3 text-xs font-semibold text-text-tertiary uppercase tracking-wider">Program</th>
-                                        <th class="text-left px-5 py-3 text-xs font-semibold text-text-tertiary uppercase tracking-wider">College</th>
-                                        <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary uppercase tracking-wider">Students</th>
-                                        <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary uppercase tracking-wider">Events</th>
-                                        <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary uppercase tracking-wider">Avg Attend.</th>
-                                        <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary uppercase tracking-wider">Complete Session Rate</th>
-                                        <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary uppercase tracking-wider">Avg Eval</th>
-                                        <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary uppercase tracking-wider">Late/Abs/Left-E</th>
-                                        <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary uppercase tracking-wider">Composite</th>
+                                        <th class="text-left px-5 py-3 text-xs font-semibold text-text-tertiary w-14">Rank</th>
+                                        <th class="text-left px-5 py-3 text-xs font-semibold text-text-tertiary ">Program</th>
+                                        <th class="text-left px-5 py-3 text-xs font-semibold text-text-tertiary ">College</th>
+                                        <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary ">Students</th>
+                                        <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary ">Events</th>
+                                        <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary ">Avg Attend.</th>
+                                        <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary ">Complete Session Rate</th>
+                                        <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary ">Avg Eval</th>
+                                        <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary ">Late/Abs/Left-E</th>
+                                        <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary ">Composite</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-(--color-border)">
@@ -725,11 +692,11 @@
                                     <tr wire:key="program-comparison-row-{{ $progMetrics['program']->id ?? $i }}" class="hover:bg-(--color-surface-raised)/60 transition-colors">
                                         <td class="px-5 py-3">
                                             @if($rank == 1)
-                                                <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-500/20 text-amber-500 border border-amber-500/30 text-xs font-bold font-display" title="1st Place">1</span>
+                                                <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-(--color-surface-raised) text-text-primary border border-(--color-border) text-xs font-bold font-display" title="1st Place">1</span>
                                             @elseif($rank == 2)
-                                                <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-slate-400/20 text-slate-400 border border-slate-400/30 text-xs font-bold font-display" title="2nd Place">2</span>
+                                                <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-(--color-surface-raised) text-text-primary border border-(--color-border) text-xs font-bold font-display" title="2nd Place">2</span>
                                             @elseif($rank == 3)
-                                                <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-700/20 text-amber-700 border border-amber-700/30 text-xs font-bold font-display" title="3rd Place">3</span>
+                                                <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-(--color-surface-raised) text-text-primary border border-(--color-border) text-xs font-bold font-display" title="3rd Place">3</span>
                                             @else
                                                 <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-(--color-surface-raised) text-text-tertiary border border-(--color-border) text-xs font-semibold font-display">{{ $rank }}</span>
                                             @endif
@@ -742,18 +709,18 @@
                                         <td class="px-5 py-3 text-right font-data text-xs text-text-primary">{{ $progMetrics['total_members'] }}</td>
                                         <td class="px-5 py-3 text-right font-data text-xs text-text-primary">{{ $progMetrics['total_events'] }}</td>
                                         <td class="px-5 py-3 text-right font-data text-xs">
-                                            <span class="font-semibold {{ $progMetrics['avg_attendance_rate'] >= 75 ? 'text-emerald-400' : ($progMetrics['avg_attendance_rate'] >= 50 ? 'text-amber-400' : 'text-red-400') }}">
+                                            <span class="font-semibold text-text-primary">
                                                 {{ $progMetrics['avg_attendance_rate'] }}%
                                             </span>
                                         </td>
                                         <td class="px-5 py-3 text-right font-data text-xs">
-                                            <span class="font-semibold {{ $progMetrics['avg_students_with_complete_session'] >= 75 ? 'text-emerald-400' : ($progMetrics['avg_students_with_complete_session'] >= 50 ? 'text-amber-400' : 'text-red-400') }}">
+                                            <span class="font-semibold text-text-primary">
                                                 {{ $progMetrics['avg_students_with_complete_session'] }}%
                                             </span>
                                         </td>
                                         <td class="px-5 py-3 text-right font-data text-xs">
                                             @if($progMetrics['avg_evaluation_score'] > 0)
-                                                <span class="font-semibold {{ $progMetrics['avg_evaluation_score'] >= 4 ? 'text-emerald-400' : ($progMetrics['avg_evaluation_score'] >= 3 ? 'text-amber-400' : 'text-red-400') }}">
+                                                <span class="font-semibold text-text-primary">
                                                     {{ number_format($progMetrics['avg_evaluation_score'], 2) }}
                                                 </span>
                                                 <span class="text-[10px] text-text-tertiary"> /5</span>
@@ -769,8 +736,7 @@
                                             <span class="text-purple-400 font-semibold">{{ $progMetrics['total_left_early'] }}</span>
                                         </td>
                                         <td class="px-5 py-3 text-right">
-                                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold"
-                                                  style="background: linear-gradient(135deg, rgba(139,92,246,0.15), rgba(99,102,241,0.15)); color: #a78bfa; border: 1px solid rgba(139,92,246,0.2);">
+                                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold">
                                                 {{ $progMetrics['composite_score'] }}
                                             </span>
                                         </td>
@@ -800,9 +766,6 @@
     <div class="proposal-modal-form">
         <div class="proposal-modal-header">
             <div class="proposal-modal-title-row">
-                <span class="proposal-modal-icon" aria-hidden="true">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
-                </span>
                 <div>
                     <p class="proposal-modal-kicker" x-text="eventTitle || 'Event Analytics'"></p>
                     <h2 id="analytics-modal-title" class="proposal-modal-title">Real-Time Event Analytics</h2>
@@ -918,7 +881,7 @@
                     this.demographics = data.demographics || [];
                 } catch (e) {
                     console.error(e);
-                    alert('Could not retrieve real-time analytics data. Please try again.');
+                    window.eventiaConfirm({ title: 'Analytics did not load', message: 'Could not retrieve real-time analytics data. Please try again.', action: 'Close', cancel: '' });
                     this.closeModal();
                 } finally {
                     this.loading = false;

@@ -27,9 +27,6 @@
         <div class="proposal-modal-form">
             <div class="proposal-modal-header">
                 <div class="proposal-modal-title-row">
-                    <span class="proposal-modal-icon" aria-hidden="true">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" d="M9 12h6m-6 4h6M7 3h6l4 4v14H7zM13 3v5h5"/></svg>
-                    </span>
                     <div>
                         <p id="proposal-detail-modal-event-title" class="proposal-modal-kicker">Event proposal</p>
                         <h2 id="proposal-detail-modal-title" class="proposal-modal-title">Proposal Details</h2>
@@ -165,9 +162,6 @@
         <div class="proposal-modal-form">
             <div class="proposal-modal-header">
                 <div class="proposal-modal-title-row">
-                    <span class="proposal-modal-icon" aria-hidden="true">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" d="M12 3v12m0 0l4-4m-4 4l-4-4M5 21h14"/></svg>
-                    </span>
                     <div>
                         <p id="export-modal-event-title" class="proposal-modal-kicker">Event proposal</p>
                         <h2 id="export-modal-title" class="proposal-modal-title">Export Event</h2>
@@ -250,9 +244,6 @@
         <div class="proposal-modal-form">
             <div class="proposal-modal-header">
                 <div class="proposal-modal-title-row">
-                    <span class="proposal-modal-icon" aria-hidden="true">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
-                    </span>
                     <div>
                         <p class="proposal-modal-kicker" x-text="eventTitle || 'Event Analytics'"></p>
                         <h2 id="analytics-modal-title" class="proposal-modal-title">Real-Time Event Analytics</h2>
@@ -669,7 +660,7 @@
                         this.scopeRollups = data.attendance?.participant_scopes || [];
                     } catch (e) {
                         console.error(e);
-                        alert('Could not retrieve real-time analytics data. Please try again.');
+                        window.eventiaConfirm({ title: 'Analytics did not load', message: 'Could not retrieve real-time analytics data. Please try again.', action: 'Close', cancel: '' });
                         this.closeModal();
                     } finally {
                         this.loading = false;

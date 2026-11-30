@@ -1,65 +1,21 @@
 <div>
     @if($notice)
-        <div class="mb-4 rounded-lg border px-4 py-3 text-sm font-medium" style="background-color: var(--color-success-light); border-color: var(--color-success); color: var(--color-success);" role="status">
+        <div class="callout callout-success" role="status" role="status">
             {{ $notice }}
         </div>
     @endif
 
     @if($errorNotice)
-        <div class="mb-4 rounded-lg border px-4 py-3 text-sm font-medium" style="background-color: var(--color-destructive-light); border-color: var(--color-destructive); color: var(--color-destructive);" role="alert">
+        <div class="callout callout-error" role="status" role="alert">
             {{ $errorNotice }}
         </div>
     @endif
 
-    <div class="admin-access-tabs flex flex-wrap items-center gap-2 p-1 rounded-xl bg-(--color-surface-raised) border border-(--color-border) w-fit max-w-full mb-4">
-        <button type="button"
-                wire:click="setTab('organizations')"
-                wire:loading.attr="disabled"
-                class="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all duration-150 focus:outline-none cursor-pointer {{ $activeTab === 'organizations' ? 'bg-(--color-accent) text-white shadow-sm' : 'text-(--color-text-secondary) hover:text-(--color-text-primary) hover:bg-(--color-surface-raised)' }}">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0H5m14 0h2m-2 0h-4m-5 0H3m2 0h4M9 7h6m-6 4h6m-6 4h6"/>
-            </svg>
-            Organizations
-            <span class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-bold transition-colors {{ $activeTab === 'organizations' ? 'bg-white/20 text-white' : 'bg-(--color-surface-inset) text-(--color-text-secondary) border border-(--color-border)' }}">
-                {{ $organizations->total() }}
-            </span>
-        </button>
-        <button type="button"
-                wire:click="setTab('assignments')"
-                wire:loading.attr="disabled"
-                class="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all duration-150 focus:outline-none cursor-pointer {{ $activeTab === 'assignments' ? 'bg-(--color-accent) text-white shadow-sm' : 'text-(--color-text-secondary) hover:text-(--color-text-primary) hover:bg-(--color-surface-raised)' }}">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/>
-            </svg>
-            Admin Assignments
-            <span class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-bold transition-colors {{ $activeTab === 'assignments' ? 'bg-white/20 text-white' : 'bg-(--color-surface-inset) text-(--color-text-secondary) border border-(--color-border)' }}">
-                {{ $assignments->total() }}
-            </span>
-        </button>
-        <button type="button"
-                wire:click="setTab('overrides')"
-                wire:loading.attr="disabled"
-                class="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all duration-150 focus:outline-none cursor-pointer {{ $activeTab === 'overrides' ? 'bg-(--color-accent) text-white shadow-sm' : 'text-(--color-text-secondary) hover:text-(--color-text-primary) hover:bg-(--color-surface-raised)' }}">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 6v6l3 3m5.66-6.66l-1.41 1.41M4.75 9.75L3.34 8.34m15.91 7.91l1.41 1.41M3.34 17.66l1.41-1.41M12 2.75v2M12 19.25v2"/>
-            </svg>
-            Overrides
-            <span class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-bold transition-colors {{ $activeTab === 'overrides' ? 'bg-white/20 text-white' : 'bg-(--color-surface-inset) text-(--color-text-secondary) border border-(--color-border)' }}">
-                {{ $overrides->total() }}
-            </span>
-        </button>
-        <button type="button"
-                wire:click="setTab('audit')"
-                wire:loading.attr="disabled"
-                class="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all duration-150 focus:outline-none cursor-pointer {{ $activeTab === 'audit' ? 'bg-(--color-accent) text-white shadow-sm' : 'text-(--color-text-secondary) hover:text-(--color-text-primary) hover:bg-(--color-surface-raised)' }}">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 6v6l4 2m6-2a10 10 0 11-20 0 10 10 0 0120 0z"/>
-            </svg>
-            Audit History
-            <span class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-bold transition-colors {{ $activeTab === 'audit' ? 'bg-white/20 text-white' : 'bg-(--color-surface-inset) text-(--color-text-secondary) border border-(--color-border)' }}">
-                {{ $auditLogs->total() }}
-            </span>
-        </button>
+    <div class="events-nav-row" role="group" aria-label="Admin access records">
+        <button type="button" wire:click="setTab('organizations')" wire:loading.attr="disabled" aria-pressed="{{ $activeTab === 'organizations' ? 'true' : 'false' }}" class="view-tab {{ $activeTab === 'organizations' ? 'is-current' : '' }}">Organizations <span>{{ $organizations->total() }}</span></button>
+        <button type="button" wire:click="setTab('assignments')" wire:loading.attr="disabled" aria-pressed="{{ $activeTab === 'assignments' ? 'true' : 'false' }}" class="view-tab {{ $activeTab === 'assignments' ? 'is-current' : '' }}">Admin Assignments <span>{{ $assignments->total() }}</span></button>
+        <button type="button" wire:click="setTab('overrides')" wire:loading.attr="disabled" aria-pressed="{{ $activeTab === 'overrides' ? 'true' : 'false' }}" class="view-tab {{ $activeTab === 'overrides' ? 'is-current' : '' }}">Overrides <span>{{ $overrides->total() }}</span></button>
+        <button type="button" wire:click="setTab('audit')" wire:loading.attr="disabled" aria-pressed="{{ $activeTab === 'audit' ? 'true' : 'false' }}" class="view-tab {{ $activeTab === 'audit' ? 'is-current' : '' }}">Audit History <span>{{ $auditLogs->total() }}</span></button>
     </div>
 
     <div class="card admin-access-table-card overflow-hidden relative">
@@ -71,7 +27,6 @@
                             <h2 class="font-semibold text-(--color-text-primary)">Organizations</h2>
                             <p class="text-xs text-(--color-text-secondary) mt-0.5">Official USG, LSG, Society, academic unit, and office records</p>
                         </div>
-                        <button type="button" onclick="document.getElementById('create-org-modal')?.showModal()" class="btn btn-secondary btn-sm cursor-pointer">New Organization</button>
                     </div>
 
                     <form wire:submit.prevent="$refresh" class="p-4 border-b border-(--color-border) bg-(--color-surface-raised)">
@@ -113,7 +68,7 @@
                                 @if($orgSearch !== '' || $orgType !== '' || $orgStatus !== '')
                                     <button type="button" wire:click="clearOrgFilters" class="btn btn-secondary btn-sm">Clear</button>
                                 @endif
-                                <button type="submit" class="btn btn-primary btn-sm" wire:loading.attr="disabled">Filter</button>
+                                <span class="loading-note" wire:loading.delay role="status">Updating</span>
                             </div>
                         </div>
                     </form>
@@ -130,8 +85,8 @@
                                         </span>
                                     </div>
                                     <div class="admin-access-record-meta">
-                                        <span class="admin-access-type-pill">{{ strtoupper($organization->type) }}</span>
-                                        <span class="admin-access-meta-chip">{{ $organization->college?->code ?? 'University-wide' }}</span>
+                                        <span class="admin-access-meta-text">{{ in_array($organization->type, ['usg', 'lsg'], true) ? strtoupper($organization->type) : str($organization->type)->headline() }}, {{ $organization->college?->code ?? 'University-wide' }}</span>
+                                        
                                         <span class="badge badge-{{ $organization->status === 'active' ? 'approved' : 'rejected' }}">{{ ucfirst($organization->status) }}</span>
                                     </div>
                                 </div>
@@ -258,7 +213,6 @@
                             <h2 class="font-semibold text-(--color-text-primary)">Admin Assignments</h2>
                             <p class="text-xs text-(--color-text-secondary) mt-0.5">Current and historical admin authority</p>
                         </div>
-                        <button type="button" onclick="document.getElementById('assign-admin-modal')?.showModal()" class="btn btn-secondary btn-sm cursor-pointer">Assign Admin</button>
                     </div>
 
                     <form wire:submit.prevent="$refresh" class="p-4 border-b border-(--color-border) bg-(--color-surface-raised)">
@@ -306,7 +260,7 @@
                                 @if($assignSearch !== '' || $assignRole !== '' || $assignStatus !== '' || $assignTerm !== '')
                                     <button type="button" wire:click="clearAssignmentFilters" class="btn btn-secondary btn-sm">Clear</button>
                                 @endif
-                                <button type="submit" class="btn btn-primary btn-sm" wire:loading.attr="disabled">Filter</button>
+                                <span class="loading-note" wire:loading.delay role="status">Updating</span>
                             </div>
                         </div>
                     </form>
@@ -323,7 +277,7 @@
                                         </span>
                                     </div>
                                     <div class="admin-access-record-meta">
-                                        <span class="badge badge-approved">{{ $assignment->role_name }}</span>
+                                        <span class="admin-access-meta-text">{{ $assignment->role_name }}</span>
                                         @if($assignment->is_primary_admin)
                                             <span class="badge badge-pending">Primary</span>
                                         @endif
@@ -456,7 +410,7 @@
                                 @if($overrideSearch !== '' || $overrideAction !== '' || $overrideStatus !== '')
                                     <button type="button" wire:click="clearOverrideFilters" class="btn btn-secondary btn-sm">Clear</button>
                                 @endif
-                                <button type="submit" class="btn btn-primary btn-sm" wire:loading.attr="disabled">Filter</button>
+                                <span class="loading-note" wire:loading.delay role="status">Updating</span>
                             </div>
                         </div>
                     </form>
@@ -564,7 +518,7 @@
                                 @if($auditSearch !== '' || $auditAction !== '' || $auditFrom !== '' || $auditTo !== '')
                                     <button type="button" wire:click="clearAuditFilters" class="btn btn-secondary btn-sm">Clear</button>
                                 @endif
-                                <button type="submit" class="btn btn-primary btn-sm" wire:loading.attr="disabled">Filter</button>
+                                <span class="loading-note" wire:loading.delay role="status">Updating</span>
                             </div>
                         </div>
                     </form>

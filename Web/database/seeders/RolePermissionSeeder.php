@@ -12,8 +12,10 @@ class RolePermissionSeeder extends Seeder
     /**
      * Run the database seeds.
      */
-    public function run(): void
+    public function run(bool $additive = false): void
     {
+        $permissionMethod = $additive ? 'givePermissionTo' : 'syncPermissions';
+
         // Reset cached roles and permissions
         app()[PermissionRegistrar::class]->forgetCachedPermissions();
 
@@ -61,7 +63,7 @@ class RolePermissionSeeder extends Seeder
 
         // Super Admin (OSA)
         $superAdmin = Role::firstOrCreate(['name' => 'Super Admin (OSA)', 'guard_name' => 'web']);
-        $superAdmin->syncPermissions([
+        $superAdmin->{$permissionMethod}([
             'manage-organizations',
             'manage-venues',
             'approve-proposals',
@@ -75,7 +77,7 @@ class RolePermissionSeeder extends Seeder
             'export-hr-attendance',
         ]);
         $superAdminApi = Role::firstOrCreate(['name' => 'Super Admin (OSA)', 'guard_name' => 'api']);
-        $superAdminApi->syncPermissions([
+        $superAdminApi->{$permissionMethod}([
             'manage-organizations',
             'manage-venues',
             'approve-proposals',
@@ -95,24 +97,24 @@ class RolePermissionSeeder extends Seeder
 
         // Chief Security / Office of Security
         $chiefSecurity = Role::firstOrCreate(['name' => 'Chief Security', 'guard_name' => 'web']);
-        $chiefSecurity->syncPermissions([
+        $chiefSecurity->{$permissionMethod}([
             'approve-security-clearance',
         ]);
         $chiefSecurityApi = Role::firstOrCreate(['name' => 'Chief Security', 'guard_name' => 'api']);
-        $chiefSecurityApi->syncPermissions([
+        $chiefSecurityApi->{$permissionMethod}([
             'approve-security-clearance',
         ]);
 
         // USG Admin
         $usgAdmin = Role::firstOrCreate(['name' => 'USG Admin', 'guard_name' => 'web']);
-        $usgAdmin->syncPermissions([
+        $usgAdmin->{$permissionMethod}([
             'create-proposals',
             'assign-scanners-own',
             'set-attendance-policy',
             'view-own-analytics',
         ]);
         $usgAdminApi = Role::firstOrCreate(['name' => 'USG Admin', 'guard_name' => 'api']);
-        $usgAdminApi->syncPermissions([
+        $usgAdminApi->{$permissionMethod}([
             'create-proposals',
             'assign-scanners-own',
             'set-attendance-policy',
@@ -121,7 +123,7 @@ class RolePermissionSeeder extends Seeder
 
         // LSG Admin
         $lsgAdmin = Role::firstOrCreate(['name' => 'LSG Admin', 'guard_name' => 'web']);
-        $lsgAdmin->syncPermissions([
+        $lsgAdmin->{$permissionMethod}([
             'create-proposals',
             'assign-scanners-own',
             'set-attendance-policy',
@@ -129,7 +131,7 @@ class RolePermissionSeeder extends Seeder
             'view-constituent-data',
         ]);
         $lsgAdminApi = Role::firstOrCreate(['name' => 'LSG Admin', 'guard_name' => 'api']);
-        $lsgAdminApi->syncPermissions([
+        $lsgAdminApi->{$permissionMethod}([
             'create-proposals',
             'assign-scanners-own',
             'set-attendance-policy',
@@ -139,7 +141,7 @@ class RolePermissionSeeder extends Seeder
 
         // Society Admin
         $societyAdmin = Role::firstOrCreate(['name' => 'Society Admin', 'guard_name' => 'web']);
-        $societyAdmin->syncPermissions([
+        $societyAdmin->{$permissionMethod}([
             'create-proposals',
             'assign-scanners-own',
             'set-attendance-policy',
@@ -147,7 +149,7 @@ class RolePermissionSeeder extends Seeder
             'view-own-analytics',
         ]);
         $societyAdminApi = Role::firstOrCreate(['name' => 'Society Admin', 'guard_name' => 'api']);
-        $societyAdminApi->syncPermissions([
+        $societyAdminApi->{$permissionMethod}([
             'create-proposals',
             'assign-scanners-own',
             'set-attendance-policy',
@@ -157,7 +159,7 @@ class RolePermissionSeeder extends Seeder
 
         // Academic Unit Admin
         $academicUnitAdmin = Role::firstOrCreate(['name' => 'Academic Unit Admin', 'guard_name' => 'web']);
-        $academicUnitAdmin->syncPermissions([
+        $academicUnitAdmin->{$permissionMethod}([
             'create-proposals',
             'assign-scanners-own',
             'set-attendance-policy',
@@ -166,7 +168,7 @@ class RolePermissionSeeder extends Seeder
             'view-constituent-data',
         ]);
         $academicUnitAdminApi = Role::firstOrCreate(['name' => 'Academic Unit Admin', 'guard_name' => 'api']);
-        $academicUnitAdminApi->syncPermissions([
+        $academicUnitAdminApi->{$permissionMethod}([
             'create-proposals',
             'assign-scanners-own',
             'set-attendance-policy',
@@ -177,7 +179,7 @@ class RolePermissionSeeder extends Seeder
 
         // Office Event Admin
         $officeEventAdmin = Role::firstOrCreate(['name' => 'Office Event Admin', 'guard_name' => 'web']);
-        $officeEventAdmin->syncPermissions([
+        $officeEventAdmin->{$permissionMethod}([
             'create-proposals',
             'assign-scanners-own',
             'set-attendance-policy',
@@ -185,7 +187,7 @@ class RolePermissionSeeder extends Seeder
             'view-own-analytics',
         ]);
         $officeEventAdminApi = Role::firstOrCreate(['name' => 'Office Event Admin', 'guard_name' => 'api']);
-        $officeEventAdminApi->syncPermissions([
+        $officeEventAdminApi->{$permissionMethod}([
             'create-proposals',
             'assign-scanners-own',
             'set-attendance-policy',
@@ -195,7 +197,7 @@ class RolePermissionSeeder extends Seeder
 
         // HR Admin
         $hrAdmin = Role::firstOrCreate(['name' => 'HR Admin', 'guard_name' => 'web']);
-        $hrAdmin->syncPermissions([
+        $hrAdmin->{$permissionMethod}([
             'create-proposals',
             'assign-scanners-own',
             'set-attendance-policy',
@@ -207,7 +209,7 @@ class RolePermissionSeeder extends Seeder
             'view-own-analytics',
         ]);
         $hrAdminApi = Role::firstOrCreate(['name' => 'HR Admin', 'guard_name' => 'api']);
-        $hrAdminApi->syncPermissions([
+        $hrAdminApi->{$permissionMethod}([
             'create-proposals',
             'assign-scanners-own',
             'set-attendance-policy',
@@ -221,37 +223,37 @@ class RolePermissionSeeder extends Seeder
 
         // Scanner
         $scanner = Role::firstOrCreate(['name' => 'Scanner', 'guard_name' => 'web']);
-        $scanner->syncPermissions([
+        $scanner->{$permissionMethod}([
             'scan-qr-codes',
             'manual-entry-id',
         ]);
         $scannerApi = Role::firstOrCreate(['name' => 'Scanner', 'guard_name' => 'api']);
-        $scannerApi->syncPermissions([
+        $scannerApi->{$permissionMethod}([
             'scan-qr-codes',
             'manual-entry-id',
         ]);
 
         // Faculty
         $faculty = Role::firstOrCreate(['name' => 'Faculty', 'guard_name' => 'web']);
-        $faculty->syncPermissions([
+        $faculty->{$permissionMethod}([
             'view-own-history',
             'submit-evaluations',
         ]);
         $facultyApi = Role::firstOrCreate(['name' => 'Faculty', 'guard_name' => 'api']);
-        $facultyApi->syncPermissions([
+        $facultyApi->{$permissionMethod}([
             'view-own-history',
             'submit-evaluations',
         ]);
 
         // Student
         $student = Role::firstOrCreate(['name' => 'Student', 'guard_name' => 'web']);
-        $student->syncPermissions([
+        $student->{$permissionMethod}([
             'register-profile',
             'view-own-history',
             'submit-evaluations',
         ]);
         $studentApi = Role::firstOrCreate(['name' => 'Student', 'guard_name' => 'api']);
-        $studentApi->syncPermissions([
+        $studentApi->{$permissionMethod}([
             'register-profile',
             'view-own-history',
             'submit-evaluations',

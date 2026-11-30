@@ -564,7 +564,14 @@ class WebPortalTest extends TestCase
             ->assertStatus(200)
             ->assertSee('Continue with USM Google Account')
             ->assertSee('Event Attendance & Evaluation System', false)
-            ->assertSee('usm.edu.ph');
+            ->assertSee('usm.edu.ph')
+            ->assertSee('href="'.route('auth.google').'"', false)
+            ->assertDontSee('role="alert"', false);
+
+        $this->withSession(['error' => 'Google authentication failed.'])
+            ->get('/')
+            ->assertSee('role="alert"', false)
+            ->assertSee('Google authentication failed.');
 
         $this->get('/login')->assertRedirect('/');
     }

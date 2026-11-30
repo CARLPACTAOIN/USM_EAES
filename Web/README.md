@@ -53,6 +53,14 @@ PSITS Society Admin (skips Google; uses seeded demo account when present):
 http://127.0.0.1:8000/dev/login/psits-admin
 ```
 
+For scenarios covering every role and proposal stage, run the idempotent scenario seeder after the demo seeder (local and testing only):
+
+```powershell
+php artisan db:seed --class=DemoScenarioSeeder
+```
+
+With the shortcut enabled, open `/dev/login/as/{email}` for any account in `DemoScenarioSeeder::LOGIN_EMAILS`, for example `scenario.osa@usm.edu.ph`.
+
 ## Running Services
 
 For day-to-day portal development, run the combined Laravel server, queue worker (`php artisan queue:work --tries=3`), and Vite process:
@@ -62,6 +70,14 @@ composer run dev
 ```
 
 The dev script prepends the Laragon PHP 8.4 path before starting Laravel, so its child `php artisan` processes do not accidentally use XAMPP PHP 8.2.
+
+To open the portal from another device (for example through ngrok), stop `composer run dev` and run:
+
+```powershell
+composer run share
+```
+
+It builds the assets, removes `public/hot`, clears the config cache, and starts the server and queue worker without Vite. Rerun it after changing frontend assets.
 
 Local demo fallback:
 

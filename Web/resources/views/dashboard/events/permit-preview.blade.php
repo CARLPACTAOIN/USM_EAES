@@ -1,15 +1,14 @@
 <x-layouts.app :title="'Activity Permit Preview - '.$event->title">
     <div class="dashboard-page-header">
         <div>
-            <p class="text-sm font-semibold uppercase text-(--color-text-tertiary)">Generated from Canonical PPA Packet</p>
             <h1 class="dashboard-page-title">Student Activity Permit Preview</h1>
-            <p class="dashboard-page-subtitle">{{ $event->organization?->name ?? 'Organizer unavailable' }}</p>
+            <p class="dashboard-page-subtitle">{{ $event->organization?->name ?? 'Organizer unavailable' }}. Generated from Canonical PPA Packet.</p>
         </div>
         <a href="{{ route('dashboard.events') }}" class="btn btn-secondary">Back to Events</a>
     </div>
 
     @if($event->permit_version < 1)
-        <div class="rounded-lg border border-amber-500/40 bg-amber-950/20 px-4 py-3 text-sm text-amber-200" role="status">
+        <div class="rounded-lg bg-(--color-warning-light) px-4 py-3 text-sm text-(--color-warning)" role="status">
             Preview only — this is not an issued permit. It becomes an official Digital Permit only after every required gate is complete and OSA gives final approval.
         </div>
     @endif

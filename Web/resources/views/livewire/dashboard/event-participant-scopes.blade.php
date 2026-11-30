@@ -49,7 +49,7 @@
                                         </a>
                                     @endif
                                     <a href="{{ route('dashboard.events.participant-scopes.preview', [$event->id, $scope->id]) }}" target="_blank" class="text-primary hover:underline">
-                                        Preview Packet ↗
+                                        Preview Packet
                                     </a>
                                 </div>
                             @endif
@@ -190,50 +190,23 @@
                         @endif
 
                         @if($actions['canFinalize'] ?? false)
-                            <div class="grid gap-2 xl:grid-cols-3">
-                                <button type="button"
-                                        class="btn btn-sm justify-center"
-                                        style="background-color: var(--color-success); color: white;"
-                                        wire:click="approveParticipantPpa('{{ $scope->id }}')"
-                                        wire:loading.attr="disabled"
-                                        wire:target="{{ $approveTarget }}">
-                                    <span wire:loading.remove wire:target="{{ $approveTarget }}">Approve</span>
-                                    <span wire:loading wire:target="{{ $approveTarget }}">Approving...</span>
-                                </button>
-                                <form wire:submit="requestParticipantPpaRevision('{{ $scope->id }}')" class="grid gap-2">
-                                    <input type="text"
-                                           class="form-input text-xs @error('reviewRemarks.'.$scope->id) form-input-error @enderror"
-                                           placeholder="Revision note"
-                                           wire:model="reviewRemarks.{{ $scope->id }}">
-                                    @error('reviewRemarks.'.$scope->id)
-                                        <p class="form-error" role="alert">{{ $message }}</p>
-                                    @enderror
-                                    <button type="submit"
-                                            class="btn btn-sm btn-secondary justify-center"
-                                            wire:loading.attr="disabled"
-                                            wire:target="{{ $revisionTarget }}">
-                                        <span wire:loading.remove wire:target="{{ $revisionTarget }}">Request Revision</span>
-                                        <span wire:loading wire:target="{{ $revisionTarget }}">Returning...</span>
-                                    </button>
-                                </form>
-                                <form wire:submit="rejectParticipantPpa('{{ $scope->id }}')" class="grid gap-2">
-                                    <input type="text"
-                                           class="form-input text-xs @error('reviewRemarks.'.$scope->id) form-input-error @enderror"
-                                           placeholder="Rejection note"
-                                           wire:model="reviewRemarks.{{ $scope->id }}">
-                                    @error('reviewRemarks.'.$scope->id)
-                                        <p class="form-error" role="alert">{{ $message }}</p>
-                                    @enderror
-                                    <button type="submit"
-                                            class="btn btn-sm btn-destructive justify-center"
-                                            wire:loading.attr="disabled"
-                                            wire:target="{{ $rejectTarget }}">
-                                        <span wire:loading.remove wire:target="{{ $rejectTarget }}">Reject</span>
-                                        <span wire:loading wire:target="{{ $rejectTarget }}">Rejecting...</span>
-                                    </button>
-                                </form>
-                            </div>
-                        @endif
+                            <div class="scope-review">
+                                    <label class="form-label" for="scope-remarks-{{ $scope->id }}">Remarks <span>(required to return or reject)</span></label>
+                                    <textarea id="scope-remarks-{{ $scope->id }}" rows="2" class="form-input @error('reviewRemarks.'.$scope->id) form-input-error @enderror" wire:model="reviewRemarks.{{ $scope->id }}"></textarea>
+                                    @error('reviewRemarks.'.$scope->id) <p class="form-error" role="alert">{{ $message }}</p> @enderror
+                                    <div>
+                                        <button type="button" class="btn btn-sm btn-primary" wire:click="approveParticipantPpa('{{ $scope->id }}')" wire:loading.attr="disabled" wire:target="{{ $approveTarget }}">
+                                            <span wire:loading.remove wire:target="{{ $approveTarget }}">Approve</span><span wire:loading wire:target="{{ $approveTarget }}">Approving...</span>
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-secondary" wire:click="requestParticipantPpaRevision('{{ $scope->id }}')" wire:loading.attr="disabled" wire:target="{{ $revisionTarget }}">
+                                            <span wire:loading.remove wire:target="{{ $revisionTarget }}">Request Revision</span><span wire:loading wire:target="{{ $revisionTarget }}">Returning...</span>
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-destructive" wire:click="rejectParticipantPpa('{{ $scope->id }}')" wire:loading.attr="disabled" wire:target="{{ $rejectTarget }}">
+                                            <span wire:loading.remove wire:target="{{ $rejectTarget }}">Reject</span><span wire:loading wire:target="{{ $rejectTarget }}">Rejecting...</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            @endif
 
                         @if(!($actions['canAcknowledge'] ?? false) && !($actions['canSubmit'] ?? false) && !($actions['canReview'] ?? false) && !($actions['canFinalize'] ?? false))
                             <span class="rounded-lg border border-(--color-border) bg-(--color-surface-muted) px-3 py-2 text-center text-xs font-medium text-text-tertiary">

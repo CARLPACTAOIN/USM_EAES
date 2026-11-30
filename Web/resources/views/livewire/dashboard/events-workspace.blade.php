@@ -49,14 +49,14 @@
         <a href="{{ route('dashboard.events', $routeParams(['workspace' => null])) }}"
            wire:click.prevent="setWorkspace('organized')"
            aria-pressed="{{ !$isParticipatingWorkspace ? 'true' : 'false' }}"
-           class="btn btn-sm {{ !$isParticipatingWorkspace ? 'btn-primary' : 'btn-secondary' }}">
+           class="view-tab {{ !$isParticipatingWorkspace ? 'is-current' : '' }}">
             Organized Events
             <span class="ml-1 text-xs opacity-80">{{ $organizedEventsCount ?? 0 }}</span>
         </a>
         <a href="{{ route('dashboard.events', $routeParams(['workspace' => 'participating'])) }}"
            wire:click.prevent="setWorkspace('participating')"
            aria-pressed="{{ $isParticipatingWorkspace ? 'true' : 'false' }}"
-           class="btn btn-sm {{ $isParticipatingWorkspace ? 'btn-primary' : 'btn-secondary' }}">
+           class="view-tab {{ $isParticipatingWorkspace ? 'is-current' : '' }}">
             Participating Events
             <span class="ml-1 text-xs opacity-80">{{ $participatingEventsCount ?? 0 }}</span>
         </a>
@@ -75,13 +75,13 @@
         <a href="{{ route('dashboard.events', $routeParams(['status' => null])) }}"
            wire:click.prevent="setStatus"
            aria-pressed="{{ $currentStatus === '' ? 'true' : 'false' }}"
-           class="btn btn-sm {{ $currentStatus === '' ? 'btn-primary' : 'btn-secondary' }}">All</a>
+           class="view-tab {{ $currentStatus === '' ? 'is-current' : '' }}">All</a>
         @foreach($statusFilters as $status)
         <a wire:key="status-filter-{{ $status }}"
            href="{{ route('dashboard.events', $routeParams(['status' => $status])) }}"
            wire:click.prevent="setStatus('{{ $status }}')"
            aria-pressed="{{ $currentStatus === $status ? 'true' : 'false' }}"
-           class="btn btn-sm {{ $currentStatus === $status ? 'btn-primary' : 'btn-secondary' }}">
+           class="view-tab {{ $currentStatus === $status ? 'is-current' : '' }}">
             {{ ucwords(str_replace('_', ' ', $status)) }}
         </a>
         @endforeach
@@ -530,8 +530,8 @@
                 <div class="proposal-modal-form">
                     <div class="proposal-modal-header">
                         <div>
-                            <p class="proposal-modal-kicker">{{ $activeEvent->title }}</p>
                             <h2 class="proposal-modal-title">Proposal Workflow</h2>
+                            <p class="proposal-modal-subtitle">{{ $activeEvent->title }}</p>
                         </div>
                         <button type="button" class="btn-icon btn-ghost" aria-label="Close proposal workflow" onclick="this.closest('dialog')?.close()">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
@@ -551,11 +551,7 @@
                 <div class="proposal-modal-form">
                     <div class="proposal-modal-header">
                         <div class="proposal-modal-title-row">
-                            <span class="proposal-modal-icon" aria-hidden="true">
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" d="M8.25 6.75h7.5M8.25 12h7.5m-7.5 5.25h4.5M4.5 5.25A2.25 2.25 0 016.75 3h10.5a2.25 2.25 0 012.25 2.25v13.5A2.25 2.25 0 0117.25 21H6.75a2.25 2.25 0 01-2.25-2.25V5.25z"/></svg>
-                            </span>
                             <div>
-                                <p class="proposal-modal-kicker">{{ $activeEvent->title }}</p>
                                 <h2 class="proposal-modal-title">
                                     {{ match ($activeModal) {
                                         'participant-scopes' => 'Participant Scopes',
@@ -563,6 +559,7 @@
                                         'scanner-access' => 'Scanner Assignments',
                                     } }}
                                 </h2>
+                            <p class="proposal-modal-subtitle">{{ $activeEvent->title }}</p>
                             </div>
                         </div>
                         <button type="button" class="btn-icon btn-ghost" aria-label="Close modal" onclick="this.closest('dialog')?.close()">

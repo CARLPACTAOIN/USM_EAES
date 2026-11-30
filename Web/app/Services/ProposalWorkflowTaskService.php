@@ -67,6 +67,7 @@ class ProposalWorkflowTaskService
             ->with(['workflowRun.event.organization', 'assignedUser', 'processStep'])
             ->where('assigned_user_id', $user->id)
             ->whereIn('status', self::ACTIVE_STATUSES)
+            ->orderByRaw('available_at is null')
             ->latest('available_at')
             ->orderBy('display_order')
             ->get()

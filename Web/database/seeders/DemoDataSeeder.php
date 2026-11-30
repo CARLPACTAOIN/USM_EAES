@@ -29,10 +29,11 @@ class DemoDataSeeder extends Seeder
 {
     public function run(): void
     {
-        $this->call(RolePermissionSeeder::class);
+        $this->callWith(RolePermissionSeeder::class, ['additive' => true]);
         $this->call(UsmInstitutionalDataSeeder::class);
 
         $faker = Faker::create('en_PH');
+        $faker->seed(2026);
         $assignmentService = app(AdminAssignmentService::class);
         $academicYear = now()->year.'-'.(now()->year + 1);
 
@@ -449,15 +450,15 @@ class DemoDataSeeder extends Seeder
             'student_id_number' => '2026-DEMO-001',
             'qr_code_value' => 'EAES-DEMO-STUDENT-QR',
         ]);
-        $studentDemo->syncRoles('Student');
+        $studentDemo->assignRole('Student');
 
         // 4. Generate ~100 Mock Students distributed across all programs
-        $allPrograms = Program::all();
+        $allPrograms = Program::orderBy('code')->orderBy('id')->get()->all();
         $studentCount = 100;
         $seededStudents = [$studentDemo];
 
         for ($i = 1; $i <= $studentCount; $i++) {
-            $program = $allPrograms->random();
+            $program = $faker->randomElement($allPrograms);
             $college = $program->department?->college;
 
             // Find organization matching this program (if any)
@@ -470,7 +471,7 @@ class DemoDataSeeder extends Seeder
             $studentName = $firstName.' '.$lastName;
             $email = strtolower($firstName.'.'.$lastName.$i).'@usm.edu.ph';
 
-            $mockStudent = $this->upsertUser(
+            $mockStudent = User::where('student_id_number', $idNum)->first() ?? $this->upsertUser(
                 $email,
                 $studentName,
                 $org,
@@ -481,8 +482,10 @@ class DemoDataSeeder extends Seeder
                     'qr_code_value' => $idNum, // identical to student ID
                 ]
             );
-            $mockStudent->syncRoles('Student');
-            $seededStudents[] = $mockStudent;
+            if ($mockStudent->google_sub === 'demo-'.str_replace(['@', '.'], '-', $mockStudent->email)) {
+                $mockStudent->assignRole('Student');
+                $seededStudents[] = $mockStudent;
+            }
         }
 
         // 5. Generate Mock Events and Event Days
@@ -525,18 +528,8 @@ class DemoDataSeeder extends Seeder
                 continue;
             }
 
-            // Define programs under this org
-            $orgPrograms = $org->programs->pluck('id')->toArray();
-
-            // Filter seeded students belonging to this organization/programs
-            $orgStudents = collect($seededStudents)->filter(function ($student) use ($orgPrograms) {
-                return in_array($student->program_id, $orgPrograms);
-            });
-
-            // If we don't have enough students, just use a random subset of all students
-            if ($orgStudents->count() < 10) {
-                $orgStudents = collect($seededStudents)->random(min(15, count($seededStudents)));
-            }
+            // Legacy society events resolve their audience by organization membership on the profile.
+            $orgStudents = collect($seededStudents)->where('organization_id', $org->id)->values();
 
             // --- A. Completed Event ---
             $completedEvent = Event::firstOrCreate(
@@ -591,7 +584,8 @@ class DemoDataSeeder extends Seeder
             );
 
             // Generate scans, attendance and evaluations for 80% of org students
-            foreach ($orgStudents->take(15) as $student) {
+            foreach ($orgStudents->take((int) round($orgStudents->count() * 0.8)) as $index => $student) {
+                $partial = $index % 5 === 1;
                 $timeInOffset = $faker->numberBetween(-15, 45); // Some early, some on-time, some late
                 $timeOutOffset = $faker->numberBetween(-10, 15);
 
@@ -614,10 +608,10 @@ class DemoDataSeeder extends Seeder
                     ['event_id' => $completedEvent->id, 'event_day_id' => $eventDay->id, 'student_id' => $student->id],
                     [
                         'time_in' => $timeIn,
-                        'time_out' => $timeOut,
+                        'time_out' => $partial ? null : $timeOut,
                         'society_status' => $societyStatus,
                         'competition_status' => $compStatus,
-                        'completion_status' => 'complete',
+                        'completion_status' => $partial ? 'partial' : 'complete',
                     ]
                 );
 
@@ -635,18 +629,24 @@ class DemoDataSeeder extends Seeder
                     ]
                 );
 
-                RawScan::firstOrCreate(
-                    ['dedup_key' => $eventDay->id.'-'.$student->id.'-time_out'],
-                    [
-                        'event_id' => $completedEvent->id,
-                        'event_day_id' => $eventDay->id,
-                        'student_id' => $student->id,
-                        'qr_code_value' => $student->qr_code_value,
-                        'scan_type' => 'time_out',
-                        'scanned_at' => $timeOut,
-                        'device_id' => 'device-demo-001',
-                    ]
-                );
+                if (! $partial) {
+                    RawScan::firstOrCreate(
+                        ['dedup_key' => $eventDay->id.'-'.$student->id.'-time_out'],
+                        [
+                            'event_id' => $completedEvent->id,
+                            'event_day_id' => $eventDay->id,
+                            'student_id' => $student->id,
+                            'qr_code_value' => $student->qr_code_value,
+                            'scan_type' => 'time_out',
+                            'scanned_at' => $timeOut,
+                            'device_id' => 'device-demo-001',
+                        ]
+                    );
+                }
+
+                if ($index % 3 === 1) {
+                    continue;
+                }
 
                 // Evaluation
                 $feedbackGroup = $faker->randomElement(['positive', 'positive', 'neutral', 'negative']);

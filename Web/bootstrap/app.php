@@ -24,6 +24,13 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Only a proxy on this machine (such as the ngrok agent) may report the visitor's scheme and IP.
+        // X-Forwarded-Host stays untrusted so it can never rewrite generated URLs.
+        $middleware->trustProxies(
+            at: ['127.0.0.1', '::1'],
+            headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PROTO,
+        );
+
         $middleware->append(SecurityHeaders::class);
 
         $middleware->alias([

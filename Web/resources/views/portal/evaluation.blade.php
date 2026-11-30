@@ -51,6 +51,7 @@
 <x-layouts.app :title="'Evaluation — ' . $event->title . ' — Eventia'">
     <div class="portal-evaluation-page"
          x-data="{
+            answered: 0,
             closeIso: @js($windowCloseAt?->toIso8601String()),
             openIso: @js($windowOpenAt?->toIso8601String()),
             submitted: @js((bool) $existing),
@@ -138,29 +139,22 @@
          }">
 
 
-        <header class="portal-page-hero portal-evaluation-hero">
-            <div>
-                <p class="portal-page-kicker">Student evaluation</p>
-                <h1>{{ $event->title }}</h1>
-                <p>Share optional feedback using the approved event form.</p>
-                <div class="portal-page-meta">
-                    <span class="portal-meta-chip">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" d="M9 5h6m-7 4h8m-9 4h5m-6 8h12a2 2 0 0 0 2-2V7.5L14.5 2H6a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2Z"/></svg>
-                        {{ $questionCount }} {{ Str::plural('question', $questionCount) }}
-                    </span>
-                    <span class="portal-meta-chip">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2Z"/></svg>
-                        {{ $scheduleSummary }}
-                    </span>
-                    <span class="portal-meta-chip portal-meta-chip--status portal-meta-chip--{{ $deadlineTone }}" :class="urgencyChipClass">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" d="M12 6v6l4 2m5-2a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
-                        <span x-text="urgencyLabel">{{ $deadlineLabel }}</span>
-                    </span>
+        <x-page-header :title="$event->title" :description="'Student evaluation. Share optional feedback using the approved event form.'" />
+
+        <dl class="eval-facts">
+            <div><dt>Schedule</dt><dd>{{ $scheduleSummary }}</dd></div>
+            <div><dt>Questions</dt><dd>{{ $questionCount }} Likert {{ Str::plural('item', $questionCount) }}</dd></div>
+            <div><dt>Attendance</dt><dd>{{ $validationState }}</dd></div>
+            <div class="eval-deadline is-{{ $deadlineTone }}" :class="urgencyClass">
+                <dt>Evaluation window. {{ $windowOpen ? 'Closes' : 'Closed' }} {{ $windowCloseAt?->format('M d, Y g:i A') ?? 'Unavailable' }}</dt>
+                <dd><span class="sr-only">Time remaining</span> <span x-text="remainingLabel">{{ $countdownFallback }}</span></dd>
+                <div class="portal-evaluation-progress" role="progressbar" aria-label="Evaluation time remaining" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $displayPercent }}" :aria-valuenow="percent">
+                    <span style="width: {{ $displayPercent }}%" :style="'width: ' + percent + '%'"></span>
                 </div>
             </div>
-        </header>
+        </dl>
 
-        <div class="portal-layout portal-layout-wide portal-evaluation-layout">
+        <div class="eval-body">
             <main class="portal-evaluation-main">
                 @if($errors->any())
                     <div class="portal-evaluation-alert" role="alert">
@@ -206,20 +200,16 @@
                     </section>
                 @else
                     <form method="POST" action="{{ route('portal.evaluation.submit') }}" class="portal-evaluation-form"
-                          x-data="confirmAction" @submit.prevent="askConfirm('Are you sure you want to submit this evaluation? This action cannot be undone.', $el)">
+                          x-data="confirmAction" x-init="$nextTick(() => answered = $el.querySelectorAll('input[type=radio]:checked').length)" @change="answered = $el.querySelectorAll('input[type=radio]:checked').length" @submit.prevent="askConfirm('Are you sure you want to submit this evaluation? This action cannot be undone.', $el)">
                         @csrf
                         <input type="hidden" name="event_id" value="{{ $event->id }}">
 
                         <div class="portal-evaluation-form-head">
                             <div>
-                                <p class="portal-page-kicker">Required ratings</p>
                                 <h2>Rate this event</h2>
                                 <p>Use the 1-5 scale for each item. Required questions are marked with an asterisk.</p>
                             </div>
-                            <div class="portal-evaluation-scale-key" aria-label="Rating scale guide">
-                                <span>1 Poor</span>
-                                <span>5 Excellent</span>
-                            </div>
+                            
                         </div>
 
                         <div class="portal-evaluation-question-list">
@@ -227,7 +217,7 @@
                                 @php($scaleLabels = $category['scale_labels'] ?? [])
                                 <section class="portal-evaluation-question">
                                     <div class="portal-evaluation-question-top">
-                                        <span class="portal-evaluation-question-number">Q{{ str_pad((string) $loop->iteration, 2, '0', STR_PAD_LEFT) }}</span>
+                                        <span class="portal-evaluation-question-number" aria-hidden="true">{{ $loop->iteration }}</span>
                                         <div>
                                             <label class="portal-evaluation-question-label" id="question-label-{{ $key }}">
                                                 {{ $category['label'] }}
@@ -274,6 +264,7 @@
                         </div>
 
                         <div class="portal-evaluation-actions">
+                            <p class="eval-progress" aria-live="polite"><strong x-text="answered">0</strong> of {{ $questionCount }} rated</p>
                             <a href="{{ route('portal') }}" class="btn btn-secondary">Cancel</a>
                             <button type="submit" class="btn btn-primary">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
@@ -302,67 +293,7 @@
                 @endif
             </main>
 
-            <aside class="portal-side-panel portal-evaluation-side" aria-label="Evaluation status">
-                <section class="portal-evaluation-status-card portal-evaluation-status-card--{{ $deadlineTone }}" :class="urgencyClass">
-                    <div class="portal-evaluation-status-top">
-                        <span>Evaluation window</span>
-                        <strong x-text="urgencyLabel">{{ $deadlineLabel }}</strong>
-                    </div>
-                    <div class="portal-evaluation-countdown">
-                        <span>Time remaining</span>
-                        <strong x-text="remainingLabel">{{ $countdownFallback }}</strong>
-                    </div>
-                    <div class="portal-evaluation-progress"
-                         role="progressbar"
-                         aria-label="Evaluation time remaining"
-                         aria-valuemin="0"
-                         aria-valuemax="100"
-                         aria-valuenow="{{ $displayPercent }}"
-                         :aria-valuenow="percent">
-                        <span style="width: {{ $displayPercent }}%" :style="'width: ' + percent + '%'"></span>
-                    </div>
-                    <dl class="portal-evaluation-deadline">
-                        <div>
-                            <dt>Closes</dt>
-                            <dd>{{ $windowCloseAt?->format('M d, Y g:i A') ?? 'Unavailable' }}</dd>
-                        </div>
-                        <div>
-                            <dt>Window duration</dt>
-                            <dd>{{ $windowHours }} hours</dd>
-                        </div>
-                    </dl>
-                </section>
-
-                <section class="portal-evaluation-summary">
-                    <h2>Event Summary</h2>
-                    <dl>
-                        <div>
-                            <dt>Schedule</dt>
-                            <dd>{{ $scheduleSummary }}</dd>
-                        </div>
-                        <div>
-                            <dt>Questions</dt>
-                            <dd>{{ $questionCount }} Likert {{ Str::plural('item', $questionCount) }}</dd>
-                        </div>
-                        <div>
-                            <dt>Attendance</dt>
-                            <dd>{{ $validationState }}</dd>
-                        </div>
-                        <div>
-                            <dt>Deadline</dt>
-                            <dd>{{ $deadlineLabel }}</dd>
-                        </div>
-                    </dl>
-                </section>
-
-                <section class="portal-info-callout portal-evaluation-callout">
-                    <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 6v6l3 3m6-3a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
-                    <div>
-                        <strong>{{ $existing ? 'Feedback submitted.' : ($windowOpen ? 'Submit before the deadline.' : 'The deadline has passed.') }}</strong>
-                        <span>{{ $existing ? 'No further action is needed for this event.' : ($windowOpen ? 'Your feedback is optional.' : 'This event can no longer accept student evaluations.') }}</span>
-                    </div>
-                </section>
-            </aside>
+            
         </div>
     </div>
 </x-layouts.app>

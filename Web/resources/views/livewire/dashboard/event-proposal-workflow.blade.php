@@ -2,7 +2,7 @@
     @if($event->pending_venue_amendment_reason)
         @php($previousPermit = $event->permitVersions->first())
         <div class="card p-4 mb-4">
-            <p class="text-xs font-semibold uppercase text-(--color-text-tertiary)">Venue amendment comparison</p>
+            <p class="text-xs font-semibold text-(--color-text-tertiary)">Venue amendment comparison</p>
             <div class="grid gap-3 mt-2 sm:grid-cols-2">
                 <div><p class="form-label">Previous approved venue</p><p>{{ $previousPermit?->venue_name_snapshot ?? 'Unavailable' }} @if($previousPermit?->venue_location_snapshot) — {{ $previousPermit->venue_location_snapshot }} @endif</p></div>
                 <div><p class="form-label">Proposed venue</p><p>{{ $event->venue?->displayName() ?? $event->location_details ?? 'Not yet supplied' }}</p></div>

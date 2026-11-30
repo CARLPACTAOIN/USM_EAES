@@ -26,7 +26,10 @@
     <title>{{ $status }} - {{ $title }} - Eventia</title>
     <meta name="description" content="Eventia route status page">
     <link rel="icon" type="image/png" href="{{ asset('images/eventia-logo.png') }}">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Mona+Sans:wdth,wght@100..112,400..750&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('css/site-refresh.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/eventia.css') }}">
 </head>
 <body class="route-error-body">
     <main class="route-error-card" role="alert" aria-live="polite">

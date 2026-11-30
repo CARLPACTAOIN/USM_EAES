@@ -173,6 +173,9 @@ Route::middleware(['auth'])->group(function () {
 Route::get('/dev/login/psits-admin', [DevLoginController::class, 'loginAsPsitsAdmin'])
     ->name('dev.login.psits-admin');
 
+Route::get('/dev/login/as/{email}', [DevLoginController::class, 'loginAsDemoUser'])
+    ->name('dev.login.as');
+
 Route::get('/dev/login/{role}', function (string $role) {
     abort_unless(config('app.env') === 'local' && config('services.eaes.dev_login_enabled'), 404);
 

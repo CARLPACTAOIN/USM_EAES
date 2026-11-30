@@ -158,7 +158,7 @@
 
         @if($activeFilterCount > 0)
             <div class="mt-3 flex flex-wrap items-center gap-2">
-                <span class="text-xs font-semibold uppercase tracking-wider text-(--color-text-tertiary)">Active:</span>
+                <span class="text-xs font-semibold text-(--color-text-tertiary)">Active:</span>
                 @if($search !== '')
                     <span class="analytics-chip analytics-tone-neutral"><span class="analytics-chip-dot"></span>Search: {{ $search }}</span>
                 @endif

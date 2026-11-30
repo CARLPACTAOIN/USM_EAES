@@ -129,7 +129,7 @@
         background:
             linear-gradient(135deg, color-mix(in srgb, var(--accent, #0e5d36) 10%, transparent), transparent 62%),
             rgba(255, 255, 255, 0.98);
-        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 16px 34px rgba(15, 23, 42, 0.06);
+        box-shadow: none;
     }
 
     .analytics-stat-card::before {
@@ -157,7 +157,6 @@
         color: #647568;
         font-size: 0.75rem;
         font-weight: 800;
-        text-transform: uppercase;
     }
 
     .analytics-stat-icon,
@@ -249,7 +248,7 @@
         color: #0e5d36;
         border-color: rgba(14, 93, 54, 0.16);
         background: #ffffff;
-        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+        box-shadow: none;
     }
 
     .analytics-panel-grid {
@@ -271,7 +270,7 @@
         border: 1px solid rgba(15, 23, 42, 0.08);
         border-radius: 8px;
         background: rgba(255, 255, 255, 0.98);
-        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 16px 34px rgba(15, 23, 42, 0.06);
+        box-shadow: none;
         overflow: hidden;
     }
 
@@ -343,7 +342,6 @@
         color: #647568;
         font-size: 0.72rem;
         font-weight: 800;
-        text-transform: uppercase;
     }
 
     .analytics-context-value {
@@ -462,7 +460,6 @@
         font-size: 0.7rem;
         font-weight: 800;
         text-align: left;
-        text-transform: uppercase;
         white-space: nowrap;
     }
 
@@ -517,7 +514,6 @@
         font-size: 0.72rem;
         font-weight: 800;
         line-height: 1.2;
-        text-transform: uppercase;
         letter-spacing: 0;
     }
 
@@ -539,7 +535,6 @@
         font-size: 0.7rem;
         font-weight: 800;
         line-height: 1.2;
-        text-transform: uppercase;
         letter-spacing: 0;
     }
 
@@ -561,7 +556,7 @@
 
     .analytics-filter-control:focus {
         border-color: #0e5d36;
-        box-shadow: 0 0 0 3px rgba(14, 93, 54, 0.14);
+        box-shadow: none;
         outline: none;
     }
 
@@ -636,7 +631,7 @@
 
     .analytics-export-card:hover {
         border-color: rgba(14, 93, 54, 0.24);
-        box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+        box-shadow: none;
         transform: translateY(-1px);
     }
 
@@ -704,12 +699,8 @@
         let destroyed = false;
         let apexChartsPromise = window.eaesApexChartsPromise;
         const palette = {
-            green: '#0e5d36',
-            blue: '#2563eb',
-            amber: '#d97706',
-            indigo: '#4f46e5',
-            red: '#dc2626',
-            slate: '#64748b'
+            green: '#17804a',
+            compare: '#c98500'
         };
 
         function textColor() {
@@ -718,19 +709,18 @@
 
         function isDarkMode() {
             return document.documentElement.classList.contains('dark') ||
-                document.body.classList.contains('dark') ||
-                window.matchMedia('(prefers-color-scheme: dark)').matches;
+                document.body.classList.contains('dark');
         }
 
         function baseOptions() {
             return {
                 chart: {
                     toolbar: { show: false },
-                    fontFamily: 'Inter, sans-serif',
+                    fontFamily: 'Mona Sans, sans-serif',
                     foreColor: textColor(),
                     animations: { enabled: !window.matchMedia('(prefers-reduced-motion: reduce)').matches }
                 },
-                dataLabels: { style: { fontFamily: 'Inter, sans-serif' } },
+                dataLabels: { style: { fontFamily: 'Mona Sans, sans-serif' } },
                 grid: { borderColor: 'rgba(15, 23, 42, 0.08)' },
                 noData: { text: 'No data available' },
                 tooltip: { theme: isDarkMode() ? 'dark' : 'light' }
@@ -806,19 +796,20 @@
             overview: () => {
                 renderChart('demographicsChart', {
                     series: [{ name: 'Attendees', data: payload.demographics.series }],
-                    chart: { ...baseOptions().chart, type: 'bar', height: 300 },
+                    chart: { ...baseOptions().chart, type: 'bar', height: Math.max(130, 70 + payload.demographics.labels.length * 46) },
                     colors: [palette.green],
-                    plotOptions: { bar: { horizontal: true, borderRadius: 4, dataLabels: { position: 'right' } } },
+                    plotOptions: { bar: { horizontal: true, barHeight: '55%', borderRadius: 4 } },
                     xaxis: { categories: payload.demographics.labels, labels: { formatter: (value) => Math.round(value) } },
                     dataLabels: { enabled: true },
                 });
 
                 renderChart('yearLevelChart', {
-                    series: payload.yearLevels.series.length ? payload.yearLevels.series : [0],
-                    chart: { ...baseOptions().chart, type: 'donut', height: 300 },
-                    colors: [palette.green, palette.amber, palette.blue, palette.indigo, '#0f766e', '#64748b'],
-                    labels: payload.yearLevels.labels.length ? payload.yearLevels.labels : ['No data'],
-                    legend: { position: 'bottom' },
+                    // Year level is ordered, so it reads as bars in one hue
+                    series: [{ name: 'Attendees', data: payload.yearLevels.series }],
+                    chart: { ...baseOptions().chart, type: 'bar', height: Math.max(130, 70 + payload.yearLevels.labels.length * 46) },
+                    colors: [palette.green],
+                    plotOptions: { bar: { horizontal: true, barHeight: '55%', borderRadius: 4 } },
+                    xaxis: { categories: payload.yearLevels.labels, labels: { formatter: (value) => Math.round(value) } },
                     dataLabels: { enabled: true },
                 });
             },
@@ -827,10 +818,10 @@
                     { name: 'Attendance rate', data: payload.attendanceTrend.attendance },
                     { name: 'Students with a complete session', data: payload.attendanceTrend.complete }
                 ],
-                chart: { ...baseOptions().chart, type: 'area', height: 300 },
-                colors: [palette.green, palette.blue],
-                stroke: { curve: 'smooth', width: 3 },
-                fill: { type: 'gradient', gradient: { shadeIntensity: 0.2, opacityFrom: 0.3, opacityTo: 0.04 } },
+                chart: { ...baseOptions().chart, type: 'line', height: 300 },
+                colors: [palette.green, palette.compare],
+                stroke: { curve: 'straight', width: 2 },
+                markers: { size: 5 },
                 xaxis: { categories: payload.attendanceTrend.labels },
                 yaxis: { min: 0, max: 100, labels: { formatter: (value) => value + '%' } },
                 dataLabels: { enabled: false },
@@ -839,7 +830,7 @@
                 renderChart('evaluationRateChart', {
                     series: payload.evaluationRate,
                     chart: { ...baseOptions().chart, type: 'radialBar', height: 230 },
-                    colors: [palette.amber],
+                    colors: [palette.green],
                     plotOptions: { radialBar: { hollow: { size: '62%' }, dataLabels: { name: { show: true }, value: { formatter: (value) => value + '%' } } } },
                     labels: ['Response'],
                 });
@@ -847,8 +838,8 @@
                 renderChart('categoryAverageChart', {
                     series: [{ name: 'Average', data: payload.categoryAverages.series }],
                     chart: { ...baseOptions().chart, type: 'bar', height: 230 },
-                    colors: [palette.blue],
-                    plotOptions: { bar: { horizontal: true, borderRadius: 4 } },
+                    colors: [palette.green],
+                    plotOptions: { bar: { horizontal: true, barHeight: '55%', borderRadius: 4 } },
                     xaxis: { categories: payload.categoryAverages.labels, min: 0, max: 5 },
                     dataLabels: { enabled: true, formatter: (value) => Number(value).toFixed(2) },
                 });
@@ -856,8 +847,8 @@
                 renderChart('scoreDistributionChart', {
                     series: payload.scoreDistribution.series,
                     chart: { ...baseOptions().chart, type: 'bar', stacked: true, height: 320 },
-                    colors: ['#dc2626', '#f97316', '#d97706', '#2563eb', '#0e5d36'],
-                    plotOptions: { bar: { horizontal: true, borderRadius: 4 } },
+                    colors: ['#a3231b', '#d98a80', '#c9cdc6', '#7fb08f', '#0e5d36'],
+                    plotOptions: { bar: { horizontal: true, barHeight: '55%', borderRadius: 4 } },
                     xaxis: { categories: payload.scoreDistribution.labels },
                     dataLabels: { enabled: true },
                     legend: { position: 'top' },
@@ -920,7 +911,7 @@
         }
 
         function resizeCharts() {
-            charts.forEach((chart) => chart.resize());
+            charts.forEach((chart) => chart.updateOptions({}, false, false));
         }
 
         function activeTab() {
@@ -997,56 +988,24 @@
         </div>
     </div>
 
-    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <div class="analytics-stat-card" style="--accent: #0e5d36;">
-            <div class="analytics-stat-body">
-                <div class="analytics-stat-top">
-                    <p class="analytics-stat-label">Attendance Rate</p>
-                    <span class="analytics-stat-icon" aria-hidden="true"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12l2 2 4-4M7 4h10a2 2 0 012 2v14l-7-3-7 3V6a2 2 0 012-2z"/></svg></span>
+    <section class="turnout" aria-labelledby="turnout-heading">
+        <h2 id="turnout-heading">Turnout</h2>
+        <dl>
+            @foreach([
+                ['Attendance Rate', $attendance['attendance_rate'], $attendance['attended_expected'].' of '.$attendance['denominator_label']],
+                ['Students with a Complete Session', $attendance['students_with_complete_session_rate'], $attendance['students_without_complete_session'].' attended without a complete session'],
+                ['Evaluation Response', $evaluations['response_rate_attended'], $evaluations['unique_evaluators'].' of '.$attendance['global_unique_attended'].' who attended'],
+            ] as [$stageLabel, $stageRate, $stageNote])
+                <div>
+                    <dt>{{ $stageLabel }}</dt>
+                    <dd><strong>{{ $stageRate }}%</strong><span class="turnout-bar" aria-hidden="true"><span style="width: {{ $rate($stageRate) }}%"></span></span><small>{{ $stageNote }}</small></dd>
                 </div>
-                <div class="analytics-stat-value">
-                    <span class="analytics-stat-number" data-value="{{ $attendance['attendance_rate'] }}">{{ $attendance['attendance_rate'] }}%</span>
-                    <span class="analytics-stat-support">{{ $attendance['attended'] }} / {{ $attendance['expected_audience'] }}</span>
-                </div>
-                <div class="analytics-progress" aria-label="Attendance rate {{ $attendance['attendance_rate'] }}%">
-                    <div class="analytics-progress-fill" style="--bar-width: {{ $rate($attendance['attendance_rate']) }}%;"></div>
-                </div>
-                <p class="analytics-stat-support">{{ $attendance['denominator_label'] }}</p>
-            </div>
-        </div>
-        <div class="analytics-stat-card" style="--accent: #2563eb;">
-            <div class="analytics-stat-body">
-                <div class="analytics-stat-top">
-                    <p class="analytics-stat-label">Students with a Complete Session</p>
-                    <span class="analytics-stat-icon" aria-hidden="true"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 3l7 4v5c0 4-2.7 7.7-7 9-4.3-1.3-7-5-7-9V7l7-4zM9 12l2 2 4-4"/></svg></span>
-                </div>
-                <div class="analytics-stat-value">
-                    <span class="analytics-stat-number">{{ $attendance['students_with_complete_session_rate'] }}%</span>
-                    <span class="analytics-stat-support">{{ $attendance['students_with_complete_session'] }} / {{ $attendance['expected_audience'] }}</span>
-                </div>
-                <div class="analytics-progress" aria-label="Students with a complete session {{ $attendance['students_with_complete_session_rate'] }}%">
-                    <div class="analytics-progress-fill" style="--bar-width: {{ $rate($attendance['students_with_complete_session_rate']) }}%;"></div>
-                </div>
-                <p class="analytics-stat-support">{{ $attendance['students_without_complete_session'] }} attended without a complete session</p>
-            </div>
-        </div>
-        <div class="analytics-stat-card" style="--accent: #d97706;">
-            <div class="analytics-stat-body">
-                <div class="analytics-stat-top">
-                    <p class="analytics-stat-label">Evaluation Response</p>
-                    <span class="analytics-stat-icon" aria-hidden="true"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11.5 3.5l2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.5-4.8 2.5.9-5.4-3.9-3.8 5.4-.8 2.4-4.9z"/></svg></span>
-                </div>
-                <div class="analytics-stat-value">
-                    <span class="analytics-stat-number">{{ $evaluations['response_rate_attended'] }}%</span>
-                    <span class="analytics-stat-support">{{ $evaluations['unique_evaluators'] }} / {{ $attendance['global_unique_attended'] }}</span>
-                </div>
-                <div class="analytics-progress" aria-label="Evaluation response rate {{ $evaluations['response_rate_attended'] }}%">
-                    <div class="analytics-progress-fill" style="--bar-width: {{ $rate($evaluations['response_rate_attended']) }}%;"></div>
-                </div>
-                <p class="analytics-stat-support">Attended-to-evaluated funnel</p>
-            </div>
-        </div>
-    </div>
+            @endforeach
+        </dl>
+        @if($attendance['attended_unexpected'])
+            <p>{{ $attendance['attended_unexpected'] }} {{ Str::plural('person', $attendance['attended_unexpected']) }} outside the expected audience also attended. They are listed in the records but not counted in the attendance rate.</p>
+        @endif
+    </section>
 
     <nav class="analytics-tabs" aria-label="Event analytics sections">
         <div class="analytics-tab-list">
@@ -1089,22 +1048,19 @@
                 <div class="analytics-card-header">
                     <div>
                         <h2 class="analytics-card-title">Event Context</h2>
-                        <p class="analytics-card-kicker">PRD Epic 6 evidence fields</p>
+                        <p class="analytics-card-kicker">Organizer, schedule, venue, and expected audience</p>
                     </div>
                 </div>
                 <div class="analytics-card-body">
                     <div class="analytics-context-list">
                         @foreach([
-                            ['label' => 'Organizer', 'value' => $eventData['organizer']['acronym'] ?: $eventData['organizer']['name'], 'accent' => '#0e5d36'],
-                            ['label' => 'Proposal / PPA State', 'value' => $label($eventData['status']), 'accent' => '#d97706'],
-                            ['label' => 'Schedule', 'value' => $eventData['start_date'].' to '.$eventData['end_date'], 'accent' => '#2563eb'],
-                            ['label' => 'Venue', 'value' => $eventData['location_details'] ?: $label($eventData['location_type']), 'accent' => '#4f46e5'],
-                            ['label' => 'Who was expected', 'value' => $eventData['audience']['source_label'].' ('.$attendance['expected_audience'].' people)', 'accent' => '#0f766e'],
+                            ['label' => 'Organizer', 'value' => $eventData['organizer']['acronym'] ?: $eventData['organizer']['name'], 'accent' => 'var(--color-accent)'],
+                            ['label' => 'Proposal / PPA State', 'value' => $label($eventData['status']), 'accent' => 'var(--color-accent)'],
+                            ['label' => 'Schedule', 'value' => $eventData['start_date'].' to '.$eventData['end_date'], 'accent' => 'var(--color-accent)'],
+                            ['label' => 'Venue', 'value' => $eventData['location_details'] ?: $label($eventData['location_type']), 'accent' => 'var(--color-accent)'],
+                            ['label' => 'Who was expected', 'value' => $eventData['audience']['source_label'].' ('.$attendance['expected_audience'].' people)', 'accent' => 'var(--color-accent)'],
                         ] as $item)
                             <div class="analytics-context-row">
-                                <span class="analytics-context-icon" style="--accent: {{ $item['accent'] }};" aria-hidden="true">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M5 12h14M12 5v14"/></svg>
-                                </span>
                                 <div>
                                     <p class="analytics-context-label">{{ $item['label'] }}</p>
                                     <p class="analytics-context-value">{{ $item['value'] }}</p>
@@ -1177,7 +1133,7 @@
             <div class="analytics-card-header">
                 <div>
                     <h2 class="analytics-card-title">Daily Attendance Trend</h2>
-                    <p class="analytics-card-kicker">{{ $attendance['attended'] }} of {{ $attendance['expected_audience'] }} expected</p>
+                    <p class="analytics-card-kicker">{{ $attendance['attended_expected'] }} of {{ $attendance['expected_audience'] }} expected</p>
                 </div>
             </div>
             <div class="analytics-card-body">
@@ -1188,7 +1144,7 @@
         <div class="analytics-card">
             <div class="analytics-card-header">
                 <h2 class="analytics-card-title">Daily EILO Attendance</h2>
-                <span class="analytics-card-kicker">{{ $attendance['attended'] }} of {{ $attendance['expected_audience'] }} expected</span>
+                <span class="analytics-card-kicker">{{ $attendance['attended_expected'] }} of {{ $attendance['expected_audience'] }} expected</span>
             </div>
             <div class="analytics-table-wrap">
                 <table class="analytics-table">
@@ -1211,14 +1167,14 @@
                                 </td>
                                 <td>
                                     <div class="analytics-mini-bar">
-                                        <div class="analytics-mini-bar-top"><span>{{ $day['attended'] }} / {{ $day['expected_audience'] }}</span><span class="font-data">{{ $day['attendance_rate'] }}%</span></div>
-                                        <div class="analytics-progress"><div class="analytics-progress-fill" style="--accent: #0e5d36; --bar-width: {{ $rate($day['attendance_rate']) }}%;"></div></div>
+                                        <div class="analytics-mini-bar-top"><span>{{ $day['attended_expected'] }} of {{ $day['expected_audience'] }}{{ $day['attended_unexpected'] ? ', plus '.$day['attended_unexpected'].' not expected' : '' }}</span><span class="font-data">{{ $day['attendance_rate'] }}%</span></div>
+                                        <div class="analytics-progress"><div class="analytics-progress-fill" style="--accent: var(--color-accent); --bar-width: {{ $rate($day['attendance_rate']) }}%;"></div></div>
                                     </div>
                                 </td>
                                 <td>
                                     <div class="analytics-mini-bar">
-                                        <div class="analytics-mini-bar-top"><span>{{ $day['students_with_complete_session'] }} / {{ $day['expected_audience'] }}</span><span class="font-data">{{ $day['students_with_complete_session_rate'] }}%</span></div>
-                                        <div class="analytics-progress"><div class="analytics-progress-fill" style="--accent: #2563eb; --bar-width: {{ $rate($day['students_with_complete_session_rate']) }}%;"></div></div>
+                                        <div class="analytics-mini-bar-top"><span>{{ $day['students_with_complete_session'] }} complete</span><span class="font-data">{{ $day['students_with_complete_session_rate'] }}%</span></div>
+                                        <div class="analytics-progress"><div class="analytics-progress-fill" style="--accent: var(--color-accent); --bar-width: {{ $rate($day['students_with_complete_session_rate']) }}%;"></div></div>
                                     </div>
                                 </td>
                                 <td class="text-right font-data">{{ $day['time_in_records'] }} / {{ $day['time_out_records'] }}</td>
@@ -1256,9 +1212,9 @@
 
     <section x-show="activeTab === 'evaluations'" x-cloak class="space-y-5">
         <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
-            <div class="analytics-stat-card" style="--accent: #0e5d36;"><div class="analytics-stat-body"><p class="analytics-stat-label">Submitted</p><p class="analytics-stat-number">{{ $evaluations['unique_evaluators'] }}</p><p class="analytics-stat-support">{{ $evaluations['unique_evaluators'] }} / {{ $attendance['global_unique_attended'] }} attended</p></div></div>
-            <div class="analytics-stat-card" style="--accent: #d97706;"><div class="analytics-stat-body"><p class="analytics-stat-label">Missing From Attended</p><p class="analytics-stat-number">{{ $evaluations['missing_from_attended'] }}</p><p class="analytics-stat-support">{{ $evaluations['response_rate_attended'] }}% response rate</p></div></div>
-            <div class="analytics-stat-card" style="--accent: #2563eb;"><div class="analytics-stat-body"><p class="analytics-stat-label">Average Rating</p><p class="analytics-stat-number">{{ number_format($evaluations['average_rating'], 2) }}</p><p class="analytics-stat-support">Across all category scores</p></div></div>
+            <div class="analytics-stat-card" style="--accent: var(--color-accent);"><div class="analytics-stat-body"><p class="analytics-stat-label">Submitted</p><p class="analytics-stat-number">{{ $evaluations['unique_evaluators'] }}</p><p class="analytics-stat-support">{{ $evaluations['unique_evaluators'] }} / {{ $attendance['global_unique_attended'] }} attended</p></div></div>
+            <div class="analytics-stat-card" style="--accent: var(--color-accent);"><div class="analytics-stat-body"><p class="analytics-stat-label">Missing From Attended</p><p class="analytics-stat-number">{{ $evaluations['missing_from_attended'] }}</p><p class="analytics-stat-support">{{ $evaluations['response_rate_attended'] }}% response rate</p></div></div>
+            <div class="analytics-stat-card" style="--accent: var(--color-accent);"><div class="analytics-stat-body"><p class="analytics-stat-label">Average Rating</p><p class="analytics-stat-number">{{ number_format($evaluations['average_rating'], 2) }}</p><p class="analytics-stat-support">Across all category scores</p></div></div>
         </div>
 
         <div class="analytics-panel-grid analytics-panel-grid-2">
@@ -1355,14 +1311,14 @@
                             <td class="text-right font-data">{{ $scope['expected_audience'] }}</td>
                             <td>
                                 <div class="analytics-mini-bar">
-                                    <div class="analytics-mini-bar-top"><span>{{ $scope['attended'] }} / {{ $scope['expected_audience'] }}</span><span class="font-data">{{ $scope['attendance_rate'] }}%</span></div>
-                                    <div class="analytics-progress"><div class="analytics-progress-fill" style="--accent: #0e5d36; --bar-width: {{ $rate($scope['attendance_rate']) }}%;"></div></div>
+                                    <div class="analytics-mini-bar-top"><span>{{ $scope['attended_expected'] }} of {{ $scope['expected_audience'] }}{{ $scope['attended_unexpected'] ? ', plus '.$scope['attended_unexpected'].' not expected' : '' }}</span><span class="font-data">{{ $scope['attendance_rate'] }}%</span></div>
+                                    <div class="analytics-progress"><div class="analytics-progress-fill" style="--accent: var(--color-accent); --bar-width: {{ $rate($scope['attendance_rate']) }}%;"></div></div>
                                 </div>
                             </td>
                             <td>
                                 <div class="analytics-mini-bar">
                                     <div class="analytics-mini-bar-top"><span>{{ $scope['evaluation_submissions'] }} / {{ $scope['expected_audience'] }}</span><span class="font-data">{{ $scope['evaluation_rate'] }}%</span></div>
-                                    <div class="analytics-progress"><div class="analytics-progress-fill" style="--accent: #d97706; --bar-width: {{ $rate($scope['evaluation_rate']) }}%;"></div></div>
+                                    <div class="analytics-progress"><div class="analytics-progress-fill" style="--accent: var(--color-accent); --bar-width: {{ $rate($scope['evaluation_rate']) }}%;"></div></div>
                                 </div>
                             </td>
                             <td class="text-right text-xs font-data">{{ $scope['scanner_assignments'] }} assignments - {{ $scope['scanner_sessions'] }} sessions - {{ $scope['raw_scans'] }} scans</td>
@@ -1377,10 +1333,10 @@
 
     <section x-show="activeTab === 'scanner'" x-cloak class="space-y-5">
         <div class="grid grid-cols-1 gap-3 md:grid-cols-4">
-            <div class="analytics-stat-card" style="--accent: #0e5d36;"><div class="analytics-stat-body"><p class="analytics-stat-label">Assignments</p><p class="analytics-stat-number">{{ $scannerSync['assignments']['total'] }}</p><p class="analytics-stat-support">{{ $scannerSync['assignments']['active'] }} active / {{ $scannerSync['assignments']['revoked'] }} revoked</p></div></div>
-            <div class="analytics-stat-card" style="--accent: #2563eb;"><div class="analytics-stat-body"><p class="analytics-stat-label">Sessions</p><p class="analytics-stat-number">{{ $scannerSync['sessions']['total'] }}</p><p class="analytics-stat-support">{{ $scannerSync['sessions']['active'] }} active / {{ $scannerSync['sessions']['expired'] }} expired</p></div></div>
-            <div class="analytics-stat-card" style="--accent: #d97706;"><div class="analytics-stat-body"><p class="analytics-stat-label">Raw Scans</p><p class="analytics-stat-number">{{ $scannerSync['raw_scans']['total'] }}</p><p class="analytics-stat-support">{{ $scannerSync['raw_scans']['manual_entries'] }} manual / {{ $scannerSync['raw_scans']['unresolved'] }} unresolved</p></div></div>
-            <div class="analytics-stat-card" style="--accent: #dc2626;"><div class="analytics-stat-body"><p class="analytics-stat-label">Pending QR</p><p class="analytics-stat-number">{{ $scannerSync['pending_links']['pending'] }}</p><p class="analytics-stat-support">{{ $scannerSync['pending_links']['resolved'] }} resolved / {{ $scannerSync['pending_links']['flagged'] }} flagged</p></div></div>
+            <div class="analytics-stat-card" style="--accent: var(--color-accent);"><div class="analytics-stat-body"><p class="analytics-stat-label">Assignments</p><p class="analytics-stat-number">{{ $scannerSync['assignments']['total'] }}</p><p class="analytics-stat-support">{{ $scannerSync['assignments']['active'] }} active / {{ $scannerSync['assignments']['revoked'] }} revoked</p></div></div>
+            <div class="analytics-stat-card" style="--accent: var(--color-accent);"><div class="analytics-stat-body"><p class="analytics-stat-label">Sessions</p><p class="analytics-stat-number">{{ $scannerSync['sessions']['total'] }}</p><p class="analytics-stat-support">{{ $scannerSync['sessions']['active'] }} active / {{ $scannerSync['sessions']['expired'] }} expired</p></div></div>
+            <div class="analytics-stat-card" style="--accent: var(--color-accent);"><div class="analytics-stat-body"><p class="analytics-stat-label">Raw Scans</p><p class="analytics-stat-number">{{ $scannerSync['raw_scans']['total'] }}</p><p class="analytics-stat-support">{{ $scannerSync['raw_scans']['manual_entries'] }} manual / {{ $scannerSync['raw_scans']['unresolved'] }} unresolved</p></div></div>
+            <div class="analytics-stat-card" style="--accent: var(--color-accent);"><div class="analytics-stat-body"><p class="analytics-stat-label">Pending QR</p><p class="analytics-stat-number">{{ $scannerSync['pending_links']['pending'] }}</p><p class="analytics-stat-support">{{ $scannerSync['pending_links']['resolved'] }} resolved / {{ $scannerSync['pending_links']['flagged'] }} flagged</p></div></div>
         </div>
 
         <div class="analytics-panel-grid analytics-panel-grid-2">
@@ -1427,10 +1383,10 @@
         <div class="analytics-card-body">
             <div class="analytics-export-grid">
                 @foreach([
-                    ['title' => 'Attendance PDF', 'type' => 'PDF', 'accent' => '#dc2626', 'url' => route('dashboard.events.exports.attendance.pdf', $event), 'copy' => 'Attendance summary, including who was expected to attend.'],
-                    ['title' => 'Attendance XLSX', 'type' => 'XLSX', 'accent' => '#0e5d36', 'url' => route('dashboard.events.exports.attendance.excel', $event), 'copy' => 'Spreadsheet attendance records and EILO timestamps.'],
-                    ['title' => 'Evaluations PDF', 'type' => 'PDF', 'accent' => '#d97706', 'url' => route('dashboard.events.exports.evaluations.pdf', $event), 'copy' => 'Evaluation response summary and submitted feedback evidence.'],
-                    ['title' => 'Evaluations XLSX', 'type' => 'XLSX', 'accent' => '#2563eb', 'url' => route('dashboard.events.exports.evaluations.excel', $event), 'copy' => 'Aggregate evaluation scores.'],
+                    ['title' => 'Attendance PDF', 'type' => 'PDF', 'accent' => 'var(--color-accent)', 'url' => route('dashboard.events.exports.attendance.pdf', $event), 'copy' => 'Attendance summary, including who was expected to attend.'],
+                    ['title' => 'Attendance XLSX', 'type' => 'XLSX', 'accent' => 'var(--color-accent)', 'url' => route('dashboard.events.exports.attendance.excel', $event), 'copy' => 'Spreadsheet attendance records and EILO timestamps.'],
+                    ['title' => 'Evaluations PDF', 'type' => 'PDF', 'accent' => 'var(--color-accent)', 'url' => route('dashboard.events.exports.evaluations.pdf', $event), 'copy' => 'Evaluation response summary and submitted feedback evidence.'],
+                    ['title' => 'Evaluations XLSX', 'type' => 'XLSX', 'accent' => 'var(--color-accent)', 'url' => route('dashboard.events.exports.evaluations.excel', $event), 'copy' => 'Aggregate evaluation scores.'],
                 ] as $export)
                     <a href="{{ $export['url'] }}" class="analytics-export-card">
                         <span class="analytics-export-icon" style="--accent: {{ $export['accent'] }};" aria-hidden="true">

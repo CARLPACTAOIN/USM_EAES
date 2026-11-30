@@ -27,12 +27,12 @@
         $taskStatusClass = function (?string $status): string {
             return match ($status) {
                 \App\Models\ProposalWorkflowTask::STATUS_APPROVED,
-                \App\Models\ProposalWorkflowTask::STATUS_NOT_REQUIRED => 'border-emerald-200 bg-emerald-50 text-emerald-700',
-                \App\Models\ProposalWorkflowTask::STATUS_AVAILABLE => 'border-sky-200 bg-sky-50 text-sky-700',
-                \App\Models\ProposalWorkflowTask::STATUS_IN_PROGRESS => 'border-amber-200 bg-amber-50 text-amber-700',
-                \App\Models\ProposalWorkflowTask::STATUS_REVISION_REQUESTED => 'border-rose-200 bg-rose-50 text-rose-700',
-                \App\Models\ProposalWorkflowTask::STATUS_REJECTED => 'border-red-200 bg-red-50 text-red-700',
-                default => 'border-slate-200 bg-slate-50 text-slate-600',
+                \App\Models\ProposalWorkflowTask::STATUS_NOT_REQUIRED => 'badge-approved',
+                \App\Models\ProposalWorkflowTask::STATUS_AVAILABLE => 'badge-info',
+                \App\Models\ProposalWorkflowTask::STATUS_IN_PROGRESS => 'badge-pending',
+                \App\Models\ProposalWorkflowTask::STATUS_REVISION_REQUESTED => 'badge-revision-requested',
+                \App\Models\ProposalWorkflowTask::STATUS_REJECTED => 'badge-rejected',
+                default => 'badge-neutral',
             };
         };
         $canonicalAttachments = $packet?->attachments ?? collect();
@@ -40,44 +40,26 @@
     @endphp
 
     <div class="space-y-6">
-        <!-- Page Header -->
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <header class="page-header">
             <div>
-                <div class="flex items-center gap-2">
-                    <p class="portal-page-kicker">Workflow Task #{{ $task->display_order }}</p>
-                    <span class="rounded-full border px-2 py-0.5 text-xs font-semibold {{ $taskStatusClass($task->status) }}">
-                        {{ $taskStatusLabel($task->status) }}
-                    </span>
-                </div>
-                <h1 class="text-2xl font-display text-(--color-text-primary)">{{ $task->title }}</h1>
-                <p class="text-sm text-(--color-text-secondary)">
-                    {{ $event->title }} &bull; {{ $event->organization?->name ?? 'No organizer' }}
-                    @if($event->organization?->acronym)
-                        ({{ $event->organization->acronym }})
-                    @endif
-                </p>
+                <h1>{{ $task->title }}</h1>
+                <p>{{ $event->title }} by {{ $event->organization?->name ?? 'No organizer' }}@if($event->organization?->acronym) ({{ $event->organization->acronym }})@endif</p>
+                <p><span class="badge {{ $taskStatusClass($task->status) }}">{{ $taskStatusLabel($task->status) }}</span> Workflow Task #{{ $task->display_order }} of {{ $task->workflowRun->tasks->count() }}</p>
             </div>
-            <div class="flex flex-wrap items-center gap-2">
-                <a class="btn btn-secondary" href="{{ route('dashboard.workflow-tasks.index') }}">Back to inbox</a>
+            <div class="page-header-actions">
                 @if($packet)
-                    <a class="btn btn-secondary" href="{{ route('dashboard.events.proposal-preview', $event) }}" target="_blank" rel="noopener">
-                        Proposal preview
-                    </a>
-                    <a class="btn btn-secondary" href="{{ route('dashboard.events.permit-preview', $event) }}" target="_blank" rel="noopener">
-                        Permit preview
-                    </a>
+                    <a class="btn btn-secondary" href="{{ route('dashboard.events.proposal-preview', $event) }}" target="_blank" rel="noopener">Proposal preview</a>
+                    <a class="btn btn-secondary" href="{{ route('dashboard.events.permit-preview', $event) }}" target="_blank" rel="noopener">Permit preview</a>
                 @endif
+                @if($canDecide)<a class="btn btn-primary to-decision" href="#decision-controls-heading">Go to decision</a>@endif
+                <a class="btn btn-ghost" href="{{ route('dashboard.workflow-tasks.index') }}">Back to inbox</a>
             </div>
-        </div>
-
-        @if(session('success'))
-            <div class="alert alert-success">{{ session('success') }}</div>
-        @endif
+        </header>
         @if($errors->any())
-            <div class="alert alert-error">Please review the highlighted workflow task fields.</div>
+            <div class="alert alert-error" role="alert">Please review the highlighted workflow task fields.</div>
         @endif
 
-        <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <div class="review-layout">
             <!-- Main Content Area: Proposal identity, packet sections, attachments, and trail -->
             <div class="space-y-6">
                 @if($revisionCycle)
@@ -86,9 +68,9 @@
                         <p class="mt-2 text-sm text-(--color-text-secondary)">{{ $revisionCycle->overall_remarks }}</p>
                         <div class="mt-4 space-y-3">
                             @foreach($revisionCycle->items as $item)
-                                <article class="rounded-md border border-rose-100 bg-rose-50/50 p-3 text-sm">
-                                    <p class="font-semibold text-rose-900">{{ $item->target_label }} · {{ str($item->status)->replace('_', ' ')->title() }}</p>
-                                    @if($item->item_note)<p class="mt-1 text-rose-800">Requested: {{ $item->item_note }}</p>@endif
+                                <article class="rounded-md border border-(--color-border) p-3 text-sm">
+                                    <p class="font-semibold ">{{ $item->target_label }} · {{ str($item->status)->replace('_', ' ')->title() }}</p>
+                                    @if($item->item_note)<p class="mt-1 text-(--color-text-secondary)">Requested: {{ $item->item_note }}</p>@endif
                                     @if($item->organizer_response)<p class="mt-1 text-slate-700">Organizer response: {{ $item->organizer_response }}</p>@endif
                                 </article>
                             @endforeach
@@ -116,7 +98,7 @@
                         <span class="text-xs text-(--color-text-tertiary)">Run status: {{ str($task->workflowRun->status)->replace('_', ' ')->title() }}</span>
                     </div>
 
-                    <dl class="mt-4 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
+                    <dl class="mt-4 fact-grid">
                         <div>
                             <dt class="proposal-detail-label">Proposal Title</dt>
                             <dd class="proposal-detail-value">{{ $packet?->title ?? $event->title }}</dd>
@@ -327,7 +309,7 @@
                                 <div>
                                     <p class="text-sm font-semibold text-(--color-text-primary)">{{ $attachment->original_name }}</p>
                                     <p class="text-xs text-(--color-text-tertiary)">
-                                        <span class="uppercase">{{ str($attachment->attachment_type)->replace('_', ' ') }}</span>
+                                        <span class="">{{ str($attachment->attachment_type)->replace('_', ' ') }}</span>
                                         @if($attachment->size_bytes)
                                             &bull; {{ number_format($attachment->size_bytes / 1024, 1) }} KB
                                         @endif
@@ -373,7 +355,7 @@
                                     Decided by {{ data_get($trail->metadata, 'actor_kind') === 'system' ? 'System' : ($trail->actor?->name ?? 'System') }} &bull; Role: {{ str($trail->assigned_role ?: 'Approver')->replace('_', ' ')->title() }}
                                 </p>
                                 @if(data_get($trail->metadata, 'revision_target.label'))
-                                    <p class="mt-2 text-xs font-semibold uppercase text-rose-700">
+                                    <p class="mt-2 text-xs font-semibold text-rose-700">
                                         Target for correction: {{ data_get($trail->metadata, 'revision_target.label') }}
                                     </p>
                                 @endif
@@ -395,7 +377,7 @@
                             @foreach($task->assignmentHistory as $history)
                                 <div class="rounded-md border border-(--color-border) p-3 text-sm">
                                     <p class="font-semibold text-(--color-text-primary)">
-                                        {{ $history->formerAssignee?->name ?? 'Unassigned' }} &rarr; {{ $history->newAssignee?->name ?? 'Unknown' }}
+                                        {{ $history->formerAssignee?->name ?? 'Unassigned' }} {{ $history->newAssignee?->name ?? 'Unknown' }}
                                     </p>
                                     <p class="text-xs text-(--color-text-tertiary)">
                                         Reassigned by {{ $history->actor?->name ?? 'System' }} &bull; {{ $history->reassigned_at?->format('M d, Y g:i A') }}
@@ -409,34 +391,33 @@
             </div>
 
             <!-- Sidebar Column: Workflow Context, Decision Controls, and Reassignment -->
-            <aside class="space-y-6">
+            <aside class="review-panel">
                 <!-- Decision Controls Card -->
                 <section class="card p-5" aria-labelledby="decision-controls-heading">
                     <h2 id="decision-controls-heading" class="font-semibold text-(--color-text-primary)">Decision Controls</h2>
 
                     @if($canDecide)
-                        <form method="POST" action="{{ route('dashboard.workflow-tasks.decide', $task) }}" class="mt-4 space-y-4">
+                        <form method="POST" action="{{ route('dashboard.workflow-tasks.decide', $task) }}" class="decision" x-data="{ outcome: @js(old('decision', '')), targets: @js(old('revision_targets.2.target') ? 3 : (old('revision_targets.1.target') ? 2 : 1)) }">
                             @csrf
                             <div>
-                                <label class="form-label" for="decision">Review Outcome <span class="text-rose-600">*</span></label>
-                                <select id="decision" name="decision" class="form-input @error('decision') form-input-error @enderror" required>
-                                    <option value="">Select outcome</option>
-                                    <option value="{{ $decisionApproved }}" @selected(old('decision') === $decisionApproved)>Approved</option>
-                                    <option value="{{ $decisionRevisionRequested }}" @selected(old('decision') === $decisionRevisionRequested)>Revision Requested</option>
-                                    <option value="{{ $decisionRejected }}" @selected(old('decision') === $decisionRejected)>Rejected</option>
+                                <fieldset class="choice-list">
+                                    <legend class="form-label">Review Outcome</legend>
+                                    <label><input type="radio" name="decision" value="{{ $decisionApproved }}" x-model="outcome" required><span><strong>Approved</strong><small>The proposal moves to the next step.</small></span></label>
+                                    <label><input type="radio" name="decision" value="{{ $decisionRevisionRequested }}" x-model="outcome"><span><strong>Revision Requested</strong><small>Returns to the organizer with your corrections.</small></span></label>
+                                    <label><input type="radio" name="decision" value="{{ $decisionRejected }}" x-model="outcome"><span><strong>Rejected</strong><small>Stops this proposal. Remarks are required.</small></span></label>
                                     @if($task->assigned_role !== 'venue_custodian' && (! $task->processStep?->is_required || data_get($task->processStep?->condition_config, 'allow_not_required')))
-                                        <option value="{{ $decisionNotRequired }}" @selected(old('decision') === $decisionNotRequired)>Not Required</option>
+                                        <label><input type="radio" name="decision" value="{{ $decisionNotRequired }}" x-model="outcome"><span><strong>Not Required</strong><small>This step does not apply to the proposal.</small></span></label>
                                     @endif
-                                </select>
+                                </fieldset>
                                 @error('decision') <p class="form-error">{{ $message }}</p> @enderror
                             </div>
 
-                            <div>
+                            <div x-show="outcome === @js($decisionRevisionRequested)" x-cloak>
                                 <label class="form-label">Revision Target(s)</label>
                                 <div class="space-y-3">
                                     @for($revisionIndex = 0; $revisionIndex < 3; $revisionIndex++)
-                                        <div class="rounded-md border border-slate-200 p-3">
-                                            <select name="revision_targets[{{ $revisionIndex }}][target]" class="form-input">
+                                        <div class="revision-target" x-show="targets > {{ $revisionIndex }}">
+                                            <select name="revision_targets[{{ $revisionIndex }}][target]" class="form-input form-select" aria-label="Correction {{ $revisionIndex + 1 }}" :disabled="outcome !== @js($decisionRevisionRequested)">
                                                 <option value="">Select target for revision requests</option>
                                                 @foreach($revisionTargetGroups as $groupLabel => $revisionTargets)
                                                     <optgroup label="{{ $groupLabel }}">
@@ -452,6 +433,7 @@
                                         </div>
                                     @endfor
                                 </div>
+                                <button type="button" class="btn btn-ghost btn-sm" x-show="targets < 3" @click="targets++">Add another correction</button>
                                 <p class="mt-1 text-xs text-(--color-text-tertiary)">Select every correction needed and add item-specific instructions. At least one is required for a revision request.</p>
                                 @error('revision_target_key') <p class="form-error">{{ $message }}</p> @enderror
                                 @error('revision_target') <p class="form-error">{{ $message }}</p> @enderror
@@ -477,7 +459,7 @@
                             </p>
                             @if($task->processStep?->prerequisiteSteps?->isNotEmpty())
                                 <div class="mt-3 border-t border-slate-200 pt-3">
-                                    <p class="text-xs font-semibold uppercase text-slate-500">Prerequisite Steps:</p>
+                                    <p class="text-xs font-semibold text-slate-500">Prerequisite Steps:</p>
                                     <ul class="mt-1 list-disc pl-5 text-xs space-y-1">
                                         @foreach($task->processStep->prerequisiteSteps as $prereq)
                                             <li>{{ $prereq->title }}</li>
@@ -490,7 +472,7 @@
                         <div class="mt-3 rounded-md border border-emerald-200 bg-emerald-50/70 p-4 text-sm text-emerald-900">
                             <div class="flex items-center justify-between">
                                 <p class="font-semibold">Decision Completed</p>
-                                <span class="rounded-full border px-2 py-0.5 text-xs font-semibold {{ $taskStatusClass($task->status) }}">
+                                <span class="badge {{ $taskStatusClass($task->status) }}">
                                     {{ $taskStatusLabel($task->status) }}
                                 </span>
                             </div>
@@ -526,45 +508,18 @@
                     @endif
                 </section>
 
-                <!-- Workflow Context: Process Rail -->
-                <section class="card p-5" aria-labelledby="workflow-process-rail-heading">
-                    <div class="flex items-center justify-between border-b border-(--color-border) pb-3">
-                        <div>
-                            <h2 id="workflow-process-rail-heading" class="font-semibold text-(--color-text-primary)">Workflow Process Rail</h2>
-                            <p class="text-xs text-(--color-text-tertiary)">Institutional sequence for this proposal</p>
-                        </div>
-                        <span class="rounded-full border px-2 py-0.5 text-xs font-semibold border-slate-200 bg-slate-50 text-slate-700">
-                            {{ $task->workflowRun->tasks->count() }} Steps
-                        </span>
-                    </div>
-
-                    <div class="mt-4 space-y-3">
+                <section aria-labelledby="workflow-process-rail-heading">
+                    <h2 id="workflow-process-rail-heading">Workflow Process Rail</h2>
+                    <ol class="route" role="list">
                         @foreach($task->workflowRun->tasks as $checkTask)
-                            @php($isCurrent = $checkTask->id === $task->id)
-                            <div class="rounded-md border p-3 text-sm {{ $isCurrent ? 'border-sky-300 bg-sky-50/60 ring-1 ring-sky-300' : 'border-(--color-border)' }}">
-                                <div class="flex items-start justify-between gap-3">
-                                    <div>
-                                        <div class="flex items-center gap-1.5">
-                                            <span class="font-bold text-(--color-text-primary)">{{ $checkTask->display_order }}.</span>
-                                            <p class="font-semibold text-(--color-text-primary)">{{ $checkTask->title }}</p>
-                                        </div>
-                                        <p class="mt-0.5 text-xs text-(--color-text-tertiary)">
-                                            {{ $checkTask->assignedUser?->name ?? 'Unassigned' }}
-                                            ({{ str($checkTask->assigned_role ?: 'approver')->replace('_', ' ')->title() }})
-                                        </p>
-                                    </div>
-                                    <span class="rounded-full border px-2 py-0.5 text-xs font-semibold {{ $taskStatusClass($checkTask->status) }}">
-                                        {{ $taskStatusLabel($checkTask->status) }}
-                                    </span>
-                                </div>
-                                @if($isCurrent)
-                                    <span class="mt-2 inline-block rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-sky-800">
-                                        Current Workspace
-                                    </span>
-                                @endif
-                            </div>
+                            <li @class(['is-done' => in_array($checkTask->status, [\App\Models\ProposalWorkflowTask::STATUS_APPROVED, \App\Models\ProposalWorkflowTask::STATUS_NOT_REQUIRED], true), 'is-current' => $checkTask->id === $task->id]) @if($checkTask->id === $task->id) aria-current="step" @endif>
+                                <strong>{{ $checkTask->title }}</strong>
+                                @if($checkTask->id === $task->id)<span>Current Workspace</span>@endif
+                                <span>{{ $checkTask->assignedUser?->name ?? 'Unassigned' }} ({{ str($checkTask->assigned_role ?: 'approver')->replace('_', ' ')->title() }})</span>
+                                <span class="badge {{ $taskStatusClass($checkTask->status) }}">{{ $taskStatusLabel($checkTask->status) }}</span>
+                            </li>
                         @endforeach
-                    </div>
+                    </ol>
                 </section>
 
                 <!-- Assignment Snapshot Card -->

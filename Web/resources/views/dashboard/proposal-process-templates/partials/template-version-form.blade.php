@@ -337,7 +337,7 @@
         {{-- Toolbar with Presets & Add Step --}}
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between p-3 rounded-lg bg-(--color-surface-raised) border border-(--color-border)">
             <div>
-                <h4 class="text-xs font-bold uppercase tracking-wider text-(--color-text-tertiary)">Approval Steps in Order</h4>
+                <h4 class="text-xs font-bold text-(--color-text-tertiary)">Approval Steps in Order</h4>
                 <p class="text-xs text-(--color-text-secondary) mt-0.5">Proposals move through these steps in sequence. You can specify which steps must finish first before later reviewers are invited.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
@@ -345,7 +345,7 @@
                     <button type="button"
                             @click="applyPreset('standard')"
                             class="px-2.5 py-1 text-xs font-medium text-(--color-text-secondary) bg-(--color-surface) border border-(--color-border) rounded-l-md hover:bg-(--color-surface-raised)">
-                        Simple 2-Step (Adviser &rarr; OSA)
+                        Simple 2-Step (Adviser OSA)
                     </button>
                     <button type="button"
                             @click="applyPreset('multi_tier')"
@@ -434,7 +434,7 @@
                             <input type="text"
                                    :name="`steps[${index}][step_key]`"
                                    x-model="step.step_key"
-                                   class="form-input text-xs font-mono"
+                                   class="form-input text-xs tabular-nums"
                                    placeholder="e.g. adviser_endorsement"
                                    pattern="^[A-Za-z0-9_-]+$"
                                    required>
@@ -557,7 +557,7 @@
 
         {{-- Live Stepper Flow Preview --}}
         <div class="p-4 rounded-lg bg-(--color-surface-raised) border border-(--color-border)">
-            <h5 class="text-xs font-bold uppercase tracking-wider text-(--color-text-tertiary) mb-3 flex items-center gap-1.5">
+            <h5 class="text-xs font-bold text-(--color-text-tertiary) mb-3 flex items-center gap-1.5">
                 <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                 <span>Live Approval Flow Preview</span>
             </h5>
@@ -590,7 +590,7 @@
     <div x-show="activeTab === 'rules'" class="p-5 space-y-4">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between p-3 rounded-lg bg-(--color-surface-raised) border border-(--color-border)">
             <div>
-                <h4 class="text-xs font-bold uppercase tracking-wider text-(--color-text-tertiary)">Automatic Matching Rules</h4>
+                <h4 class="text-xs font-bold text-(--color-text-tertiary)">Automatic Matching Rules</h4>
                 <p class="text-xs text-(--color-text-secondary) mt-0.5">When students submit an event proposal, the system checks these rules to automatically select this workflow.</p>
             </div>
             <button type="button"
