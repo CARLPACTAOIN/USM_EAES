@@ -166,7 +166,7 @@ class ProposalWorkflowTaskService
                 $scope = data_get($metadata, 'assignment.scope', []);
                 $assignment = AdminAssignment::query()->currentlyEffective()->where('user_id', $replacement->id)
                     ->where('role_name', 'Venue Custodian')
-                    ->where(fn (Builder $q) => $q->whereNull('school_year_id')->when(! empty($scope['school_year_id']), fn (Builder $q) => $q->orWhere(fn (Builder $year) => $year->where('school_year_id', $scope['school_year_id'])->whereHas('schoolYear', fn (Builder $yearQuery) => $yearQuery->where('status', 'active')))))
+                    ->forCustodianSchoolYear($scope['school_year_id'] ?? null)
                     ->whereExists(fn ($q) => $q->selectRaw('1')->from('venue_custodian_assignments')->whereColumn('venue_custodian_assignments.admin_assignment_id', 'admin_assignments.id')->where('venue_custodian_assignments.venue_id', $scope['venue_id'] ?? null))
                     ->orderByDesc('is_primary_admin')->firstOrFail();
                 data_set($metadata, 'assignment.source', ['type' => 'venue_custodian_assignment', 'id' => $assignment->id, 'venue_id' => $scope['venue_id']]);
@@ -557,12 +557,7 @@ class ProposalWorkflowTaskService
                         ->whereColumn('venue_custodian_assignments.admin_assignment_id', 'admin_assignments.id')
                         ->where('venue_custodian_assignments.venue_id', $venueId);
                 })
-                ->where(function (Builder $query) use ($scope): void {
-                    $query->whereNull('school_year_id');
-                    if (! empty($scope['school_year_id'])) {
-                        $query->orWhere(fn (Builder $year) => $year->where('school_year_id', $scope['school_year_id'])->whereHas('schoolYear', fn (Builder $yearQuery) => $yearQuery->where('status', 'active')));
-                    }
-                });
+                ->forCustodianSchoolYear($scope['school_year_id'] ?? null);
         })->orderBy('name')->get();
     }
 

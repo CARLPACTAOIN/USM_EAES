@@ -758,6 +758,40 @@ class ProposalWorkflowAssignmentResolutionTest extends TestCase
         }
     }
 
+    public function test_current_custodian_can_take_over_the_same_venue_after_school_year_rollover(): void
+    {
+        $context = $this->createGovernedOrganization('society', 'Custodian Rollover', withDepartment: false);
+        $this->createTemplateForOrganizationType('society', [['osa', 'OSA Review', 'osa', 'university']]);
+        $event = $this->createEvent($context);
+        $custodian = User::factory()->create();
+        $old = $this->adminAssignment($custodian, 'Venue Custodian', 'Custodian');
+        $event->venue->custodianAssignments()->sync([$old->id]);
+        $task = app(ProposalWorkflowService::class)->bindFirstSubmission($event->fresh(), $context['secretary'])
+            ->tasks()->where('assigned_role', 'venue_custodian')->sole();
+        $this->assertSame($custodian->id, $task->assigned_user_id);
+
+        $nextYear = SchoolYear::factory()->create([
+            'status' => SchoolYear::STATUS_DRAFT,
+            'starts_on' => $this->schoolYear->ends_on->copy()->addMonths(2),
+            'ends_on' => $this->schoolYear->ends_on->copy()->addYear(),
+        ]);
+        $successor = User::factory()->create();
+        $new = $this->adminAssignment($successor, 'Venue Custodian', 'Custodian', schoolYear: $nextYear);
+        $event->venue->custodianAssignments()->attach($new->id);
+        $elsewhere = User::factory()->create();
+        $this->adminAssignment($elsewhere, 'Venue Custodian', 'Custodian', schoolYear: $nextYear);
+        app(SchoolYearLifecycleService::class)->activate($nextYear, $context['osa']);
+
+        $service = app(ProposalWorkflowTaskService::class);
+        $this->assertFalse($service->userCanViewTask($custodian, $task));
+        $this->assertSame(ProposalWorkflowTask::STATUS_PAUSED, $task->fresh()->status);
+        $this->assertSame([$successor->id], $service->eligibleReplacements($task->fresh())->modelKeys());
+
+        $service->reassign($task->fresh(), $successor, $context['osa'], 'School Year rollover.');
+        $this->assertSame($successor->id, $service->decide($task->fresh(), $successor, 'approved')->actor_id);
+        $this->assertSame($new->id, data_get($task->fresh()->metadata, 'assignment.source.id'));
+    }
+
     public function test_rosterless_organizers_can_bind_routes_without_officer_tasks(): void
     {
         foreach (['administrative_office', 'academic_unit'] as $type) {

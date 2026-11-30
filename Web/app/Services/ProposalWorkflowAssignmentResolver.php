@@ -188,13 +188,7 @@ class ProposalWorkflowAssignmentResolver
             ->with('user')
             ->currentlyEffective()
             ->where('role_name', 'Venue Custodian')
-            ->where(function ($query) use ($event): void {
-                $query->whereNull('school_year_id');
-                if ($event->school_year_id) {
-                    $query->orWhere(fn ($q) => $q->where('school_year_id', $event->school_year_id)
-                        ->whereHas('schoolYear', fn ($year) => $year->where('status', SchoolYear::STATUS_ACTIVE)));
-                }
-            })
+            ->forCustodianSchoolYear($event->school_year_id)
             ->orderByDesc('is_primary_admin')
             ->first();
 

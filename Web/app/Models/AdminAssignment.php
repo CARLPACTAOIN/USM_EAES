@@ -55,6 +55,21 @@ class AdminAssignment extends Model
         ];
     }
 
+    /** Year-less, or active-year authority for the given year. Active-year authority also covers a closed year. */
+    public function scopeForCustodianSchoolYear(Builder $query, ?string $schoolYearId): Builder
+    {
+        return $query->where(function (Builder $query) use ($schoolYearId): void {
+            $query->whereNull('school_year_id');
+
+            if ($schoolYearId) {
+                $closed = SchoolYear::query()->whereKey($schoolYearId)->where('status', SchoolYear::STATUS_CLOSED)->exists();
+                $query->orWhere(fn (Builder $year) => $year
+                    ->when(! $closed, fn (Builder $exact) => $exact->where('school_year_id', $schoolYearId))
+                    ->whereHas('schoolYear', fn (Builder $active) => $active->where('status', SchoolYear::STATUS_ACTIVE)));
+            }
+        });
+    }
+
     public function scopeCurrentlyEffective(Builder $query): Builder
     {
         $today = today()->toDateString();
