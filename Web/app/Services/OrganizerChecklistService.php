@@ -148,7 +148,7 @@ class OrganizerChecklistService
 
         return $blockers->isNotEmpty()
             ? $blockers
-            : collect(['Waiting for the workflow to make this step available.']);
+            : collect(['Waiting for an earlier step.']);
     }
 
     /**
@@ -162,8 +162,8 @@ class OrganizerChecklistService
         if ($returnedTasks->isNotEmpty()) {
             return [
                 'kind' => 'organizer_correction',
-                'heading' => 'Organizer correction required',
-                'description' => 'Correct the returned packet items, then confirm the corrections when resubmitting.',
+                'heading' => 'Corrections needed',
+                'description' => 'Edit the items reviewers returned, then resubmit the proposal.',
                 'tasks' => $returnedTasks,
             ];
         }
@@ -171,8 +171,8 @@ class OrganizerChecklistService
         if ($actionableTasks->isNotEmpty()) {
             return [
                 'kind' => 'institutional_action',
-                'heading' => 'Institutional action in progress',
-                'description' => 'These reviewers can act now. Multiple available steps may be actionable at the same time.',
+                'heading' => 'With reviewers now',
+                'description' => 'These reviewers can decide now. Some steps can run at the same time.',
                 'tasks' => $actionableTasks,
             ];
         }
@@ -191,8 +191,8 @@ class OrganizerChecklistService
         if ($pausedTasks->isNotEmpty()) {
             return [
                 'kind' => 'paused',
-                'heading' => 'Workflow paused',
-                'description' => 'This step is visible but unavailable for review while it remains paused.',
+                'heading' => 'Review paused',
+                'description' => 'OSA needs to assign an eligible reviewer before this step can continue.',
                 'tasks' => $pausedTasks,
             ];
         }
@@ -201,22 +201,28 @@ class OrganizerChecklistService
         if ($blockedTasks->isNotEmpty()) {
             return [
                 'kind' => 'blocked',
-                'heading' => 'Waiting for prerequisites',
-                'description' => 'The blocked steps name the prerequisite that still prevents action.',
+                'heading' => 'Waiting for earlier steps',
+                'description' => 'Each waiting step names the review that must finish first.',
                 'tasks' => $blockedTasks,
             ];
         }
 
         return [
             'kind' => 'complete',
-            'heading' => 'Workflow complete',
-            'description' => 'Every workflow step has reached a terminal state.',
+            'heading' => 'Review complete',
+            'description' => 'Every review step has been decided.',
             'tasks' => collect(),
         ];
     }
 
     private function statusLabel(?string $status): string
     {
+        $status = match ($status) {
+            ProposalWorkflowTask::STATUS_BLOCKED => 'waiting',
+            ProposalWorkflowTask::STATUS_AVAILABLE => 'ready_for_review',
+            default => $status,
+        };
+
         return str($status ?: 'not_started')->replace('_', ' ')->title()->toString();
     }
 }

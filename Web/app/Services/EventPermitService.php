@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\WorkflowAssignmentResolutionException;
 use App\Models\ApprovalTrail;
 use App\Models\AuditLog;
 use App\Models\CanonicalPpaAttachment;
@@ -37,45 +38,51 @@ class EventPermitService
         $reopenedTasks = collect();
         $submitted = false;
 
-        $submittedEvent = DB::transaction(function () use ($event, $actor, $revisionResponses, $legacyReturnedTasksAddressed, &$reopenedTasks, &$submitted): Event {
-            $event = Event::query()->lockForUpdate()->findOrFail($event->id);
+        try {
+            $submittedEvent = DB::transaction(function () use ($event, $actor, $revisionResponses, $legacyReturnedTasksAddressed, &$reopenedTasks, &$submitted): Event {
+                $event = Event::query()->lockForUpdate()->findOrFail($event->id);
 
-            if (in_array($event->status, [Event::STATUS_SUBMITTED, Event::STATUS_UNDER_REVIEW], true)) {
-                if ($event->workflowRun()->exists()) {
-                    return $event->fresh();
+                if (in_array($event->status, [Event::STATUS_SUBMITTED, Event::STATUS_UNDER_REVIEW], true)) {
+                    if ($event->workflowRun()->exists()) {
+                        return $event->fresh();
+                    }
                 }
-            }
 
-            if (! in_array($event->status, [Event::STATUS_DRAFT, Event::STATUS_REVISION_REQUESTED], true)) {
-                throw new DomainException('Only draft or revision-requested proposals can be submitted.');
-            }
+                if (! in_array($event->status, [Event::STATUS_DRAFT, Event::STATUS_REVISION_REQUESTED], true)) {
+                    throw new DomainException('Only draft or revision-requested proposals can be submitted.');
+                }
 
-            $this->submissionGuard->assertSubmittable($event);
-            $isRevisionResubmission = $event->status === Event::STATUS_REVISION_REQUESTED;
+                $this->submissionGuard->assertSubmittable($event);
+                $isRevisionResubmission = $event->status === Event::STATUS_REVISION_REQUESTED;
 
-            if ($isRevisionResubmission) {
-                $reopenedTasks = $this->proposalWorkflows->reopenReturnedTasksForResubmission($event, $revisionResponses, $legacyReturnedTasksAddressed, actor: $actor);
-            }
+                if ($isRevisionResubmission) {
+                    $reopenedTasks = $this->proposalWorkflows->reopenReturnedTasksForResubmission($event, $revisionResponses, $legacyReturnedTasksAddressed, actor: $actor);
+                }
 
-            $event->update(['status' => Event::STATUS_SUBMITTED]);
-            $this->participationScopes->ensureOrganizerScope($event)->update([
-                'ppa_status' => EventParticipationScope::PPA_SUBMITTED,
-                'submitted_by' => $actor->id,
-                'submitted_at' => now(),
-                'review_remarks' => null,
-            ]);
-            $this->proposalWorkflows->bindFirstSubmission($event, $actor);
-            $this->audit($event, $actor, $event->pending_venue_amendment_reason ? 'venue-amendment-submitted' : 'event-proposal-submitted');
-            if ($event->pending_venue_amendment_reason) {
-                $this->notifications->notifyPermitWorkflow($event, 'venue-amendment-submitted');
-            } elseif ($reopenedTasks->isEmpty()) {
-                $this->notifications->notifyProposalSubmitted($event);
-            }
+                $event->update(['status' => Event::STATUS_SUBMITTED]);
+                $this->participationScopes->ensureOrganizerScope($event)->update([
+                    'ppa_status' => EventParticipationScope::PPA_SUBMITTED,
+                    'submitted_by' => $actor->id,
+                    'submitted_at' => now(),
+                    'review_remarks' => null,
+                ]);
+                $this->proposalWorkflows->bindFirstSubmission($event, $actor);
+                $this->audit($event, $actor, $event->pending_venue_amendment_reason ? 'venue-amendment-submitted' : 'event-proposal-submitted');
+                if ($event->pending_venue_amendment_reason) {
+                    $this->notifications->notifyPermitWorkflow($event, 'venue-amendment-submitted');
+                } elseif ($reopenedTasks->isEmpty()) {
+                    $this->notifications->notifyProposalSubmitted($event);
+                }
 
-            $submitted = true;
+                $submitted = true;
 
-            return $event->fresh();
-        });
+                return $event->fresh();
+            });
+        } catch (WorkflowAssignmentResolutionException $exception) {
+            rescue(fn () => $this->proposalWorkflows->alertOsaAboutAssignmentFailure($event, $exception));
+
+            throw $exception;
+        }
 
         if ($submitted) {
             $this->notifyResubmittedWorkflowTasks($reopenedTasks);

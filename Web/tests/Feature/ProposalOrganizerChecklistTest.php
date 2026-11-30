@@ -25,6 +25,7 @@ use App\Models\Venue;
 use App\Notifications\EventWorkflowNotification;
 use App\Services\AdminAssignmentService;
 use App\Services\OrganizerChecklistService;
+use App\Services\ProposalSubmissionOverview;
 use App\Support\ProposalRevisionTargets;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -120,6 +121,51 @@ class ProposalOrganizerChecklistTest extends TestCase
         ]);
     }
 
+    public function test_draft_page_explains_missing_requirements_without_offering_submission(): void
+    {
+        $event = $this->eventWithPacket(Event::STATUS_DRAFT);
+        $event->canonicalPpaPacket->update(['rationale' => null]);
+        $templates = ProposalProcessTemplate::count();
+
+        $this->actingAs($this->organizer)
+            ->get(route('dashboard.events.checklist', $event))
+            ->assertOk()
+            ->assertSee('left before you can submit')
+            ->assertSee('Rationale / Significance is required.')
+            ->assertSee('section=3&amp;fix=rationale', false)
+            ->assertSee('After you submit')
+            ->assertDontSee('wire:click="submitProposal"', false)
+            ->assertDontSee('Workflow Run');
+
+        $this->assertSame($templates, ProposalProcessTemplate::count(), 'Viewing the page must not create templates.');
+    }
+
+    public function test_draft_without_a_form_is_asked_to_start_it(): void
+    {
+        $event = $this->eventWithPacket(Event::STATUS_DRAFT);
+        $event->canonicalPpaPacket->delete();
+
+        $this->actingAs($this->organizer)
+            ->get(route('dashboard.events.checklist', $event))
+            ->assertOk()
+            ->assertSee('Fill in the proposal form first')
+            ->assertSee('Not started')
+            ->assertDontSee('wire:click="submitProposal"', false);
+    }
+
+    public function test_admin_who_does_not_own_the_draft_cannot_edit_or_submit_it(): void
+    {
+        $event = $this->eventWithPacket(Event::STATUS_DRAFT);
+        $outsider = User::factory()->create();
+        $outsider->givePermissionTo('create-proposals');
+
+        $overview = app(ProposalSubmissionOverview::class)->for($event->fresh(), $outsider);
+
+        $this->assertFalse($overview['isOrganizer']);
+        $this->assertFalse($overview['canSubmit']);
+        $this->assertNull($overview['editUrl']);
+    }
+
     public function test_organizer_checklist_renders_full_workflow_rail_and_current_revision_action(): void
     {
         $event = $this->eventWithPacket(Event::STATUS_REVISION_REQUESTED);
@@ -152,7 +198,7 @@ class ProposalOrganizerChecklistTest extends TestCase
         $this->actingAs($this->organizer)
             ->get(route('dashboard.events.checklist', $event))
             ->assertOk()
-            ->assertSee('Organizer Checklist')
+            ->assertSee('Approval steps')
             ->assertSeeTextInOrder([
                 '1',
                 'Packet Intake',
@@ -162,18 +208,18 @@ class ProposalOrganizerChecklistTest extends TestCase
                 'Revision Requested',
                 '3',
                 'Department Chair Review',
-                'Available',
+                'Ready for review',
                 '4',
                 'Security Clearance',
                 'In Progress',
                 '5',
                 'OSA Approval',
-                'Blocked',
+                'Waiting',
             ])
             ->assertSee('Clarify the budget source.')
             ->assertSee('Review target: Budget and funding')
             ->assertSee('#packet-section-budget', false)
-            ->assertSee('Edit returned packet')
+            ->assertSee('Edit proposal')
             ->assertSee('modal=proposal-edit', false)
             ->assertSee('Resubmit proposal');
     }
@@ -239,12 +285,12 @@ class ProposalOrganizerChecklistTest extends TestCase
         $this->actingAs($this->organizer)
             ->get(route('dashboard.events.checklist', $event))
             ->assertOk()
-            ->assertSee('Institutional action in progress')
+            ->assertSee('With reviewers now')
             ->assertSee('Adviser Review')
             ->assertSee('Security Review')
             ->assertSee('OSA Approval')
-            ->assertSee('Waiting for Adviser Review (Available).')
-            ->assertSee('Waiting for Security Review (Available).')
+            ->assertSee('Waiting for Adviser Review (Ready For Review).')
+            ->assertSee('Waiting for Security Review (Ready For Review).')
             ->assertSee('Elapsed:')
             ->assertSee('Newest decision remarks.');
     }
@@ -288,7 +334,7 @@ class ProposalOrganizerChecklistTest extends TestCase
             ->get(route('dashboard.events.checklist', $event))
             ->assertOk()
             ->assertSeeTextInOrder(['Venue Hold', 'Paused', 'Security Review', 'Not Required'])
-            ->assertSee('Workflow paused');
+            ->assertSee('Review paused');
     }
 
     public function test_checklist_focuses_the_requested_task_and_keeps_remarks_visible(): void

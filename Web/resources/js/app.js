@@ -103,6 +103,15 @@ Alpine.data('ppaPacketWorkspace', ({
                 this.activeSection = this.sectionMap[candidate];
             }
         }
+
+        // Arriving from the submission page: land on the exact field that needs attention.
+        const fixIssue = this.issues.find((issue) => issue.field === urlParams.get('fix'));
+        if (fixIssue) {
+            const url = new URL(window.location.href);
+            url.searchParams.delete('fix');
+            window.history.replaceState({}, '', url);
+            this.$nextTick(() => this.jumpTo(fixIssue));
+        }
     },
 
     setSection(num) {

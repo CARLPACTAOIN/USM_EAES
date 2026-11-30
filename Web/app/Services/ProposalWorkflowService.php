@@ -46,29 +46,23 @@ class ProposalWorkflowService
             return $existing;
         }
 
-        try {
-            return DB::transaction(function () use ($event, $actor): ProposalWorkflowRun {
-                $existing = ProposalWorkflowRun::where('event_id', $event->id)
-                    ->whereNull('event_participation_scope_id')
-                    ->lockForUpdate()
-                    ->first();
-                if ($existing) {
-                    return $existing;
-                }
+        return DB::transaction(function () use ($event, $actor): ProposalWorkflowRun {
+            $existing = ProposalWorkflowRun::where('event_id', $event->id)
+                ->whereNull('event_participation_scope_id')
+                ->lockForUpdate()
+                ->first();
+            if ($existing) {
+                return $existing;
+            }
 
-                $templateVersion = $this->resolveApplicableTemplateVersion($event);
+            $templateVersion = $this->resolveApplicableTemplateVersion($event);
 
-                if ($event->event_domain !== 'hr') {
-                    app(VenueCustodianTemplateCutover::class)->assertSafeGraph($templateVersion);
-                }
+            if ($event->event_domain !== 'hr') {
+                app(VenueCustodianTemplateCutover::class)->assertSafeGraph($templateVersion);
+            }
 
-                return $this->createRunFromTemplate($event, $actor, $templateVersion);
-            });
-        } catch (WorkflowAssignmentResolutionException $exception) {
-            $this->alertOsaAboutAssignmentFailure($event, $exception);
-
-            throw $exception;
-        }
+            return $this->createRunFromTemplate($event, $actor, $templateVersion);
+        });
     }
 
     /**
@@ -86,24 +80,18 @@ class ProposalWorkflowService
 
         $event = $scope->event;
 
-        try {
-            return DB::transaction(function () use ($scope, $event, $actor): ProposalWorkflowRun {
-                $existing = ProposalWorkflowRun::where('event_participation_scope_id', $scope->id)
-                    ->lockForUpdate()
-                    ->first();
-                if ($existing) {
-                    return $existing;
-                }
+        return DB::transaction(function () use ($scope, $event, $actor): ProposalWorkflowRun {
+            $existing = ProposalWorkflowRun::where('event_participation_scope_id', $scope->id)
+                ->lockForUpdate()
+                ->first();
+            if ($existing) {
+                return $existing;
+            }
 
-                $templateVersion = $this->resolveApplicableParticipantTemplateVersion($scope);
+            $templateVersion = $this->resolveApplicableParticipantTemplateVersion($scope);
 
-                return $this->createRunFromTemplate($event, $actor, $templateVersion, $scope);
-            });
-        } catch (WorkflowAssignmentResolutionException $exception) {
-            $this->alertOsaAboutAssignmentFailure($event, $exception);
-
-            throw $exception;
-        }
+            return $this->createRunFromTemplate($event, $actor, $templateVersion, $scope);
+        });
     }
 
     /**
@@ -374,6 +362,66 @@ class ProposalWorkflowService
      */
     private function resolveApplicableTemplateVersionFor(Event $event, ?EventParticipationScope $scope = null): ProposalProcessTemplateVersion
     {
+        return $this->findApplicableTemplateVersion($event, $scope) ?? ($scope
+            ? $this->ensureDefaultPublishedParticipantTemplate()
+            : $this->ensureDefaultPublishedTemplate());
+    }
+
+    /**
+     * Describe the review steps a first submission would create, without writing anything.
+     *
+     * @return list<array{title: string, reviewer: string|null, role: string|null, role_key: string|null, not_required: bool, unassigned: bool}>
+     */
+    public function previewOrganizerRoute(Event $event, User $actor): array
+    {
+        $templateVersion = $this->findApplicableTemplateVersion($event);
+
+        if (! $templateVersion) {
+            return [];
+        }
+
+        if ($event->event_domain !== 'hr') {
+            app(VenueCustodianTemplateCutover::class)->assertSafeGraph($templateVersion);
+        }
+
+        return $templateVersion->steps()->orderBy('display_order')->get()
+            ->map(function (ProposalProcessStep $step) use ($event, $actor): array {
+                $preview = [
+                    'title' => $step->title,
+                    'reviewer' => null,
+                    'role' => null,
+                    'role_key' => $this->assignmentResolver->normalizeRoleKey(data_get($step->condition_config, 'assigned_role')),
+                    'not_required' => false,
+                    'unassigned' => false,
+                ];
+
+                if ($this->custodianStepIsExempt($step, $event, null)) {
+                    return ['not_required' => true] + $preview;
+                }
+
+                try {
+                    $assignment = $this->assignmentResolver->resolve($event, $step, $actor);
+                } catch (WorkflowAssignmentResolutionException $exception) {
+                    return ['role' => $exception->roleLabel, 'unassigned' => true] + $preview;
+                }
+
+                return [
+                    'reviewer' => data_get($assignment, 'metadata.assignment.assigned_user_snapshot.name'),
+                    'role' => data_get($assignment, 'metadata.assignment.role_label'),
+                ] + $preview;
+            })
+            ->values()
+            ->all();
+    }
+
+    private function custodianStepIsExempt(ProposalProcessStep $step, Event $event, ?EventParticipationScope $scope): bool
+    {
+        return $this->assignmentResolver->normalizeRoleKey(data_get($step->condition_config, 'assigned_role')) === 'venue_custodian'
+            && ($scope !== null || $event->event_domain === 'hr' || $event->location_type !== 'on-campus');
+    }
+
+    private function findApplicableTemplateVersion(Event $event, ?EventParticipationScope $scope = null): ?ProposalProcessTemplateVersion
+    {
         $event->loadMissing(['organization']);
         $scope?->loadMissing(['organization']);
 
@@ -429,9 +477,7 @@ class ProposalWorkflowService
             return $defaultRule->templateVersion;
         }
 
-        return $scope
-            ? $this->ensureDefaultPublishedParticipantTemplate()
-            : $this->ensureDefaultPublishedTemplate();
+        return null;
     }
 
     /**
@@ -675,8 +721,7 @@ class ProposalWorkflowService
         foreach ($steps as $step) {
             $hasPrerequisites = $step->dependencies->isNotEmpty();
 
-            $exemptCustodian = $this->assignmentResolver->normalizeRoleKey(data_get($step->condition_config, 'assigned_role')) === 'venue_custodian'
-                && ($scope !== null || $event->event_domain === 'hr' || $event->location_type !== 'on-campus');
+            $exemptCustodian = $this->custodianStepIsExempt($step, $event, $scope);
 
             $status = $hasPrerequisites
                 ? ProposalWorkflowTask::STATUS_BLOCKED
@@ -961,7 +1006,8 @@ class ProposalWorkflowService
         ]);
     }
 
-    private function alertOsaAboutAssignmentFailure(Event $event, WorkflowAssignmentResolutionException $exception): void
+    /** Call only after the failed submission has rolled back, or the alert is discarded with it. */
+    public function alertOsaAboutAssignmentFailure(Event $event, WorkflowAssignmentResolutionException $exception): void
     {
         $key = "proposal_workflow_assignment_failed:{$event->id}:{$exception->stepKey}:{$exception->roleKey}";
 

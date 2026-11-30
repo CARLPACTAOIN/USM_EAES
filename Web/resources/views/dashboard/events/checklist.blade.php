@@ -1,9 +1,9 @@
-<x-layouts.app :title="'Organizer Checklist - '.$event->title.' - Eventia'">
+<x-layouts.app :title="($event->title ?: 'Untitled proposal').' - Eventia'">
     @php
         $taskStatusLabel = function (?string $status): string {
             return match ($status) {
-                \App\Models\ProposalWorkflowTask::STATUS_BLOCKED => 'Blocked',
-                \App\Models\ProposalWorkflowTask::STATUS_AVAILABLE => 'Available',
+                \App\Models\ProposalWorkflowTask::STATUS_BLOCKED => 'Waiting',
+                \App\Models\ProposalWorkflowTask::STATUS_AVAILABLE => 'Ready for review',
                 \App\Models\ProposalWorkflowTask::STATUS_IN_PROGRESS => 'In Progress',
                 \App\Models\ProposalWorkflowTask::STATUS_PAUSED => 'Paused',
                 \App\Models\ProposalWorkflowTask::STATUS_APPROVED => 'Approved',
@@ -40,11 +40,11 @@
     <div class="space-y-6">
         <header class="page-header">
             <div>
-                <h1>{{ $event->title }}</h1>
-                <p>Organizer Checklist. Every process step remains visible while this Workflow Run moves through review, revision, and permit approval.</p>
+                <h1>{{ $event->title ?: 'Untitled proposal' }}</h1>
+                <p>{{ $workflowRun ? 'Follow each review step, respond to corrections, and find your approved permit.' : 'Submission readiness and the reviewers who approve it.' }}</p>
             </div>
             <div class="page-header-actions">
-                @if($event->canonicalPpaPacket)
+                @if($workflowRun && $event->canonicalPpaPacket)
                     <a class="btn btn-secondary" href="{{ route('dashboard.events.proposal-preview', $event) }}" target="_blank" rel="noopener">Proposal preview</a>
                     <a class="btn btn-secondary" href="{{ route('dashboard.events.permit-preview', $event) }}" target="_blank" rel="noopener">Permit preview</a>
                 @endif
@@ -53,17 +53,15 @@
         </header>
 
         @unless($workflowRun)
-            <div class="empty-state py-10">
-                <p class="empty-state-title">No workflow run yet</p>
-                <p class="empty-state-description">Submit the completed proposal packet to generate the institutional approval checklist.</p>
-            </div>
+            @livewire('dashboard.event-proposal-workflow', ['eventId' => $event->id], key('proposal-submission-'.$event->id))
         @else
+            @livewire('dashboard.event-proposal-workflow', ['eventId' => $event->id], key('proposal-stage-'.$event->id))
             <div class="checklist-layout">
                 <aside aria-labelledby="process-rail-heading">
-                    <h2 id="process-rail-heading">Process Rail</h2>
-                    <p>Run {{ str($workflowRun->status)->replace('_', ' ')->title() }}</p>
+                    <h2 id="process-rail-heading">Approval steps</h2>
+                    <p>{{ str($workflowRun->status)->replace('_', ' ')->title() }}</p>
 
-                    <nav class="mt-4" aria-label="Complete proposal workflow">
+                    <nav class="mt-4" aria-label="Approval steps">
                         <ol class="route" role="list">
                             @foreach($tasks as $task)
                                 @php
@@ -135,25 +133,34 @@
                                 @endforeach
                             </div>
                         @endif
+                        @if($returnedTasks->isNotEmpty() && $canEditPacket)
+                            <div class="submit-actions mt-4">
+                                <a class="btn btn-secondary" href="{{ $packetEditUrl }}">Edit proposal</a>
+                                <a class="next-action-link" href="#packet-actions-heading">Already edited? Resubmit below</a>
+                            </div>
+                        @endif
+                        @foreach($actionableTasks->where('assigned_user_id', auth()->id()) as $task)
+                            <a class="btn btn-secondary mt-4" href="{{ route('dashboard.workflow-tasks.show', $task) }}">Review and decide: {{ $task->title }}</a>
+                        @endforeach
                     </section>
 
                     <section class="card p-5" aria-labelledby="proposal-status-heading">
                         <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                             <div>
                                 <h2 id="proposal-status-heading" class="font-semibold text-(--color-text-primary)">Proposal status</h2>
-                                <p class="mt-1 text-sm text-(--color-text-secondary)">Workflow status is separate from the proposal packet status and event lifecycle.</p>
+                                <p class="mt-1 text-sm text-(--color-text-secondary)">Key details and the reviews still needed before a permit is issued.</p>
                             </div>
                             <span class="rounded-full border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-semibold text-slate-700">{{ str($event->status)->replace('_', ' ')->title() }}</span>
                         </div>
                         <dl class="mt-5 grid gap-3 sm:grid-cols-2">
-                            <div><dt class="proposal-detail-label">PPA category</dt><dd class="proposal-detail-value">{{ ucfirst($packet?->proposal_category ?? $event->proposal_category ?? 'activity') }}</dd></div>
+                            <div><dt class="proposal-detail-label">Category</dt><dd class="proposal-detail-value">{{ ucfirst($packet?->proposal_category ?? $event->proposal_category ?? 'activity') }}</dd></div>
                             <div><dt class="proposal-detail-label">Venue / platform</dt><dd class="proposal-detail-value">{{ $event->venue?->displayName() ?? $packet?->location_details ?? $event->location_details ?? 'N/A' }}</dd></div>
                         </dl>
 
                         <div class="mt-5 border-t border-(--color-border) pt-4">
-                            <p class="text-xs font-semibold text-slate-600">Unmet gates</p>
+                            <p class="text-xs font-semibold text-slate-600">Reviews still needed</p>
                             @if($openGates->isEmpty())
-                                <p class="mt-1 text-sm text-slate-700">Every required checklist task is satisfied.</p>
+                                <p class="mt-1 text-sm text-slate-700">Every required review is complete.</p>
                             @else
                                 <ul class="mt-2 space-y-1 text-sm text-slate-700">
                                     @foreach($openGates as $gate)
@@ -176,10 +183,10 @@
                     @endif
 
                     <section class="card p-5" aria-labelledby="packet-actions-heading">
-                        <h2 id="packet-actions-heading" class="font-semibold text-(--color-text-primary)">Packet actions</h2>
+                        <h2 id="packet-actions-heading" class="font-semibold text-(--color-text-primary)">Your next step</h2>
                         <div class="packet-actions">
                             @if($canEditPacket)
-                                <a class="btn btn-secondary" href="{{ $packetEditUrl }}">Edit returned packet</a>
+                                <a class="btn btn-secondary" href="{{ $packetEditUrl }}">Edit proposal</a>
                             @endif
 
                             @if($event->status === \App\Models\Event::STATUS_REVISION_REQUESTED && $returnedTasks->isNotEmpty())
@@ -212,12 +219,12 @@
                             @endif
                         </div>
                         @if($returnedTasks->isNotEmpty())
-                            <p class="mt-3 text-xs text-(--color-text-tertiary)">Resubmission reopens returned tasks on this same Workflow Run after the packet has been edited.</p>
+                            <p class="mt-3 text-xs text-(--color-text-tertiary)">Edit the proposal first. Resubmitting sends it back to the reviewers who need to check your changes.</p>
                         @endif
                     </section>
 
                     <section class="card p-5" aria-labelledby="approval-trail-heading">
-                        <h2 id="approval-trail-heading" class="font-semibold text-(--color-text-primary)">Approval Trail</h2>
+                        <h2 id="approval-trail-heading" class="font-semibold text-(--color-text-primary)">Decision history</h2>
                         <div class="mt-4 space-y-3">
                             @forelse($workflowRun->approvalTrails as $trail)
                                 <article id="approval-trail-{{ $trail->id }}" tabindex="-1" class="rounded-md border border-slate-200 p-3">

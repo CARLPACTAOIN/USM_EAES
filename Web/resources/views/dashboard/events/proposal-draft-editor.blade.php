@@ -1,4 +1,4 @@
-<x-layouts.app :title="'Canonical PPA Packet — ' . ($event->title ?: 'Draft proposal')">
+<x-layouts.app :title="($event->title ?: 'Draft proposal') . ' - Eventia'">
     @php
         $packet = $event->canonicalPpaPacket;
         $specificObjectivesText = is_array($packet?->specific_objectives)
@@ -36,7 +36,7 @@
         </header>
 
         <div class="packet-status">
-            <p>Packet state <strong x-text="missingCount ? 'Needs attention' : 'Ready'">{{ $readiness['missing_count'] ? 'Needs attention' : 'Ready' }}</strong></p>
+            <p>Proposal <strong x-text="missingCount ? 'Needs attention' : 'Ready'">{{ $readiness['missing_count'] ? 'Needs attention' : 'Ready' }}</strong></p>
             <p><strong x-text="score + '%'">{{ $readiness['score'] }}%</strong> complete, <span x-text="missingCount + (missingCount === 1 ? ' item missing' : ' items missing')">{{ $readiness['missing_count'] }} {{ Str::plural('item', $readiness['missing_count']) }} missing</span></p>
             <div class="packet-meter" role="progressbar" aria-label="Packet completion" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="score"><span style="width: {{ $readiness['score'] }}%" :style="`width: ${score}%`"></span></div>
             <p role="status" aria-live="polite" :class="{ 'is-failed': saveFailed }"><span x-text="status">Saved just now</span>
@@ -611,13 +611,13 @@
                 <section x-show="activeSection === 6" class="space-y-6" aria-labelledby="review-heading">
                     <div>
                         <h2 id="review-heading" class="text-xl font-bold text-(--color-text-primary)">Review and submit</h2>
-                        <p class="mt-1 text-sm text-(--color-text-secondary)">Review your completion score, resolve linked items, and confirm workflow binding.</p>
+                        <p class="mt-1 text-sm text-(--color-text-secondary)">Resolve anything still missing, then send the proposal for review.</p>
                     </div>
 
                     <!-- Authoritative Readiness Card -->
                     <div class="p-5 rounded-lg border border-(--color-border) bg-(--color-surface-raised) space-y-4">
                         <div class="flex items-center justify-between">
-                            <h3 class="text-base font-semibold text-(--color-text-primary)">Authoritative completion</h3>
+                            <h3 class="text-base font-semibold text-(--color-text-primary)">Completion</h3>
                             <span class="text-2xl font-black text-(--color-accent)" x-text="score + '%'">{{ $readiness['score'] }}%</span>
                         </div>
 
@@ -642,16 +642,14 @@
 
                         <div x-show="missingCount === 0" class="p-4 rounded bg-(--color-surface-raised) border border-(--color-border) text-xs text-(--color-success) flex items-center gap-2">
                             <span class="text-base">✓</span>
-                            <span>All mandatory Canonical PPA Packet requirements have been satisfied. Ready for submission.</span>
+                            <span>Everything required is filled in. Ready to submit.</span>
                         </div>
                     </div>
 
-                    <!-- Workflow Binding Confirmation Notice -->
-                    <div class="rounded-lg border border-(--color-border) p-4 bg-(--color-surface-raised) text-xs text-(--color-text-secondary) space-y-2">
-                        <h4 class="font-semibold text-(--color-text-primary) text-sm">Workflow Binding Notice</h4>
-                        <p>
-                            Submitting creates one <strong>Workflow Run</strong> bound to the active applicable <strong>Published Template Version</strong>. Later template edits will not change this proposal's workflow.
-                        </p>
+                    <div class="rounded-lg border border-(--color-border) p-4 bg-(--color-surface-raised) text-sm text-(--color-text-secondary) space-y-2">
+                        <h3 class="font-semibold text-(--color-text-primary) text-sm">What happens after you submit</h3>
+                        <p>Your proposal goes to its reviewers and can no longer be edited unless one of them returns it for corrections.</p>
+                        <p><a class="text-link" href="{{ route('dashboard.events.checklist', $event) }}" @click.prevent="flushPendingBefore($el.href)">See the reviewers and submission summary</a></p>
                     </div>
 
                     <!-- Submit Action Button -->
@@ -661,7 +659,7 @@
                             <button type="submit" class="btn btn-primary w-full py-3 text-base font-semibold"
                                 :disabled="missingCount > 0">
                                 <span x-show="missingCount > 0">Resolve missing requirements before submission</span>
-                                <span x-show="missingCount === 0">Confirm and submit Canonical PPA Packet</span>
+                                <span x-show="missingCount === 0">Submit for review</span>
                             </button>
                         </form>
                     </div>

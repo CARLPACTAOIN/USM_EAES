@@ -54,7 +54,7 @@ class LivewireFrontendBootstrapTest extends TestCase
         $this->assertStringNotContainsString('wire:click="setScopePreset', $rulesView);
         $this->assertStringNotContainsString('is-recommended', $rulesView);
 
-        $this->assertStringContainsString('setTimeout(() => visible = false, 4000)', $workflowView);
+        $this->assertStringContainsString('wire:target="startVenueAmendment"', $workflowView);
 
         $this->assertStringContainsString('name="person_query"', $assignAdminView);
         $this->assertStringContainsString('x-on:submit="prepareSubmit()"', $assignAdminView);

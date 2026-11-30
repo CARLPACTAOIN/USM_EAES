@@ -1,94 +1,55 @@
-<div>
-    @if($event->pending_venue_amendment_reason)
-        @php($previousPermit = $event->permitVersions->first())
-        <div class="card p-4 mb-4">
-            <p class="text-xs font-semibold text-(--color-text-tertiary)">Venue amendment comparison</p>
-            <div class="grid gap-3 mt-2 sm:grid-cols-2">
-                <div><p class="form-label">Previous approved venue</p><p>{{ $previousPermit?->venue_name_snapshot ?? 'Unavailable' }} @if($previousPermit?->venue_location_snapshot) — {{ $previousPermit->venue_location_snapshot }} @endif</p></div>
-                <div><p class="form-label">Proposed venue</p><p>{{ $event->venue?->displayName() ?? $event->location_details ?? 'Not yet supplied' }}</p></div>
-            </div>
-            <p class="form-helper">Reason: {{ $event->pending_venue_amendment_reason }}</p>
-        </div>
-    @endif
-<div class="event-primary-cta" aria-live="polite">
-    @if(!$isParticipatingWorkspace && $event->canonicalPpaPacket)
-        <a class="btn btn-sm btn-secondary" href="{{ route('dashboard.events.proposal-preview', $event) }}" target="_blank" rel="noopener">Proposal preview</a>
-        <a class="btn btn-sm btn-secondary" href="{{ route('dashboard.events.permit-preview', $event) }}" target="_blank" rel="noopener">Permit preview</a>
-    @endif
-
-    @if(!$isParticipatingWorkspace && $event->requiresVenueConfirmation())
-        <span class="event-workflow-feedback {{ $event->venue_confirmation_document_path ? 'event-workflow-feedback--success' : 'event-workflow-feedback--error' }}">
-            {{ $event->location_type === 'off-campus' ? ($event->venue_confirmation_document_path ? 'Venue confirmed' : 'Venue confirmation incomplete') : 'Packet venue branch active' }}
-            @if($event->permit_version > 0) · Permit v{{ $event->permit_version }} @endif
-        </span>
-        @if($event->venue_confirmation_document_path)
-            <a class="btn btn-sm btn-secondary" href="{{ route('dashboard.events.venue-evidence', $event) }}">Evidence</a>
-        @endif
-        @if($event->permit_version > 0)
-            <a class="btn btn-sm btn-secondary" href="{{ route('dashboard.events.permit-history', $event) }}">Permit history</a>
-        @endif
-    @endif
-    @if($notice)
-        <span class="event-workflow-feedback event-workflow-feedback--success"
-              role="status"
-              aria-atomic="true"
-              x-data="{ visible: true }"
-              x-show="visible"
-              x-init="setTimeout(() => visible = false, 4000)"
-              x-transition.opacity.duration.150ms>{{ $notice }}</span>
-    @endif
-
+<div class="proposal-stage">
     @if($errorNotice)
-        <span class="event-workflow-feedback event-workflow-feedback--error">{{ $errorNotice }}</span>
+        <x-proposal-notice tone="error">{{ $errorNotice }}</x-proposal-notice>
     @endif
 
-    @if(!$isParticipatingWorkspace && $user?->can('create-proposals') && in_array($event->status, ['draft', 'revision_requested'], true))
-        <button type="button"
-                class="btn btn-sm btn-primary"
-                title="Submit for Review"
-                wire:click="submitProposal"
-                wire:loading.attr="disabled"
-                wire:target="submitProposal">
-            <span wire:loading.remove wire:target="submitProposal">Submit</span>
-            <span wire:loading wire:target="submitProposal">Submitting...</span>
-        </button>
-    @endif
+    @if($isParticipatingWorkspace)
+        @include('livewire.dashboard.proposal-workflow.invitation')
+    @elseif($submission)
+        @include('livewire.dashboard.proposal-workflow.submission')
+    @elseif($notice && $event->status === \App\Models\Event::STATUS_SUBMITTED)
+        @include('livewire.dashboard.proposal-workflow.submitted')
+    @else
+        @if($event->pending_venue_amendment_reason)
+            @php($previousPermit = $event->permitVersions->first())
+            <x-proposal-notice tone="warning" title="Venue change in progress">
+                <p>{{ $event->pending_venue_amendment_reason }}</p>
+                <dl class="facts">
+                    <div><dt>Approved venue</dt><dd>{{ collect([$previousPermit?->venue_name_snapshot, $previousPermit?->venue_location_snapshot])->filter()->implode(', ') ?: 'Not recorded' }}</dd></div>
+                    <div><dt>Proposed venue</dt><dd>{{ $event->venue?->displayName() ?? $event->location_details ?? 'Not chosen yet' }}</dd></div>
+                </dl>
+                <p>Scanning stays locked until OSA approves the replacement permit.</p>
+            </x-proposal-notice>
+        @endif
 
-    @if(!$user?->hasRole('Super Admin (OSA)') && $isParticipatingWorkspace && $primaryParticipantScope && !$primaryParticipantScope->invitation_acknowledged_at)
-        <button type="button"
-                class="btn btn-sm btn-primary"
-                title="Acknowledge participant invitation"
-                wire:click="acknowledgeParticipantInvitation"
-                wire:loading.attr="disabled"
-                wire:target="acknowledgeParticipantInvitation">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12.75l2.25 2.25L15.75 9M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-            <span wire:loading.remove wire:target="acknowledgeParticipantInvitation">Acknowledge</span>
-            <span wire:loading wire:target="acknowledgeParticipantInvitation">Saving...</span>
-        </button>
-    @endif
+        @if(! $event->workflowRun)
+            <x-proposal-notice :title="'Proposal '.str($event->status)->replace('_', ' ')">No step-by-step review record is available for this proposal.</x-proposal-notice>
+        @endif
 
-    @if(!$isParticipatingWorkspace && in_array($event->status, ['approved', 'completed'], true))
-        <a href="{{ route('dashboard.events.analytics', $event) }}"
-           wire:navigate
-           class="btn btn-sm btn-secondary"
-           title="View Event Analytics"
-           style="background-color: var(--color-accent-subtle); color: var(--color-accent); border: 1px solid var(--color-accent-light);">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
-            Analytics
-        </a>
-    @endif
+        @if($event->permit_version > 0 || $event->venue_confirmation_document_path || in_array($event->status, ['approved', 'completed'], true))
+            <nav class="proposal-links" aria-label="Event records">
+                @if($event->permit_version > 0)<a class="text-link" href="{{ route('dashboard.events.permit-history', $event) }}">Permit history (version {{ $event->permit_version }})</a>@endif
+                @if($event->venue_confirmation_document_path)<a class="text-link" href="{{ route('dashboard.events.venue-evidence', $event) }}">Venue confirmation file</a>@endif
+                @if(in_array($event->status, ['approved', 'completed'], true))<a class="text-link" href="{{ route('dashboard.events.analytics', $event) }}" wire:navigate>Event analytics</a>@endif
+            </nav>
+        @endif
 
-    @if(!$isParticipatingWorkspace && !$user?->hasRole('Super Admin (OSA)') && $event->status === 'approved' && ($event->lifecycle_phase ?? 'scheduled') === 'scheduled')
-        <form wire:submit="startVenueAmendment" class="event-revision-inline">
-            <label for="venue-amendment-reason-{{ $event->id }}" class="sr-only">Venue amendment reason</label>
-            <input id="venue-amendment-reason-{{ $event->id }}" type="text" class="form-input text-xs @error('amendmentReason') form-input-error @enderror"
-                   placeholder="Why must the venue change?" maxlength="1000" wire:model="amendmentReason">
-            @error('amendmentReason') <span class="form-error" role="alert">{{ $message }}</span> @enderror
-            <button type="submit" class="btn btn-sm btn-secondary" wire:loading.attr="disabled" wire:target="startVenueAmendment">
-                <span wire:loading.remove wire:target="startVenueAmendment">Start venue amendment</span>
-                <span wire:loading wire:target="startVenueAmendment">Starting…</span>
-            </button>
-        </form>
+        @if($canAmendVenue)
+            <details class="proposal-disclosure" wire:ignore.self>
+                <summary>Change the approved venue</summary>
+                <form wire:submit="startVenueAmendment">
+                    <p>This replaces your current permit. Scanning locks and active scanner sessions end now, then the proposal returns to you so you can choose a new venue. Scanning unlocks after OSA approves the new permit.</p>
+                    <label for="venue-amendment-reason-{{ $event->id }}" class="form-label">Why must the venue change?</label>
+                    <textarea id="venue-amendment-reason-{{ $event->id }}" rows="3" maxlength="1000" wire:model="amendmentReason"
+                              class="form-input @error('amendmentReason') form-input-error @enderror"
+                              @error('amendmentReason') aria-invalid="true" aria-describedby="venue-amendment-error-{{ $event->id }}" @enderror></textarea>
+                    @error('amendmentReason') <span id="venue-amendment-error-{{ $event->id }}" class="form-error" role="alert">{{ $message }}</span> @enderror
+                    <button type="submit" class="btn btn-secondary" wire:loading.attr="disabled" wire:target="startVenueAmendment">
+                        <span wire:loading.remove wire:target="startVenueAmendment">Start venue change</span>
+                        <span wire:loading wire:target="startVenueAmendment">Starting…</span>
+                    </button>
+                </form>
+            </details>
+        @endif
     @endif
-</div>
 </div>

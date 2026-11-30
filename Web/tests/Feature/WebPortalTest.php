@@ -1823,20 +1823,13 @@ class WebPortalTest extends TestCase
         Livewire::actingAs($societyAdmin)
             ->test(EventsWorkspace::class)
             ->assertSee('Lazy Workflow Event')
-            ->assertDontSee('Proposal Workflow')
+            ->assertSee(route('dashboard.events.checklist', $event), false)
             ->assertDontSee('dashboard.event-proposal-workflow', false)
             ->assertDontSee('dashboard.event-proposal-packet', false)
             ->assertDontSee('dashboard.event-proposal-status', false)
             ->call('openModal', 'workflow', $event->id)
-            ->assertSet('activeModal', 'workflow')
-            ->assertSet('activeEventId', $event->id)
-            ->assertSee('Proposal Workflow')
-            ->assertSee('dashboard.event-proposal-workflow', false)
-            ->assertSee('Submit')
-            ->call('closeModal')
             ->assertSet('activeModal', null)
-            ->assertSet('activeEventId', null)
-            ->assertDontSee('Proposal Workflow');
+            ->assertRedirect(route('dashboard.events.checklist', $event));
     }
 
     public function test_events_workspace_refreshes_static_rows_after_workflow_and_scope_updates(): void
@@ -1927,7 +1920,7 @@ class WebPortalTest extends TestCase
 
         $workspace
             ->call('openModal', 'workflow', $event->id)
-            ->assertSee('Proposal Workflow')
+            ->assertSee('Event invitation')
             ->assertDontSee('acknowledgeParticipantInvitation', false);
     }
 

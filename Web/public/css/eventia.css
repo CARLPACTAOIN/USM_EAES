@@ -638,3 +638,65 @@ section:has(> .task-card) { margin-bottom: 36px; }
 .eaes-app-body table.is-record td:last-child > div { justify-content: flex-start; }
 .eaes-app-body table.is-record td :is(.badge, .analytics-chip), .eaes-app-body table.is-record td > :is(.badge, code) { justify-self: start; width: auto; }
 
+
+/* ── Proposal submission ──────────────────────────────────── */
+/* Dialogs take the height of their content; only the long edit form reserves space. */
+dialog.proposal-modal:is(.modal-sm, .modal-md) .proposal-modal-form { min-height: 0; }
+.eaes-app-body dialog.modal-sm .proposal-modal-body { background: #fff; }
+.proposal-stage { display: grid; gap: 20px; }
+.proposal-stage > *, .submit-layout > * { min-width: 0; }
+.proposal-stage:not(:has(> *)) { display: none; }
+.submit-layout { display: grid; gap: 36px; }
+.submit-verdict { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px 32px; padding: 24px 28px; border-radius: 8px; background: var(--color-warning-light); outline-offset: 4px; }
+.submit-verdict > div:first-child { flex: 1 1 24rem; max-width: 42rem; }
+.submit-verdict.is-ready { background: var(--color-accent-light); }
+.eaes-app-body .submit-verdict h2 { margin: 0 0 4px; font-size: 1.5rem; font-stretch: 112%; font-weight: 700; line-height: 1.2; letter-spacing: -.02em; }
+.submit-verdict p { color: var(--color-text-primary); }
+.submit-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-top: 14px; font-size: .9375rem; font-weight: 580; }
+.submit-progress .packet-meter { background: rgb(17 41 28 / .14); }
+.submit-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.submit-actions--end { justify-content: flex-end; }
+.submit-actions .btn { min-height: 44px; }
+.submit-actions .is-disabled { pointer-events: none; opacity: .5; }
+.submit-main { display: grid; align-content: start; gap: 36px; }
+.eaes-app-body :is(.submit-main, .submit-aside, .submit-route) h2 { margin-bottom: 12px; font-size: 1.1875rem; font-weight: 680; }
+.submit-requirements { margin: 0; padding: 0; border-top: 1px solid var(--color-border); list-style: none; }
+.submit-requirements > li { padding: 16px 0; border-bottom: 1px solid var(--color-border); }
+.submit-requirement-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.submit-requirement-head h3 { font-weight: 640; }
+.submit-requirement-head p { color: var(--color-text-secondary); font-size: .9375rem; }
+.submit-requirement-state { display: inline-flex; flex: none; align-items: center; gap: 6px; color: var(--color-text-secondary); font-size: .9375rem; font-weight: 600; }
+.is-complete .submit-requirement-state { color: var(--color-success); }
+li:has(> .submit-issues) .submit-requirement-state { color: var(--color-warning); }
+.submit-issues { margin: 10px 0 0; padding: 0 0 0 16px; border-left: 2px solid var(--color-gold); list-style: none; }
+.submit-issues li { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.submit-issues .text-link { display: inline-flex; align-items: center; min-height: 44px; padding-left: 12px; }
+.submit-aside > p { margin-bottom: 18px; color: var(--color-text-secondary); }
+.submit-aside .route { margin-bottom: 18px; }
+.eaes-app-body .route .route-problem { color: var(--color-destructive); font-weight: 600; }
+.proposal-links { display: flex; flex-wrap: wrap; gap: 4px 24px; margin-top: 8px; }
+.proposal-links a { display: inline-flex; align-items: center; min-height: 44px; }
+.proposal-notice { padding: 16px 20px; border-radius: 8px; background: var(--color-info-light); color: var(--color-text-primary); }
+.proposal-notice > strong { display: block; font-weight: 680; }
+.proposal-notice ul { margin: 4px 0; padding-left: 18px; list-style: disc; }
+.proposal-notice--plain { border: 1px solid var(--color-border); background: #fff; }
+.proposal-notice--success { background: var(--color-success-light); }
+.proposal-notice--warning { background: var(--color-warning-light); }
+.proposal-notice--error { background: var(--color-destructive-light); color: var(--color-destructive); }
+.proposal-disclosure { padding: 4px 0; border-block: 1px solid var(--color-border); }
+.proposal-disclosure summary { display: list-item; min-height: 44px; padding: 10px 0; font-weight: 620; cursor: pointer; }
+.proposal-disclosure form { display: grid; justify-items: start; gap: 10px; max-width: 42rem; padding: 4px 0 20px; }
+.proposal-disclosure textarea { width: 100%; }
+@media (min-width: 1100px) {
+    .submit-layout { grid-template-columns: minmax(0, 1fr) 20rem; gap: 40px 56px; }
+    .submit-verdict { grid-column: 1 / -1; }
+}
+@media (max-width: 639px) {
+    .submit-verdict { padding: 20px; }
+    .submit-verdict > div:first-child { flex-basis: 100%; }
+    .submit-verdict .submit-actions, .submit-verdict .btn { width: 100%; }
+    .submit-verdict .submit-actions { flex-direction: column-reverse; }
+    .submit-verdict .btn { justify-content: center; }
+}
+.eaes-app-body .next-action .next-action-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; background: none; color: #fff; text-decoration: underline; text-underline-offset: 4px; }
+#packet-actions-heading { scroll-margin-top: 80px; }

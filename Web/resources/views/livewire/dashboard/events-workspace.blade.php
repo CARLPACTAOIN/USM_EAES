@@ -294,30 +294,14 @@
                         <td data-label="Actions" class="text-right">
                             <div class="event-actions-cell">
                                 <div class="event-primary-cta">
-                                    @if(!$isParticipatingWorkspace && $user->can('create-proposals') && in_array($event->status, ['draft', 'revision_requested'], true))
-                                        @if($event->status === 'revision_requested' && $event->workflowRun)
-                                            <a class="btn btn-sm btn-primary"
-                                               href="{{ route('dashboard.events.checklist', $event) }}"
-                                               title="Open Organizer Checklist">
-                                                Checklist
-                                            </a>
-                                        @else
-                                            <button type="button"
-                                                    class="btn btn-sm btn-primary"
-                                                    title="Submit for review"
-                                                    wire:click="openModal('workflow', '{{ $event->id }}')">
-                                                Submit
-                                            </button>
-                                        @endif
-                                    @endif
-
-                                    @if($user->hasRole('Super Admin (OSA)') && in_array($event->status, ['submitted', 'under_review'], true))
-                                        <button type="button"
-                                                class="btn btn-sm btn-secondary"
-                                                title="Review proposal"
-                                                wire:click="openModal('workflow', '{{ $event->id }}')">
-                                            Review
-                                        </button>
+                                    @if($canEditProposal)
+                                        <a class="btn btn-sm btn-primary" href="{{ route('dashboard.events.checklist', $event) }}">
+                                            {{ $event->status === 'draft' ? 'Review' : 'Corrections' }}
+                                        </a>
+                                    @elseif($user->hasRole('Super Admin (OSA)') && !$isParticipatingWorkspace && in_array($event->status, ['submitted', 'under_review'], true))
+                                        <a class="btn btn-sm btn-secondary" href="{{ route('dashboard.events.checklist', $event) }}">Review</a>
+                                    @elseif($isEventOrganizerAdmin && in_array($event->status, ['submitted', 'under_review'], true))
+                                        <a class="btn btn-sm btn-secondary" href="{{ route('dashboard.events.checklist', $event) }}">Track</a>
                                     @endif
 
                                     @if(!$user->hasRole('Super Admin (OSA)') && $isParticipatingWorkspace && $primaryParticipantScope && !$primaryParticipantScope->invitation_acknowledged_at)
@@ -394,16 +378,15 @@
                                     </button>
                                     @endif
 
-                                    {{-- Scopes --}}
-                                    @if($canEditProposal)
-                                    @if($event->workflowRun)
-                                    <a class="btn btn-sm btn-secondary"
-                                       href="{{ route('dashboard.events.checklist', $event) }}"
-                                       title="Open Organizer Checklist">
-                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8.25 6.75h7.5M8.25 12h7.5m-7.5 5.25h4.5M4.5 5.25A2.25 2.25 0 016.75 3h10.5a2.25 2.25 0 012.25 2.25v13.5A2.25 2.25 0 0117.25 21H6.75a2.25 2.25 0 01-2.25-2.25V5.25z"/></svg>
-                                        Checklist
+                                    @if($isEventOrganizerAdmin && in_array($event->status, ['approved', 'completed', 'rejected'], true))
+                                    <a class="btn btn-sm btn-secondary" href="{{ route('dashboard.events.checklist', $event) }}">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12h6m-6 4h6m-6-8h2M5 21h14V7l-4-4H5z"/></svg>
+                                        Approval record
                                     </a>
                                     @endif
+
+                                    {{-- Edit --}}
+                                    @if($canEditProposal)
                                     @if($event->status === \App\Models\Event::STATUS_DRAFT)
                                         <a class="btn btn-sm btn-secondary"
                                            href="{{ route('dashboard.proposal-drafts.edit', $event) }}"
@@ -520,7 +503,8 @@
         @endphp
         <dialog id="{{ $activeModalId }}"
                 wire:key="events-workspace-modal-{{ $activeModal }}-{{ $activeEvent->id }}"
-                class="proposal-modal {{ in_array($activeModal, ['participant-scopes', 'attendance-rules', 'scanner-access', 'workflow'], true) ? 'modal-md' : '' }}"
+                wire:ignore.self
+                class="proposal-modal {{ match ($activeModal) { 'workflow' => 'modal-sm', 'proposal-edit' => '', default => 'modal-md' } }}"
                 x-init="$nextTick(() => $el.showModal())"
                 x-on:close="$wire.closeModal()"
                 onclick="if (event.target === this) this.close()">
@@ -530,10 +514,10 @@
                 <div class="proposal-modal-form">
                     <div class="proposal-modal-header">
                         <div>
-                            <h2 class="proposal-modal-title">Proposal Workflow</h2>
+                            <h2 class="proposal-modal-title">Event invitation</h2>
                             <p class="proposal-modal-subtitle">{{ $activeEvent->title }}</p>
                         </div>
-                        <button type="button" class="btn-icon btn-ghost" aria-label="Close proposal workflow" onclick="this.closest('dialog')?.close()">
+                        <button type="button" class="btn-icon btn-ghost" aria-label="Close invitation" onclick="this.closest('dialog')?.close()">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                         </button>
                     </div>

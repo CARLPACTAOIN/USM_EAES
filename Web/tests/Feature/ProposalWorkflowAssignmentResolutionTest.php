@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Exceptions\WorkflowAssignmentResolutionException;
+use App\Livewire\Dashboard\EventProposalWorkflow;
 use App\Models\AdminAssignment;
 use App\Models\College;
 use App\Models\Department;
@@ -22,10 +24,19 @@ use App\Models\University;
 use App\Models\User;
 use App\Models\Venue;
 use App\Notifications\EventWorkflowNotification;
+use App\Services\AdminAssignmentService;
+use App\Services\EventNotificationService;
+use App\Services\EventPermitService;
+use App\Services\EventProposalSubmissionGuard;
+use App\Services\ParticipantPpaPacketService;
+use App\Services\ProposalSubmissionOverview;
+use App\Services\ProposalWorkflowAssignmentResolver;
 use App\Services\ProposalWorkflowService;
+use App\Support\ProposalRevisionTargets;
 use Database\Seeders\RolePermissionSeeder;
 use DomainException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class ProposalWorkflowAssignmentResolutionTest extends TestCase
@@ -247,7 +258,7 @@ class ProposalWorkflowAssignmentResolutionTest extends TestCase
         $this->assertFalse($context['osa']->can('approve-security-clearance'));
     }
 
-    public function test_missing_required_approver_halts_workflow_creation_and_alerts_osa(): void
+    public function test_missing_required_approver_halts_workflow_creation(): void
     {
         $context = $this->createGovernedOrganization('society', 'Unrouted Society', withDepartment: false, includeSecurity: false);
         $this->createTemplateForOrganizationType('society', [
@@ -266,6 +277,69 @@ class ProposalWorkflowAssignmentResolutionTest extends TestCase
 
         $this->assertSame(0, ProposalWorkflowRun::where('event_id', $event->id)->count());
         $this->assertSame(0, ProposalWorkflowTask::count());
+    }
+
+    public function test_route_preview_names_missing_reviewers_without_creating_a_run(): void
+    {
+        $context = $this->createGovernedOrganization('society', 'Preview Society', withDepartment: false, includeSecurity: false);
+        $this->createTemplateForOrganizationType('society', [
+            ['security_clearance', 'Security Clearance', 'chief_security', 'university'],
+            ['osa_review', 'OSA Review', 'osa', 'university'],
+        ]);
+        $event = $this->createEvent($context);
+
+        $overview = app(ProposalSubmissionOverview::class)->for($event, $context['secretary']);
+        $steps = collect($overview['route'])->keyBy('title');
+
+        $this->assertTrue($steps['Security Clearance']['unassigned']);
+        $this->assertFalse($steps['OSA Review']['unassigned']);
+        $this->assertSame($context['osa']->name, $steps['OSA Review']['reviewer']);
+        $this->assertFalse($overview['canSubmit']);
+        $this->assertNotEmpty($overview['routeProblems']);
+        $this->assertSame(0, ProposalWorkflowRun::count());
+        $this->assertSame(0, $context['osa']->fresh()->notifications()->count());
+    }
+
+    public function test_submit_failure_for_missing_reviewer_alerts_osa_and_leaves_the_draft(): void
+    {
+        $context = $this->createGovernedOrganization('society', 'Unrouted Submit Society', withDepartment: false, includeSecurity: false);
+        $this->createTemplateForOrganizationType('society', [
+            ['security_clearance', 'Security Clearance', 'chief_security', 'university'],
+            ['osa_review', 'OSA Review', 'osa', 'university'],
+        ]);
+        $event = $this->createEvent($context);
+        $event->update(['status' => Event::STATUS_DRAFT]);
+        $this->mock(EventProposalSubmissionGuard::class, function ($mock): void {
+            $mock->shouldReceive('assertSubmittable');
+            $mock->shouldReceive('readiness')->andReturn(['total_checks' => 0, 'missing_count' => 0, 'is_submittable' => true, 'score' => 100, 'passed_checks' => 0, 'grouped_issues' => []]);
+        });
+
+        app(AdminAssignmentService::class)->createAssignment(
+            user: $context['secretary'],
+            roleName: 'Society Admin',
+            organization: $context['organization'],
+            college: $context['organization']->college,
+            academicYear: SchoolYear::query()->value('label'),
+            termStart: today()->subMonth()->toDateString(),
+            termEnd: today()->addYear()->toDateString(),
+            positionTitle: 'Secretary',
+            approvedBy: $context['osa'],
+            isPrimaryAdmin: true,
+        );
+
+        Livewire::actingAs($context['secretary'])
+            ->test(EventProposalWorkflow::class, ['eventId' => $event->id])
+            ->assertSee('Complete, but waiting on OSA')
+            ->call('submitProposal')
+            ->assertSet('notice', null)
+            ->assertSee('Not submitted. No eligible Chief Security is assigned')
+            ->assertSee('OSA has been alerted')
+            ->assertSee('Try to submit')
+            ->call('submitProposal')
+            ->assertDontSee('could not be resolved');
+
+        $this->assertSame(Event::STATUS_DRAFT, $event->fresh()->status);
+        $this->assertSame(0, ProposalWorkflowRun::count());
 
         $notification = $context['osa']->fresh()->notifications()
             ->where('type', EventWorkflowNotification::class)
@@ -276,11 +350,88 @@ class ProposalWorkflowAssignmentResolutionTest extends TestCase
         $this->assertSame($event->id, $notification->data['event_id']);
         $this->assertSame('chief_security', $notification->data['role_key']);
         $this->assertTrue($notification->data['needs_action']);
+        $this->assertSame(1, $context['osa']->notifications()->where('type', EventWorkflowNotification::class)->count(), 'Retrying must not repeat the alert.');
     }
 
-    /**
-     * @return array<string, mixed>
-     */
+    public function test_resubmission_with_a_missing_reviewer_alerts_osa_and_keeps_the_revision_open(): void
+    {
+        $context = $this->createGovernedOrganization('society', 'Resubmit Society', withDepartment: false);
+        $event = $this->createEvent($context);
+        $event->update(['status' => Event::STATUS_REVISION_REQUESTED]);
+        app(AdminAssignmentService::class)->createAssignment(
+            user: $context['secretary'],
+            roleName: 'Society Admin',
+            organization: $context['organization'],
+            college: $context['organization']->college,
+            academicYear: SchoolYear::query()->value('label'),
+            termStart: today()->subMonth()->toDateString(),
+            termEnd: today()->addYear()->toDateString(),
+            positionTitle: 'Secretary',
+            approvedBy: $context['osa'],
+            isPrimaryAdmin: true,
+        );
+        $this->mock(EventProposalSubmissionGuard::class)->shouldReceive('assertSubmittable');
+        $workflows = \Mockery::mock(ProposalWorkflowService::class, [
+            app(ProposalWorkflowAssignmentResolver::class),
+            app(EventNotificationService::class),
+            app(ProposalRevisionTargets::class),
+        ])->makePartial();
+        $workflows->shouldReceive('reopenReturnedTasksForResubmission')->once()->andThrow($this->missingCustodian());
+        $this->app->instance(ProposalWorkflowService::class, $workflows);
+
+        try {
+            app(EventPermitService::class)->submit($event, $context['secretary']);
+            $this->fail('Expected resubmission to fail.');
+        } catch (WorkflowAssignmentResolutionException) {
+            $this->assertSame(Event::STATUS_REVISION_REQUESTED, $event->fresh()->status);
+        }
+
+        $this->assertOsaAlerted($context['osa'], $event);
+    }
+
+    public function test_participant_submission_with_a_missing_reviewer_alerts_osa_and_leaves_the_draft(): void
+    {
+        $organizer = $this->createGovernedOrganization('society', 'Host Society', withDepartment: true);
+        $event = $this->createEvent($organizer);
+        $scope = EventParticipationScope::create([
+            'event_id' => $event->id,
+            'participation_role' => EventParticipationScope::ROLE_PARTICIPANT,
+            'participant_type' => 'society',
+            'organization_id' => $organizer['organization']->id,
+            'participant_name_snapshot' => 'Participant',
+            'ppa_required' => true,
+            'ppa_status' => EventParticipationScope::PPA_DRAFT,
+            'status' => EventParticipationScope::STATUS_ACTIVE,
+        ]);
+        $this->mock(EventProposalSubmissionGuard::class)->shouldReceive('assertParticipantSubmittable');
+        $this->partialMock(ProposalWorkflowAssignmentResolver::class)
+            ->shouldReceive('resolve')
+            ->andThrow($this->missingCustodian());
+
+        try {
+            app(ParticipantPpaPacketService::class)->submitPacket($scope, $organizer['secretary']);
+            $this->fail('Expected participant submission to fail.');
+        } catch (WorkflowAssignmentResolutionException) {
+            $this->assertSame(EventParticipationScope::PPA_DRAFT, $scope->fresh()->ppa_status);
+        }
+
+        $this->assertOsaAlerted($organizer['osa'], $event);
+    }
+
+    private function missingCustodian(): WorkflowAssignmentResolutionException
+    {
+        return new WorkflowAssignmentResolutionException('Missing.', 'venue_custodian', 'Venue Custodian', 'venue', 'Venue Approval');
+    }
+
+    private function assertOsaAlerted(User $osa, Event $event): void
+    {
+        $alerts = $osa->notifications()->get()->where('data.kind', 'proposal_workflow_assignment_failed');
+
+        $this->assertCount(1, $alerts);
+        $this->assertSame($event->id, $alerts->first()->data['event_id']);
+    }
+
+    /** @return array<string, mixed> */
     private function createGovernedOrganization(string $type, string $name, bool $withDepartment, bool $includeSecurity = true): array
     {
         $college = College::create([

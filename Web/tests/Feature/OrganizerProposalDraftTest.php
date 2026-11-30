@@ -257,9 +257,9 @@ class OrganizerProposalDraftTest extends TestCase
             ->assertSee('2026-2027');
 
         // Check review drawer and status banner
-        $response->assertSee('Packet state')
+        $response->assertSee('items missing')
             ->assertSee('Needs attention')
-            ->assertSee('Authoritative completion')
+            ->assertSee('Completion')
             ->assertSee('submitAfterFlushing($event)', false);
     }
 

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\WorkflowAssignmentResolutionException;
 use App\Models\CanonicalPpaAttachment;
 use App\Models\CanonicalPpaPacket;
 use App\Models\Event;
@@ -163,34 +164,40 @@ class ParticipantPpaPacketService
         // Strictly assert all participant-specific required fields
         $this->submissionGuard->assertParticipantSubmittable($packet);
 
-        $reopenedTasks = DB::transaction(function () use ($scope, $actor, $packet): Collection {
-            $reopenedTasks = collect();
-            if ($scope->ppa_status === EventParticipationScope::PPA_REVISION_REQUESTED) {
-                $reopenedTasks = $this->workflows->reopenReturnedTasksForResubmission(
-                    $scope->event,
-                    scope: $scope,
-                    actor: $actor,
-                );
-            }
-            // Single-entry participant submission
-            $scope->update([
-                'ppa_status' => EventParticipationScope::PPA_SUBMITTED,
-                'submitted_by' => $actor->id,
-                'submitted_at' => now(),
-                'review_remarks' => null,
-                'ppa_softcopy_path' => $packet->supporting_document_path,
-                'ppa_softcopy_original_name' => $packet->supporting_document_original_name,
-            ]);
+        try {
+            $reopenedTasks = DB::transaction(function () use ($scope, $actor, $packet): Collection {
+                $reopenedTasks = collect();
+                if ($scope->ppa_status === EventParticipationScope::PPA_REVISION_REQUESTED) {
+                    $reopenedTasks = $this->workflows->reopenReturnedTasksForResubmission(
+                        $scope->event,
+                        scope: $scope,
+                        actor: $actor,
+                    );
+                }
+                // Single-entry participant submission
+                $scope->update([
+                    'ppa_status' => EventParticipationScope::PPA_SUBMITTED,
+                    'submitted_by' => $actor->id,
+                    'submitted_at' => now(),
+                    'review_remarks' => null,
+                    'ppa_softcopy_path' => $packet->supporting_document_path,
+                    'ppa_softcopy_original_name' => $packet->supporting_document_original_name,
+                ]);
 
-            if ($reopenedTasks->isEmpty()) {
-                $this->workflows->bindParticipantSubmission(
-                    $scope->fresh(['event.organization', 'organization']),
-                    $actor
-                );
-            }
+                if ($reopenedTasks->isEmpty()) {
+                    $this->workflows->bindParticipantSubmission(
+                        $scope->fresh(['event.organization', 'organization']),
+                        $actor
+                    );
+                }
 
-            return $reopenedTasks;
-        });
+                return $reopenedTasks;
+            });
+        } catch (WorkflowAssignmentResolutionException $exception) {
+            rescue(fn () => $this->workflows->alertOsaAboutAssignmentFailure($scope->event, $exception));
+
+            throw $exception;
+        }
 
         $reopenedTasks->each(fn ($task) => $this->notifications->notifyWorkflowTaskResubmitted($task));
 

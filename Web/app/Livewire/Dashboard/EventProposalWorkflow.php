@@ -2,11 +2,13 @@
 
 namespace App\Livewire\Dashboard;
 
+use App\Exceptions\WorkflowAssignmentResolutionException;
 use App\Models\Event;
 use App\Models\EventParticipationScope;
 use App\Services\AdminScopeService;
 use App\Services\EventNotificationService;
 use App\Services\EventPermitService;
+use App\Services\ProposalSubmissionOverview;
 use DomainException;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
@@ -51,6 +53,10 @@ class EventProposalWorkflow extends Component
 
         try {
             $event = $permits->submit($event, auth()->user());
+        } catch (WorkflowAssignmentResolutionException $exception) {
+            $this->errorNotice = "Not submitted. No eligible {$exception->roleLabel} is assigned for “{$exception->stepTitle}”. Your draft is unchanged. OSA has been alerted. Submit again once a reviewer is assigned.";
+
+            return;
         } catch (DomainException $exception) {
             $this->errorNotice = $exception->getMessage();
 
@@ -92,7 +98,9 @@ class EventProposalWorkflow extends Component
         $this->resetFeedback();
         $this->validate([
             'amendmentReason' => ['required', 'string', 'max:1000'],
-        ], [], ['amendmentReason' => 'amendment reason']);
+        ], [
+            'amendmentReason.required' => 'Enter why the venue must change.',
+        ], ['amendmentReason' => 'reason']);
 
         try {
             $permits->beginVenueAmendment($this->event(), auth()->user(), $this->amendmentReason);
@@ -103,18 +111,28 @@ class EventProposalWorkflow extends Component
         }
 
         $this->amendmentReason = '';
-        $this->notice = 'Venue amendment started. Scanning is locked until OSA approves the replacement permit.';
+        $this->notice = 'Venue change started. Scanning is locked until OSA approves the replacement permit.';
+        session()->flash('success', $this->notice);
         $this->dispatchWorkflowUpdated();
+        $this->redirectRoute('dashboard.events.checklist', ['event' => $this->eventId]);
     }
 
-    public function render()
+    public function render(ProposalSubmissionOverview $overview)
     {
+        $event = $this->eventForDisplay();
+        $user = auth()->user();
+        $needsSubmission = ! $this->isParticipatingWorkspace
+            && in_array($event->status, [Event::STATUS_DRAFT, Event::STATUS_REVISION_REQUESTED], true)
+            && ! $event->workflowRun;
+
         return view('livewire.dashboard.event-proposal-workflow', [
-            'event' => $this->eventForDisplay(),
+            'event' => $event,
+            'submission' => $needsSubmission ? $overview->for($event, $user) : null,
+            'canAmendVenue' => ! $this->isParticipatingWorkspace && $this->canAmendVenue($event) && $overview->isOrganizer($event, $user),
             'primaryParticipantScope' => $this->primaryParticipantScopeId
                 ? EventParticipationScope::find($this->primaryParticipantScopeId)
                 : null,
-            'user' => auth()->user(),
+            'user' => $user,
         ]);
     }
 
@@ -125,7 +143,18 @@ class EventProposalWorkflow extends Component
 
     private function eventForDisplay(): Event
     {
-        return Event::with(['canonicalPpaPacket', 'participationScopes', 'venue', 'permitVersions.approver'])->findOrFail($this->eventId);
+        return Event::with(['canonicalPpaPacket.attachments', 'organization', 'eventDays', 'venue', 'permitVersions', 'workflowRun.tasks.assignedUser'])->findOrFail($this->eventId);
+    }
+
+    /** Mirrors the conditions EventPermitService enforces, so the control only appears when it can work. */
+    private function canAmendVenue(Event $event): bool
+    {
+        $firstDay = $event->eventDays->min('date') ?: $event->start_date;
+
+        return $event->status === Event::STATUS_APPROVED
+            && $event->lifecycle_phase === 'scheduled'
+            && $firstDay
+            && now()->startOfDay()->lessThan($firstDay->copy()->startOfDay());
     }
 
     private function authorizeEventAccess(Event $event): void
