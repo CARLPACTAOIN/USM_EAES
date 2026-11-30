@@ -19,7 +19,6 @@ use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
-use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class ProposalGovernanceSnapshotTest extends TestCase
@@ -408,11 +407,11 @@ class ProposalGovernanceSnapshotTest extends TestCase
         $this->assertSame($originalOrgHeadUserId, $freshEvent->org_head_user_id);
     }
 
-    public function test_dynamic_resolution_falls_back_to_user_roles_when_no_admin_assignment(): void
+    public function test_dynamic_resolution_uses_the_exact_scoped_chair_assignment(): void
     {
         $governance = app(ProposalGovernanceService::class);
 
-        // Department with no AdminAssignment, but faculty user with Department Chairperson role
+        // The chair must have a scoped Institutional Approver Account.
         $dept2 = Department::create([
             'college_id' => $this->college->id,
             'name' => 'Department of Mathematics',
@@ -433,11 +432,16 @@ class ProposalGovernanceSnapshotTest extends TestCase
             'department_id' => $dept2->id,
             'user_type' => 'faculty',
         ]);
-        $mathChair->assignRole('Academic Unit Admin'); // Academic Unit Admin is seeded with dept chair permissions
-
-        // Create explicit Dept Chair role
-        Role::firstOrCreate(['name' => 'Department Chairperson', 'guard_name' => 'web']);
-        $mathChair->assignRole('Department Chairperson');
+        AdminAssignment::create([
+            'user_id' => $mathChair->id,
+            'role_name' => 'Department Chairperson',
+            'department_id' => $dept2->id,
+            'college_id' => $this->college->id,
+            'school_year_id' => $this->activeSchoolYear->id,
+            'academic_year' => $this->activeSchoolYear->label,
+            'status' => AdminAssignment::STATUS_ACTIVE,
+            'is_primary_admin' => false,
+        ]);
 
         $resolved = $governance->resolveDepartmentChairperson($org2);
         $this->assertNotNull($resolved);

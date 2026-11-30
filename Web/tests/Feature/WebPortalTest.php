@@ -1401,6 +1401,7 @@ class WebPortalTest extends TestCase
 
         $event = Event::create([
             'organization_id' => $h['org']->id,
+            'school_year_id' => $h['schoolYear']->id,
             'title' => 'Livewire Submit Proposal',
             'proposal_category' => 'activity',
             'status' => 'draft',
@@ -2049,6 +2050,7 @@ class WebPortalTest extends TestCase
 
         $draft = Event::create([
             'organization_id' => $h['org']->id,
+            'school_year_id' => $h['schoolYear']->id,
             'title' => 'Society Private Draft',
             'status' => 'draft',
             'start_date' => today()->addDays(7),
@@ -3721,6 +3723,7 @@ class WebPortalTest extends TestCase
 
         $event = Event::create([
             'organization_id' => $h['org']->id,
+            'school_year_id' => $h['schoolYear']->id,
             'title' => 'Deferred Invitation Event',
             'proposal_category' => 'activity',
             'status' => 'draft',

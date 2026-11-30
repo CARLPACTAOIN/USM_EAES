@@ -9,6 +9,8 @@ use App\Models\College;
 use App\Models\Event;
 use App\Models\EventDay;
 use App\Models\Organization;
+use App\Models\OrganizationOfficer;
+use App\Models\OrganizationOfficerRoster;
 use App\Models\ProposalProcessStep;
 use App\Models\ProposalProcessTemplate;
 use App\Models\ProposalProcessTemplateVersion;
@@ -142,28 +144,39 @@ class DigitalPermitGateTest extends TestCase
         $approver = $this->osaUser();
         $event = $this->eventReadyForApproval($approver);
         $run = $this->workflowRun($event, $approver);
+        $president = User::factory()->create();
+        $adviser = User::factory()->create(['user_type' => 'faculty']);
+        $roster = OrganizationOfficerRoster::create([
+            'organization_id' => $event->organization_id,
+            'school_year_id' => $event->school_year_id,
+            'status' => OrganizationOfficerRoster::STATUS_VERIFIED,
+            'verified_by' => $adviser->id,
+            'verified_at' => now(),
+        ]);
+        OrganizationOfficer::factory()->president()->for($roster, 'roster')->create(['user_id' => $president->id]);
+        OrganizationOfficer::factory()->adviser()->for($roster, 'roster')->create(['user_id' => $adviser->id]);
         $organizationHeadTask = $this->workflowTask(
             $run,
             $this->step($run, 'organization_head_endorsement', 'Organization Head Endorsement', 1, isGate: false, role: 'organization_head'),
-            $approver,
+            $president,
             ProposalWorkflowTask::STATUS_AVAILABLE
         );
         $adviserTask = $this->workflowTask(
             $run,
             $this->step($run, 'adviser_endorsement', 'Adviser Endorsement', 2, isGate: false, role: 'adviser'),
-            $approver,
+            $adviser,
             ProposalWorkflowTask::STATUS_AVAILABLE
         );
 
         app(ProposalWorkflowTaskService::class)->decide(
             $organizationHeadTask,
-            $approver,
+            $president,
             ProposalWorkflowTask::DECISION_APPROVED
         );
 
         $this->assertDatabaseHas('approval_trails', [
             'workflow_task_id' => $organizationHeadTask->id,
-            'actor_id' => $approver->id,
+            'actor_id' => $president->id,
             'decision' => ProposalWorkflowTask::DECISION_APPROVED,
         ]);
         $this->assertSame(ProposalWorkflowTask::STATUS_APPROVED, $organizationHeadTask->fresh()->status);
@@ -171,13 +184,13 @@ class DigitalPermitGateTest extends TestCase
 
         app(ProposalWorkflowTaskService::class)->decide(
             $adviserTask->fresh(),
-            $approver,
+            $adviser,
             ProposalWorkflowTask::DECISION_APPROVED
         );
 
         $this->assertDatabaseHas('approval_trails', [
             'workflow_task_id' => $adviserTask->id,
-            'actor_id' => $approver->id,
+            'actor_id' => $adviser->id,
             'decision' => ProposalWorkflowTask::DECISION_APPROVED,
         ]);
         $this->assertSame(ProposalWorkflowTask::STATUS_APPROVED, $adviserTask->fresh()->status);

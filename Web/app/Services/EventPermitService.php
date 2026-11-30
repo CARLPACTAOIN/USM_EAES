@@ -101,26 +101,25 @@ class EventPermitService
 
         $event = $task->workflowRun->event;
 
-        if (! in_array($event->status, [Event::STATUS_SUBMITTED, Event::STATUS_UNDER_REVIEW, Event::STATUS_APPROVED], true)) {
-            throw new DomainException('Proposal must be submitted or under review before permit issuance.');
-        }
-
-        if (! EventEvaluationForm::hasLockedForm($event)) {
-            throw new DomainException('A locked evaluation form with at least one question is required before approval.');
-        }
-
-        $this->submissionGuard->assertSubmittable($event);
-
         return DB::transaction(function () use ($task, $event, $actor): Event {
-            $lockedTask = ProposalWorkflowTask::with(['processStep', 'workflowRun.event', 'workflowRun.participationScope'])
-                ->whereKey($task->id)
-                ->lockForUpdate()
-                ->firstOrFail();
+            $lockedEvent = Event::query()->lockForUpdate()->findOrFail($event->id);
+            $run = $lockedEvent->workflowRun()->lockForUpdate()->firstOrFail();
+            $run->setRelation('event', $lockedEvent);
+            $lockedTask = $run->tasks()->with('processStep')->lockForUpdate()->findOrFail($task->id);
+            $lockedTask->setRelation('workflowRun', $run);
+
             if (! $this->isCompletedOrganizerOsaPermitGateDecision($lockedTask, $actor)) {
                 throw new DomainException('Permit issuance requires the completed organizer OSA gate decision that approved the workflow run.');
             }
+            if (! in_array($lockedEvent->status, [Event::STATUS_SUBMITTED, Event::STATUS_UNDER_REVIEW, Event::STATUS_APPROVED], true)) {
+                throw new DomainException('Proposal must be submitted or under review before permit issuance.');
+            }
+            if (! EventEvaluationForm::hasLockedForm($lockedEvent)) {
+                throw new DomainException('A locked evaluation form with at least one question is required before approval.');
+            }
 
-            $lockedEvent = Event::whereKey($event->id)->lockForUpdate()->firstOrFail();
+            $this->submissionGuard->assertSubmittable($lockedEvent);
+
             if ($lockedEvent->status === Event::STATUS_APPROVED && $lockedEvent->currentPermitVersion()->exists()) {
                 return $lockedEvent->fresh(['venue', 'permitVersions']);
             }
@@ -129,7 +128,7 @@ class EventPermitService
                 throw new DomainException('Proposal was already processed by another workflow decision.');
             }
             $lockedEvent->loadMissing(['canonicalPpaPacket.attachments', 'organization', 'venue']);
-            $this->assertDigitalPermitGateSatisfied($lockedEvent);
+            $this->assertDigitalPermitGateSatisfied($lockedEvent, $run);
 
             $approvedAt = now();
             $versionNumber = $lockedEvent->permit_version + 1;
@@ -140,7 +139,7 @@ class EventPermitService
 
             $permitVersion = EventPermitVersion::create([
                 'event_id' => $lockedEvent->id,
-                'workflow_run_id' => $lockedEvent->workflowRun?->id,
+                'workflow_run_id' => $run->id,
                 'version_number' => $versionNumber,
                 'venue_id' => $lockedEvent->venue_id,
                 'venue_name_snapshot' => $lockedEvent->venue?->name ?: $lockedEvent->location_details,
@@ -195,28 +194,32 @@ class EventPermitService
     {
         $this->authorizeOrganizer($event, $actor);
 
-        if ($event->status !== Event::STATUS_APPROVED || $event->lifecycle_phase !== 'scheduled') {
-            throw new DomainException('Venue amendments may only begin for approved, scheduled events.');
-        }
-
-        $event->loadMissing('eventDays');
-        $firstEventDate = $event->eventDays->min('date') ?: $event->start_date;
-        if (! $firstEventDate || now()->startOfDay()->greaterThanOrEqualTo($firstEventDate->copy()->startOfDay())) {
-            throw new DomainException('Venue amendments must begin before the first event day.');
-        }
-
-        if (blank(trim($reason))) {
-            throw new DomainException('An amendment reason is required.');
-        }
-
         return DB::transaction(function () use ($event, $actor, $reason): Event {
+            // Scanner activation can hold an assignment lock while inserting a session that references the event.
+            $event = Event::query()
+                ->lock(DB::getDriverName() === 'pgsql' ? 'for no key update' : true)
+                ->findOrFail($event->id);
+
+            if ($event->status !== Event::STATUS_APPROVED || $event->lifecycle_phase !== 'scheduled') {
+                throw new DomainException('Venue amendments may only begin for approved, scheduled events.');
+            }
+
+            $firstEventDate = $event->eventDays->min('date') ?: $event->start_date;
+            if (! $firstEventDate || now()->startOfDay()->greaterThanOrEqualTo($firstEventDate->copy()->startOfDay())) {
+                throw new DomainException('Venue amendments must begin before the first event day.');
+            }
+
+            if (blank(trim($reason))) {
+                throw new DomainException('An amendment reason is required.');
+            }
+
+            $returnedTasks = $this->proposalWorkflows->returnVenueDependentTasksForAmendment($event, $actor, $reason);
+
             $event->permitVersions()->whereNull('superseded_at')->update(['superseded_at' => now()]);
             $event->scannerSessions()->where(function ($query): void {
                 $query->whereNull('closure_kind')->orWhere('closure_kind', '!=', ScannerSession::CLOSURE_SECURITY);
             })->get()
                 ->each(fn (ScannerSession $session) => $this->scannerSessions->revoke($session, $actor, 'Venue amendment started; approved permit superseded.'));
-
-            $returnedTasks = $this->proposalWorkflows->returnVenueDependentTasksForAmendment($event, $actor, $reason);
 
             if ($packet = $event->canonicalPpaPacket()->first()) {
                 $packet->update([
@@ -272,16 +275,8 @@ class EventPermitService
             && $task->approvalTrails()->where('actor_id', $actor->id)->where('decision', ProposalWorkflowTask::DECISION_APPROVED)->exists();
     }
 
-    private function assertDigitalPermitGateSatisfied(Event $event): void
+    private function assertDigitalPermitGateSatisfied(Event $event, ProposalWorkflowRun $run): void
     {
-        $run = $event->workflowRun()
-            ->lockForUpdate()
-            ->first();
-
-        if (! $run) {
-            return;
-        }
-
         $hasOpenRevisionCycle = $run->revisionCycles()
             ->whereIn('status', [
                 ProposalRevisionCycle::STATUS_OPEN,

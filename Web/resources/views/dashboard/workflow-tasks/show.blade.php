@@ -5,12 +5,10 @@
         $decisionRejected = \App\Models\ProposalWorkflowTask::DECISION_REJECTED;
         $decisionRevisionRequested = \App\Models\ProposalWorkflowTask::DECISION_REVISION_REQUESTED;
         $decisionNotRequired = \App\Models\ProposalWorkflowTask::DECISION_NOT_REQUIRED;
-        $statusAvailable = \App\Models\ProposalWorkflowTask::STATUS_AVAILABLE;
         $statusBlocked = \App\Models\ProposalWorkflowTask::STATUS_BLOCKED;
         $statusCompleted = in_array($task->status, [\App\Models\ProposalWorkflowTask::STATUS_APPROVED, \App\Models\ProposalWorkflowTask::STATUS_REJECTED, \App\Models\ProposalWorkflowTask::STATUS_REVISION_REQUESTED, \App\Models\ProposalWorkflowTask::STATUS_NOT_REQUIRED], true);
         $oldRevisionTarget = old('revision_target') ?: (old('revision_target_type') && old('revision_target_key') ? old('revision_target_type').':'.old('revision_target_key') : '');
         $isAssigned = $task->assigned_user_id === auth()->id();
-        $canDecide = $isAssigned && $task->status === $statusAvailable;
         $isInspecting = auth()->user()?->hasRole('Super Admin (OSA)') && ! $isAssigned;
         $taskStatusLabel = function (?string $status): string {
             return match ($status) {
@@ -550,7 +548,7 @@
                 </section>
 
                 <!-- OSA Reassignment Controls -->
-                @if(auth()->user()?->hasRole('Super Admin (OSA)') && in_array($task->status, [\App\Models\ProposalWorkflowTask::STATUS_BLOCKED, \App\Models\ProposalWorkflowTask::STATUS_AVAILABLE, \App\Models\ProposalWorkflowTask::STATUS_IN_PROGRESS], true))
+                @if($canReassign)
                     <section class="card p-5" aria-labelledby="reassign-task-heading">
                         <h2 id="reassign-task-heading" class="font-semibold text-(--color-text-primary)">Reassign Task</h2>
                         <p class="text-xs text-(--color-text-tertiary)">OSA administrative reassignment with mandatory audit trail reason.</p>

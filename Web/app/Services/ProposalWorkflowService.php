@@ -47,6 +47,7 @@ class ProposalWorkflowService
         }
 
         return DB::transaction(function () use ($event, $actor): ProposalWorkflowRun {
+            Event::query()->lockForUpdate()->findOrFail($event->id);
             $existing = ProposalWorkflowRun::where('event_id', $event->id)
                 ->whereNull('event_participation_scope_id')
                 ->lockForUpdate()
@@ -81,6 +82,7 @@ class ProposalWorkflowService
         $event = $scope->event;
 
         return DB::transaction(function () use ($scope, $event, $actor): ProposalWorkflowRun {
+            Event::query()->lockForUpdate()->findOrFail($event->id);
             $existing = ProposalWorkflowRun::where('event_participation_scope_id', $scope->id)
                 ->lockForUpdate()
                 ->first();
@@ -108,6 +110,9 @@ class ProposalWorkflowService
 
         if (! $run) {
             return collect();
+        }
+        if ($run->status === ProposalWorkflowRun::STATUS_REJECTED) {
+            throw new DomainException('Rejected workflow runs are closed.');
         }
 
         $returnedTasks = ProposalWorkflowTask::query()
@@ -257,6 +262,9 @@ class ProposalWorkflowService
 
         if (! $run) {
             return collect();
+        }
+        if ($run->status === ProposalWorkflowRun::STATUS_REJECTED) {
+            throw new DomainException('Rejected workflow runs are closed.');
         }
 
         $tasks = ProposalWorkflowTask::query()

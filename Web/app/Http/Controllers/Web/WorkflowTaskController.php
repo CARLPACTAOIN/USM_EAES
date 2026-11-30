@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\DecideWorkflowTaskRequest;
 use App\Http\Requests\ReassignWorkflowTaskRequest;
+use App\Models\ProposalWorkflowRun;
 use App\Models\ProposalWorkflowTask;
 use App\Models\User;
 use App\Services\ProposalWorkflowTaskService;
@@ -31,11 +32,18 @@ class WorkflowTaskController extends Controller
     {
         $task = $this->tasks->taskForUserOrFail($request->user(), $task);
 
+        $canReassign = $this->tasks->userCanAdministerTask($request->user())
+            && $task->workflowRun->status !== ProposalWorkflowRun::STATUS_REJECTED
+            && in_array($task->status, ProposalWorkflowTask::ACTIVE_STATUSES, true);
+
         return view('dashboard.workflow-tasks.show', [
             'task' => $task,
             'event' => $task->workflowRun->event,
             'revisionTargetGroups' => $this->revisionTargets->optionsForTask($task),
-            'eligibleReplacements' => $request->user()->hasRole('Super Admin (OSA)') && in_array($task->status, ProposalWorkflowTask::ACTIVE_STATUSES, true)
+            'canDecide' => $task->status === ProposalWorkflowTask::STATUS_AVAILABLE
+                && $this->tasks->userCanViewTask($request->user(), $task),
+            'canReassign' => $canReassign,
+            'eligibleReplacements' => $canReassign
                 ? $this->tasks->eligibleReplacements($task)->reject(fn (User $user): bool => $user->id === $task->assigned_user_id)
                 : collect(),
         ]);

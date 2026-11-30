@@ -7,6 +7,7 @@ use App\Models\ApprovalTrail;
 use App\Models\AuditLog;
 use App\Models\Event;
 use App\Models\EventParticipationScope;
+use App\Models\OrganizationOfficer;
 use App\Models\ProposalProcessStepDependency;
 use App\Models\ProposalRevisionCycle;
 use App\Models\ProposalRevisionItem;
@@ -20,6 +21,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator as Paginator;
+use Illuminate\Support\Collection as SupportCollection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -30,6 +32,7 @@ class ProposalWorkflowTaskService
         private readonly EventNotificationService $notifications,
         private readonly EventPermitService $eventPermits,
         private readonly ProposalRevisionTargets $revisionTargets,
+        private readonly ProposalGovernanceService $governance,
     ) {}
 
     public const ACTIVE_STATUSES = [
@@ -45,6 +48,8 @@ class ProposalWorkflowTaskService
         ProposalWorkflowTask::STATUS_REVISION_REQUESTED,
         ProposalWorkflowTask::STATUS_NOT_REQUIRED,
     ];
+
+    private const OFFICER_ROLES = ['proponent', 'organization_head', 'adviser'];
 
     private const SATISFIED_PREREQUISITE_STATUSES = [
         ProposalWorkflowTask::STATUS_APPROVED,
@@ -67,6 +72,7 @@ class ProposalWorkflowTaskService
             ->with(['workflowRun.event.organization', 'assignedUser', 'processStep'])
             ->where('assigned_user_id', $user->id)
             ->whereIn('status', self::ACTIVE_STATUSES)
+            ->whereHas('workflowRun', fn (Builder $query) => $query->where('status', '!=', ProposalWorkflowRun::STATUS_REJECTED))
             ->orderByRaw('available_at is null')
             ->latest('available_at')
             ->orderBy('display_order')
@@ -102,16 +108,20 @@ class ProposalWorkflowTaskService
      */
     public function eligibleReplacements(ProposalWorkflowTask $task): Collection
     {
-        $this->pauseIneligibleCustodian($task);
-        $task->loadMissing('workflowRun.event');
+        if ($task->workflowRun->status === ProposalWorkflowRun::STATUS_REJECTED) {
+            return new Collection;
+        }
+
         $roleKey = $task->assigned_role;
         $scope = data_get($task->metadata, 'assignment.scope', []);
 
         return match ($roleKey) {
             'osa' => User::role('Super Admin (OSA)')->orderBy('name')->get(),
             'chief_security' => User::role('Chief Security')->orderBy('name')->get(),
-            'dept_chair' => $this->usersWithAdminAssignment('Department Chairperson', $scope),
-            'college_dean' => $this->usersWithAdminAssignment('College Dean', $scope),
+            'proponent', 'organization_head', 'adviser' => new Collection($this->activeOfficersForTask($task)->pluck('user')->filter()->unique('id')->values()),
+            'dept_chair', 'college_dean' => User::query()
+                ->whereIn('id', $this->institutionalApproversForTask($task)->reorder()->select('user_id'))
+                ->orderBy('name')->get(),
             'venue_admin' => $this->usersWithAdminAssignment('Venue Custodian', $scope),
             'venue_custodian' => $this->usersWithVenueCustodianAssignment($scope),
             default => $this->usersWithAdminAssignment($this->roleLabel($roleKey), $scope),
@@ -124,34 +134,25 @@ class ProposalWorkflowTaskService
             abort(403, 'Only OSA can reassign workflow tasks.');
         }
 
-        if (! in_array($task->status, self::ACTIVE_STATUSES, true)) {
-            throw ValidationException::withMessages([
-                'task' => 'Only active workflow tasks can be reassigned.',
-            ]);
-        }
-
-        if (! $this->eligibleReplacements($task)->contains('id', $replacement->id)) {
-            throw ValidationException::withMessages([
-                'new_assignee_id' => 'The selected replacement is not eligible for this workflow task.',
-            ]);
-        }
-
-        if ($task->assigned_user_id === $replacement->id) {
-            throw ValidationException::withMessages([
-                'new_assignee_id' => 'The selected replacement is already assigned to this task.',
-            ]);
-        }
-
         return DB::transaction(function () use ($task, $replacement, $actor, $reason): WorkflowTaskAssignmentHistory {
-            $lockedTask = ProposalWorkflowTask::with('workflowRun')
-                ->whereKey($task->id)
-                ->lockForUpdate()
-                ->firstOrFail();
-            if (! in_array($lockedTask->status, self::ACTIVE_STATUSES, true)
-                || ! $this->eligibleReplacements($lockedTask)->contains('id', $replacement->id)
-                || $lockedTask->assigned_user_id === $replacement->id) {
-                throw ValidationException::withMessages(['new_assignee_id' => 'The replacement is no longer eligible or the task is no longer active.']);
+            $run = ProposalWorkflowRun::query()->lockForUpdate()->findOrFail($task->workflow_run_id);
+            if ($run->status === ProposalWorkflowRun::STATUS_REJECTED) {
+                throw ValidationException::withMessages(['task' => 'Rejected workflow runs are closed to reassignment.']);
             }
+            $lockedTask = $run->tasks()->lockForUpdate()->findOrFail($task->id);
+            $lockedTask->setRelation('workflowRun', $run);
+
+            if (! in_array($lockedTask->status, self::ACTIVE_STATUSES, true)) {
+                throw ValidationException::withMessages(['task' => 'Only active workflow tasks can be reassigned.']);
+            }
+            if (! $this->eligibleReplacements($lockedTask)->contains('id', $replacement->id)) {
+                throw ValidationException::withMessages(['new_assignee_id' => 'The selected replacement is not eligible for this workflow task.']);
+            }
+            if ($lockedTask->assigned_user_id === $replacement->id) {
+                throw ValidationException::withMessages(['new_assignee_id' => 'The selected replacement is already assigned to this task.']);
+            }
+
+            $this->pauseLockedCustodianIfIneligible($lockedTask);
             $formerAssigneeId = $lockedTask->assigned_user_id;
             $formerAssignee = $formerAssigneeId ? User::find($formerAssigneeId) : null;
             $metadata = $lockedTask->metadata ?? [];
@@ -241,16 +242,16 @@ class ProposalWorkflowTaskService
     {
         $this->pauseIneligibleCustodian($task);
         $remarks = filled($remarks) ? trim((string) $remarks) : null;
-        $normalizedRevisionTargets = $this->normalizeRevisionTargets($task, $decision, $revisionTargets);
-        $normalizedRevisionTarget = $normalizedRevisionTargets[0] ?? null;
 
-        $this->validateDecisionInput($task, $actor, $decision, $remarks, $normalizedRevisionTarget);
+        return DB::transaction(function () use ($task, $actor, $decision, $remarks, $revisionTargets): ApprovalTrail {
+            // Submission, decisions and permit issuance lock the event before its workflow run.
+            $event = Event::query()->lockForUpdate()->findOrFail($task->workflowRun->event_id);
+            $run = ProposalWorkflowRun::query()->lockForUpdate()->findOrFail($task->workflow_run_id);
+            abort_if($run->status === ProposalWorkflowRun::STATUS_REJECTED, 403, 'Rejected workflow runs are closed to decisions.');
+            $run->setRelation('event', $event);
+            $lockedTask = $run->tasks()->with('processStep')->lockForUpdate()->findOrFail($task->id);
+            $lockedTask->setRelation('workflowRun', $run);
 
-        $trail = DB::transaction(function () use ($task, $actor, $decision, $remarks, $revisionTargets): ApprovalTrail {
-            $lockedTask = ProposalWorkflowTask::with(['workflowRun.event', 'workflowRun.participationScope', 'processStep'])
-                ->whereKey($task->id)
-                ->lockForUpdate()
-                ->firstOrFail();
             $normalizedRevisionTargets = $this->normalizeRevisionTargets($lockedTask, $decision, $revisionTargets);
             $normalizedRevisionTarget = $normalizedRevisionTargets[0] ?? null;
 
@@ -259,7 +260,6 @@ class ProposalWorkflowTaskService
             $previousStatus = $lockedTask->status;
             $resultingStatus = $this->statusForDecision($decision);
             $decidedAt = now();
-            $event = $lockedTask->workflowRun->event;
             $taskMetadata = $lockedTask->metadata ?? [];
 
             if ($normalizedRevisionTarget !== null) {
@@ -357,8 +357,6 @@ class ProposalWorkflowTaskService
 
             return $trail;
         });
-
-        return $trail;
     }
 
     public function userCanViewTask(User $user, ProposalWorkflowTask $task): bool
@@ -378,15 +376,31 @@ class ProposalWorkflowTaskService
      */
     private function userCanViewTaskWithStatuses(User $user, ProposalWorkflowTask $task, array $statuses): bool
     {
-        if ($task->assigned_user_id !== $user->id) {
-            return false;
-        }
-
         if (! in_array($task->status, $statuses, true)) {
             return false;
         }
 
         $roleKey = (string) $task->assigned_role;
+        $officerTask = in_array($roleKey, self::OFFICER_ROLES, true);
+        if ($officerTask && $statuses === self::TERMINAL_STATUSES) {
+            return $task->decided_by === $user->id
+                || $task->approvalTrails()->where('actor_id', $user->id)->exists();
+        }
+
+        if ($task->assigned_user_id !== $user->id) {
+            return false;
+        }
+        if ($statuses === self::ACTIVE_STATUSES && $task->workflowRun->status === ProposalWorkflowRun::STATUS_REJECTED) {
+            return false;
+        }
+
+        if ($officerTask) {
+            return $this->activeOfficersForTask($task)->contains('user_id', $user->id);
+        }
+
+        if (in_array($roleKey, ['dept_chair', 'college_dean'], true)) {
+            return $this->institutionalApproversForTask($task)->where('user_id', $user->id)->exists();
+        }
 
         if (in_array($roleKey, ['venue_admin', 'venue_custodian'], true)) {
             $task->loadMissing('workflowRun.event');
@@ -399,7 +413,7 @@ class ProposalWorkflowTaskService
             return $this->usersWithVenueCustodianAssignment(data_get($task->metadata, 'assignment.scope', []))->contains('id', $user->id);
         }
 
-        if (in_array($roleKey, ['dept_chair', 'college_dean', 'chief_security', 'venue_admin', 'osa'], true)) {
+        if (in_array($roleKey, ['chief_security', 'venue_admin', 'osa'], true)) {
             return $this->hasMatchingInstitutionalAssignment($user, $task);
         }
 
@@ -463,6 +477,28 @@ class ProposalWorkflowTaskService
         ];
     }
 
+    /** @return SupportCollection<int, OrganizationOfficer> */
+    private function activeOfficersForTask(ProposalWorkflowTask $task): SupportCollection
+    {
+        $subject = $task->workflowRun->participationScope ?? $task->workflowRun->event;
+
+        return $subject->organization
+            ? $this->governance->activeOfficers($subject->organization, $subject->schoolYear, $task->assigned_role)
+            : collect();
+    }
+
+    /** @return Builder<AdminAssignment> */
+    private function institutionalApproversForTask(ProposalWorkflowTask $task): Builder
+    {
+        $scope = data_get($task->metadata, 'assignment.scope', []);
+
+        return $this->governance->institutionalApprovers(
+            $task->assigned_role,
+            $scope[$task->assigned_role === 'dept_chair' ? 'department_id' : 'college_id'] ?? null,
+            $scope['school_year_id'] ?? null,
+        );
+    }
+
     private function hasMatchingInstitutionalAssignment(User $user, ProposalWorkflowTask $task): bool
     {
         $roleName = $this->roleNameForTask($task);
@@ -481,8 +517,8 @@ class ProposalWorkflowTaskService
             ->where('user_id', $user->id)
             ->where('role_name', $roleName)
             ->currentlyEffective()
-            ->where(function (Builder $query) use ($roleName, $scope): void {
-                $this->scopeAssignmentQuery($query, $scope, $roleName);
+            ->where(function (Builder $query) use ($scope): void {
+                $this->scopeAssignmentQuery($query, $scope);
             })
             ->exists();
     }
@@ -498,7 +534,7 @@ class ProposalWorkflowTaskService
                 $query->where('role_name', $roleName)
                     ->currentlyEffective();
 
-                $this->scopeAssignmentQuery($query, $scope, $roleName);
+                $this->scopeAssignmentQuery($query, $scope);
             })
             ->orderBy('name')
             ->get();
@@ -537,20 +573,28 @@ class ProposalWorkflowTaskService
         }
 
         DB::transaction(function () use ($task): void {
-            $locked = ProposalWorkflowTask::query()->whereKey($task->id)->lockForUpdate()->firstOrFail();
-            if ($locked->assigned_role !== 'venue_custodian'
-                || ! in_array($locked->status, [ProposalWorkflowTask::STATUS_AVAILABLE, ProposalWorkflowTask::STATUS_BLOCKED, ProposalWorkflowTask::STATUS_IN_PROGRESS], true)
-                || $this->usersWithVenueCustodianAssignment(data_get($locked->metadata, 'assignment.scope', []))->contains('id', $locked->assigned_user_id)) {
-                $task->setRawAttributes($locked->getAttributes(), true);
-
-                return;
+            $run = ProposalWorkflowRun::query()->lockForUpdate()->findOrFail($task->workflow_run_id);
+            $locked = $run->tasks()->lockForUpdate()->findOrFail($task->id);
+            if ($run->status !== ProposalWorkflowRun::STATUS_REJECTED) {
+                $this->pauseLockedCustodianIfIneligible($locked);
             }
-            $metadata = $locked->metadata ?? [];
-            data_set($metadata, 'custodian_eligibility.paused', true);
-            data_set($metadata, 'custodian_eligibility.previous_status', $locked->status);
-            $locked->update(['status' => ProposalWorkflowTask::STATUS_PAUSED, 'metadata' => $metadata]);
             $task->setRawAttributes($locked->getAttributes(), true);
+            $task->setRelation('workflowRun', $run);
         });
+    }
+
+    private function pauseLockedCustodianIfIneligible(ProposalWorkflowTask $task): void
+    {
+        if ($task->assigned_role !== 'venue_custodian'
+            || ! in_array($task->status, [ProposalWorkflowTask::STATUS_AVAILABLE, ProposalWorkflowTask::STATUS_BLOCKED, ProposalWorkflowTask::STATUS_IN_PROGRESS], true)
+            || $this->usersWithVenueCustodianAssignment(data_get($task->metadata, 'assignment.scope', []))->contains('id', $task->assigned_user_id)) {
+            return;
+        }
+
+        $metadata = $task->metadata ?? [];
+        data_set($metadata, 'custodian_eligibility.paused', true);
+        data_set($metadata, 'custodian_eligibility.previous_status', $task->status);
+        $task->update(['status' => ProposalWorkflowTask::STATUS_PAUSED, 'metadata' => $metadata]);
     }
 
     public function pauseIneligibleCustodianTasks(?string $userId = null): void
@@ -568,12 +612,10 @@ class ProposalWorkflowTaskService
     /**
      * @param  array<string, mixed>  $scope
      */
-    private function scopeAssignmentQuery(Builder $query, array $scope, string $roleName): void
+    private function scopeAssignmentQuery(Builder $query, array $scope): void
     {
         $schoolYearId = $scope['school_year_id'] ?? null;
         $organizationId = $scope['organization_id'] ?? null;
-        $departmentId = $scope['department_id'] ?? null;
-        $collegeId = $scope['college_id'] ?? null;
 
         $query->where(function (Builder $scopeQuery) use ($schoolYearId): void {
             $scopeQuery->whereNull('school_year_id');
@@ -583,18 +625,6 @@ class ProposalWorkflowTaskService
             }
         });
 
-        if ($roleName === 'Department Chairperson' && $departmentId) {
-            $query->where('department_id', $departmentId);
-
-            return;
-        }
-
-        if ($roleName === 'College Dean' && $collegeId) {
-            $query->where('college_id', $collegeId);
-
-            return;
-        }
-
         if ($organizationId) {
             $query->where('organization_id', $organizationId);
         }
@@ -603,8 +633,6 @@ class ProposalWorkflowTaskService
     private function roleNameForTask(ProposalWorkflowTask $task): string
     {
         return match ($task->assigned_role) {
-            'dept_chair' => 'Department Chairperson',
-            'college_dean' => 'College Dean',
             'chief_security' => 'Chief Security',
             'osa' => 'Super Admin (OSA)',
             'venue_admin' => 'Venue Custodian',
@@ -630,7 +658,7 @@ class ProposalWorkflowTaskService
             ]);
         }
 
-        if ($task->assigned_user_id !== $actor->id || ! $this->userCanViewTask($actor, $task)) {
+        if ($task->assigned_user_id !== $actor->id || ! $this->userCanViewTaskWithStatuses($actor, $task, self::ACTIVE_STATUSES)) {
             abort(403, 'Only the resolved approver can decide this workflow task.');
         }
 

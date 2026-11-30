@@ -166,6 +166,12 @@ class ParticipantPpaPacketService
 
         try {
             $reopenedTasks = DB::transaction(function () use ($scope, $actor, $packet): Collection {
+                Event::query()->lockForUpdate()->findOrFail($scope->event_id);
+                $scope->refresh();
+                if (! in_array($scope->ppa_status, [EventParticipationScope::PPA_DRAFT, EventParticipationScope::PPA_REVISION_REQUESTED], true)) {
+                    throw new DomainException('Only draft or revision-requested participant PPAs can be submitted.');
+                }
+
                 $reopenedTasks = collect();
                 if ($scope->ppa_status === EventParticipationScope::PPA_REVISION_REQUESTED) {
                     $reopenedTasks = $this->workflows->reopenReturnedTasksForResubmission(

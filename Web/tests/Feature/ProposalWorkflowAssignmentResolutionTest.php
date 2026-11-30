@@ -29,14 +29,18 @@ use App\Services\EventNotificationService;
 use App\Services\EventPermitService;
 use App\Services\EventProposalSubmissionGuard;
 use App\Services\ParticipantPpaPacketService;
+use App\Services\ProposalGovernanceService;
 use App\Services\ProposalSubmissionOverview;
 use App\Services\ProposalWorkflowAssignmentResolver;
 use App\Services\ProposalWorkflowService;
+use App\Services\ProposalWorkflowTaskService;
+use App\Services\SchoolYearLifecycleService;
 use App\Support\ProposalRevisionTargets;
 use Database\Seeders\RolePermissionSeeder;
 use DomainException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
 class ProposalWorkflowAssignmentResolutionTest extends TestCase
@@ -418,6 +422,404 @@ class ProposalWorkflowAssignmentResolutionTest extends TestCase
         $this->assertOsaAlerted($organizer['osa'], $event);
     }
 
+    public function test_dean_and_security_rejection_closes_the_other_open_task(): void
+    {
+        $context = $this->createGovernedOrganization('society', 'Parallel Review Society', withDepartment: true);
+        $this->createTemplateForOrganizationType('society', [
+            ['dean', 'Dean Review', 'college_dean', 'college'],
+            ['security', 'Security Review', 'chief_security', 'university'],
+            ['osa', 'OSA Review', 'osa', 'university'],
+        ]);
+        $replacementDean = User::factory()->create();
+        $this->adminAssignment($replacementDean, 'College Dean', 'Dean', college: $context['college']);
+        $replacementSecurity = User::factory()->create();
+        $replacementSecurity->assignRole('Chief Security');
+
+        $service = app(ProposalWorkflowTaskService::class);
+        foreach (['dean' => 'security', 'security' => 'dean'] as $rejectingRole => $siblingRole) {
+            $event = $this->createEvent($context);
+            $run = app(ProposalWorkflowService::class)->bindFirstSubmission($event, $context['secretary']);
+            $tasks = $run->tasks()->get()->keyBy('step_key');
+            $sibling = $tasks[$siblingRole];
+            $reviewer = $context[$siblingRole];
+            $replacement = $siblingRole === 'dean' ? $replacementDean : $replacementSecurity;
+            $this->assertSame(ProposalWorkflowTask::STATUS_AVAILABLE, $sibling->status);
+            $this->assertTrue($service->inboxFor($reviewer)->contains('id', $sibling->id));
+            $this->assertTrue($service->eligibleReplacements($sibling)->contains('id', $replacement->id));
+
+            $service->decide($tasks[$rejectingRole], $context[$rejectingRole], 'rejected', 'This proposal must be rejected.');
+
+            $this->assertSame(ProposalWorkflowRun::STATUS_REJECTED, $run->fresh()->status);
+            $this->assertSame(Event::STATUS_REJECTED, $event->fresh()->status);
+            $this->assertFalse($service->inboxFor($reviewer)->contains('id', $sibling->id));
+            // Exercise the locked decision path with a task whose cached run predates the rejection.
+            foreach (['approved', 'revision_requested'] as $decision) {
+                try {
+                    $service->decide($sibling, $reviewer, $decision, 'A later decision.', [['type' => 'packet_section', 'key' => 'proponent']]);
+                    $this->fail('A rejected run accepted a sibling decision.');
+                } catch (HttpException $exception) {
+                    $this->assertSame(403, $exception->getStatusCode());
+                    $this->assertStringContainsString('Rejected workflow runs', $exception->getMessage());
+                }
+            }
+
+            $this->actingAs($context['osa'])
+                ->get(route('dashboard.workflow-tasks.show', $sibling))
+                ->assertOk()
+                ->assertDontSee('Reassign Task')
+                ->assertDontSee('Go to decision');
+            $this->post(route('dashboard.workflow-tasks.reassign', $sibling), [
+                'new_assignee_id' => $replacement->id,
+                'reason' => 'An otherwise eligible replacement.',
+            ])->assertSessionHasErrors('task');
+            $this->assertNull($sibling->fresh()->decision);
+            $this->assertSame($reviewer->id, $sibling->fresh()->assigned_user_id);
+            $this->assertSame(1, $run->approvalTrails()->count());
+            $this->assertSame(0, $sibling->assignmentHistory()->count());
+        }
+    }
+
+    public function test_replaced_officers_lose_pending_decisions_and_can_read_their_completed_tasks(): void
+    {
+        $context = $this->createGovernedOrganization('society', 'Officer Change Society', withDepartment: false);
+        $this->createTemplateForOrganizationType('society', [
+            ['head', 'President Review', 'organization_head', 'organization'],
+            ['proponent', 'Proponent Review', 'proponent', 'organization'],
+            ['adviser', 'Adviser Review', 'adviser', 'organization'],
+            ['osa', 'OSA Review', 'osa', 'university'],
+        ]);
+        $workflow = app(ProposalWorkflowService::class);
+        $service = app(ProposalWorkflowTaskService::class);
+        $previous = $workflow->bindFirstSubmission($this->createEvent($context), $context['secretary'])->tasks()->get()->keyBy('step_key');
+        $pending = $workflow->bindFirstSubmission($this->createEvent($context), $context['secretary'])->tasks()->get()->keyBy('step_key');
+
+        foreach (['head' => 'president', 'proponent' => 'secretary', 'adviser' => 'adviser'] as $step => $position) {
+            $former = $context[$position];
+            $service->decide($previous[$step], $former, 'approved');
+            $replacement = $this->replaceOfficer($context['organization'], $position);
+
+            $this->assertSame($former->id, $pending[$step]->fresh()->assigned_user_id);
+            $this->assertFalse($service->inboxFor($former)->contains('id', $pending[$step]->id));
+            try {
+                $service->decide($pending[$step], $former, 'approved');
+                $this->fail('A former officer accepted a pending task decision.');
+            } catch (HttpException $exception) {
+                $this->assertSame(403, $exception->getStatusCode());
+            }
+            $this->actingAs($former)
+                ->get(route('dashboard.workflow-tasks.show', $previous[$step]))
+                ->assertOk()
+                ->assertSee('Approval Trail');
+            $this->post(route('dashboard.workflow-tasks.decide', $pending[$step]), ['decision' => 'approved'])->assertForbidden();
+            $this->assertFalse($service->eligibleReplacements($pending[$step])->contains('id', $former->id));
+            if ($position !== 'adviser') {
+                $former->syncRoles(['Student']);
+                $this->get(route('dashboard.workflow-tasks.show', $previous[$step]))->assertOk();
+                $this->get(route('dashboard.workflow-tasks.show', $pending[$step]))->assertForbidden();
+            }
+
+            $this->actingAs($context['osa'])
+                ->post(route('dashboard.workflow-tasks.reassign', $pending[$step]), [
+                    'new_assignee_id' => $replacement->id,
+                    'reason' => 'Verified officer replacement.',
+                ])->assertRedirect(route('dashboard.workflow-tasks.show', $pending[$step]));
+
+            $this->assertDatabaseHas('workflow_task_assignment_history', [
+                'workflow_task_id' => $pending[$step]->id,
+                'former_assignee_id' => $former->id,
+                'new_assignee_id' => $replacement->id,
+                'actor_id' => $context['osa']->id,
+                'reason' => 'Verified officer replacement.',
+            ]);
+            $this->actingAs($replacement)
+                ->post(route('dashboard.workflow-tasks.decide', $pending[$step]), ['decision' => 'approved'])
+                ->assertRedirect(route('dashboard.workflow-tasks.show', $pending[$step]));
+            $this->assertSame($replacement->id, $pending[$step]->fresh()->decided_by);
+        }
+    }
+
+    public function test_first_submission_assigns_current_president_chair_and_dean_without_changing_snapshots(): void
+    {
+        $context = $this->createGovernedOrganization('society', 'Current Authority Society', withDepartment: true);
+        $this->createTemplateForOrganizationType('society', [
+            ['head', 'President Review', 'organization_head', 'organization'],
+            ['chair', 'Chair Review', 'dept_chair', 'department'],
+            ['dean', 'Dean Review', 'college_dean', 'college'],
+            ['osa', 'OSA Review', 'osa', 'university'],
+        ]);
+        $event = $this->createEvent($context);
+        $event->update(['status' => Event::STATUS_DRAFT]);
+        $snapshotFields = ['org_head_user_id', 'dept_chair_user_id', 'college_dean_user_id', 'governance_snapshots'];
+        $snapshots = $event->only($snapshotFields);
+        $this->authorizeSecretarySubmission($context);
+
+        $president = $this->replaceOfficer($context['organization'], OrganizationOfficer::POSITION_PRESIDENT);
+        $chair = User::factory()->create();
+        $dean = User::factory()->create();
+        AdminAssignment::whereIn('user_id', [$context['chair']->id, $context['dean']->id])->update(['status' => AdminAssignment::STATUS_REVOKED]);
+        $this->adminAssignment($chair, 'Department Chairperson', 'Chair', college: $context['college'], department: $context['department']);
+        $this->adminAssignment($dean, 'College Dean', 'Dean', college: $context['college']);
+
+        $submitted = app(EventPermitService::class)->submit($event, $context['secretary']);
+
+        $this->assertSame(Event::STATUS_SUBMITTED, $submitted->status);
+        $this->assertSame($snapshots, $submitted->only($snapshotFields));
+        $tasks = $submitted->workflowRun->tasks()->get()->keyBy('step_key');
+        foreach (['head' => $president, 'chair' => $chair, 'dean' => $dean] as $step => $current) {
+            $this->assertSame($current->id, $tasks[$step]->assigned_user_id);
+        }
+
+        $this->replaceOfficer($context['organization'], OrganizationOfficer::POSITION_PRESIDENT);
+        $boundRun = app(ProposalWorkflowService::class)->bindFirstSubmission($submitted, $context['secretary']);
+        $this->assertTrue($boundRun->is($submitted->workflowRun));
+        $this->assertSame($president->id, $tasks['head']->fresh()->assigned_user_id);
+    }
+
+    public function test_wrong_institutional_roles_and_school_years_fail_assignment_and_alert_osa(): void
+    {
+        foreach ([
+            ['dept_chair', 'Academic Unit Admin', 'Department Chairperson', 'department'],
+            ['college_dean', 'LSG Admin', 'College Dean', 'college'],
+        ] as [$role, $wrongRole, $exactRole, $scope]) {
+            $context = $this->createGovernedOrganization($scope === 'department' ? 'society' : 'lsg', $exactRole.' Test', withDepartment: true);
+            $this->createTemplateForOrganizationType($context['organization']->type, [
+                ['review', $exactRole.' Review', $role, $scope],
+                ['osa', 'OSA Review', 'osa', 'university'],
+            ]);
+            $event = $this->createEvent($context);
+            $event->update(['status' => Event::STATUS_DRAFT]);
+            $this->authorizeSecretarySubmission($context);
+
+            $incumbent = $context[$scope === 'department' ? 'chair' : 'dean'];
+            AdminAssignment::where('user_id', $incumbent->id)->update(['status' => AdminAssignment::STATUS_REVOKED]);
+            $impostor = User::factory()->create();
+            $department = $scope === 'department' ? $context['department'] : null;
+            $this->adminAssignment($impostor, $wrongRole, $exactRole, college: $context['college'], department: $department);
+            $differentYear = SchoolYear::factory()->create();
+            $this->adminAssignment($impostor, $exactRole, $exactRole, college: $context['college'], department: $department, schoolYear: $differentYear);
+
+            try {
+                app(EventPermitService::class)->submit($event, $context['secretary']);
+                $this->fail('Expected missing exact-role assignee to block submission.');
+            } catch (WorkflowAssignmentResolutionException $exception) {
+                $this->assertStringContainsString($exactRole, $exception->getMessage());
+            }
+            $this->assertSame(Event::STATUS_DRAFT, $event->fresh()->status);
+            $this->assertNull($event->workflowRun()->first());
+            $this->assertOsaAlerted($context['osa'], $event);
+
+            $exact = $this->adminAssignment($incumbent, $exactRole, $exactRole, college: $context['college'], department: $department);
+            $submitted = app(EventPermitService::class)->submit($event, $context['secretary']);
+            $task = $submitted->workflowRun->tasks()->where('step_key', 'review')->sole();
+            $service = app(ProposalWorkflowTaskService::class);
+            $this->assertSame($incumbent->id, $task->assigned_user_id);
+            $this->assertSame([$incumbent->id], $service->eligibleReplacements($task)->modelKeys());
+            $this->assertTrue($service->userCanViewTask($incumbent, $task));
+            $exact->update(['status' => AdminAssignment::STATUS_REVOKED]);
+            $this->assertTrue($service->eligibleReplacements($task)->isEmpty());
+            $this->assertFalse($service->userCanViewTask($incumbent, $task));
+            try {
+                $service->decide($task, $incumbent, 'approved');
+                $this->fail('An inactive institutional assignment accepted a decision.');
+            } catch (HttpException $exception) {
+                $this->assertSame(403, $exception->getStatusCode());
+            }
+        }
+    }
+
+    public function test_vice_president_and_primary_admin_are_not_presidents(): void
+    {
+        $context = $this->createGovernedOrganization('society', 'Exact President Society', withDepartment: false);
+        $roster = OrganizationOfficerRoster::where('organization_id', $context['organization']->id)->sole();
+        $roster->officers()->where('position_key', OrganizationOfficer::POSITION_PRESIDENT)->update(['status' => OrganizationOfficer::STATUS_REVOKED]);
+        OrganizationOfficer::factory()->for($roster, 'roster')->create([
+            'user_id' => $context['president']->id,
+            'position_key' => 'vice_president',
+            'position_title' => 'Vice President',
+        ]);
+        $assignment = AdminAssignment::create([
+            'user_id' => $context['president']->id,
+            'role_name' => 'Society Admin',
+            'organization_id' => $context['organization']->id,
+            'school_year_id' => $this->schoolYear->id,
+            'academic_year' => $this->schoolYear->label,
+            'status' => AdminAssignment::STATUS_ACTIVE,
+            'position_title' => 'Vice President',
+            'is_primary_admin' => false,
+        ]);
+        $this->assertNull(app(ProposalGovernanceService::class)->resolveOrganizationHead($context['organization'], $this->schoolYear));
+
+        $assignment->update(['position_title' => 'Coordinator', 'is_primary_admin' => true]);
+        $this->assertNull(app(ProposalGovernanceService::class)->resolveOrganizationHead($context['organization'], $this->schoolYear));
+
+        $this->createTemplateForOrganizationType('society', [
+            ['head', 'President Review', 'organization_head', 'organization'],
+            ['osa', 'OSA Review', 'osa', 'university'],
+        ]);
+        $this->expectException(WorkflowAssignmentResolutionException::class);
+        app(ProposalWorkflowService::class)->bindFirstSubmission($this->createEvent($context), $context['secretary']);
+    }
+
+    public function test_open_transition_resolves_outgoing_officers_until_close_or_incoming_verification(): void
+    {
+        $context = $this->createGovernedOrganization('society', 'Transition Society', withDepartment: false);
+        $this->createTemplateForOrganizationType('society', [
+            ['president', 'President Review', 'organization_head', 'organization'],
+            ['adviser', 'Adviser Review', 'adviser', 'organization'],
+            ['osa', 'OSA Review', 'osa', 'university'],
+        ]);
+        $incoming = SchoolYear::factory()->create([
+            'status' => SchoolYear::STATUS_DRAFT,
+            'starts_on' => $this->schoolYear->ends_on->copy()->addMonths(2),
+            'ends_on' => $this->schoolYear->ends_on->copy()->addYear(),
+        ]);
+        $lifecycle = app(SchoolYearLifecycleService::class);
+        $lifecycle->openTransition($this->schoolYear, [], $context['osa']);
+
+        $workflow = app(ProposalWorkflowService::class);
+        $service = app(ProposalWorkflowTaskService::class);
+        $governance = app(ProposalGovernanceService::class);
+        $outgoingEvent = $this->createEvent($context);
+        $incomingEvent = $this->createEvent($context);
+        $incomingEvent->update(['school_year_id' => $incoming->id, 'location_type' => 'online', 'venue_id' => null]);
+        $outgoingTasks = $workflow->bindFirstSubmission($outgoingEvent, $context['secretary'])->tasks()->get()->keyBy('step_key');
+        $incomingTasks = $workflow->bindFirstSubmission($incomingEvent, $context['secretary'])->tasks()->get()->keyBy('step_key');
+        $this->assertSame($context['president']->id, $governance->resolveOrganizationHead($context['organization'], $incoming)->id);
+        foreach (['president' => 'organization_head', 'adviser' => 'adviser'] as $step => $role) {
+            $this->assertSame($context[$step]->id, $incomingTasks[$step]->assigned_user_id);
+            $this->assertSame($context[$step]->id, $outgoingTasks[$step]->assigned_user_id);
+            $this->assertTrue($service->userCanViewTask($context[$step], $outgoingTasks[$step]));
+            $this->assertSame($context[$step]->id, $service->decide($incomingTasks[$step], $context[$step], 'approved')->actor_id);
+        }
+
+        $next = $context;
+        foreach (['president', 'secretary', 'adviser'] as $position) {
+            $next[$position] = User::factory()->create();
+        }
+        $this->createVerifiedRoster($next, $incoming);
+        foreach (['president' => 'organization_head', 'adviser' => 'adviser'] as $step => $role) {
+            $this->assertSame($next[$step]->id, $governance->activeOfficers($context['organization'], $this->schoolYear, $role)->sole()->user_id);
+            $this->assertFalse($service->userCanViewTask($context[$step], $outgoingTasks[$step]->fresh()));
+            $this->actingAs($context[$step])->post(route('dashboard.workflow-tasks.decide', $outgoingTasks[$step]), ['decision' => 'approved'])->assertForbidden();
+        }
+
+        // A different organization has no incoming roster when OSA closes the transition.
+        $withoutIncoming = $this->createGovernedOrganization('society', 'Outgoing Only Society', withDepartment: false);
+        $pending = $workflow->bindFirstSubmission($this->createEvent($withoutIncoming), $withoutIncoming['secretary'])->tasks()->get()->keyBy('step_key');
+        $lifecycle->closeTransition($this->schoolYear, $context['osa']);
+        foreach (['president' => 'organization_head', 'adviser' => 'adviser'] as $step => $role) {
+            $this->assertTrue($governance->activeOfficers($withoutIncoming['organization'], $incoming, $role)->isEmpty());
+            $this->assertTrue($governance->activeOfficers($withoutIncoming['organization'], $this->schoolYear, $role)->isEmpty());
+            $this->assertFalse($service->userCanViewTask($withoutIncoming[$step], $pending[$step]->fresh()));
+            $this->actingAs($withoutIncoming[$step])->post(route('dashboard.workflow-tasks.decide', $pending[$step]), ['decision' => 'approved'])->assertForbidden();
+        }
+    }
+
+    public function test_current_officials_can_take_over_tasks_after_school_year_rollover(): void
+    {
+        $context = $this->createGovernedOrganization('society', 'Rollover Society', withDepartment: true);
+        $this->createTemplateForOrganizationType('society', [
+            ['president', 'President Review', 'organization_head', 'organization'],
+            ['adviser', 'Adviser Review', 'adviser', 'organization'],
+            ['chair', 'Chair Review', 'dept_chair', 'department'],
+            ['dean', 'Dean Review', 'college_dean', 'college'],
+            ['osa', 'OSA Review', 'osa', 'university'],
+        ]);
+        $tasks = app(ProposalWorkflowService::class)
+            ->bindFirstSubmission($this->createEvent($context), $context['secretary'])->tasks()->get()->keyBy('step_key');
+
+        $nextYear = SchoolYear::factory()->create([
+            'status' => SchoolYear::STATUS_DRAFT,
+            'starts_on' => $this->schoolYear->ends_on->copy()->addMonths(2),
+            'ends_on' => $this->schoolYear->ends_on->copy()->addYear(),
+        ]);
+        $next = $context;
+        foreach (['president', 'secretary', 'adviser', 'chair', 'dean'] as $position) {
+            $next[$position] = User::factory()->create();
+        }
+        $this->createVerifiedRoster($next, $nextYear);
+        $this->adminAssignment($next['chair'], 'Department Chairperson', 'Chair', college: $context['college'], department: $context['department'], schoolYear: $nextYear);
+        $this->adminAssignment($next['dean'], 'College Dean', 'Dean', college: $context['college'], schoolYear: $nextYear);
+        app(SchoolYearLifecycleService::class)->activate($nextYear, $context['osa']);
+
+        $service = app(ProposalWorkflowTaskService::class);
+        $governance = app(ProposalGovernanceService::class);
+        $closedYear = $this->schoolYear->fresh();
+        $this->assertSame($next['chair']->id, $governance->resolveDepartmentChairperson($context['organization'], $closedYear)->id);
+        $this->assertSame($next['dean']->id, $governance->resolveCollegeDean($context['organization'], $closedYear)->id);
+
+        foreach (['president', 'adviser', 'chair', 'dean'] as $step) {
+            $task = $tasks[$step]->fresh();
+            if (in_array($step, ['president', 'adviser'], true)) {
+                $this->assertFalse($service->userCanViewTask($context[$step], $task));
+            }
+            $service->reassign($task, $next[$step], $context['osa'], 'School Year rollover.');
+            $this->assertSame($next[$step]->id, $service->decide($task->fresh(), $next[$step], 'approved')->actor_id);
+        }
+    }
+
+    public function test_rosterless_organizers_can_bind_routes_without_officer_tasks(): void
+    {
+        foreach (['administrative_office', 'academic_unit'] as $type) {
+            $context = $this->createGovernedOrganization($type, $type.' Approval', withDepartment: false);
+            OrganizationOfficerRoster::where('organization_id', $context['organization']->id)->delete();
+            $this->createTemplateForOrganizationType($type, [
+                ['dean', 'Dean Review', 'college_dean', 'college'],
+                ['osa', 'OSA Review', 'osa', 'university'],
+            ]);
+            $run = app(ProposalWorkflowService::class)->bindFirstSubmission($this->createEvent($context), $context['secretary']);
+
+            $this->assertSame($context['dean']->id, $run->tasks()->where('step_key', 'dean')->sole()->assigned_user_id);
+        }
+    }
+
+    private function replaceOfficer(Organization $organization, string $position): User
+    {
+        $roster = OrganizationOfficerRoster::where('organization_id', $organization->id)->sole();
+        $officer = $roster->officers()->where('position_key', $position)->where('status', OrganizationOfficer::STATUS_ACTIVE)->sole();
+        $replacement = User::factory()->create();
+        $replacement->assignRole($position === OrganizationOfficer::POSITION_ADVISER ? 'Faculty' : 'Society Admin');
+        $officer->update(['status' => OrganizationOfficer::STATUS_REPLACED]);
+        $newOfficer = OrganizationOfficer::factory()->for($roster, 'roster')->create([
+            'user_id' => $replacement->id,
+            'position_key' => $position,
+            'position_title' => $officer->position_title,
+        ]);
+        if ($position !== OrganizationOfficer::POSITION_ADVISER) {
+            AdminAssignment::create([
+                'user_id' => $replacement->id,
+                'role_name' => 'Society Admin',
+                'organization_id' => $organization->id,
+                'school_year_id' => $roster->school_year_id,
+                'academic_year' => $roster->schoolYear->label,
+                'source_type' => AdminAssignment::SOURCE_VERIFIED_OFFICER,
+                'source_id' => $newOfficer->id,
+                'is_primary_admin' => false,
+                'status' => AdminAssignment::STATUS_ACTIVE,
+            ]);
+        }
+
+        return $replacement;
+    }
+
+    /** @param array<string, mixed> $context */
+    private function authorizeSecretarySubmission(array $context): void
+    {
+        $this->mock(EventProposalSubmissionGuard::class)->shouldReceive('assertSubmittable');
+        app(AdminAssignmentService::class)->createAssignment(
+            user: $context['secretary'],
+            roleName: $context['organization']->type === 'lsg' ? 'LSG Admin' : 'Society Admin',
+            organization: $context['organization'],
+            college: $context['college'],
+            academicYear: $this->schoolYear->label,
+            termStart: today()->subMonth()->toDateString(),
+            termEnd: today()->addYear()->toDateString(),
+            positionTitle: 'Secretary',
+            approvedBy: $context['osa'],
+            isPrimaryAdmin: true,
+        );
+    }
+
     private function missingCustodian(): WorkflowAssignmentResolutionException
     {
         return new WorkflowAssignmentResolutionException('Missing.', 'venue_custodian', 'Venue Custodian', 'venue', 'Venue Approval');
@@ -537,7 +939,7 @@ class ProposalWorkflowAssignmentResolutionTest extends TestCase
                 'position_key' => $positionKey,
                 'position_title' => $positionTitle,
                 'status' => OrganizationOfficer::STATUS_ACTIVE,
-                'effective_start' => $schoolYear->starts_on,
+                'effective_start' => today(),
             ]);
         }
 

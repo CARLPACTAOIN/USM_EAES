@@ -46,6 +46,9 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/authority-context', [AuthorityContextController::class, 'index'])->name('authority-context.index');
     Route::post('/authority-context', [AuthorityContextController::class, 'store'])->name('authority-context.store')->block();
 
+    // The task service also authorizes former officers to read their completed decisions.
+    Route::get('/dashboard/workflow-tasks/{task}', [WorkflowTaskController::class, 'show'])->name('dashboard.workflow-tasks.show');
+
     // ─── Student Portal ─────────────────────────────────────
     Route::middleware(['role:Student'])->prefix('portal')->group(function () {
         Route::get('/', [PortalController::class, 'index'])->name('portal');
@@ -59,7 +62,6 @@ Route::middleware(['auth'])->group(function () {
     // ─── Admin Dashboard ────────────────────────────────────
     Route::middleware(['role:Super Admin (OSA)|USG Admin|LSG Admin|Society Admin|Academic Unit Admin|Office Event Admin|HR Admin|Faculty|Chief Security|Venue Custodian', 'authority.context'])->prefix('dashboard')->group(function () {
         Route::get('/workflow-tasks', [WorkflowTaskController::class, 'index'])->name('dashboard.workflow-tasks.index');
-        Route::get('/workflow-tasks/{task}', [WorkflowTaskController::class, 'show'])->name('dashboard.workflow-tasks.show');
         Route::post('/workflow-tasks/{task}/decision', [WorkflowTaskController::class, 'decide'])->name('dashboard.workflow-tasks.decide');
         Route::post('/workflow-tasks/{task}/reassign', [WorkflowTaskController::class, 'reassign'])->name('dashboard.workflow-tasks.reassign');
         Route::get('/events/{event}/proposal-preview', [DashboardController::class, 'proposalPreview'])->name('dashboard.events.proposal-preview');

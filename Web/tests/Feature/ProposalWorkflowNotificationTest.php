@@ -10,6 +10,8 @@ use App\Models\Department;
 use App\Models\Event;
 use App\Models\EventParticipationScope;
 use App\Models\Organization;
+use App\Models\OrganizationOfficer;
+use App\Models\OrganizationOfficerRoster;
 use App\Models\ProposalProcessStep;
 use App\Models\ProposalProcessStepDependency;
 use App\Models\ProposalProcessTemplate;
@@ -119,6 +121,15 @@ class ProposalWorkflowNotificationTest extends TestCase
             'user_type' => 'faculty',
         ]);
         $this->approver1->assignRole('Faculty');
+
+        $roster = OrganizationOfficerRoster::create([
+            'organization_id' => $this->organization->id,
+            'school_year_id' => $this->schoolYear->id,
+            'status' => OrganizationOfficerRoster::STATUS_VERIFIED,
+            'verified_by' => $this->approver1->id,
+            'verified_at' => now(),
+        ]);
+        OrganizationOfficer::factory()->adviser()->for($roster, 'roster')->create(['user_id' => $this->approver1->id]);
 
         $this->approver2 = User::factory()->create([
             'name' => 'OSA Director',

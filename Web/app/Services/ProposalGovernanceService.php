@@ -11,6 +11,8 @@ use App\Models\OrganizationOfficerRoster;
 use App\Models\Program;
 use App\Models\SchoolYear;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 
 class ProposalGovernanceService
 {
@@ -22,171 +24,119 @@ class ProposalGovernanceService
         return SchoolYear::where('status', SchoolYear::STATUS_ACTIVE)->first();
     }
 
-    /**
-     * Resolve the verified officer roster for the organization and school year.
-     */
-    public function resolveVerifiedRoster(Organization $organization, ?SchoolYear $schoolYear = null): ?OrganizationOfficerRoster
+    private function resolveVerifiedRoster(Organization $organization, ?SchoolYear $schoolYear): ?OrganizationOfficerRoster
     {
-        $schoolYear ??= $this->resolveActiveSchoolYear();
+        $activeYear = $this->resolveActiveSchoolYear();
+        $schoolYear ??= $activeYear;
+
+        // A proposal can outlive its School Year; its officer tasks then belong to the current officers.
+        if ($schoolYear?->status === SchoolYear::STATUS_CLOSED) {
+            $schoolYear = $activeYear;
+        }
 
         if (! $schoolYear) {
             return null;
         }
 
-        return OrganizationOfficerRoster::with(['officers.user'])
+        $rosters = OrganizationOfficerRoster::with('officers.user')
             ->where('organization_id', $organization->id)
-            ->where('school_year_id', $schoolYear->id)
             ->where('status', OrganizationOfficerRoster::STATUS_VERIFIED)
-            ->latest('verified_at')
-            ->first();
+            ->latest('verified_at');
+
+        if ($activeYear?->transition_started_at) {
+            // Transition controls live on the outgoing (still active) School Year.
+            $incomingYear = SchoolYear::query()->whereDate('starts_on', '>', $activeYear->starts_on)
+                ->oldest('starts_on')->first();
+
+            if ($schoolYear->is($activeYear) || $schoolYear->is($incomingYear)) {
+                $incomingRoster = $incomingYear
+                    ? (clone $rosters)->where('school_year_id', $incomingYear->id)->first()
+                    : null;
+
+                return $incomingRoster ?? ($activeYear->isTransitionOpen()
+                    ? $rosters->where('school_year_id', $activeYear->id)->first()
+                    : null);
+            }
+        }
+
+        return $rosters->where('school_year_id', $schoolYear->id)->first();
     }
 
-    /**
-     * Resolve the proponent from verified Secretary and President rosters for the active School Year.
-     */
+    /** @return Collection<int, OrganizationOfficer> */
+    public function activeOfficers(Organization $organization, ?SchoolYear $schoolYear, string $role): Collection
+    {
+        $positions = match ($role) {
+            'proponent' => [OrganizationOfficer::POSITION_SECRETARY, OrganizationOfficer::POSITION_PRESIDENT],
+            'organization_head' => [OrganizationOfficer::POSITION_PRESIDENT],
+            'adviser' => [OrganizationOfficer::POSITION_ADVISER],
+        };
+        $today = today();
+
+        return ($this->resolveVerifiedRoster($organization, $schoolYear)?->officers ?? collect())
+            ->filter(fn (OrganizationOfficer $officer): bool => $officer->status === OrganizationOfficer::STATUS_ACTIVE
+                && in_array($officer->position_key, $positions, true)
+                && ($officer->effective_start === null || $officer->effective_start <= $today)
+                && ($officer->effective_end === null || $officer->effective_end >= $today))
+            ->values();
+    }
+
     public function resolveProponent(Organization $organization, ?SchoolYear $schoolYear = null, ?User $actor = null): ?User
     {
-        $roster = $this->resolveVerifiedRoster($organization, $schoolYear);
-
-        if ($roster) {
-            $activeOfficers = $roster->officers->where('status', OrganizationOfficer::STATUS_ACTIVE);
-
-            // If the actor is a verified secretary or president, they are the proponent
-            if ($actor) {
-                $isActorOfficer = $activeOfficers->first(function (OrganizationOfficer $officer) use ($actor): bool {
-                    return $officer->user_id === $actor->id
-                        && in_array($officer->position_key, [OrganizationOfficer::POSITION_SECRETARY, OrganizationOfficer::POSITION_PRESIDENT], true);
-                });
-
-                if ($isActorOfficer) {
-                    return $actor;
-                }
-            }
-
-            // Secretary is primary proponent default
-            $secretary = $activeOfficers->firstWhere('position_key', OrganizationOfficer::POSITION_SECRETARY);
-            if ($secretary?->user) {
-                return $secretary->user;
-            }
-
-            // Fallback to president
-            $president = $activeOfficers->firstWhere('position_key', OrganizationOfficer::POSITION_PRESIDENT);
-            if ($president?->user) {
-                return $president->user;
-            }
-        }
-
-        // Fallback for organizations without verified rosters
-        return $actor;
+        return $this->resolveProponentOfficer($organization, $schoolYear, $actor)?->user ?? $actor;
     }
 
-    /**
-     * Resolve the Organization Head (verified President) for the active School Year.
-     */
+    public function resolveProponentOfficer(Organization $organization, ?SchoolYear $schoolYear, ?User $proponent): ?OrganizationOfficer
+    {
+        $officers = $this->activeOfficers($organization, $schoolYear, 'proponent');
+
+        return $officers->firstWhere('user_id', $proponent?->id)
+            ?? $officers->firstWhere('position_key', OrganizationOfficer::POSITION_SECRETARY)
+            ?? $officers->firstWhere('position_key', OrganizationOfficer::POSITION_PRESIDENT);
+    }
+
     public function resolveOrganizationHead(Organization $organization, ?SchoolYear $schoolYear = null): ?User
     {
-        $roster = $this->resolveVerifiedRoster($organization, $schoolYear);
-
-        if ($roster) {
-            $president = $roster->officers
-                ->where('status', OrganizationOfficer::STATUS_ACTIVE)
-                ->firstWhere('position_key', OrganizationOfficer::POSITION_PRESIDENT);
-
-            if ($president?->user) {
-                return $president->user;
-            }
-        }
-
-        // Fallback: active primary admin assignment for the organization
-        $assignment = AdminAssignment::query()
-            ->where('organization_id', $organization->id)
-            ->where('status', AdminAssignment::STATUS_ACTIVE)
-            ->where(function ($query): void {
-                $query->where('is_primary_admin', true)
-                    ->orWhere('position_title', 'like', '%president%');
-            })
-            ->latest('is_primary_admin')
-            ->first();
-
-        return $assignment?->user;
+        return $this->activeOfficers($organization, $schoolYear, 'organization_head')->first()?->user;
     }
 
-    /**
-     * Dynamically resolve Department Chairperson from the proposing organization's Department.
-     */
-    public function resolveDepartmentChairperson(Organization $organization): ?User
+    public function resolveDepartmentChairperson(Organization $organization, ?SchoolYear $schoolYear = null): ?User
     {
-        $department = $organization->department;
+        $department = $organization->department ?? $organization->programs()->first()?->department;
 
-        if (! $department) {
-            $program = $organization->programs()->first();
-            $department = $program?->department;
-        }
-
-        if (! $department) {
-            return null;
-        }
-
-        // 1. Check active AdminAssignment for this department
-        $assignment = AdminAssignment::query()
-            ->where('department_id', $department->id)
-            ->where('status', AdminAssignment::STATUS_ACTIVE)
-            ->where(function ($query): void {
-                $query->whereIn('role_name', ['Department Chairperson', 'dept_chair', 'Department Chair', 'Academic Unit Admin'])
-                    ->orWhere('position_title', 'like', '%chair%')
-                    ->orWhere('position_title', 'like', '%chairperson%');
-            })
-            ->orderByDesc('is_primary_admin')
-            ->latest('approved_at')
-            ->first();
-
-        if ($assignment?->user) {
-            return $assignment->user;
-        }
-
-        // 2. Check User with department_id and chairperson role
-        return User::query()
-            ->where('department_id', $department->id)
-            ->whereHas('roles', function ($query): void {
-                $query->whereIn('name', ['Department Chairperson', 'dept_chair', 'Department Chair']);
-            })
-            ->first();
+        return $this->institutionalApprovers('dept_chair', $department?->id, ($schoolYear ?? $this->resolveActiveSchoolYear())?->id)
+            ->first()?->user;
     }
 
-    /**
-     * Dynamically resolve College Dean from the proposing organization's College.
-     */
-    public function resolveCollegeDean(Organization $organization): ?User
+    public function resolveCollegeDean(Organization $organization, ?SchoolYear $schoolYear = null): ?User
     {
-        $college = $organization->resolvedCollege();
+        $college = $organization->department?->college ?? $organization->programs()->first()?->department?->college ?? $organization->college;
 
-        if (! $college) {
-            return null;
-        }
+        return $this->institutionalApprovers('college_dean', $college?->id, ($schoolYear ?? $this->resolveActiveSchoolYear())?->id)
+            ->first()?->user;
+    }
 
-        // 1. Check active AdminAssignment for this college
-        $assignment = AdminAssignment::query()
-            ->where('college_id', $college->id)
-            ->where('status', AdminAssignment::STATUS_ACTIVE)
-            ->where(function ($query): void {
-                $query->whereIn('role_name', ['College Dean', 'college_dean', 'Dean', 'LSG Admin'])
-                    ->orWhere('position_title', 'like', '%dean%');
-            })
+    /** @return Builder<AdminAssignment> */
+    public function institutionalApprovers(string $role, ?string $scopeId, ?string $schoolYearId): Builder
+    {
+        [$roleName, $scopeColumn] = match ($role) {
+            'dept_chair' => ['Department Chairperson', 'department_id'],
+            'college_dean' => ['College Dean', 'college_id'],
+        };
+
+        // After rollover, current-year approvers may take over tasks from the closed year.
+        $activeYearId = SchoolYear::query()->whereKey($schoolYearId)->where('status', SchoolYear::STATUS_CLOSED)->exists()
+            ? $this->resolveActiveSchoolYear()?->id
+            : null;
+
+        return AdminAssignment::query()
+            ->currentlyEffective()
+            ->where('role_name', $roleName)
+            ->whereNotNull($scopeColumn)
+            ->where($scopeColumn, $scopeId)
+            ->whereIn('school_year_id', array_filter([$schoolYearId, $activeYearId]))
+            ->when($activeYearId, fn (Builder $query) => $query->orderByRaw('case when school_year_id = ? then 0 else 1 end', [$activeYearId]))
             ->orderByDesc('is_primary_admin')
-            ->latest('approved_at')
-            ->first();
-
-        if ($assignment?->user) {
-            return $assignment->user;
-        }
-
-        // 2. Check User with college_id and dean role
-        return User::query()
-            ->where('college_id', $college->id)
-            ->whereHas('roles', function ($query): void {
-                $query->whereIn('name', ['College Dean', 'college_dean', 'Dean']);
-            })
-            ->first();
+            ->latest('approved_at');
     }
 
     /**
@@ -218,13 +168,13 @@ class ProposalGovernanceService
     {
         $schoolYear ??= $this->resolveActiveSchoolYear();
         $department = $organization->department ?? $organization->programs()->first()?->department;
-        $college = $organization->resolvedCollege();
+        $college = $department?->college ?? $organization->college;
         $program = $this->resolveProgram($organization, $actor);
 
         $proponent = $this->resolveProponent($organization, $schoolYear, $actor);
         $orgHead = $this->resolveOrganizationHead($organization, $schoolYear);
-        $deptChair = $this->resolveDepartmentChairperson($organization);
-        $collegeDean = $this->resolveCollegeDean($organization);
+        $deptChair = $this->resolveDepartmentChairperson($organization, $schoolYear);
+        $collegeDean = $this->resolveCollegeDean($organization, $schoolYear);
 
         $proponentName = $proponent?->name ?? $actor?->name;
 

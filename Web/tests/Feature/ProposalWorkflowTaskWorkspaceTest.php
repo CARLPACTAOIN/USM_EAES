@@ -10,6 +10,8 @@ use App\Models\College;
 use App\Models\Department;
 use App\Models\Event;
 use App\Models\Organization;
+use App\Models\OrganizationOfficer;
+use App\Models\OrganizationOfficerRoster;
 use App\Models\ProposalProcessStep;
 use App\Models\ProposalProcessStepDependency;
 use App\Models\ProposalProcessTemplate;
@@ -123,6 +125,15 @@ class ProposalWorkflowTaskWorkspaceTest extends TestCase
             'user_type' => 'faculty',
         ]);
         $this->approver->assignRole('Faculty');
+
+        $roster = OrganizationOfficerRoster::create([
+            'organization_id' => $this->organization->id,
+            'school_year_id' => $this->schoolYear->id,
+            'status' => OrganizationOfficerRoster::STATUS_VERIFIED,
+            'verified_by' => $this->approver->id,
+            'verified_at' => now(),
+        ]);
+        OrganizationOfficer::factory()->adviser()->for($roster, 'roster')->create(['user_id' => $this->approver->id]);
 
         $this->osaAdmin = User::factory()->create([
             'name' => 'OSA Director Santos',
