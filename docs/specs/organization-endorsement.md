@@ -1,6 +1,6 @@
 # Codex spec: organization endorsement and decision integrity
 
-Status: phase 1 implemented (`0f8a204`, `89415bb`). Phase 2 ready for implementation.
+Status: phases 1 and 2A implemented. Phase 2B ready for implementation.
 Governs: PRD Epic 2, "Submitter-Based Organization Endorsement", "Step Applicability by
 Organization Type", and "Decision Integrity"; Features 2.2-2.5.
 
@@ -12,7 +12,7 @@ template serve every organizer type through explicit step applicability.
 
 ## Before starting
 
-- Build on `89415bb` or later. Leave untracked files alone. Do not commit, stash, or reset.
+- Build on the current branch head. Leave untracked files alone. Do not commit, stash, or reset.
 - Read `docs/agents/laravel.md`. Run commands from `Web/`.
 - Phase 1 is done; reuse its officer lookup and lock order. Deliver 2A with passing tests before 2B.
 
@@ -81,19 +81,21 @@ Paths are under `Web/app/Services/`.
 
 ## Phase 2B: organization endorsement
 
-1. **Templates.** Add a successor cutover service and forward migration, following
-   `VenueCustodianTemplateCutover`. For each active non-HR organizer/co-organizer template with
-   an Adviser step: remove any Proponent step, rewiring its dependents to its prerequisites, and
-   ensure exactly one required Organization Head step that every Adviser step depends on,
-   reusing an existing one. Templates without an Adviser step (for example, the office template)
-   only lose a Proponent step, unless their rules can match an applicable organization type; in
-   that case fail with a clear configuration error. Copy and switch applicability rules together.
-   Skip participant templates. Keep the Custodian graph valid, be idempotent, and leave published
-   versions and existing runs untouched. Update the default template code and
+1. **Templates.** Extend `OrganizerStepApplicabilityTemplateCutover` into the one combined cutover
+   and add the forward migration that runs it. For every active non-HR organizer/co-organizer
+   template: remove any Proponent step, rewiring its dependents to its prerequisites; ensure
+   exactly one required Organization Head step, reusing an existing one, with no prerequisites and
+   no list; make every other root step depend on it, so all other steps do transitively. The
+   default template also gets the 2A lists. Copy and switch applicability rules together. Skip
+   participant templates. Keep the Custodian graph valid, be idempotent, and leave published
+   versions and existing runs untouched. Update the default template code, form presets, and
    `DemoScenarioSeeder` to match.
-2. **Publish guard** (`ProposalProcessTemplateManagementService`). Reject publishing an organizer
-   template with a Proponent step, or whose rules can match an applicable organization type
-   without a required Organization Head step preceding every Adviser step.
+2. **Publish guard** (`ProposalProcessTemplateManagementService`). Reject an organizer template
+   with a Proponent step, or without exactly one required, listless, prerequisite-free
+   Organization Head step that every other step transitively depends on. Remove Proponent from the
+   reviewer select for organizer templates. Publishing deactivates active rules of earlier
+   published versions of the same template in the same transaction, and is refused if no active
+   default organizer route would remain. Reactivation or retirement must not revive them.
 3. **Submission** (`ProposalWorkflowService::createRunFromTemplate`). Decide from `$actor`:
    - organization type outside `society`, `usg`, `lsg`, `non_academic_org`: system Not Required
      through the 2A mechanism;
@@ -103,17 +105,21 @@ Paths are under `Web/app/Services/`.
 
    An applicable type must never bind to a template without an Organization Head step; fail
    closed through the existing configuration error path.
+   Assignment notifications go out only when a task is available, so no other reviewer is told
+   about the proposal before the President approves.
 4. **Evidence.** Store the reason (`submitted_by_organization_head` or
    `organization_type_excluded`), submitter, and time in task metadata and the Approval Trail.
    Generalize `recordSystemNotRequired`. Humans cannot choose Not Required for this step.
 5. **Resubmission** (`reopenReturnedTasksForResubmission`, including the no-cycle legacy path).
    Re-evaluate with the current actor and re-resolve the President live. For a non-President
-   submitter the task is required again and Adviser waits for it. For a President submitter it
+   submitter the task is required again and every other open or reopened review waits for it. For a President submitter it
    becomes Not Required. Venue amendments leave the task untouched. Pre-cutover runs without the
    step are unchanged; pre-cutover runs with one keep their assignee.
 6. **Permit gate** (`EventPermitService::assertDigitalPermitGateSatisfied`). Accept a system Not
    Required only after re-deriving it: the bound step's list excludes the snapshotted type, or the
-   recorded submitter was the President at submission. Do not trust task metadata alone and do not
+   recorded submitter was the President at submission. Keep that evidence per endorsement, apart
+   from the organizer scope's `submitted_by`, which a venue amendment overwrites, and keep it valid
+   if the President is replaced later. Do not trust task metadata alone and do not
    set `allow_not_required`. Keep the stricter Custodian rule.
 7. **Proponent.** For the four applicable types, the Proponent of a new organizer draft is the
    verified Secretary or President who starts it, and does not change when the other officer edits
@@ -148,7 +154,12 @@ Phase 2A:
 
 Phases 1 and 2B:
 
-- Secretary submits: President task available, Adviser blocked; President approves, Adviser opens.
+- Secretary submits: only the President task is available and notified, on the default template and
+  on a custom template with parallel reviews; the President approves and the next reviews open.
+- The President requests revision or rejects: no other reviewer ever saw an actionable task.
+- President-approved, then replaced, then a Secretary venue amendment: the permit is reissued.
+- President-submitted, then a Secretary venue amendment: the permit is reissued.
+- Publishing a revision deactivates the older version; retiring the revision does not revive it.
 - President submits: Organization Head Not Required with trail, Adviser available.
 - President starts a draft, Secretary submits: President task required. Reverse: Not Required.
 - President submits, revision requested, Secretary resubmits: President task required.
