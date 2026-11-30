@@ -636,6 +636,9 @@ class ProposalWorkflowAssignmentResolutionTest extends TestCase
             $service = app(ProposalWorkflowTaskService::class);
             $this->assertSame($incumbent->id, $task->assigned_user_id);
             $this->assertSame([$incumbent->id], $service->eligibleReplacements($task)->modelKeys());
+            $head = $submitted->workflowRun->tasks()->where('assigned_role', 'organization_head')->sole();
+            $service->decide($head, $context['president'], 'approved');
+            $task->refresh();
             $this->assertTrue($service->userCanViewTask($incumbent, $task));
             $exact->update(['status' => AdminAssignment::STATUS_REVOKED]);
             $this->assertTrue($service->eligibleReplacements($task)->isEmpty());
@@ -710,7 +713,7 @@ class ProposalWorkflowAssignmentResolutionTest extends TestCase
         foreach (['president' => 'organization_head', 'adviser' => 'adviser'] as $step => $role) {
             $this->assertSame($context[$step]->id, $incomingTasks[$step]->assigned_user_id);
             $this->assertSame($context[$step]->id, $outgoingTasks[$step]->assigned_user_id);
-            $this->assertTrue($service->userCanViewTask($context[$step], $outgoingTasks[$step]));
+            $this->assertSame($step === 'president', $service->userCanViewTask($context[$step], $outgoingTasks[$step]));
             $this->assertSame($context[$step]->id, $service->decide($incomingTasks[$step]->fresh(), $context[$step], 'approved')->actor_id);
         }
 
@@ -727,6 +730,10 @@ class ProposalWorkflowAssignmentResolutionTest extends TestCase
 
         $service->reassign($outgoingTasks['president'], $next['president'], $context['osa'], 'Incoming verified roster.');
         $this->assertSame($next['president']->id, $service->decide($outgoingTasks['president']->fresh(), $next['president'], 'approved')->actor_id);
+        $this->assertFalse($service->userCanViewTask($context['adviser'], $outgoingTasks['adviser']->fresh()));
+        $this->actingAs($context['adviser'])->post(route('dashboard.workflow-tasks.decide', $outgoingTasks['adviser']), ['decision' => 'approved'])->assertForbidden();
+        $service->reassign($outgoingTasks['adviser']->fresh(), $next['adviser'], $context['osa'], 'Incoming verified roster.');
+        $this->assertTrue($service->userCanViewTask($next['adviser'], $outgoingTasks['adviser']->fresh()));
 
         // A different organization has no incoming roster when OSA closes the transition.
         $withoutIncoming = $this->createGovernedOrganization('society', 'Outgoing Only Society', withDepartment: false);

@@ -45,6 +45,8 @@ use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Spatie\Permission\Models\Role;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
 class ProposalWorkflowTest extends TestCase
@@ -459,8 +461,8 @@ class ProposalWorkflowTest extends TestCase
         try {
             $service->decide($tasks['college_dean'], $dean, 'approved');
             $this->fail('The skipped Chair must carry the prerequisite chain through to President endorsement.');
-        } catch (ValidationException $exception) {
-            $this->assertArrayHasKey('task', $exception->errors());
+        } catch (HttpException $exception) {
+            $this->assertSame(403, $exception->getStatusCode());
         }
         try {
             $service->decide($head, $president, 'not_required');
@@ -970,6 +972,76 @@ class ProposalWorkflowTest extends TestCase
 
         $permit->submit($event->fresh(), $secretary, legacyReturnedTasksAddressed: true);
         $this->assertSame(['organization_head'], $event->workflowRun->tasks()->where('status', 'available')->pluck('assigned_role')->all());
+    }
+
+    public function test_reviewers_cannot_see_a_submission_until_the_president_endorses_it(): void
+    {
+        [$organization, $president] = $this->setupOrganizationWithOrganizer();
+        $secretary = $this->secretaryFor($organization, $president);
+        $permit = app(EventPermitService::class);
+        $service = app(ProposalWorkflowTaskService::class);
+        $event = $permit->submit($this->createSubmittableEvent($organization, $secretary), $secretary);
+        $tasks = $event->workflowRun->tasks()->get()->keyBy('assigned_role');
+        $reviewers = $tasks->reject(fn ($task): bool => in_array($task->assigned_role, ['organization_head', 'osa'], true));
+        $this->assertCount(5, $reviewers);
+        Role::findOrCreate('Faculty', 'web');
+        $reviewers->each(fn ($task) => $task->assignedUser->assignRole('Faculty'));
+
+        $assertVisibility = function (bool $visible, $tasks) use ($event, $service): void {
+            foreach ($tasks as $role => $task) {
+                $user = $task->assignedUser->fresh();
+                $status = $visible ? 200 : 403;
+                $this->assertSame($visible, $service->inboxFor($user)->getCollection()->contains('id', $task->id), "inbox: {$role}");
+                $this->actingAs($user);
+                $this->assertSame($status, $this->get(route('dashboard.workflow-tasks.show', $task))->status(), "task: {$role}");
+                foreach (['proposal-preview', 'permit-preview', 'checklist', 'proposal-document', 'venue-evidence'] as $page) {
+                    $this->assertSame($status, $this->get(route('dashboard.events.'.$page, $event))->getStatusCode(), "{$page}: {$role}");
+                }
+            }
+        };
+
+        $assertVisibility(false, $reviewers);
+        $osa = $tasks['osa']->assignedUser;
+        $this->assertFalse($service->inboxFor($osa)->getCollection()->contains('id', $tasks['osa']->id));
+        $this->actingAs($osa)->get(route('dashboard.workflow-tasks.show', $tasks['organization_head']))->assertOk();
+
+        $this->approveByRole($event, 'organization_head');
+        $assertVisibility(true, $reviewers);
+
+        $service->decide($tasks['adviser']->fresh(), $tasks['adviser']->assignedUser, 'revision_requested', 'Fix venue.', ['type' => 'packet_section', 'key' => 'venue']);
+        $this->travel(2)->seconds();
+        $event->canonicalPpaPacket()->update(['location_details' => 'Corrected']);
+        $permit->submit($event->fresh(), $secretary);
+        $assertVisibility(false, $reviewers);
+        $this->approveByRole($event->fresh(), 'organization_head');
+        $assertVisibility(true, $reviewers);
+    }
+
+    public function test_security_loses_an_open_task_when_the_role_is_removed(): void
+    {
+        [$organization, $president] = $this->setupOrganizationWithOrganizer('usg');
+        $event = app(EventPermitService::class)->submit($this->createSubmittableEvent($organization, $president), $president);
+        $this->approveByRole($event, 'adviser');
+        $task = $event->workflowRun->tasks()->where('assigned_role', 'chief_security')->sole();
+        $service = app(ProposalWorkflowTaskService::class);
+        $this->assertTrue($service->userCanViewTask($task->assignedUser->fresh(), $task));
+
+        $task->assignedUser->removeRole('Chief Security');
+        $this->assertFalse($service->userCanViewTask($task->assignedUser->fresh(), $task->fresh()));
+    }
+
+    public function test_a_president_rejection_keeps_the_submission_hidden_from_reviewers(): void
+    {
+        [$organization, $president] = $this->setupOrganizationWithOrganizer('usg');
+        $event = app(EventPermitService::class)->submit($this->createSubmittableEvent($organization, $president), $this->secretaryFor($organization, $president));
+        $tasks = $event->workflowRun->tasks()->get()->keyBy('assigned_role');
+        app(ProposalWorkflowTaskService::class)->decide($tasks['organization_head'], $president, 'rejected', 'Not ready.');
+        Role::findOrCreate('Faculty', 'web');
+        $tasks['adviser']->assignedUser->assignRole('Faculty');
+
+        $this->actingAs($tasks['adviser']->assignedUser);
+        $this->get(route('dashboard.workflow-tasks.show', $tasks['adviser']))->assertForbidden();
+        $this->get(route('dashboard.events.proposal-preview', $event))->assertForbidden();
     }
 
     /** @return array{ProposalProcessTemplateVersion} */

@@ -385,6 +385,10 @@ class ProposalWorkflowTaskService
             return false;
         }
 
+        if ($this->awaitsOrganizationEndorsement($task)) {
+            return false;
+        }
+
         $roleKey = (string) $task->assigned_role;
         $officerTask = in_array($roleKey, self::OFFICER_ROLES, true);
         if ($officerTask && $statuses === self::TERMINAL_STATUSES) {
@@ -423,6 +427,19 @@ class ProposalWorkflowTaskService
         }
 
         return true;
+    }
+
+    /** Until the President endorses, a submission stays internal to the organization. */
+    private function awaitsOrganizationEndorsement(ProposalWorkflowTask $task): bool
+    {
+        $run = $task->workflowRun;
+
+        return $task->assigned_role !== 'organization_head'
+            && data_get($run->metadata, 'submitter_based_endorsement')
+            && $run->status !== ProposalWorkflowRun::STATUS_REJECTED
+            && $run->organizationEndorsementIsPending(
+                $run->tasks()->with('processStep.dependencies')->get()->keyBy('process_step_id')
+            );
     }
 
     public function userCanAdministerTask(User $user, ?ProposalWorkflowTask $task = null): bool
