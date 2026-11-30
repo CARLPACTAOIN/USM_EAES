@@ -65,7 +65,8 @@ Paths are under `Web/app/Services/`.
    Opening a draft with an unsupported role keeps the value visible as an error.
 6. **Route preview.** Before publishing, OSA picks an organization type and sees which steps apply,
    using the same applicability code as binding. Reuse existing components; no redesign.
-7. **Default template** successor (one cutover shared with 2B.1), provisional until OSA confirms:
+7. **Default template** successor (one cutover shared with 2B.1), provisional until OSA confirms
+   (`non_academic_org` skipping Chair and Dean was confirmed on 2026-11-30):
 
    | Step | Applies to |
    | --- | --- |
