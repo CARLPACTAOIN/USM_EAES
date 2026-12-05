@@ -1,0 +1,20 @@
+# Test accounts
+
+Fictional, no passwords. Sign in only through `http://127.0.0.1:8000/dev/login/as/{email}`. That route accepts only emails in `DemoScenarioSeeder::LOGIN_EMAILS`, and the user must already exist.
+
+Never use `/dev/login/{role}` or `/dev/login/psits-admin`: they can create colleges, organizations, and assignments. Never run `DemoScenarioSeeder` or `DemoDataSeeder` in this database.
+
+| Persona | Email | Created at stage | Status |
+| --- | --- | --- | --- |
+| Maribel de la Cruz, OSA | scenario.osa@usm.edu.ph | 0 | Created |
+| Janelle Dizon, President | s.scenario.president@usm.edu.ph | 3 | Verified President, Society Admin (primary) |
+| Paolo Aquino, former Secretary | s.scenario.secretary@usm.edu.ph | 3 | Replaced in Task 5.2; member only |
+| Mikaela Bautista, Secretary (from Task 5.2) | s.scenario.student@usm.edu.ph | 3 | Verified Secretary, Society Admin |
+| Nico Tolentino, scanner | s.scenario.scanner@usm.edu.ph | 3 | Created |
+| Carmela Flores, incomplete profile | s.scenario.incomplete@usm.edu.ph | 3 | Created |
+| Lourdes Villanueva, Adviser | scenario.adviser@usm.edu.ph | 3 | Designated PSITS Adviser; verified roster (self-verified, F-007) |
+| Ramon Mendoza, Department Chair | scenario.chair@usm.edu.ph | 3, authority at 6 | Appointed (Task 6.2) |
+| Ma. Elena Santos, Dean | scenario.dean@usm.edu.ph | 3, authority at 6 | Appointed (Task 6.2) |
+| Ernesto Reyes, Chief Security | scenario.security@usm.edu.ph | 3, authority at 6 | Created by Claude; appointed Chief Security (Task 6.2) |
+| Teresita Ramos, Venue Custodian | scenario.custodian@usm.edu.ph | 7 | Custodian 2026-2027, linked to USM Gymnasium (Task 7.2); renamed from "Scenario Custodian" |
+| Isabel Garcia, LSG Admin | scenario.lsg@usm.edu.ph | 13 | Planned |
