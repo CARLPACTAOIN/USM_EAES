@@ -324,6 +324,16 @@ class OfficerTransitionClosureTest extends TestCase
             'user_type' => 'faculty_or_staff',
         ]);
 
+        AdminAssignment::create([
+            'user_id' => $adviser->id,
+            'academic_year' => $schoolYear->label,
+            'role_name' => 'Organization Adviser',
+            'organization_id' => $organization->id,
+            'school_year_id' => $schoolYear->id,
+            'source_type' => AdminAssignment::SOURCE_OSA_DESIGNATION,
+            'status' => AdminAssignment::STATUS_ACTIVE,
+        ]);
+
         $roster = OrganizationOfficerRoster::create([
             'organization_id' => $organization->id,
             'school_year_id' => $schoolYear->id,

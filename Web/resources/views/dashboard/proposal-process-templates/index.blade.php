@@ -8,8 +8,15 @@
         ];
 
         $targetVersionId = request('version');
+        $createHasErrors = old('workflow_form') === 'create' && $errors->any();
+        $publishErrorVersion = session('publish_error_version');
+        $publishErrorVisible = $templates->contains(fn ($template) => $template->versions->contains('id', $publishErrorVersion));
+        $supersededHelp = 'A newer published version replaced this one. Proposals already routed through it keep their route.';
+        $versionStatusLabels = ['active_default' => 'Active default', 'superseded' => 'Superseded'];
 
         $statusBadgeClasses = [
+            'active_default' => 'border-(--color-accent) bg-(--color-accent-light) text-(--color-accent)',
+            'superseded' => 'border-(--color-border) bg-(--color-surface-raised) text-(--color-text-secondary)',
             'draft' => 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800/40 dark:bg-amber-950/30 dark:text-amber-300',
             'published' => 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/40 dark:bg-emerald-950/30 dark:text-emerald-300',
             'retired' => 'border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300',
@@ -102,7 +109,7 @@
             </div>
         @endif
 
-        @if($errors->any())
+        @if($errors->any() && ! $createHasErrors && ! $publishErrorVisible)
             <div class="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800 dark:border-red-800/40 dark:bg-red-950/40 dark:text-red-300 flex items-start justify-between" role="alert">
                 <div class="flex items-start gap-2">
                     <svg class="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
@@ -180,14 +187,14 @@
                     $templateHasDraft = $template->versions->contains('status', 'draft');
                     $initialVersionId = ($targetVersionId && $template->versions->contains('id', $targetVersionId))
                         ? $targetVersionId
-                        : ($template->versions->firstWhere('status', 'published')?->id ?? $template->versions->first()?->id);
+                        : $defaultVersions[$template->id];
                 @endphp
 
                 <article class="workflow-card"
                          x-data="{
                              open: @js($loop->first || ($targetVersionId && $template->versions->contains('id', $targetVersionId))),
                              selectedVersion: @js($initialVersionId),
-                             editingDraft: @js($errors->any() && $targetVersionId && $initialVersionId === $targetVersionId
+                             editingDraft: @js($errors->any() && old('_method') === 'PUT' && $targetVersionId && $initialVersionId === $targetVersionId
                                  && $template->versions->firstWhere('id', $initialVersionId)?->status === 'draft'),
                              templateMeta: {
                                  id: @js($template->id),
@@ -220,30 +227,48 @@
                     <div class="workflow-version-pills-bar" role="tablist" aria-label="Version selection">
                         <span class="text-xs font-bold text-(--color-text-tertiary) mr-1">Workflow Versions:</span>
                         @foreach($template->versions as $version)
+                            @php($displayStatus = $versionStatuses[$version->id])
+                            <span class="inline-flex items-center gap-1.5">
                             <button type="button"
                                     @click="selectedVersion = '{{ $version->id }}'; editingDraft = false"
                                     :class="{ 'is-active': selectedVersion === '{{ $version->id }}' }"
                                     class="workflow-version-pill"
                                     role="tab"
                                     :aria-selected="selectedVersion === '{{ $version->id }}'">
-                                <span class="workflow-status-dot workflow-status-dot--{{ $version->status }}"></span>
+                                <span aria-hidden="true" class="workflow-status-dot workflow-status-dot--{{ $displayStatus === 'superseded' ? 'retired' : $version->status }}"></span>
                                 <span>Version {{ $version->version_number }}</span>
-                                <span class="text-2xs font-normal opacity-80">({{ str($version->status)->headline() }})</span>
+                                <span class="badge {{ $statusBadgeClasses[$displayStatus] }}">
+                                    {{ $versionStatusLabels[$displayStatus] ?? str($displayStatus)->headline() }}
+                                </span>
                                 @if($version->workflow_runs_count > 0)
                                     <span class="px-1.5 py-0.2 rounded-full text-2xs bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300 font-bold">
                                         {{ $version->workflow_runs_count }} proposals
                                     </span>
                                 @endif
                             </button>
+                            @if($displayStatus === 'superseded')
+                                <x-help-tip :text="$supersededHelp" label="About this superseded version" />
+                            @endif
+                            </span>
                         @endforeach
                     </div>
 
                     {{-- Version Content Panes --}}
                     <div class="workflow-version-content">
                         @foreach($template->versions as $version)
+                            @php($displayStatus = $versionStatuses[$version->id])
                             <div x-show="selectedVersion === '{{ $version->id }}'"
                                  id="version-{{ $version->id }}"
                                  class="{{ $targetVersionId === $version->id ? 'ring-2 ring-(--color-accent) rounded-lg p-2' : '' }}">
+
+                                @if($publishErrorVersion === $version->id && $errors->any())
+                                    <ul id="publish-errors-{{ $version->id }}" role="alert"
+                                        class="mb-3 list-inside list-disc rounded-md border border-(--color-destructive) bg-(--color-destructive-light) p-3 text-sm text-(--color-destructive)">
+                                        @foreach($errors->all() as $error)
+                                            <li>{{ $error }}</li>
+                                        @endforeach
+                                    </ul>
+                                @endif
 
                                 {{-- Version Summary & Action Banner --}}
                                 <div class="workflow-version-banner">
@@ -252,8 +277,8 @@
                                             <h3 class="text-sm font-bold text-(--color-text-primary)">
                                                 Version {{ $version->version_number }}
                                             </h3>
-                                            <span class="badge {{ $statusBadgeClasses[$version->status] ?? $statusBadgeClasses['draft'] }}">
-                                                {{ str($version->status)->headline() }}
+                                            <span class="badge {{ $statusBadgeClasses[$displayStatus] }}">
+                                                {{ $versionStatusLabels[$displayStatus] ?? str($displayStatus)->headline() }}
                                             </span>
                                             @if($version->workflow_runs_count > 0)
                                                 <span class="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-2xs font-bold text-sky-700 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-300">
@@ -289,7 +314,7 @@
                                             </button>
 
                                             <form method="POST"
-                                                  action="{{ route('dashboard.proposal-process-template-versions.publish', $version) }}"
+                                                  action="{{ route('dashboard.proposal-process-template-versions.publish', ['version' => $version->id, 'page' => $templates->currentPage()]) }}"
                                                   data-confirm-title="Publish this workflow?" data-confirm-action="Publish version" data-confirm="Once published, it becomes active for incoming event proposals, and its steps will be locked so ongoing reviews stay consistent. You can make future changes by creating a new version draft at any time.">
                                                 @csrf
                                                 <button type="submit" class="btn btn-primary btn-sm">
@@ -324,13 +349,16 @@
                                 {{-- Inline Draft Editor (When in Draft and editingDraft is toggled) --}}
                                 @if($version->status === 'draft')
                                     <div x-show="editingDraft" x-cloak class="mt-4">
-                                        <form method="POST" action="{{ route('dashboard.proposal-process-template-versions.update', $version) }}" class="space-y-4">
+                                        <form method="POST"
+                                              action="{{ route('dashboard.proposal-process-template-versions.update', ['version' => $version->id, 'page' => $templates->currentPage()]) }}"
+                                              novalidate class="flex max-h-[calc(100dvh-5rem)] flex-col">
                                             @csrf
                                             @method('PUT')
-                                            @php($draftInput = $targetVersionId === $version->id ? session()->getOldInput() : [])
+                                            @php($draftHasErrors = $targetVersionId === $version->id && old('_method') === 'PUT' && $errors->any())
+                                            @php($draftInput = $draftHasErrors ? session()->getOldInput() : [])
                                             @include('dashboard.proposal-process-templates.partials.template-version-form', [
                                                 'previewVersion' => $version,
-                                                'showStepErrors' => $targetVersionId === $version->id,
+                                                'showFormErrors' => $draftHasErrors,
                                                 'templateName' => data_get($draftInput, 'template_name', $template->name),
                                                 'templateDescription' => data_get($draftInput, 'template_description', $template->description),
                                                 'summary' => data_get($draftInput, 'summary', $version->summary),
@@ -421,19 +449,18 @@
                                             @forelse($version->applicabilityRules as $rule)
                                                 <div class="workflow-rule-card {{ $rule->is_default ? 'is-fallback' : '' }}">
                                                     <div class="workflow-rule-header">
-                                                        <span class="workflow-priority-badge">
-                                                            {{ $rule->is_default ? 'Default Workflow' : 'Priority Level ' . $rule->priority }}
+                                                        <span class="inline-flex items-center gap-1.5">
+                                                            <span class="workflow-priority-badge">
+                                                                {{ $rule->is_default ? 'Default Workflow' : 'Priority Level ' . $rule->priority }}
+                                                            </span>
+                                                            @if($rule->is_default)
+                                                                <x-help-tip text="This rule applies when no specific matching rule fits the proposal." label="About the default rule" />
+                                                            @endif
                                                         </span>
                                                         <span class="text-2xs font-bold {{ $rule->status === 'active' ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-500' }}">
                                                             {{ $rule->status === 'active' ? 'Active' : 'Inactive' }}
                                                         </span>
                                                     </div>
-
-                                                    @if($rule->is_default)
-                                                        <p class="text-2xs text-(--color-text-secondary) mt-1">
-                                                            Automatically applied to any student event proposal that does not match a specialized rule.
-                                                        </p>
-                                                    @endif
 
                                                     <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
                                                         @if($rule->organization_type)
@@ -512,13 +539,17 @@
 
     {{-- Create Template Modal Dialog --}}
     <dialog id="create-template-modal"
-            class="proposal-modal modal-lg"
+            class="proposal-modal modal-lg max-h-[calc(100dvh-2rem)]! [animation:none]!"
             aria-labelledby="create-template-modal-title"
+            x-data
+            @close="$el.querySelector('[data-workflow-builder]').dispatchEvent(new Event('workflow-reset'))"
             onclick="if (event.target === this) this.close()">
         <form method="POST"
               action="{{ route('dashboard.proposal-process-templates.store') }}"
-              class="proposal-modal-form">
+              novalidate
+              class="proposal-modal-form min-h-0! max-h-[calc(100dvh-2rem)]!">
             @csrf
+            <input type="hidden" name="workflow_form" value="create">
             <div class="proposal-modal-header">
                 <div class="proposal-modal-title-row">
                     <div>
@@ -530,21 +561,20 @@
                 </button>
             </div>
 
-            <div class="proposal-modal-body p-0">
-                @include('dashboard.proposal-process-templates.partials.template-version-form', [
-                    'showStepErrors' => ! $targetVersionId && ! old('_method'),
-                    'templateName' => old('template_name', ''),
-                    'templateDescription' => old('template_description', ''),
-                    'summary' => old('summary', 'Initial draft version'),
-                    'steps' => old('steps', []),
-                    'rules' => old('rules', []),
-                    'stepTypes' => $stepTypes,
-                    'organizationTypes' => $organizationTypes,
-                    'colleges' => $colleges,
-                    'submitLabel' => 'Create Template Draft',
-                    'formId' => 'create_modal',
-                ])
-            </div>
+            @include('dashboard.proposal-process-templates.partials.template-version-form', [
+                'showFormErrors' => $createHasErrors,
+                'useStarterRules' => ! $createHasErrors,
+                'templateName' => $createHasErrors ? old('template_name') : '',
+                'templateDescription' => $createHasErrors ? old('template_description') : '',
+                'summary' => $createHasErrors ? old('summary') : 'Initial draft version',
+                'steps' => $createHasErrors ? old('steps', []) : [],
+                'rules' => $createHasErrors ? old('rules', []) : [],
+                'stepTypes' => $stepTypes,
+                'organizationTypes' => $organizationTypes,
+                'colleges' => $colleges,
+                'submitLabel' => 'Create Template Draft',
+                'formId' => 'create_modal',
+            ])
         </form>
     </dialog>
 
@@ -589,7 +619,7 @@
     </dialog>
 
     {{-- Auto-open create modal if validation errors exist on create submission --}}
-    @if(!$targetVersionId && $errors->any() && old('template_name') && !old('_method'))
+    @if($createHasErrors)
         <script>
             document.addEventListener('DOMContentLoaded', () => {
                 document.getElementById('create-template-modal')?.showModal();

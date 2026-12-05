@@ -42,8 +42,17 @@ class EventExportData
 
         $summaryRows = self::summaryRows($event, $generatedBy, $generatedAt);
         $attendanceRows = self::attendanceRows($event, $event->attendanceRecords, $evaluationsByStudent);
-        $evaluationRows = [['Question', 'Average rating']];
+        $openEndedQuestions = EventEvaluationForm::openEndedMapForEvent($event);
+        $evaluationRows = [['Question', $openEndedQuestions === [] ? 'Average rating' : 'Result']];
         foreach ($questions as $key => $question) {
+            if (isset($openEndedQuestions[$key])) {
+                // Aggregate only: individual written answers never leave the event-scoped view.
+                $answered = $event->evaluations->filter(fn (Evaluation $evaluation): bool => filled($evaluation->text_answers[$key] ?? null))->count();
+                $evaluationRows[] = [$question['label'], $answered.' written '.Str::plural('answer', $answered)];
+
+                continue;
+            }
+
             $scores = $event->evaluations
                 ->map(fn (Evaluation $evaluation) => $evaluation->section_scores[$key] ?? null)
                 ->filter(fn ($score) => is_numeric($score));

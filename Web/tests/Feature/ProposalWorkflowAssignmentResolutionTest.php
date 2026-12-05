@@ -431,7 +431,7 @@ class ProposalWorkflowAssignmentResolutionTest extends TestCase
         $replacementDean = User::factory()->create();
         $this->adminAssignment($replacementDean, 'College Dean', 'Dean', college: $context['college']);
         $replacementSecurity = User::factory()->create();
-        $replacementSecurity->assignRole('Chief Security');
+        $this->adminAssignment($replacementSecurity, 'Chief Security', 'Security Officer');
 
         $service = app(ProposalWorkflowTaskService::class);
         foreach (['dean' => 'security', 'security' => 'dean'] as $rejectingRole => $siblingRole) {
@@ -970,7 +970,7 @@ class ProposalWorkflowAssignmentResolutionTest extends TestCase
         }
 
         $this->adminAssignment($dean, 'College Dean', 'Dean, College of Science and Mathematics', college: $college);
-        $this->adminAssignment($osa, 'Super Admin (OSA)', 'OSA Workflow Approver');
+        app(AdminAssignmentService::class)->appointOsa($osa, $osa);
 
         if ($security) {
             $this->adminAssignment($security, 'Chief Security', 'Chief Security Officer');

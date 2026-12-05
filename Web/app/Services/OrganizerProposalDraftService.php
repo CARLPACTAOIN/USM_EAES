@@ -8,7 +8,6 @@ use App\Models\Event;
 use App\Models\Organization;
 use App\Models\User;
 use App\Models\Venue;
-use App\Support\EventEvaluationForm;
 use DomainException;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\UploadedFile;
@@ -134,11 +133,13 @@ class OrganizerProposalDraftService
     {
         $this->authorize($event, $actor);
 
-        if (! in_array($event->status, [Event::STATUS_DRAFT, Event::STATUS_REVISION_REQUESTED], true)) {
-            throw new DomainException('Only draft or revision-requested proposals can be autosaved.');
-        }
-
         return DB::transaction(function () use ($actor, $data, $event): Event {
+            $event = Event::query()->lockForUpdate()->findOrFail($event->id);
+
+            if (! in_array($event->status, [Event::STATUS_DRAFT, Event::STATUS_REVISION_REQUESTED], true)) {
+                throw new DomainException('Only draft or revision-requested proposals can be autosaved.');
+            }
+
             $eventUpdates = $this->eventUpdates($data);
 
             if (array_key_exists('location_type', $eventUpdates)) {
@@ -161,7 +162,7 @@ class OrganizerProposalDraftService
             }
 
             if (Arr::has($data, 'evaluation_questions')) {
-                $demographics = $event->target_demographics ?? [];
+                $demographics = $eventUpdates['target_demographics'] ?? ($event->target_demographics ?? []);
                 $demographics['evaluation_questions'] = $data['evaluation_questions'];
                 $eventUpdates['target_demographics'] = $demographics;
             }
@@ -228,15 +229,6 @@ class OrganizerProposalDraftService
 
             if ($packetUpdates !== []) {
                 $packet->update($packetUpdates);
-            }
-
-            if (Arr::has($data, 'evaluation_questions') && $data['evaluation_questions'] !== []) {
-                EventEvaluationForm::createForEvent(
-                    $event,
-                    $actor,
-                    $data['evaluation_questions'],
-                    'Evaluation - '.$event->title,
-                );
             }
 
             $this->syncCanonicalAttachments($packet, $event, $actor);
@@ -308,6 +300,8 @@ class OrganizerProposalDraftService
         foreach (self::EVENT_FIELDS as $field) {
             if (Arr::has($data, $field)) {
                 $updates[$field] = $this->normalize($field, $data[$field]);
+            } elseif (in_array($field, ['start_date', 'end_date'], true) && Arr::has($data, 'canonical_packet.'.$field)) {
+                $updates[$field] = $this->normalize($field, data_get($data, 'canonical_packet.'.$field));
             }
         }
 

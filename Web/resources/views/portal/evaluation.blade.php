@@ -58,6 +58,10 @@
             remainingSeconds: @js($windowRemainingSeconds),
             percent: @js($displayPercent),
             timer: null,
+            countAnswered(form) {
+                this.answered = form.querySelectorAll('[name^=section_scores]:checked').length
+                    + [...form.querySelectorAll('[name^=text_answers]')].filter(field => field.value.trim() !== '').length;
+            },
             init() {
                 this.tick();
                 this.timer = window.setInterval(() => this.tick(), 30000);
@@ -143,7 +147,7 @@
 
         <dl class="eval-facts">
             <div><dt>Schedule</dt><dd>{{ $scheduleSummary }}</dd></div>
-            <div><dt>Questions</dt><dd>{{ $questionCount }} Likert {{ Str::plural('item', $questionCount) }}</dd></div>
+            <div><dt>Questions</dt><dd>{{ $questionCount }} {{ Str::plural('question', $questionCount) }}</dd></div>
             <div><dt>Attendance</dt><dd>{{ $validationState }}</dd></div>
             <div class="eval-deadline is-{{ $deadlineTone }}" :class="urgencyClass">
                 <dt>Evaluation window. {{ $windowOpen ? 'Closes' : 'Closed' }} {{ $windowCloseAt?->format('M d, Y g:i A') ?? 'Unavailable' }}</dt>
@@ -161,7 +165,7 @@
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 9v3.75m0 3.75h.008v.008H12V16.5Zm8.25 2.25-7.1-14.2a1.25 1.25 0 0 0-2.3 0l-7.1 14.2A1.25 1.25 0 0 0 4.86 20.5h14.28a1.25 1.25 0 0 0 1.11-1.75Z"/></svg>
                         <div>
                             <strong>Please review your answers.</strong>
-                            <span>Some required ratings are missing or invalid.</span>
+                            <span>Some answers are missing or invalid.</span>
                         </div>
                     </div>
                 @endif
@@ -200,14 +204,14 @@
                     </section>
                 @else
                     <form method="POST" action="{{ route('portal.evaluation.submit') }}" class="portal-evaluation-form"
-                          x-data="confirmAction" x-init="$nextTick(() => answered = $el.querySelectorAll('input[type=radio]:checked').length)" @change="answered = $el.querySelectorAll('input[type=radio]:checked').length" @submit.prevent="askConfirm('Are you sure you want to submit this evaluation? This action cannot be undone.', $el)">
+                          x-data="confirmAction" x-init="$nextTick(() => countAnswered($root))" @input="countAnswered($root)" @submit.prevent="askConfirm('Are you sure you want to submit this evaluation? This action cannot be undone.', $el)">
                         @csrf
                         <input type="hidden" name="event_id" value="{{ $event->id }}">
 
                         <div class="portal-evaluation-form-head">
                             <div>
-                                <h2>Rate this event</h2>
-                                <p>Use the 1-5 scale for each item. Required questions are marked with an asterisk.</p>
+                                <h2>Evaluate this event</h2>
+                                <p>Rate from 1 to 5 or write your answer. Required questions are marked with an asterisk.</p>
                             </div>
                             
                         </div>
@@ -215,11 +219,12 @@
                         <div class="portal-evaluation-question-list">
                             @foreach($categories as $key => $category)
                                 @php($scaleLabels = $category['scale_labels'] ?? [])
+                                @php($isOpenEnded = $category['type'] === \App\Support\EvaluationQuestions::TYPE_OPEN_ENDED)
                                 <section class="portal-evaluation-question">
                                     <div class="portal-evaluation-question-top">
                                         <span class="portal-evaluation-question-number" aria-hidden="true">{{ $loop->iteration }}</span>
                                         <div>
-                                            <label class="portal-evaluation-question-label" id="question-label-{{ $key }}">
+                                            <label class="portal-evaluation-question-label" id="question-label-{{ $key }}" @if($isOpenEnded) for="answer_{{ $key }}" @endif>
                                                 {{ $category['label'] }}
                                                 @if($category['required'])
                                                     <span aria-label="required">*</span>
@@ -231,6 +236,13 @@
                                         </div>
                                     </div>
 
+                                    @if($isOpenEnded)
+                                        <textarea name="text_answers[{{ $key }}]" id="answer_{{ $key }}" rows="4"
+                                                  class="form-input @error("text_answers.$key") form-input-error @enderror"
+                                                  maxlength="{{ \App\Support\EvaluationQuestions::TEXT_ANSWER_MAX }}"
+                                                  @required($category['required'])>{{ old("text_answers.$key") }}</textarea>
+                                        @error("text_answers.$key") <p class="form-error" role="alert">{{ $message }}</p> @enderror
+                                    @else
                                     <div class="portal-evaluation-likert" role="radiogroup" aria-labelledby="question-label-{{ $key }}">
                                         @for($i = (int) $category['scale_min']; $i <= (int) $category['scale_max']; $i++)
                                             <div class="portal-evaluation-likert-option">
@@ -247,6 +259,7 @@
                                             </div>
                                         @endfor
                                     </div>
+                                    @endif
                                     @error("section_scores.$key") <p class="form-error" role="alert">{{ $message }}</p> @enderror
                                 </section>
                             @endforeach
@@ -264,7 +277,7 @@
                         </div>
 
                         <div class="portal-evaluation-actions">
-                            <p class="eval-progress" aria-live="polite"><strong x-text="answered">0</strong> of {{ $questionCount }} rated</p>
+                            <p class="eval-progress" aria-live="polite"><strong x-text="answered">0</strong> of {{ $questionCount }} answered</p>
                             <a href="{{ route('portal') }}" class="btn btn-secondary">Cancel</a>
                             <button type="submit" class="btn btn-primary">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\AdminAssignment;
+use App\Models\AuditLog;
 use App\Models\OrganizationOfficer;
 use App\Models\OrganizationOfficerRoster;
 use App\Models\User;
@@ -35,6 +36,7 @@ class OfficerAuthorityProjectionService
 
             foreach ($staleAssignments as $staleAssignment) {
                 $this->revoke($staleAssignment, $approvedBy, 'Officer record is no longer active.');
+                $this->audit($staleAssignment, $roster, $approvedBy, 'revoke-officer-authority');
             }
 
             $legacyAssignments = AdminAssignment::query()
@@ -55,34 +57,45 @@ class OfficerAuthorityProjectionService
                     'revoked_at' => now(),
                     'revocation_reason' => 'Superseded by verified Officer Roster authority.',
                 ]);
+                $this->audit($legacyAssignment, $roster, $approvedBy, 'revoke-officer-authority');
             }
 
             foreach ($authorityOfficers as $officer) {
-                $assignment = AdminAssignment::query()->updateOrCreate(
+                $assignment = AdminAssignment::query()->firstOrNew(
                     [
                         'source_type' => AdminAssignment::SOURCE_VERIFIED_OFFICER,
                         'source_id' => $officer->id,
-                    ],
-                    [
-                        'user_id' => $officer->user_id,
-                        'role_name' => $this->roleNameFor($roster),
-                        'organization_id' => $roster->organization_id,
-                        'college_id' => $roster->organization->college_id,
-                        'department_id' => $roster->organization->department_id,
-                        'school_year_id' => $roster->school_year_id,
-                        'academic_year' => $roster->schoolYear->label,
-                        'term_start' => $officer->effective_start ?? $roster->schoolYear->starts_on,
-                        'term_end' => $officer->effective_end ?? $roster->schoolYear->ends_on,
-                        'position_title' => $officer->position_title,
-                        'status' => AdminAssignment::STATUS_ACTIVE,
-                        'is_primary_admin' => $officer->position_key === OrganizationOfficer::POSITION_PRESIDENT,
-                        'approved_by' => $approvedBy->id,
-                        'approved_at' => now(),
-                        'revoked_by' => null,
-                        'revoked_at' => null,
-                        'revocation_reason' => null,
                     ]
                 );
+                $granted = ! $assignment->exists || $assignment->status !== AdminAssignment::STATUS_ACTIVE;
+                $assignment->fill([
+                    'user_id' => $officer->user_id,
+                    'role_name' => $this->roleNameFor($roster),
+                    'organization_id' => $roster->organization_id,
+                    'college_id' => $roster->organization->college_id,
+                    'department_id' => $roster->organization->department_id,
+                    'school_year_id' => $roster->school_year_id,
+                    'academic_year' => $roster->schoolYear->label,
+                    'term_start' => $officer->effective_start ?? $roster->schoolYear->starts_on,
+                    'term_end' => $officer->effective_end ?? $roster->schoolYear->ends_on,
+                    'position_title' => $officer->position_title,
+                    'status' => AdminAssignment::STATUS_ACTIVE,
+                    'is_primary_admin' => $officer->position_key === OrganizationOfficer::POSITION_PRESIDENT,
+                    'revoked_by' => null,
+                    'revoked_at' => null,
+                    'revocation_reason' => null,
+                ]);
+
+                if ($granted) {
+                    $assignment->approved_by = $approvedBy->id;
+                    $assignment->approved_at = now();
+                }
+
+                $assignment->save();
+
+                if ($granted) {
+                    $this->audit($assignment, $roster, $approvedBy, 'grant-officer-authority');
+                }
 
                 $this->assignments->syncUserProjection($assignment->user);
             }
@@ -91,6 +104,21 @@ class OfficerAuthorityProjectionService
                 $this->assignments->syncUserProjection($user->fresh());
             }
         });
+    }
+
+    private function audit(AdminAssignment $assignment, OrganizationOfficerRoster $roster, User $actor, string $action): void
+    {
+        AuditLog::create([
+            'target_id' => $assignment->id,
+            'admin_id' => $actor->id,
+            'action' => $action,
+            'details' => [
+                ...$assignment->only(['user_id', 'role_name', 'status', 'source_id', 'revocation_reason']),
+                'organization_id' => $roster->organization_id,
+                'school_year_id' => $roster->school_year_id,
+                'officer_roster_id' => $roster->id,
+            ],
+        ]);
     }
 
     private function revoke(AdminAssignment $assignment, User $revokedBy, string $reason): void

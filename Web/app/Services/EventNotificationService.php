@@ -17,7 +17,10 @@ class EventNotificationService
     /** @var array<string, bool> */
     private array $dispatchedKeys = [];
 
-    public function __construct(private readonly AdminScopeService $adminScopes) {}
+    public function __construct(
+        private readonly AdminScopeService $adminScopes,
+        private readonly EmailDeliveryService $emails,
+    ) {}
 
     public function notifyParticipantScopeInvitation(EventParticipationScope $scope): int
     {
@@ -662,6 +665,8 @@ class EventNotificationService
         DB::afterCommit(function () use ($user, $notificationPayload): void {
             $user->notify(new EventWorkflowNotification($notificationPayload));
         });
+
+        $this->emails->enqueueWorkflow($user, $key, $notificationPayload);
 
         return true;
     }

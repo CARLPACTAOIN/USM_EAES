@@ -3,32 +3,52 @@
 namespace App\Services;
 
 use App\Models\OrganizationMembership;
+use App\Models\OrganizationOfficer;
+use App\Models\OrganizationOfficerRoster;
 use App\Models\Program;
 use App\Models\SchoolYear;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class StudentProfileService
 {
+    public const OFFICER_ORGANIZATION_CHANGE_MESSAGE = 'Resolve your active office through an Officer Change Request before changing your organization.';
+
+    public function officerMustStayInOrganization(User $user, string $organizationId, SchoolYear $schoolYear): bool
+    {
+        return $user->organization_id !== $organizationId
+            && OrganizationOfficer::query()
+                ->where('user_id', $user->id)
+                ->where('status', OrganizationOfficer::STATUS_ACTIVE)
+                ->whereIn('position_key', [OrganizationOfficer::POSITION_PRESIDENT, OrganizationOfficer::POSITION_SECRETARY])
+                ->whereHas('roster', fn (Builder $query) => $query
+                    ->where('school_year_id', $schoolYear->id)
+                    ->where('status', OrganizationOfficerRoster::STATUS_VERIFIED))
+                ->exists();
+    }
+
     /**
      * @param  array{college_id: string, department_id: string, program_id: string, organization_id: string, year_level: string, student_id_number: string, qr_code_value: string}  $data
      */
     public function update(User $user, array $data): User
     {
-        $activeSchoolYear = SchoolYear::query()
-            ->where('status', SchoolYear::STATUS_ACTIVE)
-            ->first();
-
-        if (! $activeSchoolYear) {
-            throw ValidationException::withMessages([
-                'school_year' => 'Student onboarding requires an active School Year.',
-            ]);
-        }
-
         $program = Program::findOrFail($data['program_id']);
 
-        return DB::transaction(function () use ($user, $data, $program, $activeSchoolYear): User {
+        return DB::transaction(function () use ($user, $data, $program): User {
+            $activeSchoolYear = SchoolYear::query()->where('status', SchoolYear::STATUS_ACTIVE)->lockForUpdate()->first();
+
+            if (! $activeSchoolYear) {
+                throw ValidationException::withMessages([
+                    'school_year' => 'Student onboarding requires an active School Year.',
+                ]);
+            }
+
+            if ($this->officerMustStayInOrganization($user->refresh(), $data['organization_id'], $activeSchoolYear)) {
+                throw ValidationException::withMessages(['organization_id' => self::OFFICER_ORGANIZATION_CHANGE_MESSAGE]);
+            }
+
             $user->update([
                 'college_id' => $data['college_id'],
                 'department_id' => $data['department_id'],

@@ -24,6 +24,8 @@ class SchoolYearLifecycleService
     public function create(array $data, User $actor): SchoolYear
     {
         return DB::transaction(function () use ($data, $actor) {
+            $this->assertAvailableDates($data);
+
             $schoolYear = SchoolYear::create([
                 'label' => $data['label'],
                 'starts_on' => $data['starts_on'],
@@ -34,15 +36,85 @@ class SchoolYearLifecycleService
             $this->audit($schoolYear, $actor, 'create-school-year');
 
             return $schoolYear->fresh($this->relationships());
-        });
+        }, attempts: 5);
     }
 
-    public function activate(SchoolYear $schoolYear, User $actor): SchoolYear
+    public function update(SchoolYear $schoolYear, array $data, User $actor): void
     {
-        return DB::transaction(function () use ($schoolYear, $actor) {
+        DB::transaction(function () use ($schoolYear, $data, $actor): void {
+            $schoolYear = $this->lockDraft($schoolYear);
+            $this->assertAvailableDates($data, $schoolYear);
+            $schoolYear->update($data);
+            $this->audit($schoolYear, $actor, 'update-school-year');
+        }, attempts: 5);
+    }
+
+    public function delete(SchoolYear $schoolYear, User $actor): void
+    {
+        DB::transaction(function () use ($schoolYear, $actor): void {
+            $schoolYear = $this->lockDraft($schoolYear);
+
+            if ($schoolYear->officerRosters()->exists()) {
+                throw ValidationException::withMessages(['school_year' => 'Remove the draft year’s officer rosters before deleting it.']);
+            }
+
+            if (AdminAssignment::query()->where('school_year_id', $schoolYear->id)
+                ->where('source_type', AdminAssignment::SOURCE_OSA_DESIGNATION)->exists()) {
+                throw ValidationException::withMessages(['school_year' => 'This School Year has institutional appointment history and cannot be deleted.']);
+            }
+
+            $this->audit($schoolYear, $actor, 'delete-school-year');
+            $schoolYear->delete();
+        }, attempts: 5);
+    }
+
+    private function lockDraft(SchoolYear $schoolYear): SchoolYear
+    {
+        $schoolYear = SchoolYear::query()->lockForUpdate()->findOrFail($schoolYear->id);
+
+        if ($schoolYear->status !== SchoolYear::STATUS_DRAFT) {
+            throw ValidationException::withMessages(['school_year' => 'Only draft School Years can be edited or deleted.']);
+        }
+
+        return $schoolYear;
+    }
+
+    private function assertAvailableDates(array $data, ?SchoolYear $schoolYear = null): void
+    {
+        // Serialize overlapping range checks, including when no School Year exists yet.
+        if (DB::getDriverName() === 'pgsql') {
+            DB::select("select pg_advisory_xact_lock(hashtext('eventia.school_year_dates'))");
+        }
+
+        if (SchoolYear::overlaps($data['starts_on'], $data['ends_on'], $schoolYear)) {
+            throw ValidationException::withMessages(['starts_on' => 'These dates overlap another School Year.']);
+        }
+
+        if (SchoolYear::where('label', $data['label'])->when($schoolYear, fn ($query) => $query->whereKeyNot($schoolYear->id))->exists()) {
+            throw ValidationException::withMessages(['label' => 'This School Year label already exists.']);
+        }
+    }
+
+    public function activate(
+        SchoolYear $schoolYear,
+        User $actor,
+        ?string $confirmationLabel = null,
+        ?string $expectedActiveId = null,
+    ): SchoolYear {
+        return DB::transaction(function () use ($schoolYear, $actor, $confirmationLabel, $expectedActiveId) {
             SchoolYear::query()->lockForUpdate()->get();
 
             $schoolYear = SchoolYear::query()->lockForUpdate()->findOrFail($schoolYear->id);
+
+            if ($confirmationLabel !== null) {
+                if ($schoolYear->label !== $confirmationLabel) {
+                    throw ValidationException::withMessages(['confirmation_label' => 'Type the new School Year label exactly as shown.']);
+                }
+
+                if (SchoolYear::active()?->id !== $expectedActiveId || $schoolYear->status !== SchoolYear::STATUS_DRAFT) {
+                    throw ValidationException::withMessages(['school_year' => 'School Year status changed. Review the current years before confirming again.']);
+                }
+            }
 
             if ($schoolYear->status === SchoolYear::STATUS_CLOSED) {
                 throw ValidationException::withMessages([
@@ -344,6 +416,7 @@ class SchoolYearLifecycleService
 
         $legacyAssignments = AdminAssignment::query()
             ->with('user')
+            ->where('role_name', '!=', AdminAssignmentService::OSA_ROLE)
             ->whereNull('source_type')
             ->whereIn('organization_id', $organizationIds)
             ->where('academic_year', $schoolYear->label)

@@ -6,7 +6,6 @@ use App\Models\AuditLog;
 use App\Models\CanonicalPpaAttachment;
 use App\Models\CanonicalPpaPacket;
 use App\Models\Event;
-use App\Models\EventDay;
 use App\Models\EventPermitVersion;
 use App\Models\Organization;
 use App\Models\SchoolYear;
@@ -110,7 +109,7 @@ class EventProposalDraftService
                     'resolution_number' => $data['resolution_number'],
                 ]);
 
-                $this->replaceEventDays($event, $this->sessionSchedules->normalizeEventDays($data['event_days']));
+                $this->sessionSchedules->replaceEventDays($event, $this->sessionSchedules->normalizeEventDays($data['event_days']));
                 $packet = $this->syncCanonicalPacket($event, $actor, $data);
                 $this->syncCanonicalAttachments($packet, $event, $actor);
 
@@ -207,7 +206,7 @@ class EventProposalDraftService
                     'resolution_number' => $data['resolution_number'],
                 ]);
 
-                $this->replaceEventDays($event, $this->sessionSchedules->normalizeEventDays($data['event_days']));
+                $this->sessionSchedules->replaceEventDays($event, $this->sessionSchedules->normalizeEventDays($data['event_days']));
                 $packet = $this->syncCanonicalPacket($event, $actor, $data);
                 $this->syncCanonicalAttachments($packet, $event, $actor);
 
@@ -273,26 +272,6 @@ class EventProposalDraftService
 
         if (! in_array($parentEvent->organization?->type, self::PARENT_ORGANIZER_TYPES, true)) {
             throw new DomainException('Sub-events can only be linked to USG or LSG parent events.');
-        }
-    }
-
-    /**
-     * @param  list<array{date: string, start_time: string, end_time: string, sessions?: list<array<string, mixed>>}>  $eventDays
-     */
-    private function replaceEventDays(Event $event, array $eventDays): void
-    {
-        $event->eventDays()->delete();
-
-        foreach ($eventDays as $index => $dayData) {
-            $eventDay = EventDay::create([
-                'event_id' => $event->id,
-                'day_number' => $index + 1,
-                'date' => $dayData['date'],
-                'start_time' => $dayData['start_time'],
-                'end_time' => $dayData['end_time'],
-            ]);
-
-            $this->sessionSchedules->replaceSessions($eventDay, $dayData['sessions']);
         }
     }
 

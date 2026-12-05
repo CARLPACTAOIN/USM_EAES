@@ -24,6 +24,11 @@ class OsaAuthorityOverrideService
     {
         return DB::transaction(function () use ($data, $actor): OsaAuthorityOverride {
             $assignment = $this->sourceAssignment($data);
+
+            if ($assignment?->role_name === AdminAssignmentService::OSA_ROLE || ($data['role_name'] ?? null) === AdminAssignmentService::OSA_ROLE) {
+                throw ValidationException::withMessages(['assignment_id' => 'Manage OSA appointments in the OSA Staff section.']);
+            }
+
             $scope = $this->scopeFromData($data, $assignment);
             $termStart = $data['term_start'] ?? (isset($data['starts_at']) ? Carbon::parse($data['starts_at'])->toDateString() : $assignment?->term_start?->toDateString());
             $termEnd = $data['term_end'] ?? (isset($data['expires_at']) ? Carbon::parse($data['expires_at'])->toDateString() : $assignment?->term_end?->toDateString());

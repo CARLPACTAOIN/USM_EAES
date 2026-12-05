@@ -7,6 +7,7 @@ use App\Http\Requests\SaveParticipantPacketDraftRequest;
 use App\Http\Requests\SubmitEventProposalRequest;
 use App\Http\Requests\SubmitParticipantPacketRequest;
 use App\Jobs\ResolveAttendanceJob;
+use App\Models\AdminAssignment;
 use App\Models\AuditLog;
 use App\Models\CanonicalPpaAttachment;
 use App\Models\Event;
@@ -19,6 +20,7 @@ use App\Models\ProposalProcessStep;
 use App\Models\ProposalWorkflowRun;
 use App\Models\RawScan;
 use App\Models\ScannerSession;
+use App\Models\SchoolYear;
 use App\Models\User;
 use App\Services\AdminAssignmentService;
 use App\Services\AdminScopeService;
@@ -33,6 +35,7 @@ use App\Services\ProposalWorkflowTaskService;
 use App\Services\ScannerAssignmentService;
 use App\Services\ScannerSessionService;
 use App\Support\AdminScope;
+use App\Support\EvaluationQuestions;
 use App\Support\EventTenantScope;
 use Carbon\Carbon;
 use DomainException;
@@ -99,8 +102,10 @@ class DashboardController extends Controller
             ->latest()
             ->take(5)
             ->get();
+        $needsSchoolYear = $user->hasRole(AdminAssignmentService::OSA_ROLE) && SchoolYear::active() === null;
 
         return view('dashboard.index', compact(
+            'needsSchoolYear',
             'stats',
             'recentEvents',
             'needsActionItems',
@@ -217,10 +222,7 @@ class DashboardController extends Controller
             'event_days.*.sessions.*.start_time' => 'required|date_format:H:i',
             'event_days.*.sessions.*.end_time' => 'required|date_format:H:i',
             'event_days.*.sessions.*.required_for_attendance' => 'nullable|boolean',
-            'evaluation_questions' => 'required|array|min:1|max:10',
-            'evaluation_questions.*.id' => 'nullable|string|max:80',
-            'evaluation_questions.*.label' => 'required|string|max:180',
-            'evaluation_questions.*.description' => 'nullable|string|max:500',
+            ...EvaluationQuestions::rules('evaluation_questions'),
         ], [], [
             'organization_id' => 'organizer',
             'proposal_category' => 'PPA category',
@@ -396,10 +398,7 @@ class DashboardController extends Controller
             'event_days.*.sessions.*.start_time' => 'required|date_format:H:i',
             'event_days.*.sessions.*.end_time' => 'required|date_format:H:i',
             'event_days.*.sessions.*.required_for_attendance' => 'nullable|boolean',
-            'evaluation_questions' => 'required|array|min:1|max:10',
-            'evaluation_questions.*.id' => 'nullable|string|max:80',
-            'evaluation_questions.*.label' => 'required|string|max:180',
-            'evaluation_questions.*.description' => 'nullable|string|max:500',
+            ...EvaluationQuestions::rules('evaluation_questions'),
         ]);
 
         $validator->after(function ($validator) use ($request, $event): void {
@@ -583,6 +582,7 @@ class DashboardController extends Controller
         return view('dashboard.events.proposal-preview', [
             'event' => $event,
             'packet' => $event->canonicalPpaPacket,
+            'eventDays' => $this->sessionSchedules->proposalDays($event),
         ]);
     }
 
@@ -1341,6 +1341,7 @@ class DashboardController extends Controller
             return redirect()->back()->withErrors($validator)->withInput();
         }
 
+        $schoolYear = SchoolYear::active();
         $organization = $request->filled('organization_id') ? Organization::find($request->organization_id) : null;
         $newAdmin = User::create([
             'name' => $request->name,
@@ -1357,7 +1358,7 @@ class DashboardController extends Controller
             roleName: $request->role,
             organization: $organization,
             college: $organization?->college,
-            academicYear: now()->year.'-'.(now()->year + 1),
+            academicYear: $schoolYear?->label ?? AdminAssignment::YEAR_UNASSIGNED,
             termStart: now()->toDateString(),
             termEnd: now()->addYear()->toDateString(),
             positionTitle: 'Direct OSA assignment',

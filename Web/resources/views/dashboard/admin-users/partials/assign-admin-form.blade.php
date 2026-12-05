@@ -285,7 +285,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div>
                     <label for="academic-year" class="form-label">Academic Year</label>
-                    <input type="text" name="academic_year" id="academic-year" value="{{ old('academic_year', now()->year . '-' . (now()->year + 1)) }}" class="form-input @error('academic_year') form-input-error @enderror">
+                    <input type="text" name="academic_year" id="academic-year" value="{{ old('academic_year', $currentAy) }}" class="form-input @error('academic_year') form-input-error @enderror">
                     @error('academic_year') <p class="form-error" role="alert">{{ $message }}</p> @enderror
                 </div>
                 <div>

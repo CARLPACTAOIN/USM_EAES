@@ -9,13 +9,27 @@ use App\Models\Department;
 use App\Models\Organization;
 use App\Models\SchoolYear;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Spatie\Permission\Models\Role;
 
 class AdminAssignmentService
 {
+    public const OSA_ROLE = 'Super Admin (OSA)';
+
+    public const INSTITUTIONAL_APPOINTMENTS = [
+        'Organization Adviser' => 'organization_id',
+        'Department Chairperson' => 'department_id',
+        'College Dean' => 'college_id',
+        'Chief Security' => null,
+    ];
+
+    private const INSTITUTIONAL_TERM = 'Institutional';
+
     public const ADMIN_ROLES = [
-        'Super Admin (OSA)',
+        self::OSA_ROLE,
         'USG Admin',
         'LSG Admin',
         'Society Admin',
@@ -35,6 +49,168 @@ class AdminAssignmentService
 
     public const OSA_DIRECT_ASSIGNABLE_ROLES = [...self::OSA_ASSIGNABLE_ROLES, 'Venue Custodian'];
 
+    public function bootstrapOsa(string $email, string $name): AdminAssignment
+    {
+        return DB::transaction(function () use ($email, $name) {
+            $this->lockOsaRole();
+
+            if ($this->activeOsaAssignments()->exists()) {
+                throw ValidationException::withMessages(['osa' => 'An active OSA assignment already exists.']);
+            }
+
+            $user = User::whereRaw('LOWER(email) = ?', [$email])->first() ?? User::create([
+                'email' => $email,
+                'name' => $name,
+                'password' => Str::random(64),
+                'user_type' => 'faculty_or_staff_pending',
+            ]);
+
+            return $this->assignOsa($user, $user, sourceType: 'bootstrap');
+        }, attempts: 5);
+    }
+
+    public function appointOsa(User $user, User $actor): AdminAssignment
+    {
+        return DB::transaction(function () use ($user, $actor): AdminAssignment {
+            $this->lockOsaRole();
+
+            if (! $actor->fresh()?->hasRole(self::OSA_ROLE)) {
+                throw ValidationException::withMessages(['osa' => 'Only OSA staff can appoint OSA staff.']);
+            }
+
+            return $this->assignOsa($user, $actor);
+        }, attempts: 5);
+    }
+
+    private function assignOsa(User $user, User $actor, ?string $sourceType = null): AdminAssignment
+    {
+        return $this->createAssignment(
+            user: $user,
+            roleName: self::OSA_ROLE,
+            organization: null,
+            college: null,
+            academicYear: self::INSTITUTIONAL_TERM,
+            termStart: null,
+            termEnd: null,
+            positionTitle: null,
+            approvedBy: $actor,
+            isPrimaryAdmin: false,
+            sourceType: $sourceType,
+        );
+    }
+
+    public function appointInstitutional(
+        User $user,
+        string $roleName,
+        SchoolYear $schoolYear,
+        Organization|Department|College|null $scope,
+        User $actor,
+    ): AdminAssignment {
+        $scopeColumn = self::INSTITUTIONAL_APPOINTMENTS[$roleName] ?? null;
+        $actualColumn = match (true) {
+            $scope instanceof Organization => 'organization_id',
+            $scope instanceof Department => 'department_id',
+            $scope instanceof College => 'college_id',
+            default => null,
+        };
+
+        if (! array_key_exists($roleName, self::INSTITUTIONAL_APPOINTMENTS) || $scopeColumn !== $actualColumn) {
+            throw ValidationException::withMessages(['appointment_role' => 'Select an institutional role and its matching scope.']);
+        }
+
+        return DB::transaction(function () use ($user, $roleName, $schoolYear, $scope, $actor, $scopeColumn): AdminAssignment {
+            $schoolYear = SchoolYear::query()->lockForUpdate()->findOrFail($schoolYear->id);
+
+            if (! $actor->fresh()?->hasRole(self::OSA_ROLE)) {
+                throw ValidationException::withMessages(['appointment_role' => 'Only OSA staff can appoint institutional approvers.']);
+            }
+
+            $isSecurity = $roleName === 'Chief Security';
+
+            if (! $user->hasRole('Faculty') && ! ($isSecurity && $user->hasRole('Chief Security'))) {
+                throw ValidationException::withMessages([
+                    'appointment_email' => $isSecurity
+                        ? 'Select an existing Faculty or Chief Security account.'
+                        : 'Select an existing Faculty account.',
+                ]);
+            }
+
+            if ($isSecurity && $user->hasRole(self::OSA_ROLE)) {
+                throw ValidationException::withMessages(['appointment_email' => 'Chief Security and OSA must use separate accounts.']);
+            }
+
+            if ($schoolYear->status === SchoolYear::STATUS_CLOSED) {
+                throw ValidationException::withMessages(['appointment_year' => 'Select an active or draft School Year.']);
+            }
+
+            $current = AdminAssignment::query()
+                ->where('role_name', $roleName)
+                ->where('school_year_id', $schoolYear->id)
+                ->where('status', AdminAssignment::STATUS_ACTIVE)
+                ->where('is_primary_admin', true)
+                ->when(
+                    $scopeColumn,
+                    fn (Builder $query) => $query->where($scopeColumn, $scope?->id),
+                    fn (Builder $query) => $query->whereNull(['organization_id', 'department_id', 'college_id']),
+                )
+                ->get();
+
+            if ($current->count() === 1
+                && $current->first()->user_id === $user->id
+                && $current->first()->source_type === AdminAssignment::SOURCE_OSA_DESIGNATION) {
+                return $current->first();
+            }
+
+            foreach ($current as $previous) {
+                $this->revokeAssignment($previous, $actor, 'Replaced by a new institutional appointment.');
+            }
+
+            $assignment = AdminAssignment::create([
+                'user_id' => $user->id,
+                'role_name' => $roleName,
+                'organization_id' => $scope instanceof Organization ? $scope->id : null,
+                'department_id' => $scope instanceof Department ? $scope->id : null,
+                'college_id' => $scope instanceof College ? $scope->id : null,
+                'school_year_id' => $schoolYear->id,
+                'academic_year' => $schoolYear->label,
+                'source_type' => AdminAssignment::SOURCE_OSA_DESIGNATION,
+                'status' => AdminAssignment::STATUS_ACTIVE,
+                'is_primary_admin' => true,
+                'approved_by' => $actor->id,
+                'approved_at' => now(),
+            ]);
+
+            $this->syncUserProjection($user->fresh());
+
+            AuditLog::create([
+                'target_id' => $assignment->id,
+                'admin_id' => $actor->id,
+                'action' => 'create-admin-assignment',
+                'details' => $assignment->only([
+                    'user_id', 'role_name', 'organization_id', 'department_id', 'college_id',
+                    'school_year_id', 'academic_year', 'source_type', 'is_primary_admin',
+                ]) + ['replaced_assignment_ids' => $current->modelKeys()],
+            ]);
+
+            return $assignment;
+        }, attempts: 5);
+    }
+
+    public function revokeInstitutional(AdminAssignment $assignment, User $actor, ?string $reason = null): void
+    {
+        DB::transaction(function () use ($assignment, $actor, $reason): void {
+            SchoolYear::query()->lockForUpdate()->find($assignment->school_year_id);
+            $assignment->refresh();
+
+            abort_unless($assignment->source_type === AdminAssignment::SOURCE_OSA_DESIGNATION, 404);
+            abort_unless($actor->fresh()?->hasRole(self::OSA_ROLE), 403);
+
+            if ($assignment->status === AdminAssignment::STATUS_ACTIVE) {
+                $this->revokeAssignment($assignment, $actor, $reason);
+            }
+        }, attempts: 5);
+    }
+
     public function createAssignment(
         User $user,
         string $roleName,
@@ -46,7 +222,8 @@ class AdminAssignmentService
         ?string $positionTitle,
         User $approvedBy,
         bool $isPrimaryAdmin = true,
-        ?Department $department = null
+        ?Department $department = null,
+        ?string $sourceType = null,
     ): AdminAssignment {
         $this->assertAdminRole($roleName);
 
@@ -61,26 +238,38 @@ class AdminAssignmentService
             $positionTitle,
             $approvedBy,
             $isPrimaryAdmin,
-            $department
+            $department,
+            $sourceType,
         ) {
+            if ($roleName === self::OSA_ROLE) {
+                $this->lockOsaRole();
+                $active = $this->activeOsaAssignments();
+
+                if ($sourceType === 'bootstrap' ? $active->exists() : $active->where('user_id', $user->id)->exists()) {
+                    throw ValidationException::withMessages(['osa' => 'An active OSA assignment already exists.']);
+                }
+            }
+
             if ($isPrimaryAdmin) {
                 $this->assertPrimarySlotAvailable($roleName, $organization, $college, $academicYear);
             }
 
-            $schoolYear = SchoolYear::firstWhere('label', $academicYear)
-                ?? SchoolYear::active();
+            $schoolYear = in_array($academicYear, [self::INSTITUTIONAL_TERM, AdminAssignment::YEAR_UNASSIGNED], true)
+                ? null
+                : (SchoolYear::firstWhere('label', $academicYear) ?? SchoolYear::active());
 
             $assignment = AdminAssignment::create([
                 'user_id' => $user->id,
                 'role_name' => $roleName,
                 'organization_id' => $organization?->id,
                 'college_id' => $college?->id ?: $organization?->college_id,
-                'department_id' => $department?->id ?: ($organization?->department_id ?: $user->department_id),
+                'department_id' => $roleName === self::OSA_ROLE ? null : ($department?->id ?: ($organization?->department_id ?: $user->department_id)),
                 'school_year_id' => $schoolYear?->id,
                 'academic_year' => $academicYear,
                 'term_start' => $termStart,
                 'term_end' => $termEnd,
                 'position_title' => $positionTitle,
+                'source_type' => $sourceType,
                 'status' => AdminAssignment::STATUS_ACTIVE,
                 'is_primary_admin' => $isPrimaryAdmin,
                 'approved_by' => $approvedBy->id,
@@ -99,6 +288,7 @@ class AdminAssignmentService
                     'organization_id' => $assignment->organization_id,
                     'college_id' => $assignment->college_id,
                     'academic_year' => $academicYear,
+                    'source_type' => $sourceType,
                     'is_primary_admin' => $isPrimaryAdmin,
                 ],
             ]);
@@ -110,6 +300,19 @@ class AdminAssignmentService
     public function revokeAssignment(AdminAssignment $assignment, User $revokedBy, ?string $reason = null): void
     {
         DB::transaction(function () use ($assignment, $revokedBy, $reason) {
+            if ($assignment->role_name === self::OSA_ROLE) {
+                $this->lockOsaRole();
+                $assignment->refresh();
+
+                if ($assignment->status !== AdminAssignment::STATUS_ACTIVE || ! $revokedBy->fresh()?->hasRole(self::OSA_ROLE)) {
+                    throw ValidationException::withMessages(['osa' => 'Only OSA staff can revoke active OSA assignments.']);
+                }
+
+                if ($this->activeOsaAssignments()->whereKeyNot($assignment->id)->doesntExist()) {
+                    throw ValidationException::withMessages(['osa' => 'The last active OSA assignment cannot be revoked.']);
+                }
+            }
+
             $assignment->update([
                 'status' => AdminAssignment::STATUS_REVOKED,
                 'revoked_by' => $revokedBy->id,
@@ -138,6 +341,10 @@ class AdminAssignmentService
 
     public function expireAssignment(AdminAssignment $assignment, User $expiredBy): void
     {
+        if ($assignment->role_name === self::OSA_ROLE) {
+            throw ValidationException::withMessages(['osa' => 'Use Revoke OSA to end an OSA assignment.']);
+        }
+
         DB::transaction(function () use ($assignment, $expiredBy) {
             $assignment->update(['status' => AdminAssignment::STATUS_EXPIRED]);
 
@@ -176,6 +383,19 @@ class AdminAssignmentService
         }
 
         $user->unsetRelation('roles');
+    }
+
+    private function lockOsaRole(): void
+    {
+        // The role row exists even before the first assignment, so bootstrap and succession share a lock.
+        if (! Role::where('name', self::OSA_ROLE)->where('guard_name', 'web')->lockForUpdate()->first()) {
+            throw ValidationException::withMessages(['osa' => 'The OSA role must be configured before provisioning OSA staff.']);
+        }
+    }
+
+    public function activeOsaAssignments(): Builder
+    {
+        return AdminAssignment::where('role_name', self::OSA_ROLE)->currentlyEffective();
     }
 
     private function assertAdminRole(string $roleName): void

@@ -45,6 +45,41 @@ Alpine.data('proposalDraftAutosave', ({ saveUrl }) => ({
     },
 }));
 
+function formatScheduleDate(date) {
+    return date.toISOString().slice(0, 10);
+}
+
+function parseScheduleDate(value) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return null;
+
+    const date = new Date(value + 'T00:00:00Z');
+    return !Number.isNaN(date.getTime()) && formatScheduleDate(date) === value ? date : null;
+}
+
+function scheduleDates(start, end) {
+    const dates = [];
+    const cursor = new Date(start.getTime());
+    while (cursor <= end) {
+        dates.push(formatScheduleDate(cursor));
+        cursor.setUTCDate(cursor.getUTCDate() + 1);
+    }
+    return dates;
+}
+
+function scheduleSession(day, name = '') {
+    return {
+        name,
+        start_time: day.start_time || '',
+        end_time: day.end_time || '',
+        required_for_attendance: true,
+    };
+}
+
+function budgetCents(value) {
+    const amount = Number(value);
+    return Number.isFinite(amount) ? Math.sign(amount) * Math.round(Math.abs(amount) * 100 + 1e-9) : 0;
+}
+
 Alpine.data('ppaPacketWorkspace', ({
     eventId,
     saveUrl,
@@ -54,8 +89,11 @@ Alpine.data('ppaPacketWorkspace', ({
     initialIssues = [],
     initialGroupedIssues = {},
     initialBudgetBreakdown = [],
+    initialBudgetCost = '',
+    initialStartDate = '',
+    initialEndDate = '',
+    initialEventDays = [],
     initialProgramActivities = [],
-    initialEvaluationQuestions = [],
 }) => ({
     eventId,
     saveUrl,
@@ -75,8 +113,11 @@ Alpine.data('ppaPacketWorkspace', ({
     groupedIssues: initialGroupedIssues,
     focusedIssue: '',
     budgetBreakdown: Array.isArray(initialBudgetBreakdown) && initialBudgetBreakdown.length ? initialBudgetBreakdown : [{ item: '', amount: '', notes: '' }],
+    budgetCost: initialBudgetCost ?? '',
+    startDate: initialStartDate,
+    endDate: initialEndDate,
+    eventDays: initialEventDays,
     programActivities: Array.isArray(initialProgramActivities) && initialProgramActivities.length ? initialProgramActivities : [{ time: '', activity: '', person_in_charge: '' }],
-    evaluationQuestions: Array.isArray(initialEvaluationQuestions) && initialEvaluationQuestions.length ? initialEvaluationQuestions : [],
     debounceTimer: null,
 
     sectionMap: {
@@ -89,6 +130,8 @@ Alpine.data('ppaPacketWorkspace', ({
     },
 
     init() {
+        this.syncEventDays();
+
         const savedSection = sessionStorage.getItem('eaes_ppa_draft_section_' + this.eventId);
         const urlParams = new URLSearchParams(window.location.search);
         const paramSection = urlParams.get('section');
@@ -112,6 +155,63 @@ Alpine.data('ppaPacketWorkspace', ({
             window.history.replaceState({}, '', url);
             this.$nextTick(() => this.jumpTo(fixIssue));
         }
+    },
+
+    get hasScheduleRange() {
+        const start = parseScheduleDate(this.startDate);
+        const end = parseScheduleDate(this.endDate);
+        return Boolean(start && end && start <= end);
+    },
+
+    syncEventDays() {
+        if (!this.hasScheduleRange) return;
+
+        const daysByDate = new Map(this.eventDays.filter(day => day?.date).map(day => [day.date, day]));
+        this.eventDays = scheduleDates(parseScheduleDate(this.startDate), parseScheduleDate(this.endDate)).map(date => {
+            const day = daysByDate.get(date) || { date, start_time: '', end_time: '' };
+            if (!day.sessions?.length) day.sessions = [scheduleSession(day)];
+            return day;
+        });
+    },
+
+    updateScheduleDate(field, value) {
+        this[field === 'start_date' ? 'startDate' : 'endDate'] = value;
+        this.syncEventDays();
+        this.queueSave(field, value);
+        if (this.hasScheduleRange) this.saveEventDays();
+    },
+
+    saveEventDays() {
+        this.queueSave('event_days', this.eventDays);
+    },
+
+    addEventSession(day) {
+        day.sessions.push(scheduleSession({}));
+        this.saveEventDays();
+    },
+
+    removeEventSession(day, index) {
+        if (day.sessions.length <= 1) return;
+        day.sessions.splice(index, 1);
+        this.saveEventDays();
+    },
+
+    copyFirstDaySchedule() {
+        const [first, ...otherDays] = this.eventDays;
+        otherDays.forEach(day => {
+            day.start_time = first.start_time;
+            day.end_time = first.end_time;
+            day.sessions = first.sessions.map(session => ({ ...session }));
+        });
+        this.saveEventDays();
+    },
+
+    get budgetItemCents() {
+        return this.budgetBreakdown.reduce((total, row) => total + budgetCents(row.amount), 0);
+    },
+
+    get budgetMismatch() {
+        return this.budgetCost !== '' && budgetCents(this.budgetCost) !== this.budgetItemCents;
     },
 
     setSection(num) {
@@ -142,10 +242,19 @@ Alpine.data('ppaPacketWorkspace', ({
         });
     },
 
+    // Packet fields are saved as patches, so edits to different fields must accumulate.
+    mergePayload(base, changes) {
+        const merged = { ...base, ...changes };
+        if (base.canonical_packet && changes.canonical_packet) {
+            merged.canonical_packet = { ...base.canonical_packet, ...changes.canonical_packet };
+        }
+        return merged;
+    },
+
     queueSave(key, value) {
         this.status = 'Unsaved changes';
         this.hasUnsavedChanges = true;
-        this.dirtyPayload[key] = value;
+        this.dirtyPayload = this.mergePayload(this.dirtyPayload, { [key]: value });
         this.saveFailed = false;
 
         clearTimeout(this.debounceTimer);
@@ -187,7 +296,10 @@ Alpine.data('ppaPacketWorkspace', ({
             if (thisSeq === this.lastDispatchedSeq) {
                 if (this.hasUnsavedChanges) {
                     this.status = 'Unsaved changes';
-                    this.performSave();
+                    // Release the lock first, or the follow-up save returns early.
+                    this.saveInFlight = false;
+                    await this.performSave();
+                    return;
                 } else {
                     this.status = 'Saved just now';
                     this.saveFailed = false;
@@ -204,7 +316,7 @@ Alpine.data('ppaPacketWorkspace', ({
         } catch (error) {
             this.saveFailed = true;
             this.failedPayload = payloadToSend;
-            this.dirtyPayload = { ...payloadToSend, ...this.dirtyPayload };
+            this.dirtyPayload = this.mergePayload(payloadToSend, this.dirtyPayload);
             this.status = 'Could not save';
         } finally {
             this.saveInFlight = false;
@@ -365,6 +477,68 @@ Alpine.data('ppaPacketWorkspace', ({
     },
 }));
 
+/* ─── Evaluation Question Builder ────────────────────────── */
+Alpine.data('evaluationQuestionBuilder', ({ questions = [], max = 10 }) => ({
+    questions: questions.map((question, index) => ({ ...question, uid: index + 1 })),
+    max,
+    nextUid: questions.length + 1,
+    adding: false,
+    announcement: '',
+
+    get hasLikert() {
+        return this.questions.some(question => question.type !== 'open_ended');
+    },
+
+    typeLabel(type) {
+        return type === 'open_ended' ? 'Open-ended' : 'Likert scale';
+    },
+
+    changed() {
+        this.$dispatch('evaluation-questions-changed', this.questions
+            .map(({ id, label, description, type, required }) => ({ id, label, description, type, required })));
+    },
+
+    focusIn(uid, selector) {
+        const root = this.$root;
+        this.$nextTick(() => root.querySelector(`[data-question="${uid}"] ${selector}`)?.focus());
+    },
+
+    closeAdd() {
+        this.adding = false;
+        this.$refs.add.focus();
+    },
+
+    add(type) {
+        if (this.questions.length >= this.max) return;
+        const uid = this.nextUid++;
+        this.questions.push({ uid, id: '', label: '', description: '', type, required: type === 'likert' });
+        this.adding = false;
+        this.announcement = `${this.typeLabel(type)} question added.`;
+        this.changed();
+        this.focusIn(uid, '[data-question-label]');
+    },
+
+    remove(index) {
+        if (this.questions.length <= 1) return;
+        this.questions.splice(index, 1);
+        this.announcement = `Question ${index + 1} removed.`;
+        this.changed();
+        this.focusIn(this.questions[Math.min(index, this.questions.length - 1)].uid, '[data-question-label]');
+    },
+
+    move(index, step) {
+        const target = index + step;
+        if (target < 0 || target >= this.questions.length) return;
+        const [question] = this.questions.splice(index, 1);
+        this.questions.splice(target, 0, question);
+        this.announcement = `Moved to position ${target + 1} of ${this.questions.length}.`;
+        this.changed();
+        // Stay on the pressed control; at either end it is disabled, so use the other one.
+        const atEnd = target === 0 || target === this.questions.length - 1;
+        this.focusIn(question.uid, `[data-move="${(step < 0) === atEnd ? 'down' : 'up'}"]`);
+    },
+}));
+
 /* ─── Dynamic Event Day Rows + Evaluation Form ───────────── */
 Alpine.data('eventDaysForm', (initialDays = [], initialQuestions = []) => ({
     days: Array.isArray(initialDays) && initialDays.length
@@ -481,12 +655,7 @@ Alpine.data('eventScheduleEditor', (initialDays, initialStartDate, initialEndDat
         return { date: '', start_time: '', end_time: '', sessions: [] };
     },
     blankSession(day = {}, index = 0) {
-        return {
-            name: `Session ${index + 1}`,
-            start_time: day.start_time || '',
-            end_time: day.end_time || '',
-            required_for_attendance: true,
-        };
+        return scheduleSession(day, `Session ${index + 1}`);
     },
     ensureDaySessions(day) {
         if (!Array.isArray(day.sessions) || day.sessions.length === 0) {
@@ -539,22 +708,10 @@ Alpine.data('eventScheduleEditor', (initialDays, initialStartDate, initialEndDat
         this.clearScheduleErrors();
     },
     parseDate(value) {
-        const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || '');
-
-        if (!match) {
-            return null;
-        }
-
-        const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
-
-        return this.formatDate(date) === value ? date : null;
+        return parseScheduleDate(value);
     },
     formatDate(date) {
-        const year = date.getUTCFullYear();
-        const month = String(date.getUTCMonth() + 1).padStart(2, '0');
-        const day = String(date.getUTCDate()).padStart(2, '0');
-
-        return `${year}-${month}-${day}`;
+        return formatScheduleDate(date);
     },
     handleStartDateChange() {
         const start = this.parseDate(this.startDate);
@@ -619,23 +776,15 @@ Alpine.data('eventScheduleEditor', (initialDays, initialStartDate, initialEndDat
                 .filter(day => day?.date)
                 .map(day => [day.date, day])
         );
-        const nextDays = [];
-        const cursor = new Date(start.getTime());
-
-        while (cursor <= end) {
-            const date = this.formatDate(cursor);
-            const previous = daysByDate.get(date) || existingDays[nextDays.length] || {};
-
-            nextDays.push({
+        this.days = scheduleDates(start, end).map((date, index) => {
+            const previous = daysByDate.get(date) || existingDays[index] || {};
+            return {
                 date,
                 start_time: previous.start_time || '',
                 end_time: previous.end_time || '',
                 sessions: Array.isArray(previous.sessions) ? previous.sessions : [],
-            });
-            cursor.setUTCDate(cursor.getUTCDate() + 1);
-        }
-
-        this.days = nextDays;
+            };
+        });
 
         if (this.sameTimeForAllDays) {
             this.applyFirstDayTimesToAllDays();
@@ -851,20 +1000,30 @@ Alpine.data('organizationForm', (config) => ({
     colleges: config.colleges || [],
     type: config.type || 'society',
     collegeId: config.collegeId || '',
-    programIds: (config.programIds || []).map((id) => String(id)),
+    departmentId: config.departmentId || '',
+    existingDepartmentId: config.existingDepartmentId || '',
+    existingProgramIds: config.existingProgramIds || [],
+    programIds: Array.isArray(config.programIds) ? config.programIds.map((id) => String(id)) : [],
     programSearch: '',
-    programsForCollege() {
+    availableDepartments() {
         const college = this.colleges.find((item) => item.id === this.collegeId);
-        return college?.programs || [];
+        return (college?.departments || []).filter((department) =>
+            department.status === 'active' || department.id === this.existingDepartmentId);
     },
-    filteredProgramsForCollege() {
+    availablePrograms() {
+        const colleges = this.collegeId ? this.colleges.filter((college) => college.id === this.collegeId) : this.colleges;
+        return colleges.flatMap((college) => college.programs).filter((program) =>
+            (program.status === 'active' || this.existingProgramIds.includes(program.id)) &&
+            (!this.typeRequiresDepartment() || program.department_id === this.departmentId));
+    },
+    filteredPrograms() {
         const term = this.programSearch.trim().toLowerCase();
 
         if (!term) {
-            return this.programsForCollege();
+            return this.availablePrograms();
         }
 
-        return this.programsForCollege().filter((program) => {
+        return this.availablePrograms().filter((program) => {
             return [program.code, program.name]
                 .some((value) => String(value || '').toLowerCase().includes(term));
         });
@@ -873,7 +1032,7 @@ Alpine.data('organizationForm', (config) => ({
         return this.programIds.length;
     },
     selectAllPrograms() {
-        this.programIds = this.programsForCollege().map((program) => String(program.id));
+        this.programIds = this.availablePrograms().map((program) => String(program.id));
     },
     clearPrograms() {
         this.programIds = [];
@@ -884,7 +1043,7 @@ Alpine.data('organizationForm', (config) => ({
             return;
         }
 
-        const allowedProgramIds = new Set(this.programsForCollege().map((program) => String(program.id)));
+        const allowedProgramIds = new Set(this.availablePrograms().map((program) => String(program.id)));
         this.programIds = this.programIds
             .map((id) => String(id))
             .filter((id) => allowedProgramIds.has(id));
@@ -898,13 +1057,24 @@ Alpine.data('organizationForm', (config) => ({
     typeUsesCollege() {
         return this.typeShowsCollege();
     },
+    typeRequiresDepartment() {
+        return ['society', 'academic_unit'].includes(this.type);
+    },
     typeUsesPrograms() {
-        return ['society', 'non_academic_org'].includes(this.type);
+        return this.typeRequiresDepartment() || this.type === 'non_academic_org';
     },
     init() {
         this.syncProgramSelection();
 
         this.$watch('collegeId', () => {
+            if (!this.availableDepartments().some((department) => department.id === this.departmentId)) {
+                this.departmentId = '';
+            }
+            this.programSearch = '';
+            this.syncProgramSelection();
+        });
+
+        this.$watch('departmentId', () => {
             this.programSearch = '';
             this.syncProgramSelection();
         });

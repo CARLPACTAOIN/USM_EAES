@@ -6,14 +6,28 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\CloseSchoolYearTransitionRequest;
 use App\Http\Requests\OpenSchoolYearTransitionRequest;
 use App\Http\Requests\StoreSchoolYearRequest;
+use App\Http\Requests\UpdateSchoolYearRequest;
 use App\Models\SchoolYear;
 use App\Models\User;
 use App\Services\SchoolYearLifecycleService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class SchoolYearController extends Controller
 {
+    public function workspace(Request $request): View
+    {
+        $this->authorizeOsa($request);
+
+        return view('dashboard.school-years.index', [
+            'schoolYears' => SchoolYear::orderByDesc('starts_on')->get(),
+            'activeYear' => SchoolYear::active(),
+            'today' => today(),
+        ]);
+    }
+
     public function index(Request $request): JsonResponse
     {
         $this->authorizeOsa($request);
@@ -28,51 +42,77 @@ class SchoolYearController extends Controller
         ]);
     }
 
-    public function store(StoreSchoolYearRequest $request, SchoolYearLifecycleService $service): JsonResponse
+    public function store(StoreSchoolYearRequest $request, SchoolYearLifecycleService $service): JsonResponse|RedirectResponse
     {
         $schoolYear = $service->create($request->validated(), $request->user());
 
-        return response()->json([
-            'school_year' => $this->serializeSchoolYear($schoolYear),
-        ], 201);
+        return $this->respond($request, $schoolYear, 'School Year created.', 201);
+    }
+
+    public function update(UpdateSchoolYearRequest $request, SchoolYear $schoolYear, SchoolYearLifecycleService $service): RedirectResponse
+    {
+        $service->update($schoolYear, $request->validated(), $request->user());
+
+        return $this->redirectToWorkspace('School Year updated.');
+    }
+
+    public function destroy(Request $request, SchoolYear $schoolYear, SchoolYearLifecycleService $service): RedirectResponse
+    {
+        $this->authorizeOsa($request);
+        $service->delete($schoolYear, $request->user());
+
+        return $this->redirectToWorkspace('Draft School Year deleted.');
     }
 
     public function activate(
         Request $request,
         SchoolYear $schoolYear,
         SchoolYearLifecycleService $service
-    ): JsonResponse {
+    ): JsonResponse|RedirectResponse {
         $this->authorizeOsa($request);
 
-        $schoolYear = $service->activate($schoolYear, $request->user());
+        $confirmation = $request->routeIs('dashboard.school-years.workspace.*') ? $request->validate([
+            'confirmation_label' => ['required', 'string'],
+            'previous_active_id' => ['present', 'nullable', 'uuid'],
+        ]) : [];
 
-        return response()->json([
-            'school_year' => $this->serializeSchoolYear($schoolYear),
-        ]);
+        $schoolYear = $service->activate($schoolYear, $request->user(), $confirmation['confirmation_label'] ?? null, $confirmation['previous_active_id'] ?? null);
+
+        return $this->respond($request, $schoolYear, 'School Year activated.');
     }
 
     public function openTransition(
         OpenSchoolYearTransitionRequest $request,
         SchoolYear $schoolYear,
         SchoolYearLifecycleService $service
-    ): JsonResponse {
+    ): JsonResponse|RedirectResponse {
         $schoolYear = $service->openTransition($schoolYear, $request->validated(), $request->user());
 
-        return response()->json([
-            'school_year' => $this->serializeSchoolYear($schoolYear),
-        ]);
+        return $this->respond($request, $schoolYear, 'School Year transition opened.');
     }
 
     public function closeTransition(
         CloseSchoolYearTransitionRequest $request,
         SchoolYear $schoolYear,
         SchoolYearLifecycleService $service
-    ): JsonResponse {
+    ): JsonResponse|RedirectResponse {
         $schoolYear = $service->closeTransition($schoolYear, $request->user(), $request->closeReason());
 
-        return response()->json([
-            'school_year' => $this->serializeSchoolYear($schoolYear),
-        ]);
+        return $this->respond($request, $schoolYear, 'School Year transition closed.');
+    }
+
+    private function respond(Request $request, SchoolYear $schoolYear, string $message, int $status = 200): JsonResponse|RedirectResponse
+    {
+        if ($request->routeIs('dashboard.school-years.workspace.*')) {
+            return $this->redirectToWorkspace($message);
+        }
+
+        return response()->json(['school_year' => $this->serializeSchoolYear($schoolYear)], $status);
+    }
+
+    private function redirectToWorkspace(string $message): RedirectResponse
+    {
+        return redirect()->route('dashboard.school-years.workspace.index')->with('success', $message);
     }
 
     private function authorizeOsa(Request $request): void

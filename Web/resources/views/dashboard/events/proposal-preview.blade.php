@@ -32,6 +32,23 @@
                 @endif
                 <div id="packet-section-schedule" class="proposal-detail-item scroll-mt-24"><span class="proposal-detail-label">Duration</span><span class="proposal-detail-value">{{ $packet->start_date?->toFormattedDateString() }} - {{ $packet->end_date?->toFormattedDateString() }}</span></div>
                 <div id="packet-section-venue" class="proposal-detail-item scroll-mt-24"><span class="proposal-detail-label">Location</span><span class="proposal-detail-value">{{ ucwords(str_replace('-', ' ', (string) $packet->location_type)) }}: {{ $packet->location_details }}</span></div>
+                @if(!empty($eventDays))
+                    <div class="proposal-detail-item proposal-detail-wide">
+                        <h3 class="proposal-detail-label">Daily schedule</h3>
+                        <ul class="space-y-2">
+                            @foreach($eventDays as $day)
+                                <li>
+                                    <p class="proposal-detail-value">{{ $day['date'] ?? 'Date pending' }} · {{ $day['start_time'] ?? 'Pending' }} – {{ $day['end_time'] ?? 'Pending' }}</p>
+                                    <ul class="list-disc pl-5">
+                                        @foreach($day['sessions'] ?? [] as $session)
+                                            <li>{{ ($session['name'] ?? null) ?: 'Session '.$loop->iteration }} · {{ $session['start_time'] ?? 'Pending' }} – {{ $session['end_time'] ?? 'Pending' }}</li>
+                                        @endforeach
+                                    </ul>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
             </div>
         </section>
 
@@ -96,6 +113,24 @@
                 </table>
             </div>
         </section>
+
+        @unless(isset($scope))
+            <section id="packet-section-evaluation" class="card scroll-mt-24 p-5">
+                <h2 class="text-lg font-semibold">Evaluation Form</h2>
+                <p class="mt-1 text-sm">Likert questions are rated from 1 (Poor) to 5 (Excellent). An optional comment field follows the questions.</p>
+                <ol class="mt-4 list-decimal space-y-2 pl-5">
+                    @foreach(\App\Support\EventEvaluationForm::proposedQuestions($event) as $question)
+                        <li>
+                            <p class="font-semibold">{{ $question['label'] }}</p>
+                            <p class="text-sm">{{ $question['type'] === \App\Support\EvaluationQuestions::TYPE_OPEN_ENDED ? 'Open-ended' : 'Likert scale' }}, {{ $question['required'] ? 'required' : 'optional' }}</p>
+                            @if($question['description'])
+                                <p class="text-sm">{{ $question['description'] }}</p>
+                            @endif
+                        </li>
+                    @endforeach
+                </ol>
+            </section>
+        @endunless
 
         <section id="packet-attachments" class="card scroll-mt-24 p-5">
             <span id="attachment-requirement-proposal" class="scroll-mt-24"></span>

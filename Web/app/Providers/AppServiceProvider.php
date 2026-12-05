@@ -10,13 +10,18 @@ use App\Models\EventScannerAssignment;
 use App\Models\OrganizationMembership;
 use App\Models\PendingStudentLink;
 use App\Models\ScannerSession;
+use App\Models\SchoolYear;
 use App\Models\User;
 use App\Observers\EventAnalyticsAudienceInvalidationObserver;
 use App\Observers\EventAnalyticsCacheInvalidationObserver;
+use App\Services\AdminAssignmentService;
 use App\Services\AdminScopeService;
 use App\Services\EventNotificationService;
+use App\Services\OfficerRosters\OfficerRosterAuthorization;
+use App\Support\HomeRouteResolver;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\URL;
@@ -44,6 +49,8 @@ class AppServiceProvider extends ServiceProvider
         Evaluation::observe(EventAnalyticsCacheInvalidationObserver::class);
         User::observe(EventAnalyticsAudienceInvalidationObserver::class);
         OrganizationMembership::observe(EventAnalyticsAudienceInvalidationObserver::class);
+
+        Gate::define('access-workflow-tasks', [HomeRouteResolver::class, 'canAccessWorkflowTasks']);
 
         RateLimiter::for('api-login', function (Request $request): Limit {
             return Limit::perMinute(config('services.eaes.rate_limits.login_per_minute'))
@@ -81,6 +88,7 @@ class AppServiceProvider extends ServiceProvider
             ];
             $currentAdminScope = null;
             $authorityContexts = collect();
+            $hasOfficerRosterAccess = false;
 
             if (auth()->check()
                 && Schema::hasTable('notifications')
@@ -94,12 +102,17 @@ class AppServiceProvider extends ServiceProvider
                 $adminScopes = app(AdminScopeService::class);
                 $currentAdminScope = $adminScopes->forUser(auth()->user());
                 $authorityContexts = $adminScopes->availableAssignmentsFor(auth()->user());
+                $user = auth()->user();
+                $hasOfficerRosterAccess = $user->hasRole(AdminAssignmentService::OSA_ROLE)
+                    || (Schema::hasTable('organization_officer_rosters') && Schema::hasTable('school_years')
+                        && app(OfficerRosterAuthorization::class)->accessibleOrganizations($user, SchoolYear::active())->exists());
             }
 
             $view->with([
                 'notificationSummary' => $summary,
                 'currentAdminScope' => $currentAdminScope,
                 'authorityContexts' => $authorityContexts,
+                'hasOfficerRosterAccess' => $hasOfficerRosterAccess,
             ]);
         });
     }

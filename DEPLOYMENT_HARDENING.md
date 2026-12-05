@@ -32,6 +32,7 @@ Required for demo/production readiness:
 - `SESSION_SECURE_COOKIE=true`
 - `EAES_FORCE_HTTPS=true` behind HTTPS
 - `EAES_SECURITY_HEADERS=true`
+- Email (off by default): `EAES_EMAIL_ENABLED=true`, `MAIL_MAILER=smtp`, and the Gmail SMTP values listed in `Web/.env.example`. The default queue worker and the scheduler must both run. Verify with `php artisan eaes:deployment-check` and `php artisan eaes:test-email {address}`. Outside production, real mail goes only to `EAES_EMAIL_REDIRECT_TO`.
 
 Security headers are applied globally: content-type sniffing is disabled, framing is denied, referrer leakage is reduced, camera permissions are limited to same-origin, and HSTS is added for secure/forced HTTPS requests.
 

@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Event;
+use App\Services\EmailDeliveryService;
 use App\Services\EventLifecycleService;
 use App\Services\EventNotificationService;
 use App\Services\ProposalWorkflowTaskService;
@@ -37,7 +38,27 @@ Artisan::command('eaes:send-participant-scope-reminders', function (EventNotific
     $this->info("Sent {$sent} participant invitation reminder notification(s).");
 })->purpose('Send in-app reminders for participant invitations and PPAs that still need action');
 
-Artisan::command('eaes:deployment-check {--profile= : demo or production}', function () {
+Artisan::command('eaes:dispatch-emails', function (EmailDeliveryService $emails, EventLifecycleService $lifecycles) {
+    $inserted = $emails->enqueueOpenEvaluations($lifecycles);
+    $emails->dispatchAfterCommit();
+
+    $this->info("Enqueued {$inserted} evaluation email(s).");
+})->purpose('Find newly eligible evaluation recipients and queue pending email dispatch');
+
+Artisan::command('eaes:test-email {address}', function (EmailDeliveryService $emails) {
+    $error = $emails->testEmail($this->argument('address'));
+    if ($error !== null) {
+        $this->error($error);
+
+        return 1;
+    }
+
+    $this->info('Test email sent through the configured mailer.');
+
+    return 0;
+})->purpose('Send one Eventia test email through the configured recipient safety rules');
+
+Artisan::command('eaes:deployment-check {--profile= : demo or production}', function (EmailDeliveryService $emails) {
     $profile = $this->option('profile') ?: (config('app.env') === 'production' ? 'production' : 'demo');
     $profile = in_array($profile, ['demo', 'production'], true) ? $profile : 'demo';
     $errors = [];
@@ -120,6 +141,10 @@ Artisan::command('eaes:deployment-check {--profile= : demo or production}', func
         $errors[] = 'EAES_SCHEDULER_MANAGED must be true when the production scheduler is supervised.';
     }
 
+    if ($isProduction) {
+        $errors = array_merge($errors, $emails->productionConfigurationErrors());
+    }
+
     if (empty($sanctumDomains)) {
         $errors[] = 'SANCTUM_STATEFUL_DOMAINS must include the deployed web origin.';
     }
@@ -163,3 +188,4 @@ Schedule::command('eaes:update-event-lifecycles')->everyFifteenMinutes();
 Schedule::call(fn () => app(ProposalWorkflowTaskService::class)->pauseIneligibleCustodianTasks())->everyFifteenMinutes()->name('pause-ineligible-venue-custodians')->withoutOverlapping();
 Schedule::command('eaes:send-participant-scope-reminders')->dailyAt('08:00');
 Schedule::command('eaes:dispatch-queue-outbox')->everyMinute()->withoutOverlapping()->onOneServer();
+Schedule::command('eaes:dispatch-emails')->everyMinute()->withoutOverlapping()->onOneServer();

@@ -7,6 +7,7 @@ use App\Http\Requests\StoreOsaAuthorityOverrideRequest;
 use App\Models\AdminAssignment;
 use App\Models\AuditLog;
 use App\Models\College;
+use App\Models\Department;
 use App\Models\Organization;
 use App\Models\OsaAuthorityOverride;
 use App\Models\SchoolYear;
@@ -33,7 +34,11 @@ class AdminAccessController extends Controller
         'reject-admin-application',
         'create-department',
         'update-department',
+        'create-program',
+        'update-program',
         'create-school-year',
+        'update-school-year',
+        'delete-school-year',
         'activate-school-year',
         'open-school-year-transition',
         'close-school-year-transition',
@@ -57,7 +62,11 @@ class AdminAccessController extends Controller
         'reject-admin-application' => 'Admin Application Rejected',
         'create-department' => 'Department Created',
         'update-department' => 'Department Updated',
+        'create-program' => 'Program created',
+        'update-program' => 'Program updated',
         'create-school-year' => 'School Year Created',
+        'update-school-year' => 'School Year Updated',
+        'delete-school-year' => 'School Year Deleted',
         'activate-school-year' => 'School Year Activated',
         'open-school-year-transition' => 'School Year Transition Opened',
         'close-school-year-transition' => 'School Year Transition Closed',
@@ -73,7 +82,7 @@ class AdminAccessController extends Controller
         'create-proposal-process-template-draft-version' => 'Workflow Template Draft Version Created',
     ];
 
-    public function index(Request $request)
+    public function index(Request $request, AdminAssignmentService $service)
     {
         $this->authorizeOsa($request);
 
@@ -108,6 +117,7 @@ class AdminAccessController extends Controller
         }
 
         $assignments = AdminAssignment::with(['user', 'organization.college', 'college', 'approver'])
+            ->whereNotIn('role_name', array_keys(AdminAssignmentService::INSTITUTIONAL_APPOINTMENTS))
             ->when($assignRole !== null && $assignRole !== '', function ($query) use ($assignRole) {
                 $query->where('role_name', $assignRole);
             })
@@ -197,7 +207,7 @@ class AdminAccessController extends Controller
 
         [$auditUsers, $auditOrganizations, $auditColleges] = $this->resolveAuditContext($auditLogs);
 
-        $colleges = College::with(['departments', 'programs'])->orderBy('name')->get();
+        $colleges = College::with(['departments.college', 'programs'])->orderBy('name')->get();
         $schoolYears = SchoolYear::query()->orderByDesc('starts_on')->get();
         $adminRoles = AdminAssignmentService::ADMIN_ROLES;
         $assignableRoles = AdminAssignmentService::OSA_ASSIGNABLE_ROLES;
@@ -214,14 +224,26 @@ class AdminAccessController extends Controller
 
         $overrideAssignments = AdminAssignment::with(['user', 'organization'])
             ->where('status', AdminAssignment::STATUS_ACTIVE)
+            ->where('role_name', '!=', AdminAssignmentService::OSA_ROLE)
+            ->whereNotIn('role_name', array_keys(AdminAssignmentService::INSTITUTIONAL_APPOINTMENTS))
             ->get()
             ->sortBy(fn (AdminAssignment $assignment) => $assignment->user?->name)
             ->values();
         $overridePerson = Str::isUuid($request->old('target_user_id'))
             ? User::find($request->old('target_user_id'), ['id', 'name', 'email'])
             : null;
+        $osaAssignments = $service->activeOsaAssignments()->with('user')->orderBy('approved_at')->get();
+
+        $institutionalAppointments = AdminAssignment::with(['user', 'schoolYear', 'organization', 'department', 'college'])
+            ->where('source_type', AdminAssignment::SOURCE_OSA_DESIGNATION)
+            ->latest('approved_at')
+            ->paginate(10, pageName: 'appointments_page')
+            ->withQueryString();
 
         return view('dashboard.admin-users.index', compact(
+            'currentAy',
+            'osaAssignments',
+            'institutionalAppointments',
             'overrideAssignments',
             'overridePerson',
             'assignments',
@@ -271,6 +293,11 @@ class AdminAccessController extends Controller
         $this->authorizeOsa($request);
         $this->normalizeAssignmentPerson($request);
 
+        $defaultYear = $this->defaultAcademicYear();
+        if ($request->boolean('coverage_present') && ! $request->has('program_ids')) {
+            $request->merge(['program_ids' => []]);
+        }
+
         $validator = Validator::make($request->all(), [
             'name' => ['nullable', 'string', 'max:255'],
             'person_query' => ['nullable', 'string', 'max:255'],
@@ -287,8 +314,8 @@ class AdminAccessController extends Controller
             'is_primary_admin' => ['nullable', 'boolean'],
         ]);
 
-        $validator->after(function ($validator) use ($request) {
-            $this->validateAssignmentScope($validator, $request);
+        $validator->after(function ($validator) use ($request, $defaultYear) {
+            $this->validateAssignmentScope($validator, $request, $defaultYear);
         });
 
         if ($validator->fails()) {
@@ -303,7 +330,7 @@ class AdminAccessController extends Controller
             roleName: $request->input('role'),
             organization: $organization,
             college: $college,
-            academicYear: $request->input('academic_year') ?: $this->defaultAcademicYear(),
+            academicYear: $validator->validated()['academic_year'] ?? $defaultYear ?? AdminAssignment::YEAR_UNASSIGNED,
             termStart: $request->input('term_start'),
             termEnd: $request->input('term_end'),
             positionTitle: $request->input('position_title'),
@@ -315,9 +342,102 @@ class AdminAccessController extends Controller
             ->with('success', 'Admin assignment activated.');
     }
 
+    public function appointOsa(Request $request, AdminAssignmentService $service): RedirectResponse
+    {
+        $this->authorizeOsa($request);
+        $data = $request->validateWithBag('osa', ['osa_email' => ['required', 'email', 'max:255']]);
+        $person = User::whereRaw('LOWER(email) = ?', [mb_strtolower($data['osa_email'])])->first();
+
+        if (! $person) {
+            return back()->withErrors(['osa_email' => 'No Eventia account was found for this email.'], 'osa')->withInput();
+        }
+
+        try {
+            $service->appointOsa($person, $request->user());
+        } catch (ValidationException $exception) {
+            return back()->withErrors($exception->errors(), 'osa')->withInput();
+        }
+
+        return redirect()->route('dashboard.admin-users')->with('success', 'OSA access activated.');
+    }
+
+    public function revokeOsa(Request $request, AdminAssignment $assignment, AdminAssignmentService $service): RedirectResponse
+    {
+        $this->authorizeOsa($request);
+        abort_unless($assignment->role_name === AdminAssignmentService::OSA_ROLE, 404);
+        $data = $request->validateWithBag('osa', ['reason' => ['nullable', 'string', 'max:1000']]);
+
+        try {
+            $service->revokeAssignment($assignment, $request->user(), $data['reason'] ?? null);
+        } catch (ValidationException $exception) {
+            return back()->withErrors($exception->errors(), 'osa');
+        }
+
+        if ($assignment->user_id === $request->user()->id && ! $request->user()->fresh()->hasRole(AdminAssignmentService::OSA_ROLE)) {
+            return app(AuthController::class)->logout($request);
+        }
+
+        return redirect()->route('dashboard.admin-users')->with('success', 'OSA access revoked.');
+    }
+
+    public function appointInstitutional(Request $request, AdminAssignmentService $service): RedirectResponse
+    {
+        $this->authorizeOsa($request);
+        $data = $request->validateWithBag('appointment', [
+            'appointment_email' => ['required', 'email', 'max:255'],
+            'appointment_role' => ['required', Rule::in(array_keys(AdminAssignmentService::INSTITUTIONAL_APPOINTMENTS))],
+            'appointment_year' => ['required', 'uuid', 'exists:school_years,id'],
+            'appointment_scope' => ['nullable', 'uuid'],
+        ]);
+
+        $person = User::whereRaw('LOWER(email) = ?', [mb_strtolower($data['appointment_email'])])->first();
+        $scopeId = $data['appointment_scope'] ?? null;
+        $scopeColumn = AdminAssignmentService::INSTITUTIONAL_APPOINTMENTS[$data['appointment_role']];
+        $scope = match ($scopeColumn) {
+            'organization_id' => Organization::find($scopeId),
+            'department_id' => Department::find($scopeId),
+            'college_id' => College::find($scopeId),
+            default => null,
+        };
+
+        if (! $person) {
+            return back()->withErrors(['appointment_email' => 'No Eventia account was found for this email.'], 'appointment')->withInput();
+        }
+
+        if (($scopeColumn === null && $scopeId) || ($scopeColumn !== null && ! $scope)) {
+            return back()->withErrors(['appointment_scope' => 'Select the scope for this institutional role.'], 'appointment')->withInput();
+        }
+
+        try {
+            $service->appointInstitutional($person, $data['appointment_role'], SchoolYear::findOrFail($data['appointment_year']), $scope, $request->user());
+        } catch (ValidationException $exception) {
+            return back()->withErrors($exception->errors(), 'appointment')->withInput();
+        }
+
+        return $this->redirectToAppointments('Institutional appointment saved.');
+    }
+
+    public function revokeInstitutional(Request $request, AdminAssignment $assignment, AdminAssignmentService $service): RedirectResponse
+    {
+        $this->authorizeOsa($request);
+        $data = $request->validateWithBag('appointment', ['reason' => ['nullable', 'string', 'max:1000']]);
+        $service->revokeInstitutional($assignment, $request->user(), $data['reason'] ?? 'Revoked by OSA.');
+
+        return $this->redirectToAppointments('Institutional appointment revoked.');
+    }
+
+    private function redirectToAppointments(string $message): RedirectResponse
+    {
+        return redirect()->to(route('dashboard.admin-access').'#institutional-appointments')->with('success', $message);
+    }
+
     public function storeOrganization(Request $request, OrganizationManagementService $service)
     {
         $this->authorizeOsa($request);
+
+        if ($request->boolean('coverage_present') && ! $request->has('program_ids')) {
+            $request->merge(['program_ids' => []]);
+        }
 
         $validator = Validator::make($request->all(), [
             'name' => ['required', 'string', 'max:255'],
@@ -386,6 +506,8 @@ class AdminAccessController extends Controller
     {
         $this->authorizeOsa($request);
 
+        abort_if($assignment->source_type === AdminAssignment::SOURCE_OSA_DESIGNATION, 404);
+
         $request->validate(['reason' => 'nullable|string|max:1000']);
 
         $service->revokeAssignment($assignment, $request->user(), $request->input('reason'));
@@ -397,6 +519,8 @@ class AdminAccessController extends Controller
     public function expire(AdminAssignment $assignment, Request $request, AdminAssignmentService $service)
     {
         $this->authorizeOsa($request);
+
+        abort_if($assignment->source_type === AdminAssignment::SOURCE_OSA_DESIGNATION, 404);
 
         $service->expireAssignment($assignment, $request->user());
 
@@ -419,7 +543,7 @@ class AdminAccessController extends Controller
         }
     }
 
-    private function validateAssignmentScope($validator, Request $request): void
+    private function validateAssignmentScope($validator, Request $request, ?string $defaultYear): void
     {
         $role = $request->input('role');
         $organization = $request->filled('organization_id')
@@ -431,7 +555,8 @@ class AdminAccessController extends Controller
         }
 
         if ($role === 'Venue Custodian') {
-            if (! $request->filled('academic_year') || ! SchoolYear::where('label', $request->input('academic_year'))->exists()) {
+            $academicYear = $request->input('academic_year') ?? $defaultYear;
+            if (! is_string($academicYear) || ! SchoolYear::where('label', $academicYear)->exists()) {
                 $validator->errors()->add('academic_year', 'Select an existing School Year for the Custodian assignment.');
             }
             if ($request->filled('term_start') && ! $validator->errors()->has('term_start') && Carbon::parse($request->input('term_start'))->isFuture()) {
@@ -567,11 +692,9 @@ class AdminAccessController extends Controller
         return [$organization, $college];
     }
 
-    private function defaultAcademicYear(): string
+    private function defaultAcademicYear(): ?string
     {
-        $year = now()->year;
-
-        return $year.'-'.($year + 1);
+        return SchoolYear::active()?->label;
     }
 
     private function isDateString(mixed $value): bool

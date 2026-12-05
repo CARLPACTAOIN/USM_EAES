@@ -47,6 +47,11 @@ class OrganizationManagementService
         'academic_unit',
     ];
 
+    public static function requiresDepartment(?string $type): bool
+    {
+        return in_array($type, self::DEPARTMENT_BACKED_TYPES, true);
+    }
+
     public static function typeLabel(string $type): string
     {
         return match ($type) {
@@ -119,7 +124,6 @@ class OrganizationManagementService
         $data = $this->normalizePayload(array_merge($data, [
             'type' => $organization->type,
             'college_id' => $data['college_id'] ?? $organization->college_id,
-            'department_id' => $data['department_id'] ?? $organization->department_id,
         ]), $organization);
 
         $this->assertValidPayload($data, $organization);
@@ -172,10 +176,11 @@ class OrganizationManagementService
             return $data;
         }
 
-        $departmentId = $data['department_id'] ?? $existing?->department_id;
+        $hasExplicitDepartment = array_key_exists('department_id', $data);
+        $departmentId = $hasExplicitDepartment ? $data['department_id'] : $existing?->department_id;
         $programIds = array_values(array_filter($data['program_ids'] ?? []));
 
-        if (! $departmentId && $programIds !== []) {
+        if (! $hasExplicitDepartment && ! $departmentId && $programIds !== []) {
             $programDepartmentIds = Program::query()
                 ->whereIn('id', $programIds)
                 ->pluck('department_id')
@@ -267,20 +272,34 @@ class OrganizationManagementService
             ]);
         }
 
-        if (in_array($type, self::PROGRAM_LINKABLE_TYPES, true) && ! empty($data['program_ids'])) {
-            $programs = Program::query()
-                ->whereIn('id', $data['program_ids'])
-                ->when($collegeId, fn ($query) => $query->whereHas('department', fn ($deptQuery) => $deptQuery->where('college_id', $collegeId)))
-                ->get(['id', 'department_id']);
+        $programIds = array_key_exists('program_ids', $data)
+            ? ($data['program_ids'] ?? [])
+            : ($existing?->programs()->pluck('programs.id')->all() ?? []);
 
-            if ($programs->count() !== count($data['program_ids'])) {
+        if (self::requiresDepartment($type) && $programIds === [] && (! $existing || array_key_exists('program_ids', $data))) {
+            throw ValidationException::withMessages(['program_ids' => 'Select at least one covered program.']);
+        }
+
+        if (in_array($type, self::PROGRAM_LINKABLE_TYPES, true) && $programIds !== []) {
+            $programs = Program::query()
+                ->whereIn('id', $programIds)
+                ->when($collegeId, fn ($query) => $query->whereHas('department', fn ($deptQuery) => $deptQuery->where('college_id', $collegeId)))
+                ->get(['id', 'department_id', 'status']);
+
+            if ($programs->count() !== count($programIds)) {
                 throw ValidationException::withMessages([
                     'program_ids' => 'All covered programs must belong to the selected college.',
                 ]);
             }
 
-            if (in_array($type, self::DEPARTMENT_BACKED_TYPES, true)) {
-                OrganizationProgram::assertProgramsBelongToDepartment($data['department_id'], $programs->pluck('id')->all());
+            if (self::requiresDepartment($type)) {
+                OrganizationProgram::assertProgramsBelongToDepartment($data['department_id'], $programIds);
+            }
+
+            $inactiveIds = $programs->where('status', 'inactive')->pluck('id');
+
+            if ($inactiveIds->isNotEmpty() && $inactiveIds->diff($existing?->programs()->pluck('programs.id') ?? [])->isNotEmpty()) {
+                throw ValidationException::withMessages(['program_ids' => 'Select active programs for new coverage.']);
             }
         }
     }

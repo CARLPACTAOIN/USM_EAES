@@ -12,13 +12,13 @@ use App\Http\Requests\SubmitOfficerRosterRequest;
 use App\Http\Requests\VerifyOfficerRosterRequest;
 use App\Models\OfficerChangeRequest;
 use App\Models\Organization;
-use App\Models\OrganizationMembership;
 use App\Models\OrganizationOfficer;
 use App\Models\OrganizationOfficerRoster;
 use App\Models\SchoolYear;
-use App\Models\User;
+use App\Services\OfficerRosters\OfficerRosterAuthorization;
 use App\Services\OfficerRosterService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 class OfficerRosterController extends Controller
@@ -41,7 +41,7 @@ class OfficerRosterController extends Controller
             ->where('school_year_id', $schoolYear->id)
             ->first();
 
-        $this->authorizeRosterGovernanceAccess($request, $organization, $service, $roster);
+        $this->authorizeRosterGovernanceAccess($request, $organization, $schoolYear);
 
         return response()->json([
             'organization' => [
@@ -56,7 +56,7 @@ class OfficerRosterController extends Controller
                 'status' => $schoolYear->status,
                 'is_transition_open' => $schoolYear->isTransitionOpen(),
             ],
-            'can_prepare' => $service->canPrepareRoster($request->user(), $organization),
+            'can_prepare' => $service->canPrepareRoster($request->user(), $organization, $schoolYear),
             'can_verify' => $roster ? $service->canVerifyRoster($request->user(), $roster) : false,
             'can_request_change' => $service->canRequestOfficerChange($request->user(), $organization),
             'roster' => $roster ? $this->serializeRoster($roster) : null,
@@ -68,7 +68,7 @@ class OfficerRosterController extends Controller
         Organization $organization,
         SchoolYear $schoolYear,
         OfficerRosterService $service
-    ): JsonResponse {
+    ): JsonResponse|RedirectResponse {
         $roster = $service->saveDraft(
             $organization,
             $schoolYear,
@@ -77,7 +77,7 @@ class OfficerRosterController extends Controller
             $request->file('evidence_file')
         );
 
-        return response()->json([
+        return $this->mutationResponse($request, $organization, [
             'message' => 'Officer roster draft saved successfully.',
             'roster' => $this->serializeRoster($roster),
         ]);
@@ -88,7 +88,7 @@ class OfficerRosterController extends Controller
         Organization $organization,
         SchoolYear $schoolYear,
         OfficerRosterService $service
-    ): JsonResponse {
+    ): JsonResponse|RedirectResponse {
         $roster = $service->submit(
             $organization,
             $schoolYear,
@@ -97,7 +97,7 @@ class OfficerRosterController extends Controller
             $request->file('evidence_file')
         );
 
-        return response()->json([
+        return $this->mutationResponse($request, $organization, [
             'message' => 'Officer roster submitted successfully.',
             'roster' => $this->serializeRoster($roster),
         ]);
@@ -108,7 +108,7 @@ class OfficerRosterController extends Controller
         Organization $organization,
         OrganizationOfficerRoster $roster,
         OfficerRosterService $service
-    ): JsonResponse {
+    ): JsonResponse|RedirectResponse {
         $this->abortIfRosterDoesNotBelongToOrganization($roster, $organization);
 
         $verifiedRoster = $service->verifyRoster(
@@ -117,7 +117,7 @@ class OfficerRosterController extends Controller
             $request->input('remarks')
         );
 
-        return response()->json([
+        return $this->mutationResponse($request, $organization, [
             'message' => 'Officer roster verified successfully.',
             'roster' => $this->serializeRoster($verifiedRoster),
         ]);
@@ -128,7 +128,7 @@ class OfficerRosterController extends Controller
         Organization $organization,
         OrganizationOfficerRoster $roster,
         OfficerRosterService $service
-    ): JsonResponse {
+    ): JsonResponse|RedirectResponse {
         $this->abortIfRosterDoesNotBelongToOrganization($roster, $organization);
 
         $updatedRoster = $service->requestChanges(
@@ -137,7 +137,7 @@ class OfficerRosterController extends Controller
             $request->input('remarks')
         );
 
-        return response()->json([
+        return $this->mutationResponse($request, $organization, [
             'message' => 'Changes requested on officer roster successfully.',
             'roster' => $this->serializeRoster($updatedRoster),
         ]);
@@ -145,10 +145,9 @@ class OfficerRosterController extends Controller
 
     public function listChangeRequests(
         Request $request,
-        Organization $organization,
-        OfficerRosterService $service
+        Organization $organization
     ): JsonResponse {
-        $this->authorizeChangeRequestAccess($request, $organization, $service);
+        $this->authorizeRosterGovernanceAccess($request, $organization);
 
         $changeRequests = OfficerChangeRequest::query()
             ->where('organization_id', $organization->id)
@@ -165,7 +164,7 @@ class OfficerRosterController extends Controller
         CreateOfficerChangeRequestRequest $request,
         Organization $organization,
         OfficerRosterService $service
-    ): JsonResponse {
+    ): JsonResponse|RedirectResponse {
         $changeRequest = $service->createChangeRequest(
             $organization,
             $request->validated(),
@@ -173,7 +172,7 @@ class OfficerRosterController extends Controller
             $request->file('evidence_file')
         );
 
-        return response()->json([
+        return $this->mutationResponse($request, $organization, [
             'message' => 'Officer change request submitted successfully.',
             'request' => $this->serializeChangeRequest($changeRequest),
         ]);
@@ -184,7 +183,7 @@ class OfficerRosterController extends Controller
         Organization $organization,
         OfficerChangeRequest $changeRequest,
         OfficerRosterService $service
-    ): JsonResponse {
+    ): JsonResponse|RedirectResponse {
         $this->abortIfChangeRequestDoesNotBelongToOrganization($changeRequest, $organization);
 
         $approvedRequest = $service->approveChangeRequest(
@@ -193,7 +192,7 @@ class OfficerRosterController extends Controller
             $request->input('remarks')
         );
 
-        return response()->json([
+        return $this->mutationResponse($request, $organization, [
             'message' => 'Officer change request approved successfully.',
             'request' => $this->serializeChangeRequest($approvedRequest),
         ]);
@@ -204,7 +203,7 @@ class OfficerRosterController extends Controller
         Organization $organization,
         OfficerChangeRequest $changeRequest,
         OfficerRosterService $service
-    ): JsonResponse {
+    ): JsonResponse|RedirectResponse {
         $this->abortIfChangeRequestDoesNotBelongToOrganization($changeRequest, $organization);
 
         $rejectedRequest = $service->rejectChangeRequest(
@@ -213,7 +212,7 @@ class OfficerRosterController extends Controller
             $request->input('remarks')
         );
 
-        return response()->json([
+        return $this->mutationResponse($request, $organization, [
             'message' => 'Officer change request rejected successfully.',
             'request' => $this->serializeChangeRequest($rejectedRequest),
         ]);
@@ -224,88 +223,38 @@ class OfficerRosterController extends Controller
         Organization $organization,
         OfficerRosterService $service
     ): JsonResponse {
-        $this->authorizeRosterGovernanceAccess($request, $organization, $service);
+        $this->authorizeRosterGovernanceAccess($request, $organization);
 
-        $members = User::query()
-            ->whereHas('organizationMemberships', function ($query) use ($organization): void {
-                $query->where('organization_id', $organization->id)
-                    ->where('status', OrganizationMembership::STATUS_ACTIVE);
-            })
-            ->where(function ($query): void {
-                $query->where('user_type', 'student')
-                    ->orWhereHas('roles', fn ($q) => $q->where('name', 'Student'));
-            })
-            ->orderBy('name')
-            ->get(['id', 'name', 'email', 'student_id_number', 'year_level']);
-
-        return response()->json([
-            'members' => $members,
-        ]);
+        return response()->json(['members' => $service->eligibleMembers($organization)]);
     }
 
     public function eligibleAdvisers(
         Request $request,
         Organization $organization,
-        OfficerRosterService $service
+        OfficerRosterAuthorization $authorization
     ): JsonResponse {
-        $this->authorizeRosterGovernanceAccess($request, $organization, $service);
+        $this->authorizeRosterGovernanceAccess($request, $organization);
+        $adviser = $authorization->designatedAdviser($organization);
 
-        $advisers = User::query()
-            ->where(function ($query): void {
-                $query->where('user_type', '!=', 'student')
-                    ->orWhereNull('user_type');
-            })
-            ->whereDoesntHave('roles', fn ($q) => $q->where('name', 'Student'))
-            ->where('email', 'not like', 's.%')
-            ->orderBy('name')
-            ->get(['id', 'name', 'email'])
-            ->filter(fn (User $user): bool => $service->isEligibleAdviser($user, $organization))
-            ->values();
-
-        return response()->json([
-            'advisers' => $advisers,
-        ]);
+        return response()->json(['advisers' => $adviser ? [$adviser] : []]);
     }
 
-    private function authorizeRosterGovernanceAccess(
-        Request $request,
-        Organization $organization,
-        OfficerRosterService $service,
-        ?OrganizationOfficerRoster $roster = null
-    ): void {
-        $user = $request->user();
-
-        abort_unless($user, 403);
-
-        if ($user->hasRole('Super Admin (OSA)')) {
-            return;
-        }
-
-        if ($service->canPrepareRoster($user, $organization) || $service->canRequestOfficerChange($user, $organization)) {
-            return;
-        }
-
-        if ($roster && $service->canVerifyRoster($user, $roster)) {
-            return;
-        }
-
-        abort(403, 'Unauthorized. Officer roster governance is restricted to OSA and the exact organization authority.');
+    private function authorizeRosterGovernanceAccess(Request $request, Organization $organization, ?SchoolYear $schoolYear = null): void
+    {
+        abort_unless(
+            app(OfficerRosterAuthorization::class)->accessibleOrganizations($request->user(), $schoolYear ?? SchoolYear::active())
+                ->whereKey($organization->id)->exists(),
+            403
+        );
     }
 
-    private function authorizeChangeRequestAccess(
-        Request $request,
-        Organization $organization,
-        OfficerRosterService $service
-    ): void {
-        $user = $request->user();
-
-        abort_unless($user, 403);
-
-        if ($user->hasRole('Super Admin (OSA)') || $service->canRequestOfficerChange($user, $organization)) {
-            return;
+    private function mutationResponse(Request $request, Organization $organization, array $data): JsonResponse|RedirectResponse
+    {
+        if ($request->boolean('_roster_workspace') && ! $request->expectsJson()) {
+            return redirect()->route('dashboard.officer-roster-workspace.show', $organization)->with('success', $data['message']);
         }
 
-        abort(403, 'Unauthorized. Officer change requests are restricted to OSA and the exact organization authority.');
+        return response()->json($data);
     }
 
     private function abortIfRosterDoesNotBelongToOrganization(

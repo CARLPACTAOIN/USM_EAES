@@ -13,6 +13,8 @@ use App\Models\Organization;
 use App\Models\Program;
 use App\Models\User;
 use App\Services\StudentProfileService;
+use App\Support\EvaluationAnswers;
+use App\Support\EvaluationEligibility;
 use App\Support\EvaluationWindow;
 use App\Support\EventEvaluationForm;
 use App\Support\YearLevels;
@@ -86,6 +88,7 @@ class PortalController extends Controller
 
         $programsByDepartment = [];
         Program::query()
+            ->where(fn ($query) => $query->where('status', 'active')->orWhere('id', $user->program_id))
             ->whereNotNull('department_id')
             ->orderBy('name')
             ->get()
@@ -172,7 +175,8 @@ class PortalController extends Controller
 
         $rules = [
             'event_id' => 'required|uuid|exists:events,id',
-            'section_scores' => 'required|array',
+            'section_scores' => 'nullable|array',
+            'text_answers' => 'nullable|array',
             'open_comment' => 'nullable|string|max:2000',
         ];
 
@@ -184,32 +188,13 @@ class PortalController extends Controller
 
         $eventId = $request->input('event_id');
         $event = Event::with(['eventDays', 'evaluationFormVersion'])->findOrFail($eventId);
-        $questionMap = EventEvaluationForm::questionMapForEvent($event);
-        $scoreRules = [];
-
-        foreach ($questionMap as $key => $question) {
-            $scoreRules["section_scores.{$key}"] = [
-                $question['required'] ? 'required' : 'nullable',
-                'integer',
-                'min:'.$question['scale_min'],
-                'max:'.$question['scale_max'],
-            ];
-        }
-
-        $scoreValidator = Validator::make($request->all(), $scoreRules);
-        $scoreValidator->after(function ($validator) use ($request, $questionMap): void {
-            foreach (array_keys((array) $request->input('section_scores', [])) as $key) {
-                if (! array_key_exists($key, $questionMap)) {
-                    $validator->errors()->add("section_scores.{$key}", 'This evaluation question does not belong to this event.');
-                }
-            }
-        });
+        $scoreValidator = EvaluationAnswers::validator($request, $event);
 
         if ($scoreValidator->fails()) {
             return redirect()->back()->withErrors($scoreValidator)->withInput();
         }
 
-        if (! AttendanceRecord::where('event_id', $eventId)->where('student_id', $user->id)->exists()) {
+        if (! EvaluationEligibility::attendees($event)->whereKey($user->id)->exists()) {
             abort(403, 'Only attendees can submit an evaluation.');
         }
 
@@ -219,7 +204,7 @@ class PortalController extends Controller
         }
 
         // Check duplicate submission
-        if (Evaluation::where('event_id', $eventId)->where('student_id', $user->id)->exists()) {
+        if (EvaluationEligibility::submissions($event)->where('student_id', $user->id)->exists()) {
             return redirect()->back()->with('error', 'You have already submitted an evaluation for this event.');
         }
 
@@ -228,7 +213,7 @@ class PortalController extends Controller
             'event_id' => $eventId,
             'student_id' => $user->id,
             'evaluation_form_version_id' => $event->evaluation_form_version_id,
-            'section_scores' => collect($request->input('section_scores'))->only(array_keys($questionMap))->all(),
+            ...EvaluationAnswers::collect($request, $event),
             'open_comment' => $request->input('open_comment'),
             'submitted_at' => Carbon::now(),
         ]);

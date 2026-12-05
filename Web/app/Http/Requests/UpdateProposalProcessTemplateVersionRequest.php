@@ -32,7 +32,7 @@ class UpdateProposalProcessTemplateVersionRequest extends FormRequest
             'template_name' => ['required', 'string', 'max:255'],
             'template_description' => ['nullable', 'string', 'max:2000'],
             'summary' => ['nullable', 'string', 'max:2000'],
-            'steps' => ['required', 'array', 'min:1', 'max:20'],
+            'steps' => ['present', 'array', 'max:20'],
             'steps.*.id' => ['nullable', 'uuid', 'distinct:strict'],
             'steps.*.step_key' => ['required', 'string', 'max:80', 'regex:/^[A-Za-z0-9_-]+$/', 'distinct:strict'],
             'steps.*.title' => ['required', 'string', 'max:255'],
@@ -128,7 +128,10 @@ class UpdateProposalProcessTemplateVersionRequest extends FormRequest
         $version = $this->route('version');
 
         return $version
-            ? route('dashboard.proposal-process-templates.index', ['version' => $version->id])
+            ? route('dashboard.proposal-process-templates.index', [
+                'version' => $version->id,
+                'page' => $this->query('page'),
+            ])
             : parent::getRedirectUrl();
     }
 

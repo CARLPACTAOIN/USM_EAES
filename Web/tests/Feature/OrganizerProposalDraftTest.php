@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Models\Venue;
 use App\Services\AdminAssignmentService;
 use App\Services\EventProposalSubmissionGuard;
+use App\Support\EventEvaluationForm;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -467,8 +468,12 @@ class OrganizerProposalDraftTest extends TestCase
             'proposal_category' => 'activity',
             'location_type' => 'on-campus',
             'venue_id' => $venue->id,
-            'start_date' => '2026-11-10',
-            'end_date' => '2026-11-11',
+            'start_date' => today()->addDays(2)->toDateString(),
+            'end_date' => today()->addDays(3)->toDateString(),
+            'event_days' => [
+                $this->scheduleDay(today()->addDays(2)->toDateString()),
+                $this->scheduleDay(today()->addDays(3)->toDateString()),
+            ],
             'canonical_packet' => [
                 'proponent_position' => 'President',
                 'proponent_contact_number' => '09123456789',
@@ -516,6 +521,200 @@ class OrganizerProposalDraftTest extends TestCase
         $evaluation = $guard->evaluate($event->fresh());
         $this->assertTrue($evaluation['submittable']);
         $this->assertSame(100, $evaluation['score']);
+    }
+
+    public function test_schedule_autosave_round_trips_without_creating_event_days(): void
+    {
+        $event = $this->startDraft();
+        $date = today()->addWeek()->toDateString();
+        $day = $this->scheduleDay($date);
+        $day['sessions'][0]['end_time'] = null;
+
+        $this->patchJson(route('dashboard.proposal-drafts.save', $event), [
+            'start_date' => $date,
+            'end_date' => $date,
+            'event_days' => [$day],
+        ])->assertOk()->assertJsonPath('event.event_days.0', $day);
+
+        $this->patchJson(route('dashboard.proposal-drafts.save', $event), ['title' => 'Schedule draft'])
+            ->assertOk()->assertJsonPath('event.event_days.0', $day);
+        $this->get(route('dashboard.proposal-drafts.edit', $event))
+            ->assertOk()->assertViewHas('eventDays', [$day])->assertSee('Daily schedule');
+        $this->get(route('dashboard.events.proposal-preview', $event))
+            ->assertOk()->assertSee('Morning workshop')->assertSee('09:00');
+        $this->assertDatabaseCount('event_days', 0);
+        $this->assertDatabaseCount('event_day_sessions', 0);
+    }
+
+    public function test_missing_incomplete_and_invalid_schedules_block_submission(): void
+    {
+        $event = $this->startDraft();
+        $date = today()->addWeek()->toDateString();
+        $day = $this->scheduleDay($date);
+        $session = $day['sessions'][0];
+
+        $this->patchJson(route('dashboard.proposal-drafts.save', $event), [
+            'start_date' => $date,
+            'end_date' => $date,
+        ])->assertOk();
+
+        foreach ([
+            [],
+            [array_replace($day, ['sessions' => []])],
+            [array_replace($day, ['start_time' => null])],
+            [array_replace($day, ['end_time' => 'not a time'])],
+            [array_replace($day, ['end_time' => '07:00'])],
+            [array_replace($day, ['sessions' => [array_replace($session, ['end_time' => null])]])],
+            [array_replace($day, ['sessions' => [array_replace($session, ['end_time' => '08:00'])]])],
+            [array_replace($day, ['sessions' => [array_replace($session, ['end_time' => '18:00'])]])],
+            [array_replace($day, ['sessions' => [$session, $session]])],
+            [array_replace($day, ['date' => today()->addDays(8)->toDateString()])],
+        ] as $days) {
+            $response = $this->patchJson(route('dashboard.proposal-drafts.save', $event), ['event_days' => $days])
+                ->assertOk()->assertJsonPath('readiness.is_submittable', false);
+            $this->assertContains('draft-event-schedule', array_column($response->json('readiness.grouped_issues.schedule_and_venue'), 'target_id'));
+            $this->post(route('dashboard.events.submit', $event))
+                ->assertSessionHas('error', fn (string $message): bool => str_contains($message, 'event schedule'));
+        }
+
+        $this->assertSame(Event::STATUS_DRAFT, $event->fresh()->status);
+        $this->assertDatabaseCount('event_days', 0);
+    }
+
+    public function test_budget_mismatch_blocks_submission_and_matching_cents_pass(): void
+    {
+        $event = $this->startDraft();
+        $packet = ['budget_breakdown' => [
+            ['item' => 'Materials', 'amount' => '100.10'],
+            ['item' => 'Printing', 'amount' => '200.20'],
+        ]];
+        $response = $this->patchJson(route('dashboard.proposal-drafts.save', $event), [
+            'canonical_packet' => $packet + ['budget_cost' => '5000.00'],
+        ])->assertOk();
+        $this->assertContains('budget_breakdown', array_column($response->json('readiness.grouped_issues.budget'), 'field'));
+        $this->post(route('dashboard.events.submit', $event))
+            ->assertSessionHas('error', fn (string $message): bool => str_contains($message, 'budget breakdown'));
+
+        $this->patchJson(route('dashboard.proposal-drafts.save', $event), [
+            'canonical_packet' => ['budget_cost' => '300.30'],
+        ])->assertOk()->assertJsonPath('readiness.grouped_issues.budget.0.field', 'source_of_fund')
+            ->assertJsonCount(1, 'readiness.grouped_issues.budget');
+    }
+
+    public function test_reversed_dates_and_today_or_past_start_dates_block_submission(): void
+    {
+        $event = $this->startDraft();
+        $tomorrow = today()->addDay()->toDateString();
+
+        foreach ([
+            [today()->addDays(2)->toDateString(), $tomorrow, 'draft-end-date', 'end date order'],
+            [today()->toDateString(), $tomorrow, 'draft-start-date', 'future start date'],
+            [today()->subDay()->toDateString(), $tomorrow, 'draft-start-date', 'future start date'],
+        ] as [$start, $end, $target, $label]) {
+            $response = $this->patchJson(route('dashboard.proposal-drafts.save', $event), [
+                'start_date' => $start,
+                'end_date' => $end,
+            ])->assertOk();
+            $this->assertContains($target, array_column($response->json('readiness.grouped_issues.schedule_and_venue'), 'target_id'));
+            $this->post(route('dashboard.events.submit', $event))
+                ->assertSessionHas('error', fn (string $message): bool => str_contains($message, $label));
+        }
+    }
+
+    private function scheduleDay(string $date): array
+    {
+        return [
+            'date' => $date,
+            'start_time' => '08:00',
+            'end_time' => '17:00',
+            'sessions' => [['name' => 'Morning workshop', 'start_time' => '09:00', 'end_time' => '11:00']],
+        ];
+    }
+
+    public function test_organizer_can_customize_evaluation_questions_without_locking_them_before_submission(): void
+    {
+        $event = $this->startDraft();
+        $url = route('dashboard.proposal-drafts.save', $event);
+        $questions = [
+            ['id' => '', 'label' => 'Relevance of the topic', 'description' => 'How relevant was it to your course?'],
+            ['id' => 'venue_comfort', 'label' => 'Platform reliability', 'description' => ''],
+        ];
+
+        $response = $this->actingAs($this->organizerAdmin)
+            ->patchJson($url, ['evaluation_questions' => $questions])
+            ->assertOk();
+        $this->assertNotContains('evaluation_questions', array_column($response->json('readiness.issues'), 'field'));
+        $this->assertDatabaseCount('evaluation_form_versions', 0);
+
+        $this->get(route('dashboard.proposal-drafts.edit', $event))->assertOk()->assertSee('Relevance of the topic');
+        $this->get(route('dashboard.events.proposal-preview', $event))->assertOk()
+            ->assertSee('Relevance of the topic')
+            ->assertDontSee('Attainment of objectives');
+
+        // Submission locks the drafted questions once and leaves an unchanged form alone.
+        EventEvaluationForm::lockForSubmission($event->fresh(), $this->organizerAdmin);
+        EventEvaluationForm::lockForSubmission($event->fresh(), $this->organizerAdmin);
+        $this->assertDatabaseCount('evaluation_form_versions', 1);
+        $this->assertTrue(EventEvaluationForm::hasLockedForm($event->fresh()));
+        $this->assertSame(
+            ['relevance_of_the_topic' => 'Relevance of the topic', 'venue_comfort' => 'Platform reliability'],
+            array_column(EventEvaluationForm::questionsForEvent($event->fresh()), 'label', 'id'),
+        );
+
+        // Later edits produce a new version instead of rewriting the submitted one.
+        $this->patchJson($url, ['evaluation_questions' => [['label' => 'Overall quality']]])->assertOk();
+        EventEvaluationForm::lockForSubmission($event->fresh(), $this->organizerAdmin);
+        $this->assertDatabaseCount('evaluation_form_versions', 2);
+    }
+
+    public function test_draft_keeps_question_type_order_and_required_and_needs_a_likert_question(): void
+    {
+        $event = $this->startDraft();
+        $url = route('dashboard.proposal-drafts.save', $event);
+        $this->actingAs($this->organizerAdmin);
+        $open = ['label' => 'What did you learn?', 'type' => 'open_ended', 'required' => false];
+
+        $response = $this->patchJson($url, ['evaluation_questions' => [$open]])->assertOk();
+        $this->assertContains('Add at least one Likert scale question.', array_column($response->json('readiness.issues'), 'message'));
+
+        $response = $this->patchJson($url, ['evaluation_questions' => [$open, ['label' => 'Rating', 'type' => 'likert', 'required' => true]]])->assertOk();
+        $this->assertNotContains('evaluation_questions', array_column($response->json('readiness.issues'), 'field'));
+        $this->get(route('dashboard.events.proposal-preview', $event))->assertSee('Open-ended, optional')->assertSee('Likert scale, required');
+
+        EventEvaluationForm::lockForSubmission($event->fresh(), $this->organizerAdmin);
+        EventEvaluationForm::lockForSubmission($event->fresh(), $this->organizerAdmin);
+        $this->assertDatabaseCount('evaluation_form_versions', 1);
+        $locked = EventEvaluationForm::questionsForEvent($event->fresh());
+        $this->assertSame(['open_ended', 'likert'], array_column($locked, 'type'));
+        $this->assertSame([false, true], array_column($locked, 'required'));
+
+        $this->patchJson($url, ['evaluation_questions' => [['label' => 'Pick one', 'type' => 'multiple_choice']]])
+            ->assertJsonValidationErrors('evaluation_questions.0.type');
+    }
+
+    public function test_untouched_evaluation_questions_lock_the_defaults_on_submission(): void
+    {
+        $event = $this->startDraft();
+
+        EventEvaluationForm::lockForSubmission($event->fresh(), $this->organizerAdmin);
+
+        $this->assertTrue(EventEvaluationForm::hasLockedForm($event->fresh()));
+        $this->assertCount(3, EventEvaluationForm::questionsForEvent($event->fresh()));
+    }
+
+    public function test_evaluation_question_limits_and_blank_questions_are_reported(): void
+    {
+        $event = $this->startDraft();
+        $url = route('dashboard.proposal-drafts.save', $event);
+        $this->actingAs($this->organizerAdmin);
+
+        $response = $this->patchJson($url, ['evaluation_questions' => [['label' => ' ']]])->assertOk();
+        $this->assertContains('evaluation_questions', array_column($response->json('readiness.issues'), 'field'));
+
+        $this->patchJson($url, ['evaluation_questions' => array_fill(0, 11, ['label' => 'Question'])])
+            ->assertJsonValidationErrors('evaluation_questions');
+        $this->patchJson($url, ['evaluation_questions' => [['label' => str_repeat('a', 181)]]])
+            ->assertJsonValidationErrors('evaluation_questions.0.label');
     }
 
     public function test_organizer_draft_mutation_does_not_mutate_participant_packets_or_create_workflow_runs(): void

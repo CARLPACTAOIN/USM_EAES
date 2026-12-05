@@ -280,7 +280,7 @@ class EventAnalyticsService
 
     private function evaluationSummary(Event $event, Collection $evaluations, int $attended, Collection $audienceIds): array
     {
-        $questions = EventEvaluationForm::questionMapForEvent($event);
+        $questions = EventEvaluationForm::likertMapForEvent($event);
         $evaluatorIds = $evaluations->pluck('student_id')->filter()->unique();
         $uniqueEvaluators = $evaluatorIds->count();
         $allScores = collect();
@@ -338,6 +338,38 @@ class EventAnalyticsService
                 'submitted_at' => $this->dateTime($evaluation->submitted_at),
             ])
             ->values();
+    }
+
+    /**
+     * Individual written answers, for authorized event-scoped views only.
+     *
+     * @return Collection<int, array{label: string, description: string, answers: Collection<int, array{answer: string, student_name: ?string}>}>
+     */
+    public function textAnswersForEvent(Event $event): Collection
+    {
+        $questions = EventEvaluationForm::openEndedMapForEvent($event);
+
+        if ($questions === []) {
+            return collect();
+        }
+
+        $evaluations = Evaluation::with('student')
+            ->where('event_id', $event->id)
+            ->whereNotNull('text_answers')
+            ->orderByDesc('submitted_at')
+            ->get();
+
+        return collect($questions)->map(fn (array $question, string $key): array => [
+            'label' => $question['label'],
+            'description' => $question['description'],
+            'answers' => $evaluations
+                ->filter(fn (Evaluation $evaluation): bool => filled($evaluation->text_answers[$key] ?? null))
+                ->map(fn (Evaluation $evaluation): array => [
+                    'answer' => $evaluation->text_answers[$key],
+                    'student_name' => $evaluation->student?->name,
+                ])
+                ->values(),
+        ])->values();
     }
 
     private function scopeRollups(Event $event, Collection $analyticsScopes, Collection $records, Collection $evaluations): Collection

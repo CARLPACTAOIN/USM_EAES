@@ -6,11 +6,15 @@ use App\Models\CanonicalPpaAttachment;
 use App\Models\CanonicalPpaPacket;
 use App\Models\Event;
 use App\Models\EventParticipationScope;
+use App\Support\EvaluationQuestions;
+use App\Support\EventEvaluationForm;
 use DomainException;
 use Illuminate\Support\Facades\Storage;
 
 class EventProposalSubmissionGuard
 {
+    public function __construct(private readonly EventSessionScheduleService $schedules) {}
+
     /** @return list<string> */
     public function missingRequirements(Event $event): array
     {
@@ -62,6 +66,7 @@ class EventProposalSubmissionGuard
         $totalChecks = 0;
         $passedChecks = 0;
         $packet = $event->canonicalPpaPacket;
+        $isEditable = in_array($event->status, [Event::STATUS_DRAFT, Event::STATUS_REVISION_REQUESTED], true);
 
         $totalChecks++;
         if (! $packet) {
@@ -150,6 +155,46 @@ class EventProposalSubmissionGuard
             ];
         } else {
             $passedChecks++;
+        }
+
+        if ($isEditable) {
+            $start = $event->start_date;
+            $end = $event->end_date;
+            $dateOrderIssue = $start && $end && $end->lt($start);
+            $scheduleMessage = null;
+
+            if (! $dateOrderIssue) {
+                try {
+                    $this->schedules->validatedProposalDays($event);
+                } catch (DomainException $exception) {
+                    $scheduleMessage = $exception->getMessage();
+                }
+            }
+
+            $scheduleChecks = [
+                'end_date' => ['draft-end-date', 'end date order', $dateOrderIssue ? 'End date must be on or after the start date.' : null],
+                'start_date' => ['draft-start-date', 'future start date', $start && $start->lte(today(config('app.timezone'))) ? 'Start date must be after today.' : null],
+                'event_days' => ['draft-event-schedule', 'event schedule', $scheduleMessage],
+            ];
+
+            foreach ($scheduleChecks as $field => [$targetId, $label, $message]) {
+                $totalChecks++;
+                if ($message === null) {
+                    $passedChecks++;
+
+                    continue;
+                }
+
+                $issues[] = [
+                    'section' => 'schedule_and_venue',
+                    'section_index' => 2,
+                    'section_title' => 'Schedule and venue',
+                    'field' => $field,
+                    'target_id' => $targetId,
+                    'label' => $label,
+                    'message' => $message,
+                ];
+            }
         }
 
         $totalChecks++;
@@ -392,7 +437,13 @@ class EventProposalSubmissionGuard
         }
 
         $totalChecks++;
-        if (! $this->hasCompleteBudgetBreakdown($packet->budget_breakdown)) {
+        $budgetIssue = match (true) {
+            ! $this->hasCompleteBudgetBreakdown($packet->budget_breakdown) => 'Itemized budget breakdown with items and amounts is required.',
+            $isEditable && $packet->budget_cost !== null
+                && $this->budgetItemCents($packet->budget_breakdown) !== (int) round((float) $packet->budget_cost * 100) => 'Budget item amounts must add up to the total budget cost.',
+            default => null,
+        };
+        if ($budgetIssue !== null) {
             $issues[] = [
                 'section' => 'budget',
                 'section_index' => 4,
@@ -400,7 +451,28 @@ class EventProposalSubmissionGuard
                 'field' => 'budget_breakdown',
                 'target_id' => 'draft-budget-breakdown',
                 'label' => 'budget breakdown',
-                'message' => 'Itemized budget breakdown with items and amounts is required.',
+                'message' => $budgetIssue,
+            ];
+        } else {
+            $passedChecks++;
+        }
+
+        $totalChecks++;
+        $draftedQuestions = EventEvaluationForm::draftedQuestions($event) ?? [];
+        $questionIssue = match (true) {
+            $draftedQuestions !== [] && ! EvaluationQuestions::hasLikert($draftedQuestions) => 'Add at least one Likert scale question.',
+            collect($draftedQuestions)->contains(fn (array $question): bool => trim($question['label']) === '') => 'Every evaluation question needs text. Fill in or remove blank questions.',
+            default => null,
+        };
+        if ($questionIssue !== null) {
+            $issues[] = [
+                'section' => 'evaluation_and_supporting_files',
+                'section_index' => 5,
+                'section_title' => 'Evaluation & files',
+                'field' => 'evaluation_questions',
+                'target_id' => 'draft-evaluation-questions',
+                'label' => 'evaluation questions',
+                'message' => $questionIssue,
             ];
         } else {
             $passedChecks++;
@@ -635,6 +707,15 @@ class EventProposalSubmissionGuard
         }
 
         return false;
+    }
+
+    private function budgetItemCents(array $items): int
+    {
+        return collect($items)->sum(function (mixed $item): int {
+            $amount = data_get($item, 'amount');
+
+            return is_numeric($amount) ? (int) round((float) $amount * 100) : 0;
+        });
     }
 
     private function hasStoredAttachment(

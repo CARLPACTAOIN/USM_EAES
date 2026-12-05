@@ -15,6 +15,7 @@ use App\Models\Program;
 use App\Models\SchoolYear;
 use App\Models\University;
 use App\Models\User;
+use App\Services\AdminAssignmentService;
 use App\Services\OfficerRosterService;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -358,7 +359,7 @@ class OfficerRosterTest extends TestCase
             ->assertJsonValidationErrors('preparer');
 
         // 2. Remove outgoing officers / assignments so officers are unavailable
-        AdminAssignment::where('organization_id', $org->id)->delete();
+        AdminAssignment::where('organization_id', $org->id)->whereNull('source_type')->delete();
         OrganizationOfficer::query()
             ->whereHas('roster', fn ($q) => $q->where('organization_id', $org->id))
             ->delete();
@@ -388,6 +389,266 @@ class OfficerRosterTest extends TestCase
             ->assertOk()
             ->assertJsonPath('roster.status', OrganizationOfficerRoster::STATUS_SUBMITTED)
             ->assertJsonPath('roster.submitted_by', $adviser->id);
+
+        $roster = $schoolYear->officerRosters()->sole();
+        $this->postJson(route('dashboard.officer-rosters.verify', [$org, $roster]))
+            ->assertOk()
+            ->assertJsonPath('roster.verified_by', $adviser->id);
+    }
+
+    public function test_officer_roster_authority_rejects_faculty_and_advisers_for_a_different_scope(): void
+    {
+        [$org, $schoolYear, $roster, $adviser, $incomingPres, , , , $secOfficer] = $this->setupSubmittedRoster();
+        AdminAssignment::where('organization_id', $org->id)->whereNull('source_type')->delete();
+        $otherOrg = $this->createPeerOrganization('OTHER');
+        $otherYear = SchoolYear::factory()->create(['label' => '2030-2031']);
+        $unrelated = User::factory()->create(['user_type' => 'faculty_or_staff']);
+        $wrongOrg = User::factory()->create(['user_type' => 'faculty_or_staff']);
+        $wrongYear = User::factory()->create(['user_type' => 'faculty_or_staff']);
+        $this->designateAdviser($wrongOrg, $otherOrg, $schoolYear);
+        $this->designateAdviser($wrongYear, $org, $otherYear);
+
+        $entry = $roster->officers()->where('position_key', OrganizationOfficer::POSITION_ADVISER)->firstOrFail();
+        $verifyUrl = route('dashboard.officer-rosters.verify', [$org, $roster]);
+
+        foreach ([$unrelated, $wrongOrg, $wrongYear] as $actor) {
+            $actor->assignRole('Faculty');
+            $entry->update(['user_id' => $actor->id]);
+
+            $this->actingAs($actor)
+                ->get(route('dashboard.officer-roster-workspace.show', $org))->assertForbidden();
+            $this->postJson(route('dashboard.officer-rosters.draft', [$org, $schoolYear]), [
+                'officers' => [['position_key' => 'adviser', 'user_id' => $actor->id]],
+            ])->assertForbidden();
+            $this->postJson($verifyUrl)->assertForbidden();
+            $this->postJson(route('dashboard.officer-rosters.request-changes', [$org, $roster]), [
+                'remarks' => 'Send back for changes.',
+            ])->assertForbidden();
+        }
+
+        $this->actingAs($adviser)->postJson($verifyUrl)->assertUnprocessable()->assertJsonValidationErrors('officers');
+        $entry->update(['user_id' => $adviser->id]);
+        $this->postJson($verifyUrl)->assertOk();
+        $changeRequest = OfficerChangeRequest::create([
+            'organization_id' => $org->id,
+            'officer_roster_id' => $roster->id,
+            'old_officer_id' => $secOfficer->id,
+            'position_key' => $secOfficer->position_key,
+            'requested_by' => $incomingPres->id,
+            'request_type' => OfficerChangeRequest::TYPE_REVOCATION,
+            'position_title' => $secOfficer->position_title,
+            'reason' => 'The officer has resigned.',
+            'requested_at' => now(),
+        ]);
+
+        foreach ([$unrelated, $wrongOrg, $wrongYear] as $actor) {
+            $this->actingAs($actor)->postJson(route('dashboard.officer-change-requests.approve', [$org, $changeRequest]))
+                ->assertForbidden();
+            $this->postJson(route('dashboard.officer-change-requests.reject', [$org, $changeRequest]), [
+                'remarks' => 'Reject the request.',
+            ])->assertForbidden();
+        }
+
+        $this->assertSame(OfficerChangeRequest::STATUS_PENDING, $changeRequest->fresh()->status);
+    }
+
+    public function test_officer_roster_workspace_submits_reviews_and_audits_changes(): void
+    {
+        [$org, $schoolYear, $president, , $incomingPres, $incomingSec, $adviser] = $this->setupOrganizationWithOfficers();
+        $workspace = route('dashboard.officer-roster-workspace.show', $org);
+        $index = route('dashboard.officer-roster-workspace.index');
+        $peer = $this->createPeerOrganization('PEER');
+        $osa = User::factory()->create();
+        $osa->assignRole('Super Admin (OSA)');
+
+        $this->actingAs($osa)->get($index)->assertOk()->assertSee($peer->name)->assertSee('None');
+        $this->get(route('dashboard.officer-roster-workspace.show', $peer))
+            ->assertOk()
+            ->assertSee(route('dashboard.admin-users').'#institutional-appointments')
+            ->assertDontSee('Ask OSA to designate an Adviser');
+        $this->get(route('dashboard.admin-users'))->assertOk()->assertSee('id="institutional-appointments"', false);
+
+        $peerAdmin = User::factory()->create();
+        app(AdminAssignmentService::class)->createAssignment(
+            $peerAdmin, 'Society Admin', $peer, $peer->college, $schoolYear->label, null, null, null, $osa,
+        );
+        $this->actingAs($peerAdmin)->get(route('dashboard.officer-roster-workspace.show', $peer))
+            ->assertOk()
+            ->assertSee('Ask OSA to designate an Adviser for this organization and School Year.')
+            ->assertDontSee('#institutional-appointments');
+        $this->actingAs($president)->get($index)->assertOk()->assertSee('My Organizations')->assertDontSee($peer->name);
+        $this->get($workspace)->assertOk()->assertSee($adviser->name)->assertSee('Prepare roster');
+
+        $data = [
+            '_roster_workspace' => 1,
+            'officers' => [
+                ['position_key' => 'president', 'user_id' => $incomingPres->id],
+                ['position_key' => 'secretary', 'user_id' => $incomingSec->id],
+                ['position_key' => 'adviser', 'user_id' => $adviser->id],
+            ],
+            'attestation_text' => 'Officers elected at the general assembly.',
+        ];
+        $draftUrl = route('dashboard.officer-rosters.draft', [$org, $schoolYear]);
+        $submitUrl = route('dashboard.officer-rosters.submit', [$org, $schoolYear]);
+        $this->post($draftUrl, array_replace($data, ['officers' => [
+            $data['officers'][0],
+            ['position_key' => 'secretary', 'user_id' => ''],
+            $data['officers'][2],
+        ]]))->assertRedirect($workspace)->assertSessionHasNoErrors();
+        $roster = $schoolYear->officerRosters()->sole();
+        $this->assertCount(2, $roster->officers);
+        $this->post($submitUrl, $data)->assertRedirect($workspace)->assertSessionHasNoErrors();
+
+        $this->actingAs($adviser)->get($workspace)->assertOk()->assertSee('Review roster');
+        $this->post(route('dashboard.officer-rosters.request-changes', [$org, $roster]), [
+            '_roster_workspace' => 1,
+            'remarks' => 'Record the election date.',
+        ])->assertRedirect($workspace)->assertSessionHasNoErrors();
+
+        $this->actingAs($president)->get($workspace)->assertOk()->assertSee('Record the election date.');
+        $this->post($submitUrl, $data)->assertRedirect($workspace)->assertSessionHasNoErrors();
+        $this->actingAs($adviser)->post(route('dashboard.officer-rosters.verify', [$org, $roster]), [
+            '_roster_workspace' => 1,
+        ])->assertRedirect($workspace)->assertSessionHasNoErrors();
+
+        foreach (['save-officer-roster-draft', 'submit-officer-roster', 'request-changes-officer-roster', 'verify-officer-roster'] as $action) {
+            $this->assertDatabaseHas('audit_logs', ['target_id' => $roster->id, 'action' => $action]);
+        }
+
+        $secretary = $roster->fresh('officers')->secretary();
+        $assignment = AdminAssignment::where('source_id', $secretary->id)->sole();
+        $this->assertDatabaseHas('audit_logs', ['target_id' => $assignment->id, 'action' => 'grant-officer-authority']);
+
+        $this->actingAs($incomingPres)->post(route('dashboard.officer-change-requests.store', $org), [
+            '_roster_workspace' => 1,
+            'old_officer_id' => $secretary->id,
+            'request_type' => 'revocation',
+            'reason' => 'The secretary resigned their appointment.',
+        ])->assertRedirect($workspace)->assertSessionHasNoErrors();
+        $changeRequest = $roster->changeRequests()->sole();
+
+        $this->actingAs($adviser)->get($workspace)->assertOk()->assertSee('Review request');
+        $this->post(route('dashboard.officer-change-requests.approve', [$org, $changeRequest]), [
+            '_roster_workspace' => 1, 'remarks' => 'Confirmed by the organization.',
+        ])->assertRedirect($workspace)->assertSessionHasNoErrors();
+        $this->get($workspace)->assertOk()->assertSee('Officer history')->assertSee('Revoked');
+        $this->assertDatabaseHas('audit_logs', ['target_id' => $assignment->id, 'action' => 'revoke-officer-authority']);
+    }
+
+    public function test_designated_adviser_can_open_my_organizations_with_or_without_an_admin_role(): void
+    {
+        [$organization, $schoolYear, , , , , $adviser] = $this->setupOrganizationWithOfficers();
+        $peer = $this->createPeerOrganization('PEER');
+        $index = route('dashboard.officer-roster-workspace.index');
+        $workspace = route('dashboard.officer-roster-workspace.show', $organization);
+
+        $this->actingAs($adviser)->get(route('dashboard.workflow-tasks.index'))->assertOk()->assertSee('My Organizations');
+        $this->get($index)->assertOk()->assertSee($organization->name)->assertDontSee($peer->name);
+        $this->get($workspace)->assertOk()->assertSee($adviser->name);
+
+        $osa = User::factory()->create();
+        $osa->assignRole('Super Admin (OSA)');
+        app(AdminAssignmentService::class)->createAssignment(
+            $adviser, 'Society Admin', $peer, $peer->college, $schoolYear->label, null, null, null, $osa,
+        );
+
+        $this->actingAs($adviser->fresh())->get('/')->assertRedirectToRoute('dashboard');
+        $this->get(route('dashboard'))->assertOk()->assertSee('My Organizations');
+        $this->get($index)->assertOk()->assertSee($organization->name)->assertSee($peer->name);
+        $this->get($workspace)->assertOk()->assertSee($adviser->name);
+    }
+
+    public function test_officer_change_request_rejects_duplicate_pending_creation_and_stale_approval(): void
+    {
+        [$org, , $roster, $adviser, $incomingPres, , , , $secOfficer] = $this->setupSubmittedRoster();
+        $this->actingAs($adviser)->postJson(route('dashboard.officer-rosters.verify', [$org, $roster]))->assertOk();
+
+        $url = route('dashboard.officer-change-requests.store', $org);
+        $data = [
+            'old_officer_id' => $secOfficer->id,
+            'request_type' => 'revocation',
+            'reason' => 'The secretary left the organization.',
+        ];
+        $this->actingAs($incomingPres)->postJson($url, $data)->assertOk();
+        $this->postJson($url, $data)->assertUnprocessable()->assertJsonValidationErrors('old_officer_id');
+
+        $request = $roster->changeRequests()->sole();
+        $legacyDuplicate = $request->replicate();
+        $legacyDuplicate->save();
+
+        $extraOfficer = $roster->officers()->create([
+            'user_id' => User::factory()->create()->id,
+            'position_key' => 'secretary',
+            'position_title' => 'Secretary',
+        ]);
+        $approveUrl = route('dashboard.officer-change-requests.approve', [$org, $request]);
+        $this->actingAs($adviser)->postJson($approveUrl)->assertUnprocessable()->assertJsonValidationErrors('change_request');
+        $extraOfficer->update(['status' => OrganizationOfficer::STATUS_REVOKED]);
+
+        $this->postJson($approveUrl)->assertOk();
+        $this->postJson($approveUrl)->assertUnprocessable()->assertJsonValidationErrors('change_request');
+        $this->postJson(route('dashboard.officer-change-requests.approve', [$org, $legacyDuplicate]))
+            ->assertUnprocessable()->assertJsonValidationErrors('change_request');
+
+        $this->assertSame(OrganizationOfficer::STATUS_REVOKED, $secOfficer->fresh()->status);
+        $this->assertSame(OfficerChangeRequest::STATUS_PENDING, $legacyDuplicate->fresh()->status);
+    }
+
+    public function test_officer_change_request_for_a_title_correction_preserves_the_officer_and_history(): void
+    {
+        [$org, , $roster, $adviser, $incomingPres, , , , $secretary] = $this->setupSubmittedRoster();
+        $this->actingAs($adviser)->postJson(route('dashboard.officer-rosters.verify', [$org, $roster]))->assertOk();
+
+        $this->actingAs($incomingPres)->postJson(route('dashboard.officer-change-requests.store', $org), [
+            'old_officer_id' => $secretary->id,
+            'request_type' => 'correction',
+            'position_title' => 'Executive Secretary',
+            'reason' => 'Correct the recorded position title.',
+        ])->assertOk();
+
+        $change = $roster->changeRequests()->sole();
+        $this->actingAs($adviser)->postJson(route('dashboard.officer-change-requests.approve', [$org, $change]))
+            ->assertOk();
+
+        $this->assertSame(OrganizationOfficer::STATUS_REPLACED, $secretary->fresh()->status);
+        $successor = $secretary->fresh()->replacementOfficer;
+        $this->assertSame($secretary->user_id, $successor->user_id);
+        $this->assertSame('Executive Secretary', $successor->position_title);
+        $this->assertSame(OrganizationOfficer::STATUS_ACTIVE, $successor->status);
+        $this->assertTrue($secretary->user->fresh()->hasRole('Society Admin'));
+    }
+
+    public function test_student_profile_blocks_organization_change_until_active_officer_is_released(): void
+    {
+        [$org, , $roster, $adviser, $incomingPres, , , $presOfficer] = $this->setupSubmittedRoster();
+        $otherOrg = $this->createPeerOrganization('NEXT');
+        $program = $org->programs()->sole();
+        $otherOrg->programs()->attach($program);
+        $profileUrl = route('portal.profile.update');
+        $data = [
+            'college_id' => $org->college_id,
+            'department_id' => $org->department_id,
+            'program_id' => $program->id,
+            'organization_id' => $otherOrg->id,
+            'year_level' => '3rd_year',
+            'student_id_number' => '2024-00999',
+            'qr_code_value' => 'QR-OFFICER-999',
+        ];
+
+        $this->actingAs($adviser)->postJson(route('dashboard.officer-rosters.verify', [$org, $roster]))->assertOk();
+        $this->actingAs($incomingPres)->post($profileUrl, $data)->assertSessionHasErrors([
+            'organization_id' => 'Resolve your active office through an Officer Change Request before changing your organization.',
+        ]);
+        $this->assertSame($org->id, $incomingPres->fresh()->organization_id);
+
+        $this->postJson(route('dashboard.officer-change-requests.store', $org), [
+            'old_officer_id' => $presOfficer->id,
+            'request_type' => 'resignation',
+            'reason' => 'Leaving the organization.',
+        ])->assertOk();
+        $this->actingAs($adviser)->postJson(route('dashboard.officer-change-requests.approve', [$org, $roster->changeRequests()->sole()]))->assertOk();
+        $this->actingAs($incomingPres->fresh())->post($profileUrl, $data)->assertSessionHasNoErrors();
+        $this->assertSame($otherOrg->id, $incomingPres->fresh()->organization_id);
     }
 
     public function test_roster_preparation_respects_school_year_lifecycle(): void
@@ -811,8 +1072,22 @@ class OfficerRosterTest extends TestCase
             'user_type' => 'faculty_or_staff',
         ]);
         $adviser->assignRole('Faculty');
+        $this->designateAdviser($adviser, $org, $schoolYear);
 
         return [$org, $schoolYear, $president, $secretary, $incomingPres, $incomingSec, $adviser];
+    }
+
+    private function designateAdviser(User $adviser, Organization $org, SchoolYear $schoolYear): void
+    {
+        AdminAssignment::create([
+            'user_id' => $adviser->id,
+            'academic_year' => $schoolYear->label,
+            'role_name' => 'Organization Adviser',
+            'organization_id' => $org->id,
+            'school_year_id' => $schoolYear->id,
+            'source_type' => AdminAssignment::SOURCE_OSA_DESIGNATION,
+            'status' => AdminAssignment::STATUS_ACTIVE,
+        ]);
     }
 
     private function createPeerOrganization(string $acronym): Organization
@@ -1019,7 +1294,7 @@ class OfficerRosterTest extends TestCase
 
     public function test_unverified_roster_activation_is_rejected(): void
     {
-        [$org, $schoolYear, $president, , $incomingPres] = $this->setupOrganizationWithOfficers();
+        [$org, $schoolYear, $president, , $incomingPres, , $adviser] = $this->setupOrganizationWithOfficers();
 
         // 1. Create a draft roster
         $draftRoster = OrganizationOfficerRoster::create([
@@ -1034,12 +1309,6 @@ class OfficerRosterTest extends TestCase
             'position_key' => OrganizationOfficer::POSITION_PRESIDENT,
             'status' => OrganizationOfficer::STATUS_ACTIVE,
         ]);
-
-        $adviser = User::factory()->create([
-            'email' => 'adviser.unverified@usm.edu.ph',
-            'user_type' => 'faculty_or_staff',
-        ]);
-        $adviser->assignRole('Faculty');
 
         $draftRoster->officers()->create([
             'user_id' => $adviser->id,

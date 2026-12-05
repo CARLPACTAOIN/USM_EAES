@@ -19,8 +19,11 @@
         initialIssues: @js($readiness['issues']),
         initialGroupedIssues: @js($readiness['grouped_issues']),
         initialBudgetBreakdown: @js($packet?->budget_breakdown ?? []),
+        initialBudgetCost: @js($packet?->budget_cost),
+        initialStartDate: @js($event->start_date?->toDateString() ?? ''),
+        initialEndDate: @js($event->end_date?->toDateString() ?? ''),
+        initialEventDays: @js($eventDays),
         initialProgramActivities: @js($packet?->program_activities ?? []),
-        initialEvaluationQuestions: @js($event->target_demographics['evaluation_questions'] ?? $defaultEvaluationQuestions ?? []),
     })">
         <p class="sr-only" role="alert" aria-live="assertive" x-text="focusedIssue"></p>
         <header class="page-header packet-header">
@@ -185,7 +188,7 @@
                             </label>
                             <input id="draft-start-date" name="start_date" type="date" class="form-input"
                                 value="{{ $event->start_date?->toDateString() }}"
-                                @input="queueSave('start_date', $event.target.value)" @change="queueSave('start_date', $event.target.value)">
+                                @change="updateScheduleDate('start_date', $event.target.value)">
                         </div>
 
                         <div>
@@ -194,7 +197,44 @@
                             </label>
                             <input id="draft-end-date" name="end_date" type="date" class="form-input"
                                 value="{{ $event->end_date?->toDateString() }}"
-                                @input="queueSave('end_date', $event.target.value)" @change="queueSave('end_date', $event.target.value)">
+                                @change="updateScheduleDate('end_date', $event.target.value)">
+                        </div>
+
+                        <div id="draft-event-schedule" tabindex="-1" class="space-y-4 sm:col-span-2" @input="saveEventDays()">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <h3 class="form-label mb-0">Daily schedule</h3>
+                                <button type="button" class="btn btn-secondary text-xs" x-cloak
+                                    x-show="hasScheduleRange && eventDays.length > 1" @click="copyFirstDaySchedule()">
+                                    Copy first day’s schedule to all days
+                                </button>
+                            </div>
+                            <p class="text-sm text-(--color-text-secondary)" x-show="!hasScheduleRange">Enter a start and end date to set the daily schedule.</p>
+                            <template x-if="hasScheduleRange">
+                                <div class="space-y-4">
+                                    <template x-for="day in eventDays" :key="day.date">
+                                        <fieldset class="space-y-3 border-t border-(--color-border) pt-3">
+                                            <legend class="px-1 text-sm font-semibold" x-text="day.date"></legend>
+                                            <div class="grid gap-3 sm:grid-cols-2">
+                                                <label><span class="form-label">Day start</span><input type="time" class="form-input" x-model="day.start_time"></label>
+                                                <label><span class="form-label">Day end</span><input type="time" class="form-input" x-model="day.end_time"></label>
+                                            </div>
+                                            <template x-for="(session, index) in day.sessions" :key="index">
+                                                <fieldset class="space-y-2">
+                                                    <legend class="text-sm font-medium" x-text="'Session ' + (index + 1)"></legend>
+                                                    <div class="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                                                        <label><span class="form-label">Name (optional)</span><input type="text" maxlength="80" class="form-input" x-model="session.name"></label>
+                                                        <label><span class="form-label">Session start</span><input type="time" class="form-input" x-model="session.start_time"></label>
+                                                        <label><span class="form-label">Session end</span><input type="time" class="form-input" x-model="session.end_time"></label>
+                                                        <button type="button" class="btn btn-ghost text-xs" x-show="day.sessions.length > 1"
+                                                            :aria-label="'Remove session ' + (index + 1)" @click="removeEventSession(day, index)">Remove</button>
+                                                    </div>
+                                                </fieldset>
+                                            </template>
+                                            <button type="button" class="btn btn-secondary text-xs" @click="addEventSession(day)">Add session</button>
+                                        </fieldset>
+                                    </template>
+                                </div>
+                            </template>
                         </div>
 
                         <div class="sm:col-span-2">
@@ -479,9 +519,14 @@
                                 Total estimated budget cost (PHP) <span class="text-red-500">*</span>
                             </label>
                             <input id="draft-budget-cost" type="number" step="0.01" min="0" class="form-input"
-                                value="{{ $packet?->budget_cost }}" placeholder="0.00"
+                                value="{{ $packet?->budget_cost }}" placeholder="0.00" x-model="budgetCost"
+                                aria-describedby="draft-budget-item-total"
                                 @input="queueSave('canonical_packet', { budget_cost: $event.target.value })"
                                 @change="queueSave('canonical_packet', { budget_cost: $event.target.value })">
+                            <div id="draft-budget-item-total" class="mt-1 text-sm text-(--color-text-secondary)">
+                                <p>Item total <span x-text="(budgetItemCents / 100).toLocaleString('en-PH', { style: 'currency', currency: 'PHP' })"></span></p>
+                                <p x-cloak x-show="budgetMismatch" class="text-(--color-text-primary)">Item amounts must add up to the total budget cost.</p>
+                            </div>
                         </div>
 
                         <div class="sm:col-span-2">
@@ -536,23 +581,17 @@
                 <section x-show="activeSection === 5" class="space-y-6" aria-labelledby="files-heading">
                     <div>
                         <h2 id="files-heading" class="text-xl font-bold text-(--color-text-primary)">Evaluation and supporting files</h2>
-                        <p class="mt-1 text-sm text-(--color-text-secondary)">Review evaluation questions and attach only the evidence required for this packet.</p>
+                        <p class="mt-1 text-sm text-(--color-text-secondary)">Write the evaluation questions and attach only the evidence required for this packet.</p>
                     </div>
 
-                    <!-- Evaluation Questions Callout -->
-                    <div id="draft-evaluation-questions" class="rounded-lg border border-(--color-border) bg-(--color-surface-raised) p-4 space-y-3">
-                        <div class="flex items-center justify-between">
-                            <h3 class="text-sm font-semibold text-(--color-text-primary)">Activity Evaluation Form</h3>
-                            <span class="badge badge-success text-[10px]">Standard 1-5 Likert scale</span>
-                        </div>
+                    <!-- Evaluation Questions Editor -->
+                    <div id="draft-evaluation-questions" tabindex="-1" role="group" aria-labelledby="evaluation-questions-heading" class="rounded-lg border border-(--color-border) bg-(--color-surface-raised) p-4 space-y-4">
+                        <h3 id="evaluation-questions-heading" class="text-sm font-semibold text-(--color-text-primary)">Activity evaluation questions</h3>
                         <p class="text-xs text-(--color-text-secondary)">
-                            Attendees may optionally complete this evaluation. Standard university survey dimensions are pre-configured:
+                            Combine rating and written questions to suit this activity. An optional comment field always follows them.
                         </p>
-                        <ul class="text-xs text-(--color-text-secondary) space-y-1.5 list-disc pl-4">
-                            <li><strong>Attainment of objectives:</strong> Were the stated objectives of the activity met?</li>
-                            <li><strong>Speaker or facilitator mastery:</strong> How well did the speaker deliver the content?</li>
-                            <li><strong>Venue and comfort:</strong> Was the venue appropriate, comfortable, and well-prepared?</li>
-                        </ul>
+                        <x-evaluation-question-builder :questions="$evaluationQuestions"
+                            @evaluation-questions-changed="queueSave('evaluation_questions', $event.detail)" />
                     </div>
 
                     <!-- Supporting Documents -->

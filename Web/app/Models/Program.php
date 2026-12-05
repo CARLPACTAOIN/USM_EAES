@@ -19,7 +19,10 @@ class Program extends Model
         'department_id',
         'name',
         'code',
+        'status',
     ];
+
+    protected $attributes = ['status' => 'active'];
 
     public function department(): BelongsTo
     {

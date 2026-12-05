@@ -46,6 +46,10 @@ return [
     ],
 
     'eaes' => [
+        'email_enabled' => (bool) env('EAES_EMAIL_ENABLED', false),
+        'email_daily_cap' => (int) env('EAES_EMAIL_DAILY_CAP', 450),
+        'email_workflow_reserve' => (int) env('EAES_EMAIL_WORKFLOW_RESERVE', 150),
+        'email_redirect_to' => env('EAES_EMAIL_REDIRECT_TO'),
         'allowed_email_domain' => env('EAES_ALLOWED_EMAIL_DOMAIN', 'usm.edu.ph'),
         'university_name' => env('EAES_UNIVERSITY_NAME', 'University of Southern Mindanao'),
         'sync_batch_size' => (int) env('EAES_SYNC_BATCH_SIZE', 200),

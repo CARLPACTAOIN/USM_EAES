@@ -115,6 +115,65 @@ class ProposalProcessTemplateManagementTest extends TestCase
         $this->assertSame(['security_clearance'], $version->steps->firstWhere('step_key', 'osa_review')->prerequisiteSteps->pluck('step_key')->all());
     }
 
+    public function test_a_summary_only_edit_persists_on_a_draft_without_steps(): void
+    {
+        $version = ProposalProcessTemplateVersion::factory()->create(['summary' => 'Initial draft.']);
+
+        $this->actingAs($this->osa)
+            ->post(route('dashboard.proposal-process-template-versions.update', $version), [
+                '_method' => 'PUT',
+                'template_name' => $version->template->name,
+                'summary' => 'Updated draft summary.',
+            ])->assertSessionHasNoErrors()
+            ->assertRedirect(route('dashboard.proposal-process-templates.index', ['version' => $version->id]));
+
+        $this->assertSame('Updated draft summary.', $version->fresh()->summary);
+        $this->assertSame(0, $version->steps()->count());
+    }
+
+    public function test_an_empty_draft_can_be_saved_but_cannot_be_published(): void
+    {
+        $this->actingAs($this->osa)
+            ->post(route('dashboard.proposal-process-templates.store'), ['template_name' => 'Empty test'])
+            ->assertSessionHasNoErrors();
+
+        $version = ProposalProcessTemplateVersion::query()->sole();
+        $this->assertSame(0, $version->steps()->count());
+
+        $this->followingRedirects()
+            ->post(route('dashboard.proposal-process-template-versions.publish', $version))
+            ->assertOk()
+            ->assertSee('id="publish-errors-'.$version->id.'"', false)
+            ->assertSee('Add at least one process step before publishing.');
+
+        $this->assertSame(ProposalProcessTemplateVersion::STATUS_DRAFT, $version->fresh()->status);
+    }
+
+    public function test_the_catalog_selects_the_active_default_and_labels_its_predecessor_superseded(): void
+    {
+        $previous = $this->createDraftVersion(overrides: [
+            'rules' => [[
+                'priority' => 0,
+                'is_default' => true,
+                'status' => ProposalTemplateApplicabilityRule::STATUS_ACTIVE,
+            ]],
+        ]);
+        $this->post(route('dashboard.proposal-process-template-versions.publish', $previous))->assertSessionHasNoErrors();
+        $this->post(route('dashboard.proposal-process-template-versions.draft', $previous))->assertSessionHasNoErrors();
+
+        $current = $previous->template->versions()->where('version_number', 2)->sole();
+        $this->post(route('dashboard.proposal-process-template-versions.publish', $current))->assertSessionHasNoErrors();
+        $this->post(route('dashboard.proposal-process-template-versions.draft', $current))->assertSessionHasNoErrors();
+
+        $this->get(route('dashboard.proposal-process-templates.index'))
+            ->assertOk()
+            ->assertSee('Active default')
+            ->assertSee('Superseded')
+            ->assertViewHas('defaultVersions', fn (array $versions): bool => $versions[$previous->template_id] === $current->id);
+
+        $this->assertSame(ProposalProcessTemplateVersion::STATUS_PUBLISHED, $previous->fresh()->status);
+    }
+
     public function test_publishing_locks_the_version_and_future_edits_require_a_new_draft(): void
     {
         app(ProposalWorkflowService::class)->ensureDefaultPublishedTemplate();

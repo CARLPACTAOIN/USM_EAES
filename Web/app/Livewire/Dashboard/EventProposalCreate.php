@@ -264,29 +264,6 @@ class EventProposalCreate extends Component
         }
     }
 
-    public function addQuestion(): void
-    {
-        if (count($this->evaluationQuestions) >= 10) {
-            return;
-        }
-
-        $this->evaluationQuestions[] = [
-            'id' => '',
-            'label' => '',
-            'description' => '',
-        ];
-    }
-
-    public function removeQuestion(int $index): void
-    {
-        if (count($this->evaluationQuestions) <= 1) {
-            return;
-        }
-
-        unset($this->evaluationQuestions[$index]);
-        $this->evaluationQuestions = array_values($this->evaluationQuestions);
-    }
-
     public function createProposal(EventProposalDraftService $proposalDrafts): void
     {
         $this->resetFeedback();
@@ -421,10 +398,7 @@ class EventProposalCreate extends Component
             'eventDays.*.sessions.*.start_time' => ['required', 'date_format:H:i'],
             'eventDays.*.sessions.*.end_time' => ['required', 'date_format:H:i'],
             'eventDays.*.sessions.*.required_for_attendance' => ['boolean'],
-            'evaluationQuestions' => ['required', 'array', 'min:1', 'max:10'],
-            'evaluationQuestions.*.id' => ['nullable', 'string', 'max:80'],
-            'evaluationQuestions.*.label' => ['required', 'string', 'max:180'],
-            'evaluationQuestions.*.description' => ['nullable', 'string', 'max:500'],
+            ...EvaluationQuestions::rules('evaluationQuestions'),
         ], [], $this->validationAttributes());
 
         if (! $this->validateEventDays()) {
@@ -601,14 +575,7 @@ class EventProposalCreate extends Component
             $this->syncEventDaysToDateRange();
         }
 
-        $this->evaluationQuestions = collect(EventEvaluationForm::questionsForEvent($event))
-            ->map(fn (array $question): array => [
-                'id' => $question['id'] ?? '',
-                'label' => $question['label'] ?? '',
-                'description' => $question['description'] ?? '',
-            ])
-            ->values()
-            ->all();
+        $this->evaluationQuestions = EventEvaluationForm::editableQuestions($event);
     }
 
     private function authorizeEditableEvent(Event $event): void
@@ -890,11 +857,7 @@ class EventProposalCreate extends Component
         }
 
         return collect($questions)
-            ->map(fn (mixed $question): array => [
-                'id' => (string) data_get($question, 'id', ''),
-                'label' => (string) data_get($question, 'label', ''),
-                'description' => (string) data_get($question, 'description', ''),
-            ])
+            ->map(fn (mixed $question): array => EvaluationQuestions::editable((array) $question))
             ->filter(fn (array $question): bool => filled($question['id']) || filled($question['label']) || filled($question['description']))
             ->values()
             ->all();
@@ -902,14 +865,7 @@ class EventProposalCreate extends Component
 
     private function defaultEvaluationQuestions(): array
     {
-        return collect(EvaluationQuestions::defaultSchema())
-            ->map(fn (array $question): array => [
-                'id' => $question['id'],
-                'label' => $question['label'],
-                'description' => $question['description'],
-            ])
-            ->values()
-            ->all();
+        return array_map(EvaluationQuestions::editable(...), EvaluationQuestions::defaultSchema());
     }
 
     private function blankEventDay(): array

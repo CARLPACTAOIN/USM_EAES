@@ -6,13 +6,7 @@
         $type => $templateManagement->previewRoute($previewVersion, $type),
     ])->all() : [];
 
-    // Normalize and filter steps to eliminate empty ghost rows
-    $cleanSteps = collect($steps ?? [])->filter(function ($s) {
-        return filled($s['step_key'] ?? null)
-            || filled($s['title'] ?? null)
-            || filled($s['description'] ?? null)
-            || !empty($s['prerequisites'] ?? []);
-    })->values()->map(function ($s, $idx) use ($assignments, $roleLabels) {
+    $cleanSteps = collect($steps ?? [])->values()->map(function ($s, $idx) use ($assignments, $roleLabels) {
         $role = (string) ($s['assigned_role'] ?? '');
         $normalizedRole = $assignments->normalizeRoleKey($role);
 
@@ -33,67 +27,7 @@
         ];
     })->all();
 
-    if (empty($cleanSteps)) {
-        $cleanSteps = [
-            [
-                'display_order' => 1,
-                'step_key' => 'adviser_endorsement',
-                'title' => 'Adviser Endorsement',
-                'description' => 'Review and endorsement by the faculty adviser.',
-                'step_type' => 'endorsement',
-                'phase' => 'endorsement',
-                'assigned_role' => 'adviser',
-                'assigned_scope' => 'organization',
-                'is_required' => true,
-                'is_gate' => false,
-                'prerequisites' => [],
-            ],
-            [
-                'display_order' => 2,
-                'step_key' => 'venue_custodian_approval',
-                'title' => 'Venue Custodian Approval',
-                'step_type' => 'approval',
-                'phase' => 'venue',
-                'assigned_role' => 'venue_custodian',
-                'assigned_scope' => 'venue',
-                'is_required' => true,
-                'is_gate' => true,
-                'prerequisites' => ['adviser_endorsement'],
-            ],
-            [
-                'display_order' => 3,
-                'step_key' => 'osa_review',
-                'title' => 'OSA Review',
-                'description' => 'Final review and institutional approval by OSA.',
-                'step_type' => 'approval',
-                'phase' => 'approval',
-                'assigned_role' => 'osa',
-                'assigned_scope' => 'university',
-                'is_required' => true,
-                'is_gate' => true,
-                'prerequisites' => ['venue_custodian_approval'],
-            ],
-        ];
-        foreach ($cleanSteps as &$presetStep) {
-            $presetStep['display_order']++;
-            $presetStep['organization_types'] = \App\Services\OrganizerStepApplicabilityTemplateCutover::DEFAULT_TYPES[$presetStep['assigned_role']] ?? [];
-            $presetStep['prerequisites'] = $presetStep['prerequisites'] ?: ['organization_head_endorsement'];
-        }
-        unset($presetStep);
-        $head = \App\Services\OrganizerStepApplicabilityTemplateCutover::headAttributes();
-        array_unshift($cleanSteps, $head['condition_config'] + $head + ['prerequisites' => [], 'is_gate' => false]);
-    }
-
-    // Normalize and filter rules to eliminate empty ghost rows
-    $cleanRules = collect($rules ?? [])->filter(function ($r) {
-        return !empty($r['is_default'])
-            || filled($r['organization_type'] ?? null)
-            || filled($r['college_id'] ?? null)
-            || filled($r['event_domain'] ?? null)
-            || filled($r['location_type'] ?? null)
-            || filled($r['activity_category'] ?? null)
-            || (int) ($r['priority'] ?? 0) !== 0;
-    })->values()->map(function ($r) {
+    $cleanRules = collect($rules ?? [])->values()->map(function ($r) {
         return [
             'priority' => (int) ($r['priority'] ?? 0),
             'organizer_role' => (string) ($r['organizer_role'] ?? ''),
@@ -109,7 +43,7 @@
         ];
     })->all();
 
-    if (empty($cleanRules)) {
+    if (($useStarterRules ?? false) && empty($cleanRules)) {
         $cleanRules = [
             [
                 'priority' => 10,
@@ -139,21 +73,41 @@
             ],
         ];
     }
+
+    $formErrors = ($showFormErrors ?? false) ? $errors->getMessages() : [];
+    $firstError = array_key_first($formErrors) ?? '';
+    $initialTab = match (str($firstError)->before('.')->toString()) {
+        'steps' => 'steps',
+        'rules' => 'rules',
+        default => 'general',
+    };
 @endphp
 
+@once
 <script>
     if (typeof window.workflowBuilder !== 'function') {
         window.workflowBuilder = function(config) {
             return {
-                activeTab: 'steps',
+                activeTab: config.initialTab,
+                tabs: ['general', 'steps', 'rules'],
+                goTo(tab) {
+                    this.activeTab = tab;
+                    this.$refs.body.scrollTop = 0;
+                },
+                resetTab() {
+                    if (this.$refs.body) this.goTo('general');
+                },
+                get tabIndex() {
+                    return this.tabs.indexOf(this.activeTab);
+                },
                 previewType: config.organizationTypes[0],
                 savedRoutes: config.savedRoutes,
                 fieldErrors: config.fieldErrors,
                 roleLabels: config.roleLabels,
                 fixedApplicabilityRoles: config.fixedApplicabilityRoles,
 
-                stepError(index, field) {
-                    const key = 'steps.' + index + '.' + field;
+                fieldError(index, field, section = 'steps') {
+                    const key = section + '.' + index + '.' + field;
                     return Object.entries(this.fieldErrors)
                         .find(([name]) => name === key || name.startsWith(key + '.'))?.[1]?.[0] || '';
                 },
@@ -165,7 +119,9 @@
 
                 get isOrganizer() {
                     const activeRules = this.rules.filter(rule => rule.status === 'active');
-                    return !activeRules.length || activeRules.some(rule => rule.organizer_role !== 'participant' && rule.event_domain !== 'hr');
+                    return this.templateName.trim() === config.organizerTemplateName
+                        || !activeRules.length
+                        || activeRules.some(rule => rule.organizer_role !== 'participant' && rule.event_domain !== 'hr');
                 },
 
                 addStep() {
@@ -187,7 +143,6 @@
                     });
                 },
                 removeStep(index) {
-                    if (this.steps.length <= 1) return;
                     const removedKey = this.steps[index].step_key;
                     this.steps.splice(index, 1);
                     this.syncOrdersAndPrereqs(removedKey);
@@ -229,6 +184,9 @@
                             .replace(/[^a-z0-9_-]+/g, '_')
                             .replace(/^_+|_+$/g, '');
                     }
+                },
+                isPresidentStep(step) {
+                    return step.assigned_role === 'organization_head' && this.isOrganizer;
                 },
                 getEarlierSteps(currentIndex) {
                     return this.steps.slice(0, currentIndex).filter(s => s.step_key && s.step_key.trim().length > 0);
@@ -300,8 +258,11 @@
         };
     }
 </script>
+@endonce
 
-<div x-data="workflowBuilder({
+<div data-workflow-builder x-data="workflowBuilder({
+    initialTab: @js($initialTab),
+    organizerTemplateName: @js(\App\Models\ProposalProcessTemplate::STANDARD_ORGANIZER_NAME),
     templateName: @js($templateName ?? ''),
     templateDescription: @js($templateDescription ?? ''),
     summary: @js($summary ?? ''),
@@ -311,14 +272,19 @@
     fixedApplicabilityRoles: @js($fixedApplicabilityRoles),
     defaultTypes: @js(\App\Services\OrganizerStepApplicabilityTemplateCutover::DEFAULT_TYPES),
     savedRoutes: @js($savedRoutes),
-    fieldErrors: @js(($showStepErrors ?? false) ? $errors->getMessages() : []),
+    fieldErrors: @js($formErrors),
     rules: @js($cleanRules),
-})" class="workflow-builder-wrapper">
+})"
+     @workflow-reset="resetTab()"
+     @if(isset($previewVersion))
+         x-effect="if (!editingDraft || selectedVersion !== @js($previewVersion->id)) resetTab()"
+     @endif
+     class="workflow-builder-wrapper flex min-h-0 flex-1 flex-col">
 
     {{-- Builder Tabs Navigation --}}
-    <div class="workflow-builder-tabs" role="tablist" aria-label="Template builder sections">
+    <div class="workflow-builder-tabs shrink-0" role="tablist" aria-label="Template builder sections">
         <button type="button"
-                @click="activeTab = 'general'"
+                @click="goTo('general')"
                 :class="{ 'is-active': activeTab === 'general' }"
                 class="workflow-builder-tab-btn"
                 role="tab"
@@ -327,7 +293,7 @@
             <span>1. Basic Details</span>
         </button>
         <button type="button"
-                @click="activeTab = 'steps'"
+                @click="goTo('steps')"
                 :class="{ 'is-active': activeTab === 'steps' }"
                 class="workflow-builder-tab-btn"
                 role="tab"
@@ -336,7 +302,7 @@
             <span>2. Review Steps (<span x-text="steps.length"></span>)</span>
         </button>
         <button type="button"
-                @click="activeTab = 'rules'"
+                @click="goTo('rules')"
                 :class="{ 'is-active': activeTab === 'rules' }"
                 class="workflow-builder-tab-btn"
                 role="tab"
@@ -346,36 +312,41 @@
         </button>
     </div>
 
+    <div x-ref="body" class="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]">
     {{-- Tab 1: Basic Details --}}
     <div x-show="activeTab === 'general'" x-cloak class="p-5 space-y-4">
         <div class="grid gap-4 md:grid-cols-2">
             <div>
-                <label for="{{ $formUid }}_template_name" class="form-label">
-                    Workflow Name <span class="text-red-500">*</span>
-                </label>
+                <span class="inline-flex items-center gap-1.5">
+                    <label for="{{ $formUid }}_template_name" class="form-label">
+                        Workflow Name <span class="text-red-500">*</span>
+                    </label>
+                    <x-help-tip text="This name appears to student officers, faculty advisers, and reviewers." label="About the workflow name" />
+                </span>
                 <input type="text"
                        id="{{ $formUid }}_template_name"
                        name="template_name"
                        x-model="templateName"
-                       class="form-input @error('template_name') form-input-error @enderror"
+                       class="form-input @if(isset($formErrors['template_name'])) form-input-error @endif"
                        placeholder="e.g. Student Organization Campus Event Approval"
                        required>
-                @error('template_name') <p class="form-error" role="alert">{{ $message }}</p> @enderror
-                <p class="form-helper">The name shown to student officers, faculty advisers, and evaluating offices.</p>
+                @if(isset($formErrors['template_name'])) <p class="form-error" role="alert">{{ $formErrors['template_name'][0] }}</p> @endif
             </div>
 
             <div>
-                <label for="{{ $formUid }}_summary" class="form-label">
-                    Summary of Changes <span class="text-xs text-slate-400 font-normal">(Optional note)</span>
-                </label>
+                <span class="inline-flex items-center gap-1.5">
+                    <label for="{{ $formUid }}_summary" class="form-label">
+                        Summary of Changes
+                    </label>
+                    <x-help-tip text="Briefly describe what changed in this version." label="About the summary" />
+                </span>
                 <input type="text"
                        id="{{ $formUid }}_summary"
                        name="summary"
                        x-model="summary"
-                       class="form-input @error('summary') form-input-error @enderror"
+                       class="form-input @if(isset($formErrors['summary'])) form-input-error @endif"
                        placeholder="e.g. Added College Dean clearance step">
-                @error('summary') <p class="form-error" role="alert">{{ $message }}</p> @enderror
-                <p class="form-helper">A quick note explaining what was updated in this version.</p>
+                @if(isset($formErrors['summary'])) <p class="form-error" role="alert">{{ $formErrors['summary'][0] }}</p> @endif
             </div>
         </div>
 
@@ -385,25 +356,22 @@
                       name="template_description"
                       x-model="templateDescription"
                       rows="2"
-                      class="form-input @error('template_description') form-input-error @enderror"
+                      class="form-input @if(isset($formErrors['template_description'])) form-input-error @endif"
                       placeholder="Explain what activities or student groups this approval workflow is designed for..."></textarea>
-            @error('template_description') <p class="form-error" role="alert">{{ $message }}</p> @enderror
+            @if(isset($formErrors['template_description'])) <p class="form-error" role="alert">{{ $formErrors['template_description'][0] }}</p> @endif
         </div>
 
-        <div class="flex justify-end pt-2">
-            <button type="button" @click="activeTab = 'steps'" class="btn btn-secondary text-xs">
-                Next: Set Up Review Steps &rarr;
-            </button>
-        </div>
     </div>
 
     {{-- Tab 2: Approval Steps --}}
-    <div x-show="activeTab === 'steps'" class="p-5 space-y-4">
+    <div x-show="activeTab === 'steps'" x-cloak class="p-5 space-y-4">
         {{-- Toolbar with Presets & Add Step --}}
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between p-3 rounded-lg bg-(--color-surface-raised) border border-(--color-border)">
             <div>
-                <h4 class="text-xs font-bold text-(--color-text-tertiary)">Approval Steps in Order</h4>
-                <p class="text-xs text-(--color-text-secondary) mt-0.5">Proposals move through these steps in sequence. You can specify which steps must finish first before later reviewers are invited.</p>
+                <div class="inline-flex items-center gap-1.5">
+                    <h4 class="text-xs font-bold text-(--color-text-tertiary)">Approval Steps in Order</h4>
+                    <x-help-tip text="Order the review steps and choose which earlier steps must finish before each reviewer can act." label="About review steps" />
+                </div>
             </div>
             <div class="flex flex-wrap items-center gap-2">
                 <div class="inline-flex rounded-md shadow-xs" role="group">
@@ -418,29 +386,34 @@
                         Complete 7-Step (President to OSA)
                     </button>
                 </div>
-                <button type="button"
-                        @click="addStep()"
-                        :disabled="steps.length >= 20"
-                        class="btn btn-primary btn-sm">
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                    <span>+ Add Step</span>
-                </button>
+                <span class="inline-flex items-center gap-1.5">
+                    <button type="button"
+                            @click="addStep()"
+                            :disabled="steps.length >= 20"
+                            class="btn btn-primary btn-sm">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                        <span>+ Add Step</span>
+                    </button>
+                    <x-help-tip x-show="steps.length >= 20" x-cloak text="A draft can have up to 20 review steps." label="Why Add Step is unavailable" />
+                </span>
             </div>
         </div>
 
-        @if ($showStepErrors ?? false)
-            @error('steps')
-                <p id="{{ $formUid }}_steps_error" class="form-error" role="alert">{{ $message }}</p>
-            @enderror
+        @if(isset($formErrors['steps']))
+            <p id="{{ $formUid }}_steps_error" class="form-error" role="alert">{{ $formErrors['steps'][0] }}</p>
         @endif
 
         {{-- Step Cards List --}}
+        <p x-show="steps.length === 0" class="text-sm text-(--color-text-secondary)">No review steps yet.</p>
+
         <div class="space-y-3" aria-label="Review steps" role="group"
-             @if (($showStepErrors ?? false) && $errors->has('steps')) aria-describedby="{{ $formUid }}_steps_error" @endif>
+             @if(isset($formErrors['steps'])) aria-describedby="{{ $formUid }}_steps_error" @endif>
             <template x-for="(step, index) in steps" :key="index">
                 <div class="workflow-builder-step-card" :class="`workflow-pipeline-node--${step.step_type}`">
                     {{-- Hidden order input ensuring 1-based order is submitted --}}
                     <input type="hidden" :name="`steps[${index}][display_order]`" :value="step.display_order">
+
+                    <p class="form-error" role="alert" x-text="fieldError(index, 'id') || fieldError(index, 'display_order')"></p>
 
                     {{-- Step Header Row --}}
                     <div class="flex items-center justify-between gap-3 pb-3 border-b border-(--color-border)">
@@ -451,30 +424,38 @@
                         </div>
 
                         <div class="workflow-step-actions">
-                            <button type="button"
-                                    @click="moveUp(index)"
-                                    :disabled="index === 0"
-                                    class="workflow-step-btn"
-                                    title="Move earlier">
-                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"/></svg>
-                            </button>
-                            <button type="button"
-                                    @click="moveDown(index)"
-                                    :disabled="index === steps.length - 1"
-                                    class="workflow-step-btn"
-                                    title="Move later">
-                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                            </button>
-                            <button type="button"
-                                    @click="duplicateStep(index)"
-                                    :disabled="steps.length >= 20"
-                                    class="workflow-step-btn"
-                                    title="Duplicate step">
-                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
-                            </button>
+                            <span class="inline-flex items-center gap-1.5">
+                                <button type="button"
+                                        @click="moveUp(index)"
+                                        :disabled="index === 0"
+                                        class="workflow-step-btn"
+                                        title="Move earlier">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"/></svg>
+                                </button>
+                                <x-help-tip x-show="index === 0" x-cloak text="This step is already first." label="Why Move earlier is unavailable" />
+                            </span>
+                            <span class="inline-flex items-center gap-1.5">
+                                <button type="button"
+                                        @click="moveDown(index)"
+                                        :disabled="index === steps.length - 1"
+                                        class="workflow-step-btn"
+                                        title="Move later">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                </button>
+                                <x-help-tip x-show="index === steps.length - 1" x-cloak text="This step is already last." label="Why Move later is unavailable" />
+                            </span>
+                            <span class="inline-flex items-center gap-1.5">
+                                <button type="button"
+                                        @click="duplicateStep(index)"
+                                        :disabled="steps.length >= 20"
+                                        class="workflow-step-btn"
+                                        title="Duplicate step">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                                </button>
+                                <x-help-tip x-show="steps.length >= 20" x-cloak text="A draft can have up to 20 review steps." label="Why Duplicate step is unavailable" />
+                            </span>
                             <button type="button"
                                     @click="removeStep(index)"
-                                    :disabled="steps.length <= 1"
                                     class="workflow-step-btn workflow-step-btn--delete"
                                     title="Delete step">
                                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
@@ -493,10 +474,14 @@
                                    class="form-input text-xs"
                                    placeholder="e.g. Faculty Adviser Endorsement"
                                    required>
+                            <p class="form-error" role="alert" x-text="fieldError(index, 'title')"></p>
                         </div>
 
                         <div>
-                            <label class="form-label text-xs">Step Code (System ID) <span class="text-red-500">*</span></label>
+                            <span class="inline-flex items-center gap-1.5">
+                                <label class="form-label text-xs">Step Code (System ID) <span class="text-red-500">*</span></label>
+                                <x-help-tip text="The code starts from the step title. Use letters, numbers, hyphens, or underscores." label="About the step code" />
+                            </span>
                             <input type="text"
                                    :name="`steps[${index}][step_key]`"
                                    x-model="step.step_key"
@@ -504,7 +489,7 @@
                                    placeholder="e.g. adviser_endorsement"
                                    pattern="^[A-Za-z0-9_-]+$"
                                    required>
-                            <p class="form-helper text-2xs">Auto-generated code (letters, numbers, and underscores only)</p>
+                            <p class="form-error" role="alert" x-text="fieldError(index, 'step_key')"></p>
                         </div>
 
                         <div>
@@ -518,6 +503,7 @@
                                 <option value="approval">Official Approval (Administrative sign-off)</option>
                                 <option value="intake">Submission Intake (Initial submission verification)</option>
                             </select>
+                            <p class="form-error" role="alert" x-text="fieldError(index, 'step_type')"></p>
                         </div>
 
                         <div>
@@ -527,6 +513,7 @@
                                    x-model="step.phase"
                                    class="form-input text-xs"
                                    placeholder="e.g. Endorsement, Clearance, Final Approval">
+                            <p class="form-error" role="alert" x-text="fieldError(index, 'phase')"></p>
                         </div>
 
                         <div>
@@ -535,9 +522,9 @@
                             <select :id="'{{ $formUid }}_reviewer_' + index"
                                     :name="'steps[' + index + '][assigned_role]'"
                                     x-model="step.assigned_role"
-                                    @change="if (fixedApplicabilityRoles.includes(step.assigned_role)) step.organization_types = []; if (step.assigned_role === 'organization_head' && isOrganizer) step.is_required = true"
+                                    @change="if (fixedApplicabilityRoles.includes(step.assigned_role)) step.organization_types = []; if (isPresidentStep(step)) { step.is_required = true; step.prerequisites = []; }"
                                     :aria-describedby="'{{ $formUid }}_reviewer_error_' + index"
-                                    :aria-invalid="!!stepError(index, 'assigned_role') || (!!step.assigned_role && !Object.hasOwn(roleLabels, step.assigned_role))"
+                                    :aria-invalid="!!fieldError(index, 'assigned_role') || (!!step.assigned_role && !Object.hasOwn(roleLabels, step.assigned_role))"
                                     class="form-input form-select text-xs">
                                 <option value="">Select a reviewer</option>
                                 <template x-if="step.assigned_role && !Object.hasOwn(roleLabels, step.assigned_role)">
@@ -552,7 +539,7 @@
                                 @endforeach
                             </select>
                             <p :id="'{{ $formUid }}_reviewer_error_' + index" class="form-error" role="alert"
-                               x-text="stepError(index, 'assigned_role') || (step.assigned_role && !Object.hasOwn(roleLabels, step.assigned_role) ? 'Select a supported reviewer role before publishing.' : '')"></p>
+                               x-text="fieldError(index, 'assigned_role') || (step.assigned_role && !Object.hasOwn(roleLabels, step.assigned_role) ? 'Select a supported reviewer role before publishing.' : '')"></p>
                         </div>
 
                         <div>
@@ -567,20 +554,35 @@
                                 <option value="venue">Managed Venue</option>
                                 <option value="university">University-Wide (OSA / Admin)</option>
                             </select>
+                            <p class="form-error" role="alert" x-text="fieldError(index, 'assigned_scope')"></p>
                         </div>
 
                         <fieldset class="sm:col-span-2"
-                                  :aria-describedby="'{{ $formUid }}_applies_hint_' + index + ' {{ $formUid }}_applies_error_' + index">
-                            <legend class="form-label text-xs">Applies to</legend>
-                            <p :id="'{{ $formUid }}_applies_hint_' + index" class="text-xs text-(--color-text-tertiary) mb-2"
-                               x-text="step.assigned_role === 'organization_head' ? 'Organization Head applicability is set by policy.' : (fixedApplicabilityRoles.includes(step.assigned_role) ? 'This gate applies to every organization type.' : 'Leave all types unchecked to apply to every organization type.')"></p>
+                                  :aria-describedby="'{{ $formUid }}_applies_error_' + index">
+                            <legend class="form-label text-xs">
+                                <span class="inline-flex items-center gap-1.5">
+                                    Applies to
+                                    <x-help-tip label="About applicable organization types">
+                                        <span x-text="isPresidentStep(step)
+                                            ? 'Policy sets which organization types need President endorsement, so these selections are fixed.'
+                                            : (step.assigned_role === 'organization_head' && !isOrganizer)
+                                                ? 'President endorsement applies to every organization type in this workflow, so these selections are fixed.'
+                                                : step.assigned_role === 'venue_custodian'
+                                                    ? 'Venue Custodian review applies to every organization type, so these selections are fixed.'
+                                                    : step.assigned_role === 'osa'
+                                                        ? 'OSA review applies to every organization type, so these selections are fixed.'
+                                                        : 'Leave all types unchecked to apply to every organization type.'"></span>
+                                    </x-help-tip>
+                                </span>
+                            </legend>
                             <input type="hidden" :name="'steps[' + index + '][organization_types][]'" value="">
                             <div class="flex flex-wrap gap-3">
                                 @foreach ($organizationTypes as $type)
                                     <label class="inline-flex items-center gap-2 text-xs text-(--color-text-primary)">
                                         <input type="checkbox" value="{{ $type }}"
                                                :name="'steps[' + index + '][organization_types][]'"
-                                               x-model="step.organization_types"
+                                               :checked="isPresidentStep(step) ? @js(\App\Models\ProposalProcessStep::requiresOrganizationEndorsement($type)) : (fixedApplicabilityRoles.includes(step.assigned_role) || step.organization_types.includes($el.value))"
+                                               @change="step.organization_types = $el.checked ? [...step.organization_types, $el.value] : step.organization_types.filter(type => type !== $el.value)"
                                                :disabled="fixedApplicabilityRoles.includes(step.assigned_role)"
                                                class="rounded border-(--color-border) text-(--color-accent) focus:ring-(--color-accent)">
                                         {{ \App\Services\OrganizationManagementService::typeLabel($type) }}
@@ -588,7 +590,7 @@
                                 @endforeach
                             </div>
                             <p :id="'{{ $formUid }}_applies_error_' + index" class="form-error" role="alert"
-                               x-text="stepError(index, 'organization_types')"></p>
+                               x-text="fieldError(index, 'organization_types')"></p>
                         </fieldset>
 
                         <div class="sm:col-span-2">
@@ -598,6 +600,7 @@
                                    x-model="step.description"
                                    class="form-input text-xs"
                                    placeholder="Instructions or criteria shown to the reviewer when evaluating proposals...">
+                            <p class="form-error" role="alert" x-text="fieldError(index, 'description')"></p>
                         </div>
                     </div>
 
@@ -605,54 +608,71 @@
                     <div class="mt-3 pt-3 border-t border-(--color-border) flex flex-col gap-4">
                         {{-- Flags --}}
                         <div class="flex flex-wrap items-center gap-4">
-                            <label class="inline-flex items-center gap-2 text-xs font-medium text-(--color-text-primary) cursor-pointer">
-                                <input type="hidden" :name="`steps[${index}][is_required]`" :value="step.assigned_role === 'organization_head' && isOrganizer ? 1 : 0">
-                                <input type="checkbox"
-                                       :name="`steps[${index}][is_required]`"
-                                       value="1"
-                                       x-model="step.is_required"
-                                       :disabled="step.assigned_role === 'organization_head' && isOrganizer"
-                                       :aria-describedby="'{{ $formUid }}_required_error_' + index"
-                                       :aria-invalid="!!stepError(index, 'is_required')"
-                                       class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
-                                <span x-text="step.assigned_role === 'organization_head' && isOrganizer ? 'Required President endorsement' : 'Required step (Proposal cannot complete without this approval)'"></span>
-                            </label>
-                            <p :id="'{{ $formUid }}_required_error_' + index" class="form-error" role="alert" x-text="stepError(index, 'is_required')"></p>
+                            <div class="inline-flex items-center gap-1.5">
+                                <label class="inline-flex items-center gap-2 text-xs font-medium text-(--color-text-primary) cursor-pointer">
+                                    <input type="hidden" :name="`steps[${index}][is_required]`" :value="isPresidentStep(step) ? 1 : 0">
+                                    <input type="checkbox"
+                                           :name="`steps[${index}][is_required]`"
+                                           value="1"
+                                           :checked="isPresidentStep(step) || step.is_required"
+                                           @change="step.is_required = $el.checked"
+                                           :disabled="isPresidentStep(step)"
+                                           :aria-describedby="'{{ $formUid }}_required_error_' + index"
+                                           :aria-invalid="!!fieldError(index, 'is_required')"
+                                           class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                                    <span>Required</span>
+                                </label>
+                                <x-help-tip label="About the Required control">
+                                    <span x-text="isPresidentStep(step)
+                                        ? 'President endorsement is required for organizer workflows, so this setting is locked.'
+                                        : 'A proposal must complete this step before the workflow can finish.'"></span>
+                                </x-help-tip>
+                            </div>
+                            <p :id="'{{ $formUid }}_required_error_' + index" class="form-error" role="alert" x-text="fieldError(index, 'is_required')"></p>
 
-                            <label class="inline-flex items-center gap-2 text-xs font-medium text-rose-700 dark:text-rose-400 cursor-pointer" title="Must be approved before an official event permit can be issued">
-                                <input type="hidden" :name="`steps[${index}][is_gate]`" value="0">
-                                <input type="checkbox"
-                                       :name="`steps[${index}][is_gate]`"
-                                       value="1"
-                                       x-model="step.is_gate"
-                                       :aria-describedby="'{{ $formUid }}_gate_error_' + index"
-                                       :aria-invalid="!!stepError(index, 'is_gate')"
-                                       class="rounded border-slate-300 text-rose-600 focus:ring-rose-500">
-                                <span class="flex items-center gap-1">
-                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-                                    Permit Gate (Must be approved before official permit can be issued)
-                                </span>
-                            </label>
-                            <p :id="'{{ $formUid }}_gate_error_' + index" class="form-error" role="alert" x-show="stepError(index, 'is_gate')"
-                               x-text="stepError(index, 'is_gate')"></p>
+                            <div class="inline-flex items-center gap-1.5">
+                                <label class="inline-flex items-center gap-2 text-xs font-medium text-rose-700 dark:text-rose-400 cursor-pointer">
+                                    <input type="hidden" :name="`steps[${index}][is_gate]`" value="0">
+                                    <input type="checkbox"
+                                           :name="`steps[${index}][is_gate]`"
+                                           value="1"
+                                           x-model="step.is_gate"
+                                           :aria-describedby="'{{ $formUid }}_gate_error_' + index"
+                                           :aria-invalid="!!fieldError(index, 'is_gate')"
+                                           class="rounded border-slate-300 text-rose-600 focus:ring-rose-500">
+                                    <span class="flex items-center gap-1">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                                        Permit Gate
+                                    </span>
+                                </label>
+                                <x-help-tip text="This step must be approved before an official event permit can be issued." label="About permit gates" />
+                            </div>
+                            <p :id="'{{ $formUid }}_gate_error_' + index" class="form-error" role="alert" x-show="fieldError(index, 'is_gate')"
+                               x-text="fieldError(index, 'is_gate')"></p>
                         </div>
 
                         {{-- Prerequisites Selection from Earlier Steps --}}
                         <fieldset class="w-full min-w-0" :aria-describedby="'{{ $formUid }}_prerequisites_error_' + index">
-                            <legend class="text-xs font-semibold text-(--color-text-secondary) mb-1.5 flex items-center gap-2">
-                                <span>Steps that must finish first:</span>
-                                <span class="text-2xs text-(--color-text-tertiary)" x-show="getEarlierSteps(index).length > 0">Select any earlier steps that must approve first</span>
+                            <legend class="text-xs font-semibold text-(--color-text-secondary)">
+                                <span class="inline-flex items-center gap-1.5">
+                                    Prerequisites
+                                    <x-help-tip label="About step prerequisites">
+                                        <span x-text="isPresidentStep(step)
+                                            ? 'President endorsement starts the organizer workflow and has no prerequisites.'
+                                            : 'Choose earlier steps that must finish before this review starts.'"></span>
+                                    </x-help-tip>
+                                </span>
                             </legend>
                             <p :id="'{{ $formUid }}_prerequisites_error_' + index" class="form-error" role="alert"
-                               x-text="stepError(index, 'prerequisites')"></p>
+                               x-text="fieldError(index, 'prerequisites')"></p>
 
                             {{-- Render submitted hidden inputs for prerequisites --}}
-                            <template x-for="prereq in (step.prerequisites || [])" :key="prereq">
+                            <template x-for="prereq in (isPresidentStep(step) ? [] : step.prerequisites)" :key="prereq">
                                 <input type="hidden" :name="`steps[${index}][prerequisites][]`" :value="prereq">
                             </template>
 
                             <div class="workflow-prereq-checkbox-group">
-                                <template x-for="earlier in getEarlierSteps(index)" :key="earlier.step_key">
+                                <template x-for="earlier in (isPresidentStep(step) ? [] : getEarlierSteps(index))" :key="earlier.step_key">
                                     <label class="workflow-prereq-label" :class="{ 'is-selected': hasPrereq(index, earlier.step_key) }">
                                         <input type="checkbox"
                                                :checked="hasPrereq(index, earlier.step_key)"
@@ -663,9 +683,7 @@
                                         <svg x-show="hasPrereq(index, earlier.step_key)" class="w-3 h-3 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
                                     </label>
                                 </template>
-                                <span x-show="getEarlierSteps(index).length === 0" class="text-2xs text-(--color-text-tertiary) italic">
-                                    First step (Review begins immediately as soon as the student submits the proposal)
-                                </span>
+                                <span x-show="isPresidentStep(step) || getEarlierSteps(index).length === 0" class="text-xs text-(--color-text-tertiary)">None</span>
                             </div>
                         </fieldset>
                     </div>
@@ -675,13 +693,15 @@
 
         @if ($savedRoutes !== [])
             <div class="p-4 rounded-lg bg-(--color-surface-raised) border border-(--color-border)">
-                <label for="{{ $formUid }}_preview_type" class="form-label text-xs">Saved route preview by organization type</label>
+                <span class="inline-flex items-center gap-1.5">
+                                <label for="{{ $formUid }}_preview_type" class="form-label text-xs">Saved route preview by organization type</label>
+                                <x-help-tip text="Save changes to refresh this preview." label="About the saved route preview" />
+                            </span>
                 <select id="{{ $formUid }}_preview_type" x-model="previewType" class="form-input form-select text-xs">
                     @foreach ($organizationTypes as $type)
                         <option value="{{ $type }}">{{ \App\Services\OrganizationManagementService::typeLabel($type) }}</option>
                     @endforeach
                 </select>
-                <p class="text-xs text-(--color-text-tertiary) mt-2">Save changes to refresh this preview.</p>
                 <ol class="grid gap-1 mt-2 text-xs" aria-live="polite">
                     <template x-for="step in savedRoutes[previewType]" :key="step.step_key">
                         <li>
@@ -716,37 +736,34 @@
 
         @endif
 
-        <div class="flex justify-between pt-2">
-            <button type="button" @click="activeTab = 'general'" class="btn btn-secondary text-xs">
-                &larr; Back to Basic Details
-            </button>
-            <button type="button" @click="activeTab = 'rules'" class="btn btn-secondary text-xs">
-                Next: Who Uses This Workflow &rarr;
-            </button>
-        </div>
     </div>
 
     {{-- Tab 3: Who Uses This Workflow --}}
-    <div x-show="activeTab === 'rules'" class="p-5 space-y-4">
+    <div x-show="activeTab === 'rules'" x-cloak class="p-5 space-y-4">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between p-3 rounded-lg bg-(--color-surface-raised) border border-(--color-border)">
             <div>
-                <h4 class="text-xs font-bold text-(--color-text-tertiary)">Automatic Matching Rules</h4>
-                <p class="text-xs text-(--color-text-secondary) mt-0.5">When students submit an event proposal, the system checks these rules to automatically select this workflow.</p>
+                <div class="inline-flex items-center gap-1.5">
+                    <h4 class="text-xs font-bold text-(--color-text-tertiary)">Automatic Matching Rules</h4>
+                    <x-help-tip text="Eventia uses these rules to select a workflow when a proposal is submitted." label="About matching rules" />
+                </div>
             </div>
-            <button type="button"
-                    @click="addRule()"
-                    :disabled="rules.length >= 12"
-                    class="btn btn-primary btn-sm">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                <span>+ Add Matching Rule</span>
-            </button>
+            <span class="inline-flex items-center gap-1.5">
+                <button type="button"
+                        @click="addRule()"
+                        :disabled="rules.length >= 12"
+                        class="btn btn-primary btn-sm">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                    <span>+ Add Matching Rule</span>
+                </button>
+                <x-help-tip x-show="rules.length >= 12" x-cloak text="A draft can have up to 12 matching rules." label="Why Add Matching Rule is unavailable" />
+            </span>
         </div>
 
-        @error('rules')
+        @if(isset($formErrors['rules']))
             <div class="rounded-md border border-red-200 bg-red-50 p-3 text-xs text-red-700" role="alert">
-                {{ $message }}
+                {{ $formErrors['rules'][0] }}
             </div>
-        @enderror
+        @endif
 
         <div class="space-y-3">
             <template x-for="(rule, index) in rules" :key="index">
@@ -754,20 +771,26 @@
                     <div class="workflow-rule-header pb-2 border-b border-(--color-border)">
                         <div class="flex items-center gap-2">
                             <span class="workflow-priority-badge" x-text="rule.is_default ? 'Default Workflow' : `Priority Level ${rule.priority}`"></span>
-                            <span class="text-xs font-semibold text-(--color-text-secondary)" x-text="rule.is_default ? 'Used when no specific rule applies' : `Matching Rule #${index + 1}`"></span>
+                            <span class="text-xs font-semibold text-(--color-text-secondary)" x-show="!rule.is_default" x-text="`Matching Rule #${index + 1}`"></span>
                         </div>
-                        <button type="button"
-                                @click="removeRule(index)"
-                                :disabled="rules.length <= 1"
-                                class="workflow-step-btn workflow-step-btn--delete"
-                                title="Remove Rule">
-                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                        </button>
+                        <span class="inline-flex items-center gap-1.5">
+                            <button type="button"
+                                    @click="removeRule(index)"
+                                    :disabled="rules.length <= 1"
+                                    class="workflow-step-btn workflow-step-btn--delete"
+                                    title="Remove Rule">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                            </button>
+                            <x-help-tip x-show="rules.length <= 1" x-cloak text="The editor keeps the last matching rule. Set its status to Inactive to stop using it." label="Why Remove Rule is unavailable" />
+                        </span>
                     </div>
 
                     <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 mt-2">
                         <div>
-                            <label class="form-label text-xs">Match Priority</label>
+                            <span class="inline-flex items-center gap-1.5">
+                                <label class="form-label text-xs">Match Priority</label>
+                                <x-help-tip text="Higher numbers are checked first." label="About match priority" />
+                            </span>
                             <input type="number"
                                    :name="`rules[${index}][priority]`"
                                    x-model="rule.priority"
@@ -775,7 +798,7 @@
                                    max="1000"
                                    class="form-input text-xs"
                                    required>
-                            <p class="form-helper text-2xs">Higher numbers are checked first</p>
+                            <p class="form-error" role="alert" x-text="fieldError(index, 'priority', 'rules')"></p>
                         </div>
 
                         <div>
@@ -788,6 +811,7 @@
                                 <option value="co_organizer">Co-Organizer</option>
                                 <option value="participant">Participating Group</option>
                             </select>
+                            <p class="form-error" role="alert" x-text="fieldError(index, 'organizer_role', 'rules')"></p>
                         </div>
 
                         <div>
@@ -800,6 +824,7 @@
                                     <option value="{{ $type }}">{{ \App\Services\OrganizationManagementService::typeLabel($type) }}</option>
                                 @endforeach
                             </select>
+                            <p class="form-error" role="alert" x-text="fieldError(index, 'organization_type', 'rules')"></p>
                         </div>
 
                         <div>
@@ -812,6 +837,7 @@
                                     <option value="{{ $college->id }}">{{ $college->code }} — {{ $college->name }}</option>
                                 @endforeach
                             </select>
+                            <p class="form-error" role="alert" x-text="fieldError(index, 'college_id', 'rules')"></p>
                         </div>
 
                         <div>
@@ -825,6 +851,7 @@
                                 <option value="academic_records">Academic Records</option>
                                 <option value="hr">Faculty / Staff Affairs</option>
                             </select>
+                            <p class="form-error" role="alert" x-text="fieldError(index, 'event_domain', 'rules')"></p>
                         </div>
 
                         <div>
@@ -837,6 +864,7 @@
                                 <option value="off-campus">Off-Campus (Outside the University)</option>
                                 <option value="online">Online / Virtual Event</option>
                             </select>
+                            <p class="form-error" role="alert" x-text="fieldError(index, 'location_type', 'rules')"></p>
                         </div>
 
                         <div>
@@ -846,6 +874,7 @@
                                    x-model="rule.activity_category"
                                    class="form-input text-xs"
                                    placeholder="e.g. General Assembly, Workshop, Sportsfest">
+                            <p class="form-error" role="alert" x-text="fieldError(index, 'activity_category', 'rules')"></p>
                         </div>
 
                         <div>
@@ -856,6 +885,7 @@
                                 <option value="active">Active</option>
                                 <option value="inactive">Inactive</option>
                             </select>
+                            <p class="form-error" role="alert" x-text="fieldError(index, 'status', 'rules')"></p>
                         </div>
 
                         <div>
@@ -864,6 +894,7 @@
                                    :name="`rules[${index}][effective_start]`"
                                    x-model="rule.effective_start"
                                    class="form-input text-xs">
+                            <p class="form-error" role="alert" x-text="fieldError(index, 'effective_start', 'rules')"></p>
                         </div>
 
                         <div>
@@ -872,9 +903,10 @@
                                    :name="`rules[${index}][effective_end]`"
                                    x-model="rule.effective_end"
                                    class="form-input text-xs">
+                            <p class="form-error" role="alert" x-text="fieldError(index, 'effective_end', 'rules')"></p>
                         </div>
 
-                        <div class="sm:col-span-2 flex items-center pt-5">
+                        <div class="sm:col-span-2 flex items-center gap-1.5 pt-5">
                             <label class="inline-flex items-center gap-2 text-xs font-semibold text-(--color-text-primary) cursor-pointer">
                                 <input type="hidden" :name="`rules[${index}][is_default]`" value="0">
                                 <input type="checkbox"
@@ -882,25 +914,28 @@
                                        value="1"
                                        x-model="rule.is_default"
                                        class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
-                                <span>Default Workflow (Use whenever no other rule applies)</span>
+                                <span>Default Workflow</span>
                             </label>
+                            <x-help-tip text="Use this rule when no specific matching rule fits the proposal." label="About the default rule" />
+                            <p class="form-error" role="alert" x-text="fieldError(index, 'is_default', 'rules')"></p>
                         </div>
                     </div>
                 </div>
             </template>
         </div>
 
-        <div class="flex justify-between pt-2">
-            <button type="button" @click="activeTab = 'steps'" class="btn btn-secondary text-xs">
-                &larr; Back to Review Steps
-            </button>
-            <div class="flex items-center gap-2">
-                <button type="submit" class="btn btn-primary">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                    <span>{{ $submitLabel }}</span>
-                </button>
-            </div>
-        </div>
+    </div>
     </div>
 
+    <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-(--color-border) bg-(--color-surface) px-4 py-3">
+        <div class="flex flex-wrap gap-2">
+            <button type="button" x-show="tabIndex > 0" x-cloak @click="goTo(tabs[tabIndex - 1])" class="btn btn-secondary btn-sm">
+                Back
+            </button>
+            <button type="button" x-show="tabIndex < tabs.length - 1" @click="goTo(tabs[tabIndex + 1])" class="btn btn-secondary btn-sm">
+                Continue
+            </button>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">{{ $submitLabel }}</button>
+    </div>
 </div>

@@ -198,23 +198,14 @@ class DemoScenarioSeeder extends Seeder
         $this->assignment($hrAdmin, 'HR Admin', $year, $osa, $hr);
         $custodianAssignment = $this->assignment($custodian, 'Venue Custodian', $year, $osa);
 
+        $appointments = app(AdminAssignmentService::class);
         foreach ([
+            [$adviser, 'Organization Adviser', $society],
             [$chair, 'Department Chairperson', $department],
-            [$dean, 'College Dean', null],
+            [$dean, 'College Dean', College::findOrFail($dean->college_id)],
             [$security, 'Chief Security', null],
-        ] as [$user, $role, $unit]) {
-            AdminAssignment::create([
-                'user_id' => $user->id,
-                'role_name' => $role,
-                'college_id' => $user->college_id,
-                'department_id' => $unit?->id,
-                'school_year_id' => $year->id,
-                'academic_year' => $year->label,
-                'status' => AdminAssignment::STATUS_ACTIVE,
-                'is_primary_admin' => true,
-                'approved_by' => $osa->id,
-                'approved_at' => now(),
-            ]);
+        ] as [$user, $role, $scope]) {
+            $appointments->appointInstitutional($user, $role, $year, $scope, $osa);
         }
 
         $rosters = app(OfficerRosterService::class);

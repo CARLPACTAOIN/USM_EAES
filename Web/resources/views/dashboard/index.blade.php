@@ -25,6 +25,16 @@
         </x-slot:actions>
     </x-page-header>
 
+    @if($needsSchoolYear)
+        <section class="card mb-6 p-5 flex flex-wrap items-center justify-between gap-4" aria-labelledby="school-year-prompt">
+            <div>
+                <h2 id="school-year-prompt" class="font-semibold">No active School Year</h2>
+                <p class="text-sm text-(--color-text-secondary)">Create or activate a School Year to set the current cycle for Eventia.</p>
+            </div>
+            <a href="{{ route('dashboard.school-years.workspace.index') }}" class="btn btn-primary">Manage School Years</a>
+        </section>
+    @endif
+
     <x-ledger :items="$ledger" />
 
     <div class="workspace">

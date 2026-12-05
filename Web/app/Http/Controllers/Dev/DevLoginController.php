@@ -8,9 +8,11 @@ use App\Models\College;
 use App\Models\Department;
 use App\Models\Organization;
 use App\Models\Program;
+use App\Models\SchoolYear;
 use App\Models\University;
 use App\Models\User;
 use App\Services\AdminAssignmentService;
+use App\Support\HomeRouteResolver;
 use Database\Seeders\DemoScenarioSeeder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
@@ -36,7 +38,7 @@ class DevLoginController extends Controller
             ->with('success', 'Logged in as PSITS Society Admin ('.$user->email.')');
     }
 
-    public function loginAsDemoUser(string $email): RedirectResponse
+    public function loginAsDemoUser(string $email, HomeRouteResolver $homeRoutes): RedirectResponse
     {
         $this->ensureDevLoginEnabled();
         abort_unless(in_array($email, DemoScenarioSeeder::LOGIN_EMAILS, true), 404);
@@ -44,11 +46,7 @@ class DevLoginController extends Controller
         $user = User::where('email', $email)->firstOrFail();
         Auth::login($user);
 
-        return redirect()->route(match (true) {
-            $user->hasRole('Venue Custodian') => 'dashboard.workflow-tasks.index',
-            $user->hasExactRoles('Student'), $user->hasExactRoles(['Student', 'Scanner']) => 'portal',
-            default => 'dashboard',
-        });
+        return redirect()->route($homeRoutes->resolve($user));
     }
 
     private function ensureDevLoginEnabled(): void
@@ -183,7 +181,7 @@ class DevLoginController extends Controller
             return;
         }
 
-        $academicYear = now()->year.'-'.(now()->year + 1);
+        $academicYear = SchoolYear::active()?->label ?? AdminAssignment::YEAR_UNASSIGNED;
 
         app(AdminAssignmentService::class)->createAssignment(
             user: $user,

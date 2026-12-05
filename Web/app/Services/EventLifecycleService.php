@@ -27,7 +27,10 @@ class EventLifecycleService
 
     public const PHASE_COMPLETED = 'completed';
 
-    public function __construct(private readonly EventSessionScheduleService $sessionSchedules) {}
+    public function __construct(
+        private readonly EventSessionScheduleService $sessionSchedules,
+        private readonly EmailDeliveryService $emails,
+    ) {}
 
     public function update(Event $event, ?Carbon $now = null): bool
     {
@@ -65,6 +68,12 @@ class EventLifecycleService
             $this->audit($event, 'event-marked-completed', ['event_id' => $event->id]);
         }
 
+        if ($oldPhase !== $newPhase && $evaluationOpen && $this->emails->enabled()
+            && ($closesAt = $this->evaluationClosesAt($event))
+            && $this->emails->enqueueEvaluation($event, $closesAt, $now)) {
+            $this->emails->dispatchAfterCommit();
+        }
+
         return true;
     }
 
@@ -81,7 +90,7 @@ class EventLifecycleService
             return self::PHASE_SCHEDULED;
         }
 
-        $evaluationClosesAt = $finalEnd->copy()->addHours($this->evaluationWindowHours());
+        $evaluationClosesAt = $this->evaluationDeadline($finalEnd);
 
         if ($now->lt($firstStart)) {
             return self::PHASE_SCHEDULED;
@@ -123,6 +132,13 @@ class EventLifecycleService
             ->map(fn ($session) => $this->eventDayDateTime($day->date, $session->end_time)));
 
         return [$starts->min(), $ends->max()];
+    }
+
+    public function evaluationClosesAt(Event $event): ?Carbon
+    {
+        [, $finalEnd] = $this->eventBounds($event);
+
+        return $finalEnd ? $this->evaluationDeadline($finalEnd) : null;
     }
 
     public function scanWindow(Event $event): array
@@ -227,9 +243,9 @@ class EventLifecycleService
             });
     }
 
-    private function evaluationWindowHours(): int
+    private function evaluationDeadline(Carbon $finalEnd): Carbon
     {
-        return (int) config('services.eaes.evaluation_window_hours', 24);
+        return $finalEnd->copy()->addHours((int) config('services.eaes.evaluation_window_hours', 24));
     }
 
     private function audit(Event $event, string $action, array $details): void

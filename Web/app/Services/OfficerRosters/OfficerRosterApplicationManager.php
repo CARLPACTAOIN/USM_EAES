@@ -2,8 +2,8 @@
 
 namespace App\Services\OfficerRosters;
 
+use App\Models\AuditLog;
 use App\Models\Organization;
-use App\Models\OrganizationOfficer;
 use App\Models\OrganizationOfficerRoster;
 use App\Models\SchoolYear;
 use App\Models\User;
@@ -29,22 +29,28 @@ class OfficerRosterApplicationManager
         User $actor,
         ?UploadedFile $evidenceFile = null
     ): OrganizationOfficerRoster {
-        $this->authorization->authorizePreparer($actor, $organization);
-        $this->authorization->assertSchoolYearOpen($schoolYear);
-
         return DB::transaction(function () use ($organization, $schoolYear, $data, $actor, $evidenceFile): OrganizationOfficerRoster {
+            $schoolYear = SchoolYear::query()->lockForUpdate()->findOrFail($schoolYear->id);
+            $this->authorization->authorizePreparer($actor, $organization, $schoolYear);
+            $this->authorization->assertSchoolYearOpen($schoolYear);
             $roster = $this->editableRoster($organization, $schoolYear, $actor);
 
-            if (isset($data['attestation_text'])) {
+            if (array_key_exists('attestation_text', $data)) {
                 $roster->attestation_text = $data['attestation_text'];
             }
 
-            $this->evidence->applyRosterEvidence($roster, $evidenceFile);
             $roster->save();
 
             if (isset($data['officers']) && is_array($data['officers'])) {
                 $this->officers->syncOfficers($roster, $organization, $data['officers']);
             }
+
+            if ($evidenceFile) {
+                $this->evidence->applyRosterEvidence($roster, $evidenceFile);
+                $roster->save();
+            }
+
+            $this->audit($roster, $actor, 'save-officer-roster-draft');
 
             return $roster->load('officers.user');
         });
@@ -60,17 +66,15 @@ class OfficerRosterApplicationManager
         User $actor,
         ?UploadedFile $evidenceFile = null
     ): OrganizationOfficerRoster {
-        $this->authorization->authorizePreparer($actor, $organization);
-        $this->authorization->assertSchoolYearOpen($schoolYear);
-
         return DB::transaction(function () use ($organization, $schoolYear, $data, $actor, $evidenceFile): OrganizationOfficerRoster {
+            $schoolYear = SchoolYear::query()->lockForUpdate()->findOrFail($schoolYear->id);
+            $this->authorization->authorizePreparer($actor, $organization, $schoolYear);
+            $this->authorization->assertSchoolYearOpen($schoolYear);
             $roster = $this->editableRoster($organization, $schoolYear, $actor);
 
-            if (isset($data['attestation_text'])) {
+            if (array_key_exists('attestation_text', $data)) {
                 $roster->attestation_text = $data['attestation_text'];
             }
-
-            $this->evidence->applyRosterEvidence($roster, $evidenceFile);
 
             $officersList = $data['officers'] ?? null;
             if ($officersList !== null && is_array($officersList)) {
@@ -81,30 +85,33 @@ class OfficerRosterApplicationManager
                 $this->officers->validateExistingOfficers($roster, $organization);
             }
 
-            if (empty($roster->evidence_file_path) && empty($roster->attestation_text)) {
+            if (! $evidenceFile && empty($roster->evidence_file_path) && empty($roster->attestation_text)) {
                 throw ValidationException::withMessages([
                     'evidence' => 'Supporting evidence file or official attestation statement is required prior to submission.',
                 ]);
             }
 
-            $roster->load('officers');
-            $hasPresident = $roster->officers->contains(fn ($officer) => $officer->position_key === OrganizationOfficer::POSITION_PRESIDENT && $officer->status === OrganizationOfficer::STATUS_ACTIVE);
-            $hasSecretary = $roster->officers->contains(fn ($officer) => $officer->position_key === OrganizationOfficer::POSITION_SECRETARY && $officer->status === OrganizationOfficer::STATUS_ACTIVE);
-            $hasAdviser = $roster->officers->contains(fn ($officer) => $officer->position_key === OrganizationOfficer::POSITION_ADVISER && $officer->status === OrganizationOfficer::STATUS_ACTIVE);
-
-            if (! $hasPresident || ! $hasSecretary || ! $hasAdviser) {
-                throw ValidationException::withMessages([
-                    'roles' => 'A submitted officer roster requires an active President, Secretary, and Adviser.',
-                ]);
-            }
+            $this->officers->assertCompleteRoster($roster->load('officers'));
+            $this->evidence->applyRosterEvidence($roster, $evidenceFile);
 
             $roster->status = OrganizationOfficerRoster::STATUS_SUBMITTED;
             $roster->submitted_by = $actor->id;
             $roster->submitted_at = now();
             $roster->save();
+            $this->audit($roster, $actor, 'submit-officer-roster');
 
             return $roster->load('officers.user');
         });
+    }
+
+    private function audit(OrganizationOfficerRoster $roster, User $actor, string $action): void
+    {
+        AuditLog::create([
+            'target_id' => $roster->id,
+            'admin_id' => $actor->id,
+            'action' => $action,
+            'details' => $roster->only(['organization_id', 'school_year_id', 'status']),
+        ]);
     }
 
     private function editableRoster(
@@ -112,7 +119,7 @@ class OfficerRosterApplicationManager
         SchoolYear $schoolYear,
         User $actor
     ): OrganizationOfficerRoster {
-        $roster = OrganizationOfficerRoster::firstOrNew([
+        $roster = OrganizationOfficerRoster::query()->lockForUpdate()->firstOrNew([
             'organization_id' => $organization->id,
             'school_year_id' => $schoolYear->id,
         ]);

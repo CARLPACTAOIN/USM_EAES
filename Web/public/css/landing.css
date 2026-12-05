@@ -534,35 +534,58 @@
 /* ── Entrance ─────────────────────────────────────────────
    One gesture: the gold seam is drawn, then its curve sweeps across and lays the panel down.
    Everything in the panel is uncovered by that same edge, so it shares one clock and one easing.
-   The guest layout adds .enter before first paint; landing.js removes it when the sequence ends.
-   The sign-in button is never hidden, masked, or moved. */
+   .hold    the first view is not ready: deep green with the seam's own curve already in place
+   .enter   the sequence will run, .enter-go once everything it shows is decoded and laid out
+   .settled shown without the sequence: bounded wait, failed asset, or someone already acting
+   The guest layout sets these before first paint; landing.js decides readiness. */
 .seam-sweep { display: none !important; }
-.enter, .entered { --cue: 1900ms; }
+.enter, .entered { --cue: 1500ms; }
 
 .enter {
-    --draw: 1000ms;
-    --sweep-at: 560ms;
-    --sweep: 1250ms;
-    --sweep-ease: cubic-bezier(.66, 0, .12, 1);
+    --draw: 760ms;
+    --sweep-at: 420ms;
+    --sweep: 1040ms;
+    --sweep-ease: cubic-bezier(.6, 0, .36, 1);
 }
 .enter .gate { overflow: clip; background: var(--canopy); }
 .enter .gate-panel { --seam-h: 44px; background: none; }
 .enter .gate-panel::before { content: ''; position: absolute; inset: calc(1px - var(--seam-h)) 0 0; background: var(--leaf); animation: enter-sheet-top var(--sweep) var(--sweep-at) var(--sweep-ease) both; }
 .enter .gate .seam-fill { visibility: hidden; }
-.enter .gate .seam :is(.seam-gold, .seam-green) { stroke-dasharray: 130vw; animation: enter-draw var(--draw) cubic-bezier(.6, 0, .3, 1) both; --from: 130vw; }
-.enter .gate .seam .seam-green { animation-delay: 120ms; }
+/* The green line stands from the first frame; gold is drawn along it */
+.enter .gate .seam .seam-gold { stroke-dasharray: 130vw; animation: enter-draw var(--draw) cubic-bezier(.6, 0, .3, 1) both; --from: 130vw; }
 .enter .gate .seam-sweep.seam-top { display: block !important; animation: enter-sweep-down var(--sweep) var(--sweep-at) var(--sweep-ease) both; }
 
 .enter .gate-photo { z-index: 0; }
-.enter .gate-photo::after { content: ''; position: absolute; inset: 0; background: var(--canopy); pointer-events: none; animation: enter-dawn 1100ms cubic-bezier(.3, 0, .2, 1) both; }
-.enter .gate-photo img { transform-origin: 30% 80%; will-change: transform; animation: enter-camera 2700ms both; --zoom: 1.22; }
+.enter .gate-photo::after { content: ''; position: absolute; inset: 0; background: var(--canopy); pointer-events: none; animation: enter-dawn 860ms cubic-bezier(.3, 0, .2, 1) both; }
+.enter .gate-photo img { transform-origin: 30% 80%; will-change: transform; animation: enter-camera 2100ms both; --zoom: 1.22; }
 
-.enter :is(.brand, .gate h1, .gate-lead, .sign-in-help) { animation: enter-uncover var(--sweep) var(--sweep-at) var(--sweep-ease) both; }
+.enter :is(.brand, .gate h1, .gate-lead, .google-button, .sign-in-help) { animation: enter-uncover var(--sweep) var(--sweep-at) var(--sweep-ease) both; }
 .enter .google-button { position: relative; }
+/* Gold leads the button in, inside the same edge that uncovers it */
 .enter .google-button::after { content: ''; position: absolute; inset: -5px; border: 3px solid var(--gold); border-radius: 12px; pointer-events: none; animation: enter-trace-down var(--sweep) var(--sweep-at) var(--sweep-ease) both; }
-.enter .descend { animation: enter-rise 800ms calc(var(--sweep-at) + 640ms) cubic-bezier(.2, .8, .2, 1) both; }
+.enter .descend { animation: enter-rise 640ms calc(var(--sweep-at) + 520ms) cubic-bezier(.2, .8, .2, 1) both; }
 
-.enter:not(.enter-go) :is(.brand, .gate h1, .gate-lead, .sign-in-help, .descend-label) { visibility: hidden; }
+/* The line rides above everything it uncovers */
+.enter .gate .seam-sweep { z-index: 2; }
+.enter .photo-credit { animation: enter-credit 400ms 460ms ease-out both; }
+
+/* Hold: controls stay in the accessibility tree, but nothing unseen can be clicked. A key, tap, or scroll ends it. */
+html.hold.enter body { opacity: 1; }
+.hold body { pointer-events: none; }
+.hold.enter :is(.gate-content, .descend) { opacity: 0; }
+.hold.enter .landing > :not(main), .hold.enter .lap { visibility: hidden; }
+
+/* Shown without the sequence */
+.settled :is(.gate, .gate-photo) { background: var(--canopy); }
+.settled .gate-photo img,
+.settled:not(.photo-in) .gate-photo .photo-credit { opacity: 0; }
+.settled.photo-in .gate-photo img { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+    .settled .gate-panel { animation: settle-in 260ms ease-out both; }
+    .settled.photo-in .gate-photo img { transition: opacity 420ms ease-out; }
+}
+@keyframes settle-in { from { opacity: 0; } }
+@keyframes enter-credit { from { opacity: 0; } }
 .enter .google-button:focus-visible { outline: 3px solid var(--gold); }
 .enter:not(.enter-go) *, .enter:not(.enter-go) *::before, .enter:not(.enter-go) *::after { animation-play-state: paused !important; }
 
@@ -571,7 +594,7 @@
 
 @media (min-width: 1024px) {
     .enter .gate-panel::before { inset: 0 0 0 calc(1px - var(--seam-w)); animation-name: enter-sheet-side; }
-    .enter .gate .seam :is(.seam-gold, .seam-green) { --from: max(135svh, 730px); stroke-dasharray: max(135svh, 730px); }
+    .enter .gate .seam .seam-gold { --from: max(135svh, 730px); stroke-dasharray: max(135svh, 730px); }
     .enter .gate .seam-sweep.seam-top { display: none !important; }
     .enter .gate .seam-sweep.seam-side { display: block !important; animation: enter-sweep-across var(--sweep) var(--sweep-at) var(--sweep-ease) both; }
     /* Held close enough that the photograph spans the window before the panel arrives */
@@ -582,39 +605,41 @@
     .enter .descend { animation: none; }
     .enter .descend-label { animation: enter-uncover var(--sweep) var(--sweep-at) var(--sweep-ease) both; }
     /* The tip of the line seats the diamond */
-    .enter .descend-mark::before { animation: enter-seat 620ms 780ms cubic-bezier(.2, .9, .2, 1) both; }
-    .enter .descend-mark svg { animation: enter-chevrons 420ms 1060ms cubic-bezier(.2, .8, .2, 1) both; }
+    .enter .descend-mark::before { animation: enter-seat 480ms 600ms cubic-bezier(.2, .9, .2, 1) both; }
+    .enter .descend-mark svg { animation: enter-chevrons 330ms 820ms cubic-bezier(.2, .8, .2, 1) both; }
 }
 
 @keyframes enter-draw { from { stroke-dashoffset: var(--from); } to { stroke-dashoffset: 0; } }
-@keyframes enter-dawn { from { opacity: .78; } to { opacity: 0; } }
+@keyframes enter-dawn { from { opacity: 1; } to { opacity: 0; } }
 /* Drifts while the line is drawn, then pulls back once the sweeping edge has passed the photograph */
 @keyframes enter-camera {
     from { transform: scale(calc(var(--zoom) * 1.045)); animation-timing-function: cubic-bezier(.3, .3, .6, .9); }
     38% { transform: scale(var(--zoom)); animation-timing-function: cubic-bezier(.5, .04, .1, 1); }
     to { transform: none; }
 }
-@keyframes enter-sweep-across { from { transform: none; } to { transform: translateX(var(--travel, 60vw)); } }
-@keyframes enter-sweep-down { from { transform: none; } to { transform: translateY(var(--travel, 70svh)); } }
+/* Browsers may run transform and clip-path on different threads. The no-op outline-offset keeps the line,
+   the sheet, and every mask on one clock, so the edge cannot drift apart. */
+@keyframes enter-sweep-across { from { transform: none; outline-offset: 0; } to { transform: translateX(var(--travel, 60vw)); outline-offset: 1px; } }
+@keyframes enter-sweep-down { from { transform: none; outline-offset: 0; } to { transform: translateY(var(--travel, 70svh)); outline-offset: 1px; } }
 /* The curve segment that crosses each element, measured by landing.js */
-@keyframes enter-uncover { from { clip-path: var(--clip-from); } to { clip-path: var(--clip-to); } }
+@keyframes enter-uncover { from { clip-path: var(--clip-from); outline-offset: 0; } to { clip-path: var(--clip-to); outline-offset: 1px; } }
 /* A short band of gold that travels with the edge */
 @keyframes enter-trace-across {
-    from { clip-path: polygon(calc(var(--edge, 0px) - 150px) 0, var(--edge, 0px) 0, var(--edge, 0px) 100%, calc(var(--edge, 0px) - 150px) 100%); }
-    to { clip-path: polygon(calc(var(--edge, 0px) + var(--travel, 60vw) - 150px) 0, calc(var(--edge, 0px) + var(--travel, 60vw)) 0, calc(var(--edge, 0px) + var(--travel, 60vw)) 100%, calc(var(--edge, 0px) + var(--travel, 60vw) - 150px) 100%); }
+    from { clip-path: polygon(calc(var(--edge, 0px) - 150px) 0, var(--edge, 0px) 0, var(--edge, 0px) 100%, calc(var(--edge, 0px) - 150px) 100%); outline-offset: 0; }
+    to { clip-path: polygon(calc(var(--edge, 0px) + var(--travel, 60vw) - 150px) 0, calc(var(--edge, 0px) + var(--travel, 60vw)) 0, calc(var(--edge, 0px) + var(--travel, 60vw)) 100%, calc(var(--edge, 0px) + var(--travel, 60vw) - 150px) 100%); outline-offset: 1px; }
 }
 @keyframes enter-trace-down {
-    from { clip-path: polygon(0 calc(var(--edge, 0px) - 60px), 100% calc(var(--edge, 0px) - 60px), 100% var(--edge, 0px), 0 var(--edge, 0px)); }
-    to { clip-path: polygon(0 calc(var(--edge, 0px) + var(--travel, 70svh) - 60px), 100% calc(var(--edge, 0px) + var(--travel, 70svh) - 60px), 100% calc(var(--edge, 0px) + var(--travel, 70svh)), 0 calc(var(--edge, 0px) + var(--travel, 70svh))); }
+    from { clip-path: polygon(0 calc(var(--edge, 0px) - 60px), 100% calc(var(--edge, 0px) - 60px), 100% var(--edge, 0px), 0 var(--edge, 0px)); outline-offset: 0; }
+    to { clip-path: polygon(0 calc(var(--edge, 0px) + var(--travel, 70svh) - 60px), 100% calc(var(--edge, 0px) + var(--travel, 70svh) - 60px), 100% calc(var(--edge, 0px) + var(--travel, 70svh)), 0 calc(var(--edge, 0px) + var(--travel, 70svh))); outline-offset: 1px; }
 }
 @keyframes enter-rise { from { transform: translateY(100%); } to { transform: none; } }
 @keyframes enter-seat { from { transform: rotate(-45deg) scale(0); } to { transform: rotate(45deg); } }
 @keyframes enter-chevrons { from { transform: translateY(-40%) scale(0); } to { transform: none; } }
 @keyframes enter-sheet-side {
-    from { clip-path: polygon(calc(0.0625 * var(--seam-w)) -1.25%, calc(0.1075 * var(--seam-w)) 8.67%, calc(0.1858 * var(--seam-w)) 16.99%, calc(0.2870 * var(--seam-w)) 24.07%, calc(0.4009 * var(--seam-w)) 30.26%, calc(0.5171 * var(--seam-w)) 35.90%, calc(0.6255 * var(--seam-w)) 41.34%, calc(0.7156 * var(--seam-w)) 46.94%, calc(0.7772 * var(--seam-w)) 53.04%, calc(0.8000 * var(--seam-w)) 60.00%, calc(0.7871 * var(--seam-w)) 67.07%, calc(0.7516 * var(--seam-w)) 73.43%, calc(0.6987 * var(--seam-w)) 79.25%, calc(0.6332 * var(--seam-w)) 84.75%, calc(0.5604 * var(--seam-w)) 90.12%, calc(0.4851 * var(--seam-w)) 95.55%, calc(0.4125 * var(--seam-w)) 101.25%, calc(0.4125 * var(--seam-w)) 101.25%, calc(0.4851 * var(--seam-w)) 95.55%, calc(0.5604 * var(--seam-w)) 90.12%, calc(0.6332 * var(--seam-w)) 84.75%, calc(0.6987 * var(--seam-w)) 79.25%, calc(0.7516 * var(--seam-w)) 73.43%, calc(0.7871 * var(--seam-w)) 67.07%, calc(0.8000 * var(--seam-w)) 60.00%, calc(0.7772 * var(--seam-w)) 53.04%, calc(0.7156 * var(--seam-w)) 46.94%, calc(0.6255 * var(--seam-w)) 41.34%, calc(0.5171 * var(--seam-w)) 35.90%, calc(0.4009 * var(--seam-w)) 30.26%, calc(0.2870 * var(--seam-w)) 24.07%, calc(0.1858 * var(--seam-w)) 16.99%, calc(0.1075 * var(--seam-w)) 8.67%, calc(0.0625 * var(--seam-w)) -1.25%); }
-    to { clip-path: polygon(calc(0.0625 * var(--seam-w)) -1.25%, calc(0.1075 * var(--seam-w)) 8.67%, calc(0.1858 * var(--seam-w)) 16.99%, calc(0.2870 * var(--seam-w)) 24.07%, calc(0.4009 * var(--seam-w)) 30.26%, calc(0.5171 * var(--seam-w)) 35.90%, calc(0.6255 * var(--seam-w)) 41.34%, calc(0.7156 * var(--seam-w)) 46.94%, calc(0.7772 * var(--seam-w)) 53.04%, calc(0.8000 * var(--seam-w)) 60.00%, calc(0.7871 * var(--seam-w)) 67.07%, calc(0.7516 * var(--seam-w)) 73.43%, calc(0.6987 * var(--seam-w)) 79.25%, calc(0.6332 * var(--seam-w)) 84.75%, calc(0.5604 * var(--seam-w)) 90.12%, calc(0.4851 * var(--seam-w)) 95.55%, calc(0.4125 * var(--seam-w)) 101.25%, calc(0.4125 * var(--seam-w) + 100%) 101.25%, calc(0.4851 * var(--seam-w) + 100%) 95.55%, calc(0.5604 * var(--seam-w) + 100%) 90.12%, calc(0.6332 * var(--seam-w) + 100%) 84.75%, calc(0.6987 * var(--seam-w) + 100%) 79.25%, calc(0.7516 * var(--seam-w) + 100%) 73.43%, calc(0.7871 * var(--seam-w) + 100%) 67.07%, calc(0.8000 * var(--seam-w) + 100%) 60.00%, calc(0.7772 * var(--seam-w) + 100%) 53.04%, calc(0.7156 * var(--seam-w) + 100%) 46.94%, calc(0.6255 * var(--seam-w) + 100%) 41.34%, calc(0.5171 * var(--seam-w) + 100%) 35.90%, calc(0.4009 * var(--seam-w) + 100%) 30.26%, calc(0.2870 * var(--seam-w) + 100%) 24.07%, calc(0.1858 * var(--seam-w) + 100%) 16.99%, calc(0.1075 * var(--seam-w) + 100%) 8.67%, calc(0.0625 * var(--seam-w) + 100%) -1.25%); }
+    from { clip-path: polygon(calc(0.0625 * var(--seam-w)) -1.25%, calc(0.1075 * var(--seam-w)) 8.67%, calc(0.1858 * var(--seam-w)) 16.99%, calc(0.2870 * var(--seam-w)) 24.07%, calc(0.4009 * var(--seam-w)) 30.26%, calc(0.5171 * var(--seam-w)) 35.90%, calc(0.6255 * var(--seam-w)) 41.34%, calc(0.7156 * var(--seam-w)) 46.94%, calc(0.7772 * var(--seam-w)) 53.04%, calc(0.8000 * var(--seam-w)) 60.00%, calc(0.7871 * var(--seam-w)) 67.07%, calc(0.7516 * var(--seam-w)) 73.43%, calc(0.6987 * var(--seam-w)) 79.25%, calc(0.6332 * var(--seam-w)) 84.75%, calc(0.5604 * var(--seam-w)) 90.12%, calc(0.4851 * var(--seam-w)) 95.55%, calc(0.4125 * var(--seam-w)) 101.25%, calc(0.4125 * var(--seam-w)) 101.25%, calc(0.4851 * var(--seam-w)) 95.55%, calc(0.5604 * var(--seam-w)) 90.12%, calc(0.6332 * var(--seam-w)) 84.75%, calc(0.6987 * var(--seam-w)) 79.25%, calc(0.7516 * var(--seam-w)) 73.43%, calc(0.7871 * var(--seam-w)) 67.07%, calc(0.8000 * var(--seam-w)) 60.00%, calc(0.7772 * var(--seam-w)) 53.04%, calc(0.7156 * var(--seam-w)) 46.94%, calc(0.6255 * var(--seam-w)) 41.34%, calc(0.5171 * var(--seam-w)) 35.90%, calc(0.4009 * var(--seam-w)) 30.26%, calc(0.2870 * var(--seam-w)) 24.07%, calc(0.1858 * var(--seam-w)) 16.99%, calc(0.1075 * var(--seam-w)) 8.67%, calc(0.0625 * var(--seam-w)) -1.25%); outline-offset: 0; }
+    to { clip-path: polygon(calc(0.0625 * var(--seam-w)) -1.25%, calc(0.1075 * var(--seam-w)) 8.67%, calc(0.1858 * var(--seam-w)) 16.99%, calc(0.2870 * var(--seam-w)) 24.07%, calc(0.4009 * var(--seam-w)) 30.26%, calc(0.5171 * var(--seam-w)) 35.90%, calc(0.6255 * var(--seam-w)) 41.34%, calc(0.7156 * var(--seam-w)) 46.94%, calc(0.7772 * var(--seam-w)) 53.04%, calc(0.8000 * var(--seam-w)) 60.00%, calc(0.7871 * var(--seam-w)) 67.07%, calc(0.7516 * var(--seam-w)) 73.43%, calc(0.6987 * var(--seam-w)) 79.25%, calc(0.6332 * var(--seam-w)) 84.75%, calc(0.5604 * var(--seam-w)) 90.12%, calc(0.4851 * var(--seam-w)) 95.55%, calc(0.4125 * var(--seam-w)) 101.25%, calc(0.4125 * var(--seam-w) + 100%) 101.25%, calc(0.4851 * var(--seam-w) + 100%) 95.55%, calc(0.5604 * var(--seam-w) + 100%) 90.12%, calc(0.6332 * var(--seam-w) + 100%) 84.75%, calc(0.6987 * var(--seam-w) + 100%) 79.25%, calc(0.7516 * var(--seam-w) + 100%) 73.43%, calc(0.7871 * var(--seam-w) + 100%) 67.07%, calc(0.8000 * var(--seam-w) + 100%) 60.00%, calc(0.7772 * var(--seam-w) + 100%) 53.04%, calc(0.7156 * var(--seam-w) + 100%) 46.94%, calc(0.6255 * var(--seam-w) + 100%) 41.34%, calc(0.5171 * var(--seam-w) + 100%) 35.90%, calc(0.4009 * var(--seam-w) + 100%) 30.26%, calc(0.2870 * var(--seam-w) + 100%) 24.07%, calc(0.1858 * var(--seam-w) + 100%) 16.99%, calc(0.1075 * var(--seam-w) + 100%) 8.67%, calc(0.0625 * var(--seam-w) + 100%) -1.25%); outline-offset: 1px; }
 }
 @keyframes enter-sheet-top {
-    from { clip-path: polygon(-1.25% calc(0.1000 * var(--seam-h)), 8.01% calc(0.1420 * var(--seam-h)), 15.99% calc(0.2123 * var(--seam-h)), 22.96% calc(0.3019 * var(--seam-h)), 29.23% calc(0.4019 * var(--seam-h)), 35.08% calc(0.5036 * var(--seam-h)), 40.79% calc(0.5981 * var(--seam-h)), 46.65% calc(0.6766 * var(--seam-h)), 52.96% calc(0.7302 * var(--seam-h)), 60.00% calc(0.7500 * var(--seam-h)), 67.14% calc(0.7356 * var(--seam-h)), 73.64% calc(0.6964 * var(--seam-h)), 79.65% calc(0.6378 * var(--seam-h)), 85.28% calc(0.5657 * var(--seam-h)), 90.67% calc(0.4858 * var(--seam-h)), 95.95% calc(0.4036 * var(--seam-h)), 101.25% calc(0.3250 * var(--seam-h)), 101.25% calc(0.3250 * var(--seam-h)), 95.95% calc(0.4036 * var(--seam-h)), 90.67% calc(0.4858 * var(--seam-h)), 85.28% calc(0.5657 * var(--seam-h)), 79.65% calc(0.6378 * var(--seam-h)), 73.64% calc(0.6964 * var(--seam-h)), 67.14% calc(0.7356 * var(--seam-h)), 60.00% calc(0.7500 * var(--seam-h)), 52.96% calc(0.7302 * var(--seam-h)), 46.65% calc(0.6766 * var(--seam-h)), 40.79% calc(0.5981 * var(--seam-h)), 35.08% calc(0.5036 * var(--seam-h)), 29.23% calc(0.4019 * var(--seam-h)), 22.96% calc(0.3019 * var(--seam-h)), 15.99% calc(0.2123 * var(--seam-h)), 8.01% calc(0.1420 * var(--seam-h)), -1.25% calc(0.1000 * var(--seam-h))); }
-    to { clip-path: polygon(-1.25% calc(0.1000 * var(--seam-h)), 8.01% calc(0.1420 * var(--seam-h)), 15.99% calc(0.2123 * var(--seam-h)), 22.96% calc(0.3019 * var(--seam-h)), 29.23% calc(0.4019 * var(--seam-h)), 35.08% calc(0.5036 * var(--seam-h)), 40.79% calc(0.5981 * var(--seam-h)), 46.65% calc(0.6766 * var(--seam-h)), 52.96% calc(0.7302 * var(--seam-h)), 60.00% calc(0.7500 * var(--seam-h)), 67.14% calc(0.7356 * var(--seam-h)), 73.64% calc(0.6964 * var(--seam-h)), 79.65% calc(0.6378 * var(--seam-h)), 85.28% calc(0.5657 * var(--seam-h)), 90.67% calc(0.4858 * var(--seam-h)), 95.95% calc(0.4036 * var(--seam-h)), 101.25% calc(0.3250 * var(--seam-h)), 101.25% calc(0.3250 * var(--seam-h) + 100%), 95.95% calc(0.4036 * var(--seam-h) + 100%), 90.67% calc(0.4858 * var(--seam-h) + 100%), 85.28% calc(0.5657 * var(--seam-h) + 100%), 79.65% calc(0.6378 * var(--seam-h) + 100%), 73.64% calc(0.6964 * var(--seam-h) + 100%), 67.14% calc(0.7356 * var(--seam-h) + 100%), 60.00% calc(0.7500 * var(--seam-h) + 100%), 52.96% calc(0.7302 * var(--seam-h) + 100%), 46.65% calc(0.6766 * var(--seam-h) + 100%), 40.79% calc(0.5981 * var(--seam-h) + 100%), 35.08% calc(0.5036 * var(--seam-h) + 100%), 29.23% calc(0.4019 * var(--seam-h) + 100%), 22.96% calc(0.3019 * var(--seam-h) + 100%), 15.99% calc(0.2123 * var(--seam-h) + 100%), 8.01% calc(0.1420 * var(--seam-h) + 100%), -1.25% calc(0.1000 * var(--seam-h) + 100%)); }
+    from { clip-path: polygon(-1.25% calc(0.1000 * var(--seam-h)), 8.01% calc(0.1420 * var(--seam-h)), 15.99% calc(0.2123 * var(--seam-h)), 22.96% calc(0.3019 * var(--seam-h)), 29.23% calc(0.4019 * var(--seam-h)), 35.08% calc(0.5036 * var(--seam-h)), 40.79% calc(0.5981 * var(--seam-h)), 46.65% calc(0.6766 * var(--seam-h)), 52.96% calc(0.7302 * var(--seam-h)), 60.00% calc(0.7500 * var(--seam-h)), 67.14% calc(0.7356 * var(--seam-h)), 73.64% calc(0.6964 * var(--seam-h)), 79.65% calc(0.6378 * var(--seam-h)), 85.28% calc(0.5657 * var(--seam-h)), 90.67% calc(0.4858 * var(--seam-h)), 95.95% calc(0.4036 * var(--seam-h)), 101.25% calc(0.3250 * var(--seam-h)), 101.25% calc(0.3250 * var(--seam-h)), 95.95% calc(0.4036 * var(--seam-h)), 90.67% calc(0.4858 * var(--seam-h)), 85.28% calc(0.5657 * var(--seam-h)), 79.65% calc(0.6378 * var(--seam-h)), 73.64% calc(0.6964 * var(--seam-h)), 67.14% calc(0.7356 * var(--seam-h)), 60.00% calc(0.7500 * var(--seam-h)), 52.96% calc(0.7302 * var(--seam-h)), 46.65% calc(0.6766 * var(--seam-h)), 40.79% calc(0.5981 * var(--seam-h)), 35.08% calc(0.5036 * var(--seam-h)), 29.23% calc(0.4019 * var(--seam-h)), 22.96% calc(0.3019 * var(--seam-h)), 15.99% calc(0.2123 * var(--seam-h)), 8.01% calc(0.1420 * var(--seam-h)), -1.25% calc(0.1000 * var(--seam-h))); outline-offset: 0; }
+    to { clip-path: polygon(-1.25% calc(0.1000 * var(--seam-h)), 8.01% calc(0.1420 * var(--seam-h)), 15.99% calc(0.2123 * var(--seam-h)), 22.96% calc(0.3019 * var(--seam-h)), 29.23% calc(0.4019 * var(--seam-h)), 35.08% calc(0.5036 * var(--seam-h)), 40.79% calc(0.5981 * var(--seam-h)), 46.65% calc(0.6766 * var(--seam-h)), 52.96% calc(0.7302 * var(--seam-h)), 60.00% calc(0.7500 * var(--seam-h)), 67.14% calc(0.7356 * var(--seam-h)), 73.64% calc(0.6964 * var(--seam-h)), 79.65% calc(0.6378 * var(--seam-h)), 85.28% calc(0.5657 * var(--seam-h)), 90.67% calc(0.4858 * var(--seam-h)), 95.95% calc(0.4036 * var(--seam-h)), 101.25% calc(0.3250 * var(--seam-h)), 101.25% calc(0.3250 * var(--seam-h) + 100%), 95.95% calc(0.4036 * var(--seam-h) + 100%), 90.67% calc(0.4858 * var(--seam-h) + 100%), 85.28% calc(0.5657 * var(--seam-h) + 100%), 79.65% calc(0.6378 * var(--seam-h) + 100%), 73.64% calc(0.6964 * var(--seam-h) + 100%), 67.14% calc(0.7356 * var(--seam-h) + 100%), 60.00% calc(0.7500 * var(--seam-h) + 100%), 52.96% calc(0.7302 * var(--seam-h) + 100%), 46.65% calc(0.6766 * var(--seam-h) + 100%), 40.79% calc(0.5981 * var(--seam-h) + 100%), 35.08% calc(0.5036 * var(--seam-h) + 100%), 29.23% calc(0.4019 * var(--seam-h) + 100%), 22.96% calc(0.3019 * var(--seam-h) + 100%), 15.99% calc(0.2123 * var(--seam-h) + 100%), 8.01% calc(0.1420 * var(--seam-h) + 100%), -1.25% calc(0.1000 * var(--seam-h) + 100%)); outline-offset: 1px; }
 }

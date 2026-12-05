@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\College;
 use App\Models\Organization;
 use App\Models\OsaAuthorityOverride;
+use App\Models\SchoolYear;
 use App\Models\User;
 use App\Services\AdminAssignmentService;
 use App\Services\OrganizationManagementService;
@@ -28,7 +29,11 @@ class AdminAccessWorkspace extends Component
         'reject-admin-application',
         'create-department',
         'update-department',
+        'create-program',
+        'update-program',
         'create-school-year',
+        'update-school-year',
+        'delete-school-year',
         'activate-school-year',
         'open-school-year-transition',
         'close-school-year-transition',
@@ -47,7 +52,11 @@ class AdminAccessWorkspace extends Component
         'reject-admin-application' => 'Admin Application Rejected',
         'create-department' => 'Department Created',
         'update-department' => 'Department Updated',
+        'create-program' => 'Program created',
+        'update-program' => 'Program updated',
         'create-school-year' => 'School Year Created',
+        'update-school-year' => 'School Year Updated',
+        'delete-school-year' => 'School Year Deleted',
         'activate-school-year' => 'School Year Activated',
         'open-school-year-transition' => 'School Year Transition Opened',
         'close-school-year-transition' => 'School Year Transition Closed',
@@ -206,6 +215,7 @@ class AdminAccessWorkspace extends Component
         $this->authorizeOsa();
 
         $assignment = AdminAssignment::with('user')->findOrFail($assignmentId);
+        abort_if($assignment->source_type === AdminAssignment::SOURCE_OSA_DESIGNATION, 404);
 
         if ($assignment->status !== AdminAssignment::STATUS_ACTIVE) {
             $this->errorNotice = 'Only active admin assignments can be expired.';
@@ -223,6 +233,7 @@ class AdminAccessWorkspace extends Component
         $this->authorizeOsa();
 
         $assignment = AdminAssignment::with('user')->findOrFail($assignmentId);
+        abort_if($assignment->source_type === AdminAssignment::SOURCE_OSA_DESIGNATION, 404);
 
         if ($assignment->status !== AdminAssignment::STATUS_ACTIVE) {
             $this->errorNotice = 'Only active admin assignments can be revoked.';
@@ -288,6 +299,7 @@ class AdminAccessWorkspace extends Component
         $assignSearch = trim($this->assignSearch);
 
         return AdminAssignment::with(['user', 'organization.college', 'college', 'approver'])
+            ->whereNotIn('role_name', array_keys(AdminAssignmentService::INSTITUTIONAL_APPOINTMENTS))
             ->when($this->assignRole !== '', function ($query) {
                 $query->where('role_name', $this->assignRole);
             })
@@ -444,11 +456,9 @@ class AdminAccessWorkspace extends Component
         $this->resetErrorBag();
     }
 
-    private function defaultAcademicYear(): string
+    private function defaultAcademicYear(): ?string
     {
-        $year = now()->year;
-
-        return $year.'-'.($year + 1);
+        return SchoolYear::active()?->label;
     }
 
     private function isDateString(mixed $value): bool

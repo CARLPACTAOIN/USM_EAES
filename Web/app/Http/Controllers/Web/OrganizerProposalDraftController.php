@@ -7,8 +7,9 @@ use App\Http\Requests\UpdateOrganizerProposalDraftRequest;
 use App\Models\Event;
 use App\Models\Venue;
 use App\Services\EventProposalSubmissionGuard;
+use App\Services\EventSessionScheduleService;
 use App\Services\OrganizerProposalDraftService;
-use App\Support\EvaluationQuestions;
+use App\Support\EventEvaluationForm;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -19,6 +20,7 @@ class OrganizerProposalDraftController extends Controller
     public function __construct(
         private readonly OrganizerProposalDraftService $drafts,
         private readonly EventProposalSubmissionGuard $guard,
+        private readonly EventSessionScheduleService $schedules,
     ) {}
 
     public function start(Request $request): RedirectResponse
@@ -33,14 +35,14 @@ class OrganizerProposalDraftController extends Controller
         $eventData = $this->drafts->view($event, $request->user());
         $readiness = $this->guard->readiness($eventData);
         $venues = Venue::active()->orderBy('name')->get();
-        $defaultEvaluationQuestions = EvaluationQuestions::defaultSchema();
 
         return view('dashboard.events.proposal-draft-editor', [
             'event' => $eventData,
             'packet' => $eventData->canonicalPpaPacket,
             'readiness' => $readiness,
             'venues' => $venues,
-            'defaultEvaluationQuestions' => $defaultEvaluationQuestions,
+            'eventDays' => $this->schedules->proposalDays($eventData),
+            'evaluationQuestions' => EventEvaluationForm::editableQuestions($eventData),
         ]);
     }
 
@@ -58,6 +60,7 @@ class OrganizerProposalDraftController extends Controller
                     'proposal_category' => $savedEvent->proposal_category,
                     'start_date' => $savedEvent->start_date?->toDateString(),
                     'end_date' => $savedEvent->end_date?->toDateString(),
+                    'event_days' => $this->schedules->proposalDays($savedEvent),
                     'location_type' => $savedEvent->location_type,
                     'location_details' => $savedEvent->location_details,
                     'venue_id' => $savedEvent->venue_id,

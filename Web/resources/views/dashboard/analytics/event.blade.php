@@ -24,7 +24,7 @@
         'overview' => ['label' => 'Overview', 'icon' => 'grid'],
         'attendance' => ['label' => 'Attendance', 'icon' => 'check'],
         'evaluations' => ['label' => 'Evaluations', 'icon' => 'star'],
-        'comments' => ['label' => 'Comments', 'icon' => 'chat'],
+        'comments' => ['label' => 'Written answers', 'icon' => 'chat'],
         'scopes' => ['label' => 'Participant Scopes', 'icon' => 'layers'],
         'scanner' => ['label' => 'Scanner & Sync', 'icon' => 'device'],
         'exports' => ['label' => 'Exports', 'icon' => 'download'],
@@ -1265,7 +1265,32 @@
         </div>
     </section>
 
-    <section x-show="activeTab === 'comments'" x-cloak class="analytics-card">
+    <section x-show="activeTab === 'comments'" x-cloak class="space-y-5">
+        @foreach($analytics['text_answers'] as $question)
+            <div class="analytics-card">
+                <div class="analytics-card-header">
+                    <div>
+                        <h2 class="analytics-card-title">{{ $question['label'] }}</h2>
+                        @if($question['description'])<p class="text-xs text-(--color-text-secondary)">{{ $question['description'] }}</p>@endif
+                    </div>
+                    <span class="analytics-card-kicker">{{ $question['answers']->count() }} {{ Str::plural('answer', $question['answers']->count()) }}</span>
+                </div>
+                <div class="analytics-table-wrap">
+                    <table class="analytics-table">
+                        <thead><tr><th>Answer</th><th>Student</th></tr></thead>
+                        <tbody>
+                            @forelse($question['answers'] as $answer)
+                                <tr><td class="whitespace-pre-line">{{ $answer['answer'] }}</td><td>{{ $answer['student_name'] ?: 'Unknown' }}</td></tr>
+                            @empty
+                                <tr><td colspan="2" class="analytics-empty">No answers to this question yet.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        @endforeach
+
+        <div class="analytics-card">
         <div class="analytics-card-header"><h2 class="analytics-card-title">Evaluation comments</h2></div>
         <div class="analytics-table-wrap">
             <table class="analytics-table">
@@ -1278,6 +1303,7 @@
                     @endforelse
                 </tbody>
             </table>
+        </div>
         </div>
     </section>
 

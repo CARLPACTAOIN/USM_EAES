@@ -371,8 +371,8 @@ class UsmEaesTest extends TestCase
                     'methodology' => 'Program briefing, open forum, and synthesis.',
                     'expected_output' => 'Documented university-wide assembly outputs.',
                 ],
-                'start_date' => Carbon::today()->toDateString(),
-                'end_date' => Carbon::today()->toDateString(),
+                'start_date' => Carbon::tomorrow()->toDateString(),
+                'end_date' => Carbon::tomorrow()->toDateString(),
                 'location_type' => 'on-campus',
                 'venue_id' => $venue->id,
                 'target_demographics' => [
@@ -390,7 +390,7 @@ class UsmEaesTest extends TestCase
                 'evaluation_questions' => EvaluationQuestions::defaultSchema(),
                 'event_days' => [[
                     'day_number' => 7,
-                    'date' => Carbon::today()->toDateString(),
+                    'date' => Carbon::tomorrow()->toDateString(),
                     'start_time' => '08:00',
                     'end_time' => '12:00',
                 ]],

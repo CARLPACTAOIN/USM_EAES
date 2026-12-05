@@ -7,6 +7,7 @@ use App\Models\OfficerChangeRequest;
 use App\Models\Organization;
 use App\Models\OrganizationOfficer;
 use App\Models\OrganizationOfficerRoster;
+use App\Models\SchoolYear;
 use App\Models\User;
 use App\Services\OfficerAuthorityProjectionService;
 use Illuminate\Http\UploadedFile;
@@ -32,66 +33,80 @@ class OfficerChangeRequestManager
         User $actor,
         ?UploadedFile $evidenceFile = null
     ): OfficerChangeRequest {
-        $this->authorization->authorizeChangeRequester($actor, $organization);
+        return DB::transaction(function () use ($organization, $data, $actor, $evidenceFile): OfficerChangeRequest {
+            $schoolYear = SchoolYear::query()->where('status', SchoolYear::STATUS_ACTIVE)->lockForUpdate()->first();
+            if (! $schoolYear) {
+                throw ValidationException::withMessages(['roster' => 'An active School Year is required before submitting change requests.']);
+            }
 
-        $roster = OrganizationOfficerRoster::query()
-            ->where('organization_id', $organization->id)
-            ->where('status', OrganizationOfficerRoster::STATUS_VERIFIED)
-            ->latest('verified_at')
-            ->first();
+            $this->authorization->authorizeChangeRequester($actor, $organization, $schoolYear);
 
-        if (! $roster) {
-            throw ValidationException::withMessages([
-                'roster' => 'An active verified officer roster is required before submitting change requests.',
-            ]);
-        }
+            $roster = OrganizationOfficerRoster::query()
+                ->where('organization_id', $organization->id)
+                ->where('status', OrganizationOfficerRoster::STATUS_VERIFIED)
+                ->where('school_year_id', $schoolYear->id)
+                ->lockForUpdate()
+                ->first();
 
-        $oldOfficer = OrganizationOfficer::query()
-            ->where('officer_roster_id', $roster->id)
-            ->where('id', $data['old_officer_id'] ?? null)
-            ->first();
+            if (! $roster) {
+                throw ValidationException::withMessages([
+                    'roster' => 'An active verified officer roster is required before submitting change requests.',
+                ]);
+            }
 
-        if (! $oldOfficer || $oldOfficer->status !== OrganizationOfficer::STATUS_ACTIVE) {
-            throw ValidationException::withMessages([
-                'old_officer_id' => 'The selected officer must be an active officer on the verified roster.',
-            ]);
-        }
+            $oldOfficer = OrganizationOfficer::query()
+                ->where('officer_roster_id', $roster->id)
+                ->where('id', $data['old_officer_id'] ?? null)
+                ->lockForUpdate()
+                ->first();
 
-        $requestType = Str::of((string) ($data['request_type'] ?? ''))->trim()->lower()->toString();
-        if (! in_array($requestType, [
-            OfficerChangeRequest::TYPE_RESIGNATION,
-            OfficerChangeRequest::TYPE_REPLACEMENT,
-            OfficerChangeRequest::TYPE_REVOCATION,
-            OfficerChangeRequest::TYPE_CORRECTION,
-        ], true)) {
-            throw ValidationException::withMessages([
-                'request_type' => 'Invalid change request type.',
-            ]);
-        }
+            if (! $oldOfficer || $oldOfficer->status !== OrganizationOfficer::STATUS_ACTIVE) {
+                throw ValidationException::withMessages([
+                    'old_officer_id' => 'The selected officer must be an active officer on the verified roster.',
+                ]);
+            }
 
-        $newUserId = $data['new_user_id'] ?? null;
-        if ($requestType === OfficerChangeRequest::TYPE_REPLACEMENT && empty($newUserId)) {
-            throw ValidationException::withMessages([
-                'new_user_id' => 'A replacement officer is required for replacement requests.',
-            ]);
-        }
+            if (OfficerChangeRequest::query()->where('old_officer_id', $oldOfficer->id)
+                ->where('status', OfficerChangeRequest::STATUS_PENDING)->exists()) {
+                throw ValidationException::withMessages([
+                    'old_officer_id' => 'This officer already has a pending change request.',
+                ]);
+            }
 
-        if (! empty($newUserId)) {
-            $this->validateReplacementUser($organization, $roster, $oldOfficer, $newUserId);
-        }
+            $requestType = Str::of((string) ($data['request_type'] ?? ''))->trim()->lower()->toString();
+            if (! in_array($requestType, [
+                OfficerChangeRequest::TYPE_RESIGNATION,
+                OfficerChangeRequest::TYPE_REPLACEMENT,
+                OfficerChangeRequest::TYPE_REVOCATION,
+                OfficerChangeRequest::TYPE_CORRECTION,
+            ], true)) {
+                throw ValidationException::withMessages([
+                    'request_type' => 'Invalid change request type.',
+                ]);
+            }
 
-        $storedEvidence = $this->evidence->storeChangeRequestEvidence($evidenceFile);
+            $newUserId = $data['new_user_id'] ?? null;
+            if ($requestType === OfficerChangeRequest::TYPE_REPLACEMENT && empty($newUserId)) {
+                throw ValidationException::withMessages([
+                    'new_user_id' => 'A replacement officer is required for replacement requests.',
+                ]);
+            }
 
-        return DB::transaction(function () use (
-            $organization,
-            $roster,
-            $oldOfficer,
-            $newUserId,
-            $requestType,
-            $data,
-            $storedEvidence,
-            $actor
-        ): OfficerChangeRequest {
+            if ($requestType === OfficerChangeRequest::TYPE_CORRECTION && ! $newUserId
+                && (empty($data['position_title']) || $data['position_title'] === $oldOfficer->position_title)) {
+                throw ValidationException::withMessages([
+                    'position_title' => 'Enter a corrected title or select the correct officer.',
+                ]);
+            }
+
+            $this->assertAdviserReplacement($oldOfficer, $newUserId, $requestType);
+
+            if (! empty($newUserId)) {
+                $this->validateReplacementUser($organization, $roster, $oldOfficer, $newUserId);
+            }
+
+            $storedEvidence = $this->evidence->storeChangeRequestEvidence($evidenceFile);
+
             $changeRequest = OfficerChangeRequest::create([
                 'organization_id' => $organization->id,
                 'officer_roster_id' => $roster->id,
@@ -131,17 +146,29 @@ class OfficerChangeRequestManager
         User $adviser,
         ?string $remarks = null
     ): OfficerChangeRequest {
-        $changeRequest->loadMissing('roster.organization', 'oldOfficer');
-        $this->authorization->authorizeAdviser($adviser, $changeRequest->roster);
-
-        if ($changeRequest->status !== OfficerChangeRequest::STATUS_PENDING) {
-            throw ValidationException::withMessages([
-                'change_request' => 'Only pending change requests can be approved.',
-            ]);
-        }
-
         return DB::transaction(function () use ($changeRequest, $adviser, $remarks): OfficerChangeRequest {
-            $oldOfficer = $changeRequest->oldOfficer;
+            $changeRequest = $this->lockPendingRequest($changeRequest, $adviser);
+            $roster = $changeRequest->roster;
+            $oldOfficer = $roster->officers()->lockForUpdate()->find($changeRequest->old_officer_id);
+            $otherHolder = $roster->officers()
+                ->whereKeyNot($changeRequest->old_officer_id)
+                ->where('position_key', $changeRequest->position_key)
+                ->where('status', OrganizationOfficer::STATUS_ACTIVE)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $oldOfficer || $oldOfficer->status !== OrganizationOfficer::STATUS_ACTIVE
+                || $oldOfficer->position_key !== $changeRequest->position_key || $otherHolder) {
+                throw ValidationException::withMessages([
+                    'change_request' => 'Approval requires the selected officer to still be the only active holder of the position.',
+                ]);
+            }
+
+            $this->assertAdviserReplacement($oldOfficer, $changeRequest->new_user_id, $changeRequest->request_type);
+
+            if ($changeRequest->new_user_id) {
+                $this->validateReplacementUser($roster->organization, $roster, $oldOfficer, $changeRequest->new_user_id);
+            }
 
             $priorStatus = match ($changeRequest->request_type) {
                 OfficerChangeRequest::TYPE_REVOCATION => OrganizationOfficer::STATUS_REVOKED,
@@ -152,10 +179,16 @@ class OfficerChangeRequestManager
             $oldOfficer->status = $priorStatus;
             $oldOfficer->effective_end = now()->toDateString();
 
-            if ($changeRequest->new_user_id) {
+            $newUserId = $changeRequest->new_user_id;
+            if (! $newUserId && $changeRequest->request_type === OfficerChangeRequest::TYPE_CORRECTION) {
+                $newUserId = $oldOfficer->user_id;
+                $this->officers->validateReplacementOfficer($oldOfficer->user, $roster->organization, $oldOfficer);
+            }
+
+            if ($newUserId) {
                 $newOfficer = OrganizationOfficer::create([
                     'officer_roster_id' => $changeRequest->officer_roster_id,
-                    'user_id' => $changeRequest->new_user_id,
+                    'user_id' => $newUserId,
                     'position_key' => $changeRequest->position_key,
                     'position_title' => $changeRequest->position_title,
                     'status' => OrganizationOfficer::STATUS_ACTIVE,
@@ -206,22 +239,15 @@ class OfficerChangeRequestManager
         User $adviser,
         string $remarks
     ): OfficerChangeRequest {
-        $changeRequest->loadMissing('roster.organization');
-        $this->authorization->authorizeAdviser($adviser, $changeRequest->roster);
-
-        if ($changeRequest->status !== OfficerChangeRequest::STATUS_PENDING) {
-            throw ValidationException::withMessages([
-                'change_request' => 'Only pending change requests can be rejected.',
-            ]);
-        }
-
-        if (trim($remarks) === '') {
-            throw ValidationException::withMessages([
-                'remarks' => 'Remarks are required when rejecting an officer change request.',
-            ]);
-        }
-
         return DB::transaction(function () use ($changeRequest, $adviser, $remarks): OfficerChangeRequest {
+            $changeRequest = $this->lockPendingRequest($changeRequest, $adviser);
+
+            if (trim($remarks) === '') {
+                throw ValidationException::withMessages([
+                    'remarks' => 'Remarks are required when rejecting an officer change request.',
+                ]);
+            }
+
             $changeRequest->status = OfficerChangeRequest::STATUS_REJECTED;
             $changeRequest->decided_by = $adviser->id;
             $changeRequest->decided_at = now();
@@ -240,6 +266,32 @@ class OfficerChangeRequestManager
 
             return $changeRequest->load(['oldOfficer.user', 'newUser', 'decidedBy', 'requestedBy']);
         });
+    }
+
+    private function lockPendingRequest(OfficerChangeRequest $changeRequest, User $actor): OfficerChangeRequest
+    {
+        SchoolYear::query()->lockForUpdate()->findOrFail($changeRequest->roster->school_year_id);
+        $roster = OrganizationOfficerRoster::query()->lockForUpdate()->findOrFail($changeRequest->officer_roster_id);
+        $changeRequest = OfficerChangeRequest::query()->lockForUpdate()->findOrFail($changeRequest->id);
+        $changeRequest->setRelation('roster', $roster);
+        $this->authorization->authorizeAdviser($actor, $roster);
+
+        if (! $roster->isVerified() || $changeRequest->status !== OfficerChangeRequest::STATUS_PENDING) {
+            throw ValidationException::withMessages([
+                'change_request' => 'Only pending change requests on verified rosters can be decided.',
+            ]);
+        }
+
+        return $changeRequest;
+    }
+
+    private function assertAdviserReplacement(OrganizationOfficer $officer, ?string $newUserId, string $requestType): void
+    {
+        if ($officer->isAdviser() && ! $newUserId && $requestType !== OfficerChangeRequest::TYPE_CORRECTION) {
+            throw ValidationException::withMessages([
+                'new_user_id' => 'Ask OSA to designate a replacement Adviser before changing this roster entry.',
+            ]);
+        }
     }
 
     private function validateReplacementUser(

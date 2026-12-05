@@ -166,6 +166,8 @@ class ParticipantCanonicalPpaPacketTest extends TestCase
 
     public function test_participant_submission_validates_participant_specific_required_fields(): void
     {
+        app(AdminAssignmentService::class)->bootstrapOsa('osa.participant@usm.edu.ph', 'Participant OSA');
+
         $h = $this->createHierarchy();
         $partnerOrg = $this->createOrganization($h['college'], 'Strict Partner', 'STR');
         $partnerAdmin = $this->createAdmin($partnerOrg);
@@ -266,6 +268,8 @@ class ParticipantCanonicalPpaPacketTest extends TestCase
 
     public function test_single_entry_participant_submission_prevents_duplicate_routes(): void
     {
+        app(AdminAssignmentService::class)->bootstrapOsa('osa.participant@usm.edu.ph', 'Participant OSA');
+
         $h = $this->createHierarchy();
         $partnerOrg = $this->createOrganization($h['college'], 'Single Submission Partner', 'SSP');
         $partnerAdmin = $this->createAdmin($partnerOrg);
@@ -391,6 +395,8 @@ class ParticipantCanonicalPpaPacketTest extends TestCase
 
     public function test_livewire_component_saves_draft_and_submits_canonical_packet(): void
     {
+        app(AdminAssignmentService::class)->bootstrapOsa('osa.participant@usm.edu.ph', 'Participant OSA');
+
         $h = $this->createHierarchy();
         $partnerOrg = $this->createOrganization($h['college'], 'Livewire Packet Partner', 'LPP');
         $partnerAdmin = $this->createAdmin($partnerOrg);
@@ -508,6 +514,7 @@ class ParticipantCanonicalPpaPacketTest extends TestCase
 
         if ($roleName === 'Super Admin (OSA)') {
             $user->assignRole('Super Admin (OSA)');
+            app(AdminAssignmentService::class)->appointOsa($user, $user);
 
             return $user;
         }

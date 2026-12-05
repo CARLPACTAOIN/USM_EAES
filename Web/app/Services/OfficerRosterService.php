@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\OfficerChangeRequest;
 use App\Models\Organization;
+use App\Models\OrganizationMembership;
 use App\Models\OrganizationOfficerRoster;
 use App\Models\SchoolYear;
 use App\Models\User;
@@ -11,6 +12,7 @@ use App\Services\OfficerRosters\OfficerChangeRequestManager;
 use App\Services\OfficerRosters\OfficerRosterApplicationManager;
 use App\Services\OfficerRosters\OfficerRosterAuthorization;
 use App\Services\OfficerRosters\OfficerRosterVerificationManager;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\UploadedFile;
 
 class OfficerRosterService
@@ -22,9 +24,9 @@ class OfficerRosterService
         private readonly OfficerChangeRequestManager $changeRequests
     ) {}
 
-    public function canPrepareRoster(User $user, Organization $organization): bool
+    public function canPrepareRoster(User $user, Organization $organization, ?SchoolYear $schoolYear = null): bool
     {
-        return $this->authorization->canPrepareRoster($user, $organization);
+        return $this->authorization->canPrepareRoster($user, $organization, $schoolYear);
     }
 
     public function isOutgoingPresidentOrSecretary(User $user, Organization $organization): bool
@@ -37,9 +39,22 @@ class OfficerRosterService
         return $this->authorization->outgoingOfficersAvailable($organization);
     }
 
-    public function isEligibleAdviser(User $user, ?Organization $organization = null): bool
+    public function isEligibleAdviser(User $user, Organization $organization, ?SchoolYear $schoolYear = null): bool
     {
-        return $this->authorization->isEligibleAdviser($user, $organization);
+        return $this->authorization->isEligibleAdviser($user, $organization, $schoolYear);
+    }
+
+    public function eligibleMembers(Organization $organization): Collection
+    {
+        return User::query()
+            ->whereHas('organizationMemberships', fn ($query) => $query
+                ->where('organization_id', $organization->id)
+                ->where('status', OrganizationMembership::STATUS_ACTIVE))
+            ->where(fn ($query) => $query
+                ->where('user_type', 'student')
+                ->orWhereHas('roles', fn ($roles) => $roles->where('name', 'Student')))
+            ->orderBy('name')
+            ->get(['id', 'name', 'email', 'student_id_number', 'year_level']);
     }
 
     public function assertSchoolYearOpen(SchoolYear $schoolYear): void
@@ -103,9 +118,9 @@ class OfficerRosterService
         return $this->authorization->canRequestOfficerChange($user, $organization);
     }
 
-    public function authorizeChangeRequester(User $user, Organization $organization): void
+    public function authorizeChangeRequester(User $user, Organization $organization, SchoolYear $schoolYear): void
     {
-        $this->authorization->authorizeChangeRequester($user, $organization);
+        $this->authorization->authorizeChangeRequester($user, $organization, $schoolYear);
     }
 
     /**

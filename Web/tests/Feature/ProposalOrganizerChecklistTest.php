@@ -627,6 +627,13 @@ class ProposalOrganizerChecklistTest extends TestCase
             'proponent_user_id' => $this->organizer->id,
         ]);
 
+        $event->eventDays()->create([
+            'day_number' => 1,
+            'date' => $event->start_date,
+            'start_time' => '08:00',
+            'end_time' => '10:00',
+        ]);
+
         EventParticipationScope::create([
             'event_id' => $event->id,
             'organization_id' => $this->organization->id,
@@ -658,6 +665,7 @@ class ProposalOrganizerChecklistTest extends TestCase
             ]],
             'expected_output' => 'Corrected proposal packet.',
             'beneficiaries' => 'Student leaders',
+            'budget_cost' => '1000.00',
             'budget_breakdown' => [['item' => 'Materials', 'amount' => '1000']],
         ]);
 

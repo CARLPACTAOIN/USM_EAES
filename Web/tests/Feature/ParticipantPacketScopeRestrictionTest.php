@@ -275,6 +275,8 @@ class ParticipantPacketScopeRestrictionTest extends TestCase
 
     public function test_invited_participant_flow_creates_and_submits_participant_packet(): void
     {
+        app(AdminAssignmentService::class)->bootstrapOsa('osa.participant@usm.edu.ph', 'Participant OSA');
+
         $h = $this->createHierarchy();
         $organizerAdmin = $this->createAdmin($h['organizer']);
         $partnerOrg = $this->createOrganization($h['college'], 'Invited Participant Org', 'IPO');

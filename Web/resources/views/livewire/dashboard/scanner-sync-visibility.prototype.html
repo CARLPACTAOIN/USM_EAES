@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scanner sync visibility · Eventia prototype</title>
+  <style>
+    :root {
+      color: #15291f;
+      background: #edf2ee;
+      font: 16px/1.5 "Segoe UI", system-ui, sans-serif;
+      --green: #0e5d36;
+      --muted: #4d6055;
+      --line: #d8e2da;
+      --soft: #f4f8f5;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; }
+    main { max-width: 1200px; margin: auto; padding: 2rem clamp(1rem, 4vw, 3rem) 3rem; }
+    h1, h2, h3, p, dl, dd { margin: 0; }
+    h1 { font-size: clamp(2rem, 5vw, 3rem); letter-spacing: -.045em; line-height: 1.12; }
+    h2 { font-size: 1.15rem; letter-spacing: -.012em; }
+    h3 { font-size: 1rem; }
+    .muted, small { color: var(--muted); }
+    .event { color: var(--green); font-size: .86rem; font-weight: 700; margin-bottom: .5rem; }
+    .intro { margin-top: .7rem; max-width: 68ch; }
+    .header { display: flex; justify-content: space-between; align-items: end; gap: 1.25rem; flex-wrap: wrap; }
+    .deadline { border-left: 3px solid var(--green); padding-left: .8rem; font-size: .9rem; }
+    .deadline span, .deadline strong { display: block; }
+    .metrics { margin: 1.4rem 0 1rem; display: grid; grid-template-columns: repeat(3, 1fr); gap: .65rem; }
+    .metrics div, .panel { border: 1px solid var(--line); background: white; border-radius: .8rem; }
+    .metrics div { padding: .7rem .9rem; display: flex; flex-direction: column; }
+    .metrics dt { color: var(--muted); font-size: .78rem; }
+    .metrics dd { font-size: 1.4rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .columns { display: grid; grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr); gap: .8rem; align-items: start; }
+    .panel { overflow: hidden; }
+    .pad { padding: 1rem; }
+    .panel-heading { display: flex; justify-content: space-between; align-items: center; gap: .65rem; flex-wrap: wrap; }
+    .field { display: flex; align-items: center; gap: .4rem; font-size: .82rem; font-weight: 600; }
+    input, select, button { font: inherit; }
+    select, button { border: 1px solid #94aa9b; border-radius: .45rem; background: white; color: inherit; padding: .45rem .65rem; min-height: 2.6rem; }
+    button { cursor: pointer; }
+    button:hover, select:hover { background: var(--soft); }
+    :focus-visible { outline: 3px solid #168653; outline-offset: 2px; }
+    table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+    th, td { padding: .7rem .8rem; text-align: left; vertical-align: top; border-top: 1px solid var(--line); }
+    thead { background: var(--soft); }
+    th { color: var(--muted); font-size: .76rem; font-weight: 650; }
+    tbody th { color: inherit; font-size: inherit; }
+    td small, th small { display: block; margin-top: .18rem; line-height: 1.35; font-weight: 400; }
+    .count { font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .status { display: inline-block; border-radius: 1rem; padding: .16rem .5rem; font-size: .72rem; font-weight: 700; background: #eef2ef; }
+    .status.ok { background: #e1f1e7; color: #145833; }
+    .status.warning { background: #fbefce; color: #704700; }
+    .status.closed { background: #f9e7e4; color: #802b24; }
+    .footnote { border-top: 1px solid var(--line); font-size: .79rem; }
+    .attendance { background: #f6faf7; }
+    .attendance dl { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin: .9rem 0; }
+    .attendance dl div { border-top: 1px solid var(--line); padding-top: .4rem; }
+    .attendance dt { color: var(--muted); font-size: .77rem; }
+    .attendance dd { font-size: 1.22rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .attendance p, .scenarios p { font-size: .85rem; }
+    .scenario-area { margin-top: .8rem; display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: .8rem; }
+    .tabs, .controls { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .65rem; }
+    .tabs button, .controls button { font-size: .82rem; }
+    .tabs button[aria-selected="true"], .primary { background: var(--green); border-color: var(--green); color: white; }
+    .primary:hover, .tabs button[aria-selected="true"]:hover { background: #0a4527; }
+    [role="tabpanel"] { margin-top: .65rem; min-height: 6rem; }
+    .step { margin-top: .5rem; font-size: .84rem; }
+    .notice { margin: .75rem 0 0; padding: .65rem .8rem; border-left: 3px solid var(--green); background: #e2eee5; font-size: .9rem; }
+    .empty { text-align: center; color: var(--muted); padding: 1rem; }
+    @media (max-width: 780px) {
+      .columns, .scenario-area { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 530px) {
+      .metrics { gap: .35rem; }
+      .metrics div { padding: .55rem; }
+      table, tbody, tr, th, td { display: block; }
+      thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+      tbody tr { display: grid; grid-template-columns: 1fr 1fr; padding: .55rem .7rem; border-top: 1px solid var(--line); gap: .35rem .6rem; }
+      tbody th, td { padding: 0; border: 0; }
+      tbody th, td:last-child { grid-column: 1 / -1; }
+      td[data-label]::before { content: attr(data-label); display: block; color: var(--muted); font-size: .72rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="header">
+      <div>
+        <p class="event">Eventia prototype · Campus Service Day</p>
+        <h1>Scanner sync</h1>
+        <p class="intro muted">Can organizers see which devices need follow-up while attendance updates from scans the server has already received?</p>
+      </div>
+      <p class="deadline"><span class="muted">Upload deadline · Philippine time</span><strong id="deadline">Nov 26, 2026 · 11:00 AM</strong></p>
+    </header>
+
+    <dl class="metrics">
+      <div><dt>Activated devices</dt><dd id="device-count">0</dd></div>
+      <div><dt>Scans received</dt><dd id="received-count">0</dd></div>
+      <div><dt>Need follow-up</dt><dd id="attention-count">0</dd></div>
+    </dl>
+
+    <div class="columns">
+      <section class="panel" aria-labelledby="sessions-title">
+        <div class="panel-heading pad">
+          <h2 id="sessions-title">Scanner sessions</h2>
+          <label class="field">Participation Scope
+            <select id="scope">
+              <option value="all">All authorized scopes</option>
+              <option value="organizer">Organizer gates</option>
+              <option value="engineering">Engineering Society</option>
+              <option value="science">Science Society</option>
+            </select>
+          </label>
+        </div>
+        <table aria-labelledby="sessions-title">
+          <thead><tr><th scope="col">Device and scope</th><th scope="col">Last contact</th><th scope="col">Received</th><th scope="col">Upload state and next action</th></tr></thead>
+          <tbody id="sessions"></tbody>
+        </table>
+        <p class="footnote pad muted">Received counts scans stored on the server. Only the scanner app can show scans still waiting on its device.</p>
+      </section>
+
+      <aside class="attendance panel pad" aria-labelledby="attendance-title">
+        <h2 id="attendance-title">Sample attendance</h2>
+        <p class="muted">Student A · Organizer gates · Morning session</p>
+        <dl>
+          <div><dt>Earliest Time-In</dt><dd id="time-in">—</dd></div>
+          <div><dt>Latest Time-Out</dt><dd id="time-out">—</dd></div>
+        </dl>
+        <p id="attendance-explanation" class="muted">Attendance updates after each accepted upload is processed, using capture times.</p>
+      </aside>
+    </div>
+
+    <p id="notice" class="notice" role="status">Start with the out-of-order walkthrough or try the controls below.</p>
+
+    <div class="scenario-area">
+      <section class="scenarios panel pad" aria-labelledby="walkthrough-title">
+        <h2 id="walkthrough-title">Walkthroughs</h2>
+        <div role="tablist" class="tabs" aria-label="Sync walkthroughs">
+          <button type="button" role="tab" id="tab-order" data-scenario="order" aria-selected="true" aria-controls="scenario">Out-of-order upload</button>
+          <button type="button" role="tab" id="tab-loss" data-scenario="loss" aria-selected="false" aria-controls="scenario" tabindex="-1">Lost device</button>
+          <button type="button" role="tab" id="tab-deadline" data-scenario="deadline" aria-selected="false" aria-controls="scenario" tabindex="-1">Deadline passes</button>
+        </div>
+        <div id="scenario" role="tabpanel" aria-labelledby="tab-order">
+          <p id="scenario-detail" class="muted"></p>
+          <button type="button" id="step" class="primary step"></button>
+        </div>
+      </section>
+      <section class="panel pad" aria-labelledby="controls-title">
+        <h2 id="controls-title">Demo controls</h2>
+        <div class="controls">
+          <button type="button" data-action="gate2">Upload Gate 2</button>
+          <button type="button" data-action="gate1">Upload Gate 1</button>
+          <button type="button" data-action="reject">Reject Gate 1 upload</button>
+          <button type="button" data-action="lose">Report Gate 1 lost</button>
+          <button type="button" data-action="expire">Pass upload deadline</button>
+          <button type="button" data-action="reset">Reset demo</button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const demoSessions = [
+      { id: 'gate1', label: 'Gate 1', session: 'Session A', scope: 'organizer', scopeName: 'Organizer gates', contact: 'Nov 23 · 7:48 AM', baseline: 0 },
+      { id: 'gate2', label: 'Gate 2', session: 'Session B', scope: 'organizer', scopeName: 'Organizer gates', contact: 'Nov 23 · 9:51 AM', baseline: 24 },
+      { id: 'engineering', label: 'Engineering entrance', session: 'Session C', scope: 'engineering', scopeName: 'Engineering Society', contact: 'Nov 23 · 10:12 AM', baseline: 18 }
+    ];
+    const batches = {
+      gate1: [{ id: 'gate1-in', type: 'in', minute: 480 }, { id: 'gate1-out', type: 'out', minute: 660 }],
+      gate2: [{ id: 'gate2-in', type: 'in', minute: 510 }, { id: 'gate2-out', type: 'out', minute: 655 }]
+    };
+    const seed = () => ({ receipts: [], contacted: [], lost: false, rejected: false, closed: false, notice: 'Demo reset. Gate 1 has no server receipts yet.' });
+
+    function applyAction(state, action) {
+      if (action === 'reset') return seed();
+      if (action === 'lose') return { ...state, lost: true, notice: 'Gate 1 was reported lost. Its session is revoked and the incident is logged.' };
+      if (action === 'expire') return { ...state, closed: true, notice: 'The upload deadline passed. Devices retain any scans waiting locally.' };
+      if (action === 'reject' && !state.closed && !state.lost) {
+        return { ...state, rejected: true, notice: 'The server rejected an upload from Gate 1. The operator can review the reported reason in the scanner app.' };
+      }
+      const device = action === 'reject' ? 'gate1' : action;
+      const label = demoSessions.find((session) => session.id === device).label;
+      if (device === 'gate1' && state.lost) return { ...state, notice: 'Gate 1 upload blocked. Its session was revoked for device loss.' };
+      if (state.closed) return { ...state, notice: label + ' upload blocked. The upload deadline has passed.' };
+      const added = batches[device].filter((scan) => !state.receipts.some((receipt) => receipt.id === scan.id));
+      const notice = added.length
+        ? label + ' uploaded ' + added.length + ' scans. The sample attendance reflects them after processing.'
+        : label + ' replayed the same upload. The server confirmed the existing scans.';
+      return {
+        ...state,
+        receipts: [...state.receipts, ...added.map((scan) => ({ ...scan, device }))],
+        contacted: [...new Set([...state.contacted, device])],
+        rejected: device === 'gate1' ? false : state.rejected,
+        notice
+      };
+    }
+
+    function summarize(state, scope) {
+      const devices = demoSessions.filter((device) => scope === 'all' || device.scope === scope);
+      const rows = devices.map((device) => {
+        const received = device.baseline + state.receipts.filter((scan) => scan.device === device.id).length;
+        const lastContact = state.contacted.includes(device.id) || (device.id === 'gate1' && state.rejected)
+          ? 'Nov 23 · 11:10 AM'
+          : device.contact;
+        const row = { ...device, received, lastContact };
+        if (device.id === 'gate1' && state.lost) return { ...row, status: 'Reported lost', tone: 'closed', detail: 'Session revoked · Incident logged' };
+        if (device.id === 'gate1' && state.rejected) {
+          return state.closed
+            ? { ...row, status: 'Grace closed', tone: 'closed', detail: 'Scope admin reviews the failed upload', needsAttention: true }
+            : { ...row, status: 'Upload rejected', tone: 'warning', detail: 'Ask the operator to check and retry', needsAttention: true };
+        }
+        if (state.closed && received === 0) return { ...row, status: 'Grace closed', tone: 'warning', detail: 'Confirm with the operator', needsAttention: true };
+        if (state.closed) return { ...row, status: 'Grace closed', tone: '', detail: 'Server receipts available' };
+        if (received === 0) return { ...row, status: 'No upload received', tone: '', detail: 'Ask the operator if follow-up is needed' };
+        return { ...row, status: 'Scans received', tone: 'ok', detail: 'Server receipts available' };
+      });
+      const timesIn = state.receipts.filter((scan) => scan.type === 'in').map((scan) => scan.minute);
+      const timesOut = state.receipts.filter((scan) => scan.type === 'out').map((scan) => scan.minute);
+      return {
+        rows, earliest: timesIn.length ? Math.min(...timesIn) : null,
+        latest: timesOut.length ? Math.max(...timesOut) : null
+      };
+    }
+  </script>
+  <script>
+    const scenarios = {
+      order: {
+        description: 'Gate 2 uploads first. Gate 1 later supplies an earlier Time-In and a later Time-Out for the same student.',
+        steps: [['gate2', 'Upload Gate 2 first'], ['gate1', 'Receive Gate 1 later'], ['gate1', 'Replay Gate 1’s upload']]
+      },
+      loss: {
+        description: 'Gate 2 uploads. Gate 1 is then reported lost. Watch the sample attendance as Gate 1 attempts to reconnect.',
+        steps: [['gate2', 'Upload Gate 2'], ['lose', 'Report Gate 1 lost'], ['gate1', 'Try uploading from Gate 1']]
+      },
+      deadline: {
+        description: 'Gate 1 still needs recovery when grace closes. Gate 2’s receipts are already available for attendance.',
+        steps: [['gate2', 'Upload Gate 2'], ['reject', 'Reject Gate 1’s upload'], ['expire', 'Pass the deadline'], ['gate1', 'Try Gate 1 after grace']]
+      }
+    };
+    const tabButtons = [...document.querySelectorAll('[data-scenario]')];
+    const scope = document.getElementById('scope');
+    const stepButton = document.getElementById('step');
+    const clock = (minute) => minute === null ? '—' : Math.floor(minute / 60) + ':' + String(minute % 60).padStart(2, '0') + ' AM';
+    const set = (id, value) => { document.getElementById(id).textContent = value; };
+    let state = { ...seed(), notice: 'Start with the out-of-order walkthrough or try the controls below.' };
+    let scenario = 'order';
+    let currentStep = 0;
+
+    function render() {
+      const summary = summarize(state, scope.value);
+      const { rows } = summary;
+      set('device-count', rows.length);
+      set('received-count', rows.reduce((total, row) => total + row.received, 0));
+      set('attention-count', rows.filter((row) => row.needsAttention).length);
+      document.getElementById('sessions').innerHTML = rows.length
+        ? rows.map((row) => '<tr><th scope="row">' + row.label + '<small>' + row.session + ' · ' + row.scopeName
+          + '</small></th><td data-label="Last contact">' + row.lastContact + '</td><td class="count" data-label="Received">'
+          + row.received + '</td><td data-label="Upload state"><span class="status ' + row.tone + '">' + row.status
+          + '</span><small>' + row.detail + '</small></td></tr>').join('')
+        : '<tr><td colspan="4" class="empty">No activated scanner sessions in this scope.</td></tr>';
+      set('deadline', state.closed ? 'Closed · Nov 26, 2026 · 11:00 AM' : 'Nov 26, 2026 · 11:00 AM');
+      const sampleVisible = scope.value === 'all' || scope.value === 'organizer';
+      set('time-in', clock(sampleVisible ? summary.earliest : null));
+      set('time-out', clock(sampleVisible ? summary.latest : null));
+      set('attendance-explanation', sampleVisible
+        ? 'Attendance updates after each accepted upload is processed. The earliest entry and latest exit follow capture times.'
+        : 'The sample attendance belongs to the Organizer gates scope.');
+      set('notice', state.notice);
+      const walkthrough = scenarios[scenario];
+      set('scenario-detail', walkthrough.description);
+      set('step', walkthrough.steps[currentStep]?.[1] || 'Restart walkthrough');
+    }
+
+    function chooseScenario(button) {
+      scenario = button.dataset.scenario;
+      currentStep = 0;
+      state = seed();
+      scope.value = 'all';
+      tabButtons.forEach((tab) => {
+        tab.setAttribute('aria-selected', String(tab === button));
+        tab.tabIndex = tab === button ? 0 : -1;
+      });
+      document.getElementById('scenario').setAttribute('aria-labelledby', button.id);
+      render();
+    }
+
+    tabButtons.forEach((button) => button.addEventListener('click', () => chooseScenario(button)));
+    document.querySelector('[role="tablist"]').addEventListener('keydown', (event) => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+      event.preventDefault();
+      const index = tabButtons.indexOf(document.activeElement);
+      let target = 0;
+      if (event.key === 'End') target = tabButtons.length - 1;
+      if (event.key === 'ArrowLeft') target = (index - 1 + tabButtons.length) % tabButtons.length;
+      if (event.key === 'ArrowRight') target = (index + 1) % tabButtons.length;
+      tabButtons[target].focus();
+      chooseScenario(tabButtons[target]);
+    });
+    stepButton.addEventListener('click', () => {
+      const step = scenarios[scenario].steps[currentStep];
+      if (!step) {
+        chooseScenario(tabButtons.find((button) => button.dataset.scenario === scenario));
+        return;
+      }
+      state = applyAction(state, step[0]);
+      currentStep += 1;
+      render();
+    });
+    document.querySelectorAll('[data-action]').forEach((button) => button.addEventListener('click', () => {
+      if (button.dataset.action === 'reset') {
+        chooseScenario(tabButtons.find((tab) => tab.dataset.scenario === scenario));
+        return;
+      }
+      state = applyAction(state, button.dataset.action);
+      render();
+    }));
+    scope.addEventListener('change', render);
+    render();
+  </script>
+</body>
+</html>

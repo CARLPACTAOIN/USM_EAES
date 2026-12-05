@@ -91,7 +91,7 @@ class ProposalWorkflowAssignmentResolver
 
         $resolved = $this->resolveUser($event, $roleKey, $actor, $subject);
 
-        if (! $resolved['user'] && ($step->is_required || $roleKey === 'venue_custodian') && ! $this->allowsMissingRequiredAssignee($step, $roleKey, $config)) {
+        if (! $resolved['user'] && $step->is_required) {
             $roleLabel = $this->roleLabel($roleKey);
 
             throw new WorkflowAssignmentResolutionException(
@@ -129,24 +129,6 @@ class ProposalWorkflowAssignmentResolver
     }
 
     /**
-     * @param  array<string, mixed>  $config
-     */
-    private function allowsMissingRequiredAssignee(ProposalProcessStep $step, string $roleKey, array $config): bool
-    {
-        if (in_array($roleKey, ['venue_custodian', 'dept_chair', 'college_dean'], true)) {
-            return false;
-        }
-
-        if ((bool) data_get($config, 'allow_unassigned_required', false)) {
-            return true;
-        }
-
-        return $roleKey === 'osa'
-            && $step->step_key === 'participant_osa_approval'
-            && ! User::role('Super Admin (OSA)')->exists();
-    }
-
-    /**
      * @return array{user: ?User, source: array<string, mixed>}
      */
     private function resolveUser(
@@ -174,16 +156,12 @@ class ProposalWorkflowAssignmentResolver
                     $schoolYear?->id,
                 )->with('user')->first(),
             ),
-            'chief_security' => $this->resolveInstitutionalAssignment(
-                $event,
-                ['Chief Security', 'Office of Security', 'Security Admin'],
-                $subject,
-            ) ?? $this->fromUser(User::role('Chief Security')->first(), 'spatie_role', 'Chief Security'),
-            'osa' => $this->resolveInstitutionalAssignment(
-                $event,
-                ['Super Admin (OSA)'],
-                $subject,
-            ) ?? $this->fromUser(User::role('Super Admin (OSA)')->first(), 'spatie_role', 'Super Admin (OSA)'),
+            'chief_security', 'osa' => $this->fromInstitutionalAssignment(
+                $this->governance->universityApprovers(
+                    $roleKey === 'osa' ? AdminAssignmentService::OSA_ROLE : 'Chief Security',
+                    $schoolYear?->id,
+                )->with('user')->first(),
+            ),
             'venue_admin' => $this->resolveInstitutionalAssignment(
                 $event,
                 ['Venue Custodian', 'Venue Admin', 'Campus Facilities Office'],
@@ -264,20 +242,6 @@ class ProposalWorkflowAssignmentResolver
                 'type' => 'admin_assignment',
                 'id' => $assignment?->id,
                 'role_name' => $assignment?->role_name,
-            ],
-        ];
-    }
-
-    /**
-     * @return array{user: ?User, source: array<string, mixed>}
-     */
-    private function fromUser(?User $user, string $type, string $label): array
-    {
-        return [
-            'user' => $user,
-            'source' => [
-                'type' => $type,
-                'label' => $label,
             ],
         ];
     }

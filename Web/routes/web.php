@@ -12,9 +12,11 @@ use App\Http\Controllers\Web\EventAnalyticsController;
 use App\Http\Controllers\Web\EventExportController;
 use App\Http\Controllers\Web\NotificationController;
 use App\Http\Controllers\Web\OfficerRosterController;
+use App\Http\Controllers\Web\OfficerRosterWorkspaceController;
 use App\Http\Controllers\Web\OrganizationProfileController;
 use App\Http\Controllers\Web\OrganizerProposalDraftController;
 use App\Http\Controllers\Web\PortalController;
+use App\Http\Controllers\Web\ProgramController;
 use App\Http\Controllers\Web\ProposalProcessTemplateController;
 use App\Http\Controllers\Web\SchoolYearController;
 use App\Http\Controllers\Web\VenueController;
@@ -24,13 +26,14 @@ use App\Models\College;
 use App\Models\Department;
 use App\Models\Organization;
 use App\Models\Program;
+use App\Models\SchoolYear;
 use App\Models\University;
 use App\Models\User;
 use App\Services\AdminAssignmentService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
-// ─── Public / Guest Routes ──────────────────────────────────
+// â”€â”€â”€ Public / Guest Routes â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 Route::get('/', [AuthController::class, 'login'])->name('login');
 
 Route::redirect('/login', '/');
@@ -39,7 +42,7 @@ Route::redirect('/login', '/');
 Route::get('/auth/google', [GoogleAuthController::class, 'redirectToGoogle'])->name('auth.google');
 Route::get('/auth/google/callback', [GoogleAuthController::class, 'handleGoogleCallback'])->name('auth.google.callback');
 
-// ─── Authenticated Routes ───────────────────────────────────
+// â”€â”€â”€ Authenticated Routes â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 Route::middleware(['auth'])->group(function () {
 
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
@@ -49,7 +52,34 @@ Route::middleware(['auth'])->group(function () {
     // The task service also authorizes former officers to read their completed decisions.
     Route::get('/dashboard/workflow-tasks/{task}', [WorkflowTaskController::class, 'show'])->name('dashboard.workflow-tasks.show');
 
-    // ─── Student Portal ─────────────────────────────────────
+    Route::view('/account/no-workspace', 'auth.no-workspace')->name('account.no-workspace');
+
+    Route::middleware(['can:access-workflow-tasks', 'authority.context'])->prefix('dashboard')->group(function () {
+        Route::get('/workflow-tasks', [WorkflowTaskController::class, 'index'])->name('dashboard.workflow-tasks.index');
+        Route::post('/workflow-tasks/{task}/decision', [WorkflowTaskController::class, 'decide'])->name('dashboard.workflow-tasks.decide');
+    });
+
+    Route::prefix('dashboard')->group(function () {
+        Route::get('/officer-rosters', [OfficerRosterWorkspaceController::class, 'index'])->name('dashboard.officer-roster-workspace.index');
+        Route::get('/organizations/{organization}/officer-roster/manage', [OfficerRosterWorkspaceController::class, 'show'])->name('dashboard.officer-roster-workspace.show');
+        Route::get('/organizations/{organization}/officer-roster/evidence', [OfficerRosterWorkspaceController::class, 'downloadRosterEvidence'])->name('dashboard.officer-roster-workspace.evidence');
+        Route::get('/organizations/{organization}/officer-change-requests/{changeRequest}/evidence', [OfficerRosterWorkspaceController::class, 'downloadChangeEvidence'])->name('dashboard.officer-roster-workspace.change-evidence');
+
+        // Officer Roster (PRD Feature 1.3)
+        Route::get('/organizations/{organization}/officer-roster', [OfficerRosterController::class, 'show'])->name('dashboard.officer-rosters.show');
+        Route::get('/organizations/{organization}/officer-roster/eligible-members', [OfficerRosterController::class, 'eligibleMembers'])->name('dashboard.officer-rosters.eligible-members');
+        Route::get('/organizations/{organization}/officer-roster/eligible-advisers', [OfficerRosterController::class, 'eligibleAdvisers'])->name('dashboard.officer-rosters.eligible-advisers');
+        Route::post('/organizations/{organization}/officer-rosters/{schoolYear}/draft', [OfficerRosterController::class, 'saveDraft'])->name('dashboard.officer-rosters.draft');
+        Route::post('/organizations/{organization}/officer-rosters/{schoolYear}/submit', [OfficerRosterController::class, 'submit'])->name('dashboard.officer-rosters.submit');
+        Route::post('/organizations/{organization}/officer-rosters/{roster}/verify', [OfficerRosterController::class, 'verify'])->name('dashboard.officer-rosters.verify');
+        Route::post('/organizations/{organization}/officer-rosters/{roster}/request-changes', [OfficerRosterController::class, 'requestChanges'])->name('dashboard.officer-rosters.request-changes');
+        Route::get('/organizations/{organization}/officer-change-requests', [OfficerRosterController::class, 'listChangeRequests'])->name('dashboard.officer-change-requests.index');
+        Route::post('/organizations/{organization}/officer-change-requests', [OfficerRosterController::class, 'createChangeRequest'])->name('dashboard.officer-change-requests.store');
+        Route::post('/organizations/{organization}/officer-change-requests/{changeRequest}/approve', [OfficerRosterController::class, 'approveChangeRequest'])->name('dashboard.officer-change-requests.approve');
+        Route::post('/organizations/{organization}/officer-change-requests/{changeRequest}/reject', [OfficerRosterController::class, 'rejectChangeRequest'])->name('dashboard.officer-change-requests.reject');
+    });
+
+    // â”€â”€â”€ Student Portal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     Route::middleware(['role:Student'])->prefix('portal')->group(function () {
         Route::get('/', [PortalController::class, 'index'])->name('portal');
         Route::get('/profile', [PortalController::class, 'profile'])->name('portal.profile');
@@ -59,10 +89,8 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/evaluations', [PortalController::class, 'submitEvaluation'])->name('portal.evaluation.submit');
     });
 
-    // ─── Admin Dashboard ────────────────────────────────────
+    // â”€â”€â”€ Admin Dashboard â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     Route::middleware(['role:Super Admin (OSA)|USG Admin|LSG Admin|Society Admin|Academic Unit Admin|Office Event Admin|HR Admin|Faculty|Chief Security|Venue Custodian', 'authority.context'])->prefix('dashboard')->group(function () {
-        Route::get('/workflow-tasks', [WorkflowTaskController::class, 'index'])->name('dashboard.workflow-tasks.index');
-        Route::post('/workflow-tasks/{task}/decision', [WorkflowTaskController::class, 'decide'])->name('dashboard.workflow-tasks.decide');
         Route::post('/workflow-tasks/{task}/reassign', [WorkflowTaskController::class, 'reassign'])->name('dashboard.workflow-tasks.reassign');
         Route::get('/events/{event}/proposal-preview', [DashboardController::class, 'proposalPreview'])->name('dashboard.events.proposal-preview');
         Route::get('/events/{event}/permit-preview', [DashboardController::class, 'permitPreview'])->name('dashboard.events.permit-preview');
@@ -142,32 +170,46 @@ Route::middleware(['auth'])->group(function () {
             Route::get('/admin-access', [AdminAccessController::class, 'index'])->name('dashboard.admin-access');
             Route::get('/admin-users/search', [AdminAccessController::class, 'searchUsers'])->name('dashboard.admin-users.search');
             Route::post('/admin-users', [AdminAccessController::class, 'store'])->name('dashboard.admin-users.create');
+            Route::post('/admin-users/osa', [AdminAccessController::class, 'appointOsa'])->name('dashboard.admin-users.osa.appoint');
+            Route::post('/admin-users/osa/{assignment}/revoke', [AdminAccessController::class, 'revokeOsa'])->name('dashboard.admin-users.osa.revoke');
+            Route::post('/admin-access/institutional-appointments', [AdminAccessController::class, 'appointInstitutional'])->name('dashboard.institutional-appointments.store');
+            Route::post('/admin-access/institutional-appointments/{assignment}/revoke', [AdminAccessController::class, 'revokeInstitutional'])->name('dashboard.institutional-appointments.revoke');
             Route::get('/departments', [DepartmentController::class, 'index'])->name('dashboard.departments.index');
             Route::post('/departments', [DepartmentController::class, 'store'])->name('dashboard.departments.store');
             Route::put('/departments/{department}', [DepartmentController::class, 'update'])->name('dashboard.departments.update');
+            Route::get('/programs', [ProgramController::class, 'index'])->name('dashboard.programs.index');
+            Route::post('/programs', [ProgramController::class, 'store'])->name('dashboard.programs.store');
+            Route::put('/programs/{program}', [ProgramController::class, 'update'])->name('dashboard.programs.update');
+            Route::prefix('departments/manage')->name('dashboard.departments.workspace.')->group(function () {
+                Route::get('/', [DepartmentController::class, 'workspace'])->name('index');
+                Route::post('/', [DepartmentController::class, 'store'])->name('store');
+                Route::put('/{department}', [DepartmentController::class, 'update'])->name('update');
+            });
+            Route::prefix('programs/manage')->name('dashboard.programs.workspace.')->group(function () {
+                Route::get('/', [ProgramController::class, 'workspace'])->name('index');
+                Route::post('/', [ProgramController::class, 'store'])->name('store');
+                Route::put('/{program}', [ProgramController::class, 'update'])->name('update');
+            });
             Route::get('/school-years', [SchoolYearController::class, 'index'])->name('dashboard.school-years.index');
             Route::post('/school-years', [SchoolYearController::class, 'store'])->name('dashboard.school-years.store');
             Route::post('/school-years/{schoolYear}/activate', [SchoolYearController::class, 'activate'])->name('dashboard.school-years.activate');
             Route::post('/school-years/{schoolYear}/transition/open', [SchoolYearController::class, 'openTransition'])->name('dashboard.school-years.transition.open');
             Route::post('/school-years/{schoolYear}/transition/close', [SchoolYearController::class, 'closeTransition'])->name('dashboard.school-years.transition.close');
+            Route::prefix('school-years/manage')->name('dashboard.school-years.workspace.')->group(function () {
+                Route::get('/', [SchoolYearController::class, 'workspace'])->name('index');
+                Route::post('/', [SchoolYearController::class, 'store'])->name('store');
+                Route::put('/{schoolYear}', [SchoolYearController::class, 'update'])->name('update');
+                Route::delete('/{schoolYear}', [SchoolYearController::class, 'destroy'])->name('destroy');
+                Route::post('/{schoolYear}/activate', [SchoolYearController::class, 'activate'])->name('activate');
+                Route::post('/{schoolYear}/transition/open', [SchoolYearController::class, 'openTransition'])->name('transition.open');
+                Route::post('/{schoolYear}/transition/close', [SchoolYearController::class, 'closeTransition'])->name('transition.close');
+            });
             Route::post('/organizations', [AdminAccessController::class, 'storeOrganization'])->name('dashboard.organizations.store');
             Route::put('/organizations/{organization}', [AdminAccessController::class, 'updateOrganization'])->name('dashboard.organizations.update');
             Route::post('/admin-assignments/{assignment}/revoke', [AdminAccessController::class, 'revoke'])->name('dashboard.admin-assignments.revoke');
             Route::post('/admin-assignments/{assignment}/expire', [AdminAccessController::class, 'expire'])->name('dashboard.admin-assignments.expire');
             Route::post('/osa-authority-overrides', [AdminAccessController::class, 'storeAuthorityOverride'])->name('dashboard.osa-authority-overrides.store');
 
-            // Officer Roster (PRD Feature 1.3)
-            Route::get('/organizations/{organization}/officer-roster', [OfficerRosterController::class, 'show'])->name('dashboard.officer-rosters.show');
-            Route::get('/organizations/{organization}/officer-roster/eligible-members', [OfficerRosterController::class, 'eligibleMembers'])->name('dashboard.officer-rosters.eligible-members');
-            Route::get('/organizations/{organization}/officer-roster/eligible-advisers', [OfficerRosterController::class, 'eligibleAdvisers'])->name('dashboard.officer-rosters.eligible-advisers');
-            Route::post('/organizations/{organization}/officer-rosters/{schoolYear}/draft', [OfficerRosterController::class, 'saveDraft'])->name('dashboard.officer-rosters.draft');
-            Route::post('/organizations/{organization}/officer-rosters/{schoolYear}/submit', [OfficerRosterController::class, 'submit'])->name('dashboard.officer-rosters.submit');
-            Route::post('/organizations/{organization}/officer-rosters/{roster}/verify', [OfficerRosterController::class, 'verify'])->name('dashboard.officer-rosters.verify');
-            Route::post('/organizations/{organization}/officer-rosters/{roster}/request-changes', [OfficerRosterController::class, 'requestChanges'])->name('dashboard.officer-rosters.request-changes');
-            Route::get('/organizations/{organization}/officer-change-requests', [OfficerRosterController::class, 'listChangeRequests'])->name('dashboard.officer-change-requests.index');
-            Route::post('/organizations/{organization}/officer-change-requests', [OfficerRosterController::class, 'createChangeRequest'])->name('dashboard.officer-change-requests.store');
-            Route::post('/organizations/{organization}/officer-change-requests/{changeRequest}/approve', [OfficerRosterController::class, 'approveChangeRequest'])->name('dashboard.officer-change-requests.approve');
-            Route::post('/organizations/{organization}/officer-change-requests/{changeRequest}/reject', [OfficerRosterController::class, 'rejectChangeRequest'])->name('dashboard.officer-change-requests.reject');
         });
 });
 
@@ -301,7 +343,7 @@ Route::get('/dev/login/{role}', function (string $role) {
             roleName: $role,
             organization: $org,
             college: $org->college,
-            academicYear: now()->year.'-'.(now()->year + 1),
+            academicYear: SchoolYear::active()?->label ?? AdminAssignment::YEAR_UNASSIGNED,
             termStart: now()->toDateString(),
             termEnd: now()->addYear()->toDateString(),
             positionTitle: 'Dev Login',

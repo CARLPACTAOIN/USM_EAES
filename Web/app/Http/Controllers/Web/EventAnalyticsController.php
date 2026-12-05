@@ -18,6 +18,7 @@ class EventAnalyticsController extends Controller
 
         $analytics = $this->analytics->summary($event);
         $analytics['comments'] = $this->analytics->commentsForEvent($event);
+        $analytics['text_answers'] = $this->analytics->textAnswersForEvent($event);
 
         return view('dashboard.analytics.event', [
             'event' => $event,

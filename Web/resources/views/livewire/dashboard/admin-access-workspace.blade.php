@@ -118,6 +118,9 @@
                     @endif
 
                     @foreach($organizations as $organization)
+                        @php
+                            $editHasErrors = session('org_edit_error_id') === $organization->id;
+                        @endphp
                         <dialog id="edit-org-{{ $organization->id }}"
                                 class="proposal-modal modal-sm"
                                 aria-labelledby="edit-org-{{ $organization->id }}-title"
@@ -126,7 +129,10 @@
                                     colleges: @js($collegePrograms),
                                     type: @js($organization->type),
                                     collegeId: @js($organization->college_id),
-                                    programIds: @js($organization->programs->pluck('id')->values()),
+                                    departmentId: @js($editHasErrors ? old('department_id') : $organization->department_id),
+                                    programIds: @js($editHasErrors ? old('program_ids', []) : $organization->programs->pluck('id')->values()),
+                                    existingProgramIds: @js($organization->programs->pluck('id')->values()),
+                                    existingDepartmentId: @js($organization->department_id),
                                 })"
                                 wire:key="org-modal-{{ $organization->id }}">
                             <form method="POST"
@@ -175,19 +181,10 @@
                                             @error('status', 'organization') <p class="form-error" role="alert">{{ $message }}</p> @enderror
                                         @endif
                                     </div>
-                                    @if(in_array($organization->type, ['society', 'non_academic_org'], true))
-                                        <div>
-                                            <label class="form-label">Covered Programs</label>
-                                            <select name="program_ids[]" multiple class="form-input min-h-28 @error('program_ids', 'organization') form-input-error @enderror">
-                                                @foreach($organization->college?->programs ?? [] as $program)
-                                                    <option value="{{ $program->id }}" @selected(session('org_edit_error_id') === $organization->id ? in_array($program->id, old('program_ids', []), true) : $organization->programs->contains('id', $program->id))>{{ $program->code }} - {{ $program->name }}</option>
-                                                @endforeach
-                                            </select>
-                                            @if(session('org_edit_error_id') === $organization->id)
-                                                @error('program_ids', 'organization') <p class="form-error" role="alert">{{ $message }}</p> @enderror
-                                            @endif
-                                        </div>
-                                    @endif
+                                    @include('dashboard.admin-users.partials.organization-coverage', [
+                                        'fieldPrefix' => 'edit-org-'.$organization->id,
+                                        'showCoverageErrors' => $editHasErrors,
+                                    ])
                                     <div>
                                         <label class="form-label">Logo <span class="text-(--color-text-tertiary)">(optional)</span></label>
                                         <input type="file" name="logo" accept="image/*" class="form-input @error('logo', 'organization') form-input-error @enderror">
@@ -295,7 +292,9 @@
                                     @endif
                                 </div>
                                 <div class="admin-access-record-actions">
-                                    @if($assignment->status === \App\Models\AdminAssignment::STATUS_ACTIVE)
+                                    @if($assignment->status === \App\Models\AdminAssignment::STATUS_ACTIVE && $assignment->role_name === \App\Services\AdminAssignmentService::OSA_ROLE)
+                                        <a href="#osa-staff" class="btn btn-secondary btn-sm">Manage OSA staff</a>
+                                    @elseif($assignment->status === \App\Models\AdminAssignment::STATUS_ACTIVE)
                                         <div class="admin-access-action-row">
                                             <button type="button"
                                                     wire:click="expireAssignment('{{ $assignment->id }}')"
@@ -323,7 +322,7 @@
                     @endif
 
                     @foreach($assignments as $assignment)
-                        @if($assignment->status === \App\Models\AdminAssignment::STATUS_ACTIVE)
+                        @if($assignment->status === \App\Models\AdminAssignment::STATUS_ACTIVE && $assignment->role_name !== \App\Services\AdminAssignmentService::OSA_ROLE)
                             <dialog id="revoke-assignment-{{ $assignment->id }}"
                                     class="confirm-modal"
                                     aria-labelledby="revoke-assignment-{{ $assignment->id }}-title"

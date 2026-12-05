@@ -556,7 +556,7 @@ class OrganizationAnalyticsService
 
     private function numericEvaluationScores(Event $event, Collection $evaluations): Collection
     {
-        $questionKeys = array_keys(EventEvaluationForm::questionMapForEvent($event));
+        $questionKeys = array_keys(EventEvaluationForm::likertMapForEvent($event));
 
         return $evaluations
             ->flatMap(function (Evaluation $evaluation) use ($questionKeys): array {

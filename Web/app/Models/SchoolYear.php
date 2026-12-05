@@ -86,6 +86,15 @@ class SchoolYear extends Model
         return $this->transition_started_at !== null && $this->transition_closed_at === null;
     }
 
+    public static function overlaps(string $start, string $end, ?self $except = null): bool
+    {
+        return self::query()
+            ->when($except, fn ($query) => $query->whereKeyNot($except->id))
+            ->where('starts_on', '<=', $end)
+            ->where('ends_on', '>=', $start)
+            ->exists();
+    }
+
     public function officerRosters(): HasMany
     {
         return $this->hasMany(OrganizationOfficerRoster::class);

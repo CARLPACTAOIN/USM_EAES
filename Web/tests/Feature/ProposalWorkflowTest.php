@@ -1017,17 +1017,23 @@ class ProposalWorkflowTest extends TestCase
         $assertVisibility(true, $reviewers);
     }
 
-    public function test_security_loses_an_open_task_when_the_role_is_removed(): void
+    public function test_security_loses_an_open_task_when_the_appointment_is_revoked(): void
     {
         [$organization, $president] = $this->setupOrganizationWithOrganizer('usg');
-        $event = app(EventPermitService::class)->submit($this->createSubmittableEvent($organization, $president), $president);
+        $draft = $this->createSubmittableEvent($organization, $president);
+        $osa = User::role('Super Admin (OSA)')->sole();
+        $security = User::factory()->create()->assignRole('Faculty');
+        $assignments = app(AdminAssignmentService::class);
+        $appointment = $assignments->appointInstitutional($security, 'Chief Security', $draft->schoolYear, null, $osa);
+
+        $event = app(EventPermitService::class)->submit($draft, $president);
         $this->approveByRole($event, 'adviser');
         $task = $event->workflowRun->tasks()->where('assigned_role', 'chief_security')->sole();
-        $service = app(ProposalWorkflowTaskService::class);
-        $this->assertTrue($service->userCanViewTask($task->assignedUser->fresh(), $task));
+        $this->assertSame($security->id, $task->assigned_user_id);
+        $this->actingAs($security)->get(route('dashboard.workflow-tasks.show', $task))->assertOk();
 
-        $task->assignedUser->removeRole('Chief Security');
-        $this->assertFalse($service->userCanViewTask($task->assignedUser->fresh(), $task->fresh()));
+        $assignments->revokeInstitutional($appointment, $osa, 'Appointment revoked.');
+        $this->get(route('dashboard.workflow-tasks.show', $task))->assertForbidden();
     }
 
     public function test_a_president_rejection_keeps_the_submission_hidden_from_reviewers(): void
@@ -1441,6 +1447,10 @@ class ProposalWorkflowTest extends TestCase
                     'date' => today()->addMonth()->toDateString(),
                     'start_time' => '08:00',
                     'end_time' => '17:00',
+                    'sessions' => [
+                        ['name' => 'Morning workshop', 'start_time' => '08:30', 'end_time' => '11:30'],
+                        ['name' => 'Prototype presentation', 'start_time' => '13:00', 'end_time' => '16:30'],
+                    ],
                 ]],
                 'evaluation_questions' => [[
                     'label' => 'How would you rate this activity?',
@@ -1474,12 +1484,25 @@ class ProposalWorkflowTest extends TestCase
             ->assertJsonPath('readiness.submittable', true);
 
         $event->refresh();
+        $this->assertFalse($event->eventDays()->exists());
         $this->actingAs($organizer)
             ->get(route('dashboard.events.proposal-preview', $event))
             ->assertOk()
-            ->assertSee('End-to-end Proposal Journey');
+            ->assertSee('End-to-end Proposal Journey')
+            ->assertSee('Morning workshop');
 
-        app(EventPermitService::class)->submit($event, $organizer);
+        $this->post(route('dashboard.events.submit', $event))
+            ->assertRedirect(route('dashboard.events.checklist', $event));
+        $day = $event->eventDays()->sole();
+        $this->assertSame(today()->addMonth()->toDateString(), $day->date->toDateString());
+        $this->assertSame('08:00', substr($day->start_time, 0, 5));
+        $this->assertSame('17:00', substr($day->end_time, 0, 5));
+        $this->assertSame([
+            ['Morning workshop', '08:30', '11:30'],
+            ['Prototype presentation', '13:00', '16:30'],
+        ], $day->sessions->map(fn ($session): array => [
+            $session->name, substr($session->start_time, 0, 5), substr($session->end_time, 0, 5),
+        ])->all());
         $run = $event->fresh()->workflowRun()->firstOrFail();
         $adviserTask = $run->tasks()->where('step_key', 'adviser_endorsement')->firstOrFail();
 
@@ -1498,14 +1521,22 @@ class ProposalWorkflowTest extends TestCase
         $this->actingAs($organizer)
             ->patchJson(route('dashboard.proposal-drafts.save', $event), [
                 'canonical_packet' => ['beneficiaries' => 'Information systems students in their second through fourth years'],
+                'event_days' => [[
+                    'date' => $day->date->toDateString(),
+                    'start_time' => '08:00',
+                    'end_time' => '17:00',
+                    'sessions' => [['name' => 'Revised workshop', 'start_time' => '09:00', 'end_time' => '12:00']],
+                ]],
             ])
             ->assertOk();
+        $this->assertSame('Morning workshop', $day->sessions()->firstOrFail()->name);
 
         app(EventPermitService::class)->submit(
             $event->fresh(),
             $organizer,
             [$item->id => 'Clarified the intended student cohort.'],
         );
+        $this->assertSame('Revised workshop', $event->eventDays()->sole()->sessions()->sole()->name);
 
         for ($attempt = 0; $attempt < 5; $attempt++) {
             $availableTasks = $run->tasks()

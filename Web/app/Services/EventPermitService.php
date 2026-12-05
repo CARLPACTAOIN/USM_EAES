@@ -31,6 +31,7 @@ class EventPermitService
         private readonly EventNotificationService $notifications,
         private readonly ProposalWorkflowService $proposalWorkflows,
         private readonly ProposalWorkflowAssignmentResolver $assignments,
+        private readonly EventSessionScheduleService $sessionSchedules,
     ) {}
 
     /** @param array<string, string|null> $revisionResponses */
@@ -61,6 +62,8 @@ class EventPermitService
                     $reopenedTasks = $this->proposalWorkflows->reopenReturnedTasksForResubmission($event, $revisionResponses, $legacyReturnedTasksAddressed, actor: $actor);
                 }
 
+                $this->materializeDraftSchedule($event);
+                EventEvaluationForm::lockForSubmission($event, $actor);
                 $event->update(['status' => Event::STATUS_SUBMITTED]);
                 $this->participationScopes->ensureOrganizerScope($event)->update([
                     'ppa_status' => EventParticipationScope::PPA_SUBMITTED,
@@ -91,6 +94,28 @@ class EventPermitService
         }
 
         return $submittedEvent;
+    }
+
+    private function materializeDraftSchedule(Event $event): void
+    {
+        $demographics = $event->target_demographics ?? [];
+        if (! array_key_exists('event_days', $demographics)) {
+            return;
+        }
+
+        try {
+            $days = $this->sessionSchedules->validatedProposalDays($event);
+        } catch (DomainException $exception) {
+            if ($event->requiresVenueConfirmation()) {
+                throw $exception;
+            }
+
+            return;
+        }
+
+        $this->sessionSchedules->replaceEventDays($event, $days);
+        unset($demographics['event_days']);
+        $event->update(['target_demographics' => $demographics]);
     }
 
     public function issueIfCompletedOrganizerOsaPermitGateDecision(ProposalWorkflowTask $task, User $actor): ?Event

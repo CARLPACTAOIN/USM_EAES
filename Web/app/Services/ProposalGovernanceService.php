@@ -141,6 +141,34 @@ class ProposalGovernanceService
             ->latest('approved_at');
     }
 
+    /** @return Builder<AdminAssignment> */
+    public function universityApprovers(string $roleName, ?string $schoolYearId): Builder
+    {
+        return AdminAssignment::query()
+            ->currentlyEffective()
+            ->where('role_name', $roleName)
+            ->whereNull('organization_id')
+            ->whereNull('department_id')
+            ->whereNull('college_id')
+            ->when($roleName === 'Chief Security', fn (Builder $query) => $query->whereDoesntHave(
+                'user.adminAssignments',
+                fn (Builder $assignments) => $assignments->currentlyEffective()->where('role_name', AdminAssignmentService::OSA_ROLE),
+            ))
+            ->where(function (Builder $query) use ($roleName, $schoolYearId): void {
+                if ($schoolYearId) {
+                    $query->where('school_year_id', $schoolYearId);
+                }
+
+                if ($roleName === AdminAssignmentService::OSA_ROLE) {
+                    $query->orWhereNull('school_year_id');
+                } elseif (! $schoolYearId) {
+                    $query->whereRaw('1 = 0');
+                }
+            })
+            ->orderByDesc('is_primary_admin')
+            ->latest('approved_at');
+    }
+
     /**
      * Resolve Program for the organization or proponent.
      */

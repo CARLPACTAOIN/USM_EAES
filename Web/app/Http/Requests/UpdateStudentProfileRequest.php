@@ -6,6 +6,7 @@ use App\Models\Department;
 use App\Models\Organization;
 use App\Models\Program;
 use App\Models\SchoolYear;
+use App\Services\StudentProfileService;
 use App\Support\YearLevels;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -63,8 +64,12 @@ class UpdateStudentProfileRequest extends FormRequest
                     return;
                 }
 
-                if (! SchoolYear::query()->where('status', SchoolYear::STATUS_ACTIVE)->exists()) {
+                $schoolYear = SchoolYear::active();
+
+                if (! $schoolYear) {
                     $validator->errors()->add('school_year', 'Student onboarding requires an active School Year.');
+                } elseif (app(StudentProfileService::class)->officerMustStayInOrganization($this->user(), $this->input('organization_id'), $schoolYear)) {
+                    $validator->errors()->add('organization_id', StudentProfileService::OFFICER_ORGANIZATION_CHANGE_MESSAGE);
                 }
 
                 $department = Department::find($this->input('department_id'));
@@ -77,6 +82,10 @@ class UpdateStudentProfileRequest extends FormRequest
 
                 if ($department->college_id !== $this->input('college_id')) {
                     $validator->errors()->add('department_id', 'Select a department that belongs to the chosen college.');
+                }
+
+                if ($program->status !== 'active' && $program->id !== $this->user()->program_id) {
+                    $validator->errors()->add('program_id', 'Select an active program.');
                 }
 
                 if ($program->department_id !== $department->id) {

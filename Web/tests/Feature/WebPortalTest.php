@@ -39,6 +39,7 @@ use App\Models\User;
 use App\Models\Venue;
 use App\Notifications\EventWorkflowNotification;
 use App\Services\AdminAssignmentService;
+use App\Services\EventAnalyticsService;
 use App\Services\ParticipationScopeService;
 use App\Services\ProposalWorkflowTaskService;
 use App\Services\ScannerAssignmentService;
@@ -52,6 +53,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Storage;
+use Laravel\Sanctum\Sanctum;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -548,6 +550,23 @@ class WebPortalTest extends TestCase
         );
 
         return $venue;
+    }
+
+    private function addSingleDaySchedule(Event $event): void
+    {
+        $day = $event->eventDays()->create([
+            'day_number' => 1,
+            'date' => $event->start_date,
+            'start_time' => '08:00',
+            'end_time' => '12:00',
+        ]);
+        $day->sessions()->create([
+            'session_number' => 1,
+            'name' => 'Morning session',
+            'start_time' => '08:00',
+            'end_time' => '12:00',
+            'required_for_attendance' => true,
+        ]);
     }
 
     // ─── Auth Tests ────────────────────────────────────────
@@ -1229,6 +1248,80 @@ class WebPortalTest extends TestCase
             ->assertSessionHas('error', 'You have already submitted an evaluation for this event.');
     }
 
+    public function test_mixed_evaluation_form_collects_validates_and_reports_both_question_types(): void
+    {
+        $h = $this->createHierarchy();
+        $student = $this->createStudent($h['org']);
+        $admin = $this->createAdmin('Society Admin', $h['org']);
+        $event = $this->createExportableEvent($h['org'], $student);
+        Evaluation::where('event_id', $event->id)->delete();
+        EventDay::where('event_id', $event->id)->update(['date' => today()->toDateString(), 'start_time' => '00:00', 'end_time' => '23:59']);
+        EventEvaluationForm::createForEvent($event, null, [
+            ['id' => 'rating', 'label' => 'Overall rating', 'type' => 'likert'],
+            ['id' => 'improve', 'label' => 'What should improve?', 'type' => 'open_ended', 'required' => true],
+            ['id' => 'extra', 'label' => 'Anything else?', 'type' => 'open_ended', 'required' => false],
+            ['id' => 'pace', 'label' => 'Pace', 'type' => 'likert', 'required' => '0'],
+        ]);
+        $event = $event->fresh();
+        $submit = fn (array $data) => $this->actingAs($student)
+            ->post(route('portal.evaluation.submit'), ['event_id' => $event->id, ...$data]);
+
+        $this->actingAs($student)->get(route('portal.evaluation', $event))->assertOk()
+            ->assertSeeInOrder(['section_scores[rating]', 'text_answers[improve]', 'text_answers[extra]', 'section_scores[pace]'], false);
+
+        $submit(['section_scores' => ['rating' => 4]])->assertSessionHasErrors('text_answers.improve');
+        $submit(['section_scores' => ['rating' => 4], 'text_answers' => ['improve' => '   ']])->assertSessionHasErrors('text_answers.improve');
+        $submit(['text_answers' => ['improve' => 'More time']])->assertSessionHasErrors('section_scores.rating');
+        $submit(['section_scores' => ['rating' => 'good'], 'text_answers' => ['improve' => 'More time']])->assertSessionHasErrors('section_scores.rating');
+        $submit(['section_scores' => ['rating' => 4], 'text_answers' => ['improve' => str_repeat('a', 2001)]])->assertSessionHasErrors('text_answers.improve');
+        $submit(['section_scores' => ['rating' => 4, 'improve' => 5], 'text_answers' => ['improve' => 'More time']])->assertSessionHasErrors('section_scores.improve');
+        $submit(['section_scores' => ['rating' => 4], 'text_answers' => ['improve' => 'More time', 'unknown' => 'x']])->assertSessionHasErrors('text_answers.unknown');
+        $this->assertSame(0, Evaluation::where('event_id', $event->id)->count());
+
+        $submit(['section_scores' => ['rating' => 4], 'text_answers' => ['improve' => '5', 'extra' => '']])->assertRedirect(route('portal'));
+
+        $evaluation = Evaluation::where('event_id', $event->id)->sole();
+        $this->assertEquals(['rating' => 4], $evaluation->section_scores);
+        $this->assertSame(['improve' => '5'], $evaluation->text_answers);
+
+        $analytics = app(EventAnalyticsService::class);
+        $summary = $analytics->summary($event)['evaluations'];
+        $this->assertEquals(4, $summary['average_rating']);
+        $this->assertSame(['rating', 'pace'], collect($summary['category_averages'])->pluck('key')->all());
+        $this->assertSame('5', $analytics->textAnswersForEvent($event)->first()['answers'][0]['answer']);
+
+        $rows = EventExportData::build($event, $admin)['evaluation_rows'];
+        $this->assertSame(['Question', 'Result'], $rows[0]);
+        $this->assertSame(['What should improve?', '1 written answer'], $rows[2]);
+
+        $evaluation->update(['text_answers' => ['improve' => 'Private written answer']]);
+        $this->assertStringNotContainsString('Private written answer', json_encode($analytics->summary($event->fresh())));
+        $this->assertStringNotContainsString('Private written answer', json_encode(EventExportData::build($event->fresh(), $admin)['evaluation_rows']));
+        $this->actingAs($admin)->get(route('dashboard.events.analytics', $event))->assertOk()
+            ->assertSee('Private written answer')->assertSee('Anything else?');
+    }
+
+    public function test_entirely_optional_evaluation_form_still_needs_one_answer(): void
+    {
+        $h = $this->createHierarchy();
+        $student = $this->createStudent($h['org']);
+        $event = $this->createExportableEvent($h['org'], $student);
+        Evaluation::where('event_id', $event->id)->delete();
+        EventDay::where('event_id', $event->id)->update(['date' => today()->toDateString(), 'start_time' => '00:00', 'end_time' => '23:59']);
+        EventEvaluationForm::createForEvent($event, null, [
+            ['id' => 'rating', 'label' => 'Rating', 'required' => false],
+            ['id' => 'improve', 'label' => 'Improve?', 'type' => 'open_ended', 'required' => false],
+        ]);
+
+        $this->actingAs($student)->post(route('portal.evaluation.submit'), ['event_id' => $event->id])
+            ->assertSessionHasErrors('section_scores');
+
+        Sanctum::actingAs($student);
+        $this->postJson('/api/v1/evaluations', ['event_id' => $event->id, 'text_answers' => ['improve' => 'Shorter talks']])
+            ->assertCreated()
+            ->assertJsonPath('evaluation.text_answers.improve', 'Shorter talks');
+    }
+
     public function test_evaluation_submission_validates_event_specific_questions(): void
     {
         $h = $this->createHierarchy();
@@ -1377,6 +1470,7 @@ class WebPortalTest extends TestCase
         ]);
         EventEvaluationForm::createForEvent($event, $societyAdmin, $this->customEvaluationQuestions(), 'Evaluation - '.$event->title);
         $this->confirmVenueForEvent($event, 'Status Test Venue');
+        $this->addSingleDaySchedule($event);
 
         // Submit
         $this->actingAs($societyAdmin)
@@ -1412,6 +1506,7 @@ class WebPortalTest extends TestCase
         ]);
         EventEvaluationForm::createForEvent($event, $societyAdmin, $this->customEvaluationQuestions(), 'Evaluation - '.$event->title);
         $this->confirmVenueForEvent($event, 'Livewire Submit Venue');
+        $this->addSingleDaySchedule($event);
 
         Livewire::actingAs($societyAdmin)
             ->test(EventProposalWorkflow::class, ['eventId' => $event->id])
@@ -2059,6 +2154,7 @@ class WebPortalTest extends TestCase
             'proposal_document_original_name' => 'society-draft.docx',
         ]);
         $this->confirmVenueForEvent($draft, 'Society Draft Venue');
+        $this->addSingleDaySchedule($draft);
 
         $this->actingAs($societyAdmin)
             ->get(route('dashboard.events'))
@@ -2072,11 +2168,12 @@ class WebPortalTest extends TestCase
             ->assertSee('name="proposal_document"', false)
             ->assertSee('name="event_days[0][date]"', false)
             ->assertSee('name="same_time_for_all_days"', false)
-            ->assertSee('name="evaluation_questions[0][label]"', false)
+            ->assertSee('evaluationQuestionBuilder(', false)
+            ->assertSee('Add question')
+            ->assertSee('Open-ended')
             ->assertSee('Schedule and attendance')
             ->assertSee('Daily attendance schedule')
             ->assertSee('Same time for all days')
-            ->assertSee('Customize questions')
             ->assertSee('Save Draft Proposal')
             ->assertSee('Draft');
 
@@ -3737,6 +3834,7 @@ class WebPortalTest extends TestCase
             'end_date' => today()->addDays(5),
         ]);
         $this->confirmVenueForEvent($event, 'Deferred Invitation Venue');
+        $this->addSingleDaySchedule($event);
 
         $this->actingAs($organizerAdmin)
             ->post(route('dashboard.events.participant-scopes.store', $event->id), [
@@ -3884,6 +3982,8 @@ class WebPortalTest extends TestCase
 
     public function test_livewire_participant_scope_register_submits_own_ppa_upload(): void
     {
+        app(AdminAssignmentService::class)->bootstrapOsa('osa.participant@usm.edu.ph', 'Participant OSA');
+
         Storage::fake('local');
 
         $h = $this->createHierarchy();

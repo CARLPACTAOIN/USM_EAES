@@ -18,8 +18,11 @@
         $collegePrograms = $colleges->map(fn ($college) => [
             'id' => $college->id,
             'code' => $college->code,
+            'departments' => $college->departments->map->only(['id', 'name', 'status'])->values(),
             'programs' => $college->programs->map(fn ($program) => [
                 'id' => $program->id,
+                'department_id' => $program->department_id,
+                'status' => $program->status,
                 'code' => $program->code,
                 'name' => $program->name,
             ])->values(),
@@ -51,6 +54,9 @@
             ['label' => 'Active overrides', 'value' => $stats['active_overrides'], 'attention' => true],
         ]" />
 
+        @include('dashboard.admin-users.partials.osa-staff')
+        @include('dashboard.admin-users.partials.institutional-appointments')
+
         {{-- Assignment creation --}}
         @include('dashboard.admin-users.partials.assign-admin-form', [
             'assignmentOrganizations' => $assignmentOrganizations,
@@ -73,6 +79,7 @@
                 colleges: @js($collegePrograms),
                 type: @js(old('type', 'society')),
                 collegeId: @js(old('college_id', '')),
+                departmentId: @js(old('department_id', '')),
                 programIds: @js(old('program_ids', [])),
             })">
         <form method="POST"
@@ -221,7 +228,7 @@
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
                         <label class="form-label" for="override-academic-year">Academic year</label>
-                        <input id="override-academic-year" type="text" name="academic_year" value="{{ old('academic_year', now()->year . '-' . (now()->year + 1)) }}" class="form-input @error('academic_year') form-input-error @enderror">
+                        <input id="override-academic-year" type="text" name="academic_year" value="{{ old('academic_year', $currentAy) }}" class="form-input @error('academic_year') form-input-error @enderror">
                         @error('academic_year') <p class="form-error" role="alert">{{ $message }}</p> @enderror
                     </div>
                     <div>

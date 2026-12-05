@@ -37,7 +37,7 @@ class DemoScenarioLoginTest extends TestCase
         $this->assertGuest();
 
         $demo = User::factory()->create(['email' => $email]);
-        $this->get(route('dev.login.as', $email))->assertRedirect(route('dashboard'));
+        $this->get(route('dev.login.as', $email))->assertRedirectToRoute('account.no-workspace');
         $this->assertAuthenticatedAs($demo);
     }
 

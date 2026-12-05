@@ -4,8 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{{ $title ?? 'Eventia — USM Event Attendance & Evaluation System' }}</title>
-    <meta name="description" content="Eventia — University of Southern Mindanao Event Attendance and Evaluation System">
+    <title>{{ $title ?? 'Eventia â€” USM Event Attendance & Evaluation System' }}</title>
+    <meta name="description" content="Eventia â€” University of Southern Mindanao Event Attendance and Evaluation System">
     <link rel="icon" type="image/png" href="{{ asset('images/eventia-logo.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -78,7 +78,7 @@
     @endif
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <link rel="stylesheet" href="{{ asset('css/site-refresh.css') }}">
-    @if(request()->routeIs('dashboard.events*') || request()->routeIs('dashboard.venues*') || request()->routeIs('dashboard.venue-availability*') || request()->routeIs('dashboard.admin-users*') || request()->routeIs('dashboard.admin-access*') || request()->routeIs('dashboard.analytics*') || request()->routeIs('portal.profile*') || request()->routeIs('dashboard.proposal-process-templates*'))
+    @if(request()->routeIs('dashboard.events*') || request()->routeIs('dashboard.venues*') || request()->routeIs('dashboard.venue-availability*') || request()->routeIs('dashboard.admin-users*') || request()->routeIs('dashboard.admin-access*') || request()->routeIs('dashboard.school-years.workspace.*', 'dashboard.departments.workspace.*', 'dashboard.programs.workspace.*', 'dashboard.officer-roster-workspace.*') || request()->routeIs('dashboard.analytics*') || request()->routeIs('portal.profile*') || request()->routeIs('dashboard.proposal-process-templates*'))
         <link rel="stylesheet" href="{{ asset('css/proposal-modal.css') }}">
     @endif
     <link rel="stylesheet" href="{{ asset('css/eventia.css') }}?v={{ filemtime(public_path('css/eventia.css')) }}">
@@ -101,7 +101,7 @@
             && $currentAdminScope->organization;
     @endphp
 
-    {{-- ─── Mobile Top Bar ─────────────────────────────────── --}}
+    {{-- â”€â”€â”€ Mobile Top Bar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ --}}
     <header class="mobile-topbar lg:hidden fixed top-0 left-0 right-0 z-50 h-14 flex items-center justify-between px-4 bg-(--color-sidebar) text-white">
         <button @click="toggle()" class="btn-icon text-white" aria-label="Toggle navigation">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
@@ -115,10 +115,10 @@
         </div>
     </header>
 
-    {{-- ─── Mobile Overlay ─────────────────────────────────── --}}
+    {{-- â”€â”€â”€ Mobile Overlay â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ --}}
     <div x-show="open" @click="close()" class="lg:hidden fixed inset-0 z-50 bg-black/50" x-transition.opacity x-cloak></div>
 
-    {{-- ─── Sidebar ────────────────────────────────────────── --}}
+    {{-- â”€â”€â”€ Sidebar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ --}}
     <aside class="sidebar" :class="{ 'open': open }">
         <a href="{{ $isAdmin ? route('dashboard') : ($hasStudentPortal ? route('portal') : route('dashboard.workflow-tasks.index')) }}" class="sidebar-brand">
             <span><img src="{{ asset('images/landing/eventia-mark.webp') }}" alt="" width="38" height="30"></span>
@@ -133,7 +133,7 @@
                     <option value="" class="text-slate-900">Select organization</option>
                     @foreach($authorityContexts as $assignment)
                         <option value="{{ $assignment->id }}" class="text-slate-900" @selected($currentAdminScope?->assignment?->id === $assignment->id)>
-                            {{ $assignment->organization?->acronym ?? $assignment->organization?->name ?? $assignment->role_name }} · {{ $assignment->position_title ?? $assignment->role_name }}
+                            {{ $assignment->organization?->acronym ?? $assignment->organization?->name ?? $assignment->role_name }} Â· {{ $assignment->position_title ?? $assignment->role_name }}
                         </option>
                     @endforeach
                 </select>
@@ -165,6 +165,8 @@
                 <x-nav-link :href="route('dashboard.venues')" :active="request()->routeIs('dashboard.venues*')" label="Venue Catalog"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 20h16M6 20V8l6-4 6 4v12M9 12h6m-6 4h6"/></svg></x-nav-link>
                 <x-nav-link :href="route('dashboard.proposal-process-templates.index')" :active="request()->routeIs('dashboard.proposal-process-templates*') || request()->routeIs('dashboard.proposal-process-template-versions*')" label="Workflow Templates"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 6.75h11.25M9 12h11.25M9 17.25h11.25M3.75 6.75h.008v.008H3.75V6.75zm0 5.25h.008v.008H3.75V12zm0 5.25h.008v.008H3.75v-.008z"/></svg></x-nav-link>
                 <x-nav-link :href="route('dashboard.admin-users')" :active="request()->routeIs('dashboard.admin-users*') || request()->routeIs('dashboard.admin-access*')" label="Admin Access"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg></x-nav-link>
+                <x-nav-link :href="route('dashboard.departments.workspace.index')" :active="request()->routeIs('dashboard.departments.workspace.*', 'dashboard.programs.workspace.*')" label="Master Data"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 7h18M5 7v13m14-13v13M3 20h18M9 11v5m6-5v5M3 7l9-4 9 4"/></svg></x-nav-link>
+                <x-nav-link :href="route('dashboard.school-years.workspace.index')" :active="request()->routeIs('dashboard.school-years.workspace.*')" label="School Years"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 3v4m8-4v4M4 10h16M6 5h12a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V7a2 2 0 012-2z"/></svg></x-nav-link>
                 @endif
 
                 @if($hasStudentPortal)
@@ -185,6 +187,15 @@
                 @if(auth()->user()?->hasAnyRole(['Faculty', 'Chief Security']))
                 <x-nav-link :href="route('dashboard.notifications')" :active="request()->routeIs('dashboard.notifications*')" label="Notifications"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2c0 .5-.2 1-.6 1.4L4 17h5m6 0v1a3 3 0 11-6 0v-1"/></svg></x-nav-link>
                 @endif
+            @endif
+            @if($hasOfficerRosterAccess ?? false)
+                <x-nav-link :href="route('dashboard.officer-roster-workspace.index')"
+                            :active="request()->routeIs('dashboard.officer-roster-workspace.*')"
+                            :label="auth()->user()->hasRole('Super Admin (OSA)') ? 'Officer Rosters' : 'My Organizations'">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1"/>
+                    </svg>
+                </x-nav-link>
             @endif
         </nav>
 
@@ -225,7 +236,7 @@
         </div>
     </dialog>
 
-    {{-- ─── Main Content ───────────────────────────────────── --}}
+    {{-- â”€â”€â”€ Main Content â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ --}}
     <main id="main" tabindex="-1" class="main-content min-h-dvh pt-14 lg:pt-0">
         {{-- Flash Messages --}}
         @if(session('success'))

@@ -9,6 +9,7 @@ use App\Models\College;
 use App\Models\ProposalProcessStep;
 use App\Models\ProposalProcessTemplate;
 use App\Models\ProposalProcessTemplateVersion;
+use App\Models\ProposalTemplateApplicabilityRule;
 use App\Models\ProposalWorkflowRun;
 use App\Services\OrganizationManagementService;
 use App\Services\ProposalProcessTemplateManagementService;
@@ -32,12 +33,43 @@ class ProposalProcessTemplateController extends Controller
                 'creator',
                 'versions' => fn ($query) => $query
                     ->withCount('workflowRuns')
+                    ->withExists([
+                        'applicabilityRules as has_active_default' => fn ($rules) => $rules->activeOrganizerDefaults(),
+                    ])
                     ->with(['publisher', 'retirer', 'steps.prerequisiteSteps', 'applicabilityRules.college'])
                     ->orderByDesc('version_number'),
             ])
             ->orderBy('name')
             ->paginate(12)
             ->withQueryString();
+
+        $versionStatuses = [];
+        $defaultVersions = [];
+        foreach ($templates as $template) {
+            $latestPublished = $template->versions->firstWhere('status', ProposalProcessTemplateVersion::STATUS_PUBLISHED);
+            $activeVersion = null;
+            $activeDefault = null;
+
+            foreach ($template->versions as $version) {
+                $status = $version->status;
+                if ($status === ProposalProcessTemplateVersion::STATUS_PUBLISHED) {
+                    $hasActiveRules = $version->applicabilityRules->contains('status', ProposalTemplateApplicabilityRule::STATUS_ACTIVE);
+                    if ($template->status === ProposalProcessTemplate::STATUS_ACTIVE && $hasActiveRules) {
+                        $activeVersion ??= $version->id;
+                        if ($version->has_active_default) {
+                            $status = 'active_default';
+                            $activeDefault ??= $version->id;
+                        }
+                    } elseif (! $hasActiveRules && $latestPublished->version_number > $version->version_number) {
+                        $status = 'superseded';
+                    }
+                }
+
+                $versionStatuses[$version->id] = $status;
+            }
+
+            $defaultVersions[$template->id] = $activeDefault ?? $activeVersion ?? $latestPublished?->id ?? $template->versions->first()?->id;
+        }
 
         $stats = [
             'total_templates' => ProposalProcessTemplate::query()->count(),
@@ -54,6 +86,8 @@ class ProposalProcessTemplateController extends Controller
             'stats' => $stats,
             'assignments' => $assignments,
             'templateManagement' => $service,
+            'versionStatuses' => $versionStatuses,
+            'defaultVersions' => $defaultVersions,
         ]);
     }
 
@@ -77,13 +111,19 @@ class ProposalProcessTemplateController extends Controller
             $version = $service->updateDraft($version, $request->validated(), $request->user());
         } catch (ValidationException $exception) {
             return redirect()
-                ->route('dashboard.proposal-process-templates.index', ['version' => $version->id])
+                ->route('dashboard.proposal-process-templates.index', [
+                    'version' => $version->id,
+                    'page' => $request->query('page'),
+                ])
                 ->withErrors($exception->errors())
                 ->withInput();
         }
 
         return redirect()
-            ->route('dashboard.proposal-process-templates.index', ['version' => $version->id])
+            ->route('dashboard.proposal-process-templates.index', [
+                'version' => $version->id,
+                'page' => $request->query('page'),
+            ])
             ->with('success', 'Workflow template draft updated successfully.');
     }
 
@@ -98,8 +138,12 @@ class ProposalProcessTemplateController extends Controller
             $version = $service->publish($version, $request->user());
         } catch (ValidationException $exception) {
             return redirect()
-                ->route('dashboard.proposal-process-templates.index', ['version' => $version->id])
-                ->withErrors($exception->errors());
+                ->to(route('dashboard.proposal-process-templates.index', [
+                    'version' => $version->id,
+                    'page' => $request->query('page'),
+                ]).'#version-'.$version->id)
+                ->withErrors($exception->errors())
+                ->with('publish_error_version', $version->id);
         }
 
         return redirect()

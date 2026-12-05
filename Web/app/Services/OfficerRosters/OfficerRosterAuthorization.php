@@ -9,78 +9,55 @@ use App\Models\OrganizationOfficerRoster;
 use App\Models\OsaAuthorityOverride;
 use App\Models\SchoolYear;
 use App\Models\User;
+use App\Services\AdminAssignmentService;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class OfficerRosterAuthorization
 {
-    public function canPrepareRoster(User $user, Organization $organization): bool
+    public function canPrepareRoster(User $user, Organization $organization, ?SchoolYear $schoolYear = null): bool
     {
-        if ($user->hasRole('Super Admin (OSA)')) {
-            return true;
-        }
-
-        if ($this->isOutgoingPresidentOrSecretary($user, $organization)) {
-            return true;
-        }
-
-        if ($this->isEligibleAdviser($user, $organization) && ! $this->outgoingOfficersAvailable($organization)) {
-            return true;
-        }
-
-        return false;
+        return $user->hasRole(AdminAssignmentService::OSA_ROLE)
+            || $this->isOutgoingPresidentOrSecretary($user, $organization)
+            || ($this->isEligibleAdviser($user, $organization, $schoolYear) && ! $this->outgoingOfficersAvailable($organization));
     }
 
     public function isOutgoingPresidentOrSecretary(User $user, Organization $organization): bool
     {
-        if ($this->hasActiveVerifiedPresidentOrSecretary($organization, $user)) {
-            return true;
-        }
-
-        return $this->activeAdminAuthorityQuery($organization)
-            ->where('user_id', $user->id)
-            ->exists();
+        return $this->outgoingOfficers($organization)->where('user_id', $user->id)->exists()
+            || $this->legacyOfficers($organization)->where('user_id', $user->id)->exists();
     }
 
     public function outgoingOfficersAvailable(Organization $organization): bool
     {
-        if ($this->hasActiveVerifiedPresidentOrSecretary($organization)) {
-            return true;
-        }
-
-        return $this->activeAdminAuthorityQuery($organization)->exists();
+        return $this->outgoingOfficers($organization)->exists()
+            || $this->legacyOfficers($organization)->exists();
     }
 
-    public function isEligibleAdviser(User $user, ?Organization $organization = null): bool
+    public function adviserAppointments(?SchoolYear $schoolYear): Builder
     {
-        if ($user->user_type === 'student' || Str::startsWith(Str::lower($user->email), 's.')) {
-            return false;
-        }
+        return AdminAssignment::query()->currentlyEffective()
+            ->where('source_type', AdminAssignment::SOURCE_OSA_DESIGNATION)
+            ->where('role_name', 'Organization Adviser')
+            ->where('school_year_id', $schoolYear?->id)
+            ->whereNotNull('school_year_id')
+            ->whereNotNull('organization_id')
+            ->whereHas('schoolYear', fn (Builder $query) => $query->where('status', '!=', SchoolYear::STATUS_CLOSED));
+    }
 
-        if ($user->hasRole('Student') && ! $user->hasRole('Faculty')) {
-            return false;
-        }
+    public function designatedAdviser(Organization $organization, ?SchoolYear $schoolYear = null): ?User
+    {
+        return $this->adviserAppointments($schoolYear ?? SchoolYear::active())
+            ->where('organization_id', $organization->id)
+            ->with('user:id,name,email')
+            ->orderByDesc('approved_at')
+            ->orderBy('id')
+            ->first()?->user;
+    }
 
-        if ($organization) {
-            $isAssignedAdviser = OrganizationOfficer::query()
-                ->where('user_id', $user->id)
-                ->where('position_key', OrganizationOfficer::POSITION_ADVISER)
-                ->whereHas('roster', function ($query) use ($organization): void {
-                    $query->where('organization_id', $organization->id)
-                        ->where('status', OrganizationOfficerRoster::STATUS_VERIFIED);
-                })
-                ->exists();
-
-            if ($isAssignedAdviser) {
-                return true;
-            }
-        }
-
-        return $user->hasRole('Faculty')
-            || $user->user_type === 'faculty_or_staff'
-            || $user->employeeProfile()->exists()
-            || ! Str::startsWith(Str::lower($user->email), 's.');
+    public function isEligibleAdviser(User $user, Organization $organization, ?SchoolYear $schoolYear = null): bool
+    {
+        return $this->designatedAdviser($organization, $schoolYear)?->id === $user->id;
     }
 
     public function assertSchoolYearOpen(SchoolYear $schoolYear): void
@@ -91,149 +68,137 @@ class OfficerRosterAuthorization
             ]);
         }
 
-        $activeSchoolYear = SchoolYear::query()
-            ->where('status', SchoolYear::STATUS_ACTIVE)
-            ->first();
-
-        $isActive = $schoolYear->status === SchoolYear::STATUS_ACTIVE;
-        $isTransitionOpen = $activeSchoolYear?->isTransitionOpen() ?? false;
-
-        if (! $isActive && ! $isTransitionOpen) {
+        if ($schoolYear->status !== SchoolYear::STATUS_ACTIVE && ! SchoolYear::active()?->isTransitionOpen()) {
             throw ValidationException::withMessages([
                 'school_year' => 'Rosters can only be prepared for an active School Year or during an open transition period.',
             ]);
         }
     }
 
-    public function authorizePreparer(User $actor, Organization $organization): void
+    public function authorizePreparer(User $actor, Organization $organization, SchoolYear $schoolYear): void
     {
-        if ($actor->hasRole('Super Admin (OSA)')) {
+        if ($this->canPrepareRoster($actor, $organization, $schoolYear)) {
             return;
         }
 
-        if ($this->isOutgoingPresidentOrSecretary($actor, $organization)) {
-            return;
+        if ($this->isEligibleAdviser($actor, $organization, $schoolYear)) {
+            throw ValidationException::withMessages([
+                'preparer' => 'The Adviser can only initiate roster preparation when outgoing officers are unavailable.',
+            ]);
         }
 
-        if ($this->isEligibleAdviser($actor, $organization)) {
-            if ($this->outgoingOfficersAvailable($organization)) {
-                throw ValidationException::withMessages([
-                    'preparer' => 'Adviser can only initiate roster preparation when outgoing officers are unavailable.',
-                ]);
-            }
-
-            return;
-        }
-
-        abort(403, 'Unauthorized. Only outgoing verified officers or eligible advisers when officers are unavailable may prepare an officer roster.');
+        abort(403, 'Only outgoing officers or the designated Adviser when officers are unavailable may prepare a roster.');
     }
 
     public function canVerifyRoster(User $user, OrganizationOfficerRoster $roster): bool
     {
-        if ($user->hasRole('Super Admin (OSA)')) {
-            return true;
-        }
-
-        if ($this->isRosterLocked($roster)) {
-            return false;
-        }
-
-        $roster->loadMissing('officers');
-
-        $isDesignatedAdviser = $roster->officers
-            ->where('position_key', OrganizationOfficer::POSITION_ADVISER)
-            ->where('user_id', $user->id)
-            ->isNotEmpty();
-
-        if ($isDesignatedAdviser) {
-            return true;
-        }
-
-        return OrganizationOfficer::query()
-            ->where('user_id', $user->id)
-            ->where('position_key', OrganizationOfficer::POSITION_ADVISER)
-            ->where('status', OrganizationOfficer::STATUS_ACTIVE)
-            ->whereHas('roster', function ($query) use ($roster): void {
-                $query->where('organization_id', $roster->organization_id)
-                    ->where('status', OrganizationOfficerRoster::STATUS_VERIFIED);
-            })
-            ->exists();
+        return $user->hasRole(AdminAssignmentService::OSA_ROLE)
+            || (! $this->isRosterLocked($roster) && $this->isEligibleAdviser($user, $roster->organization, $roster->schoolYear));
     }
 
     public function authorizeAdviser(User $user, OrganizationOfficerRoster $roster): void
     {
-        if (! $this->canVerifyRoster($user, $roster)) {
-            abort(403, 'Unauthorized. Only the designated organization adviser or OSA may verify or request changes on this officer roster.');
-        }
+        abort_unless($this->canVerifyRoster($user, $roster), 403, 'Only the designated organization Adviser or OSA may decide this request.');
     }
 
-    public function canRequestOfficerChange(User $user, Organization $organization): bool
+    public function canRequestOfficerChange(User $user, Organization $organization, ?SchoolYear $schoolYear = null): bool
     {
-        if ($user->hasRole('Super Admin (OSA)')) {
-            return true;
+        $schoolYear ??= SchoolYear::active();
+
+        return $user->hasRole(AdminAssignmentService::OSA_ROLE)
+            || $this->isEligibleAdviser($user, $organization, $schoolYear)
+            || $this->outgoingOfficers($organization)
+                ->where('user_id', $user->id)
+                ->whereHas('roster', fn (Builder $query) => $query->where('school_year_id', $schoolYear?->id))
+                ->exists()
+            || $this->legacyOfficers($organization)->where('user_id', $user->id)->exists();
+    }
+
+    public function authorizeChangeRequester(User $user, Organization $organization, SchoolYear $schoolYear): void
+    {
+        abort_unless($this->canRequestOfficerChange($user, $organization, $schoolYear), 403, 'Only authorized officers, the designated Adviser, or OSA may submit an officer change request.');
+    }
+
+    public function accessibleOrganizations(User $user, ?SchoolYear $schoolYear): Builder
+    {
+        $query = Organization::query();
+
+        if ($user->hasRole(AdminAssignmentService::OSA_ROLE)) {
+            return $query;
         }
 
-        $isVerifiedOfficer = OrganizationOfficer::query()
+        $assignments = AdminAssignment::query()->currentlyEffective()
             ->where('user_id', $user->id)
-            ->where('status', OrganizationOfficer::STATUS_ACTIVE)
-            ->whereIn('position_key', [
-                OrganizationOfficer::POSITION_PRESIDENT,
-                OrganizationOfficer::POSITION_SECRETARY,
-                OrganizationOfficer::POSITION_ADVISER,
-            ])
-            ->whereHas('roster', function ($query) use ($organization): void {
-                $query->where('organization_id', $organization->id)
-                    ->where('status', OrganizationOfficerRoster::STATUS_VERIFIED);
-            })
-            ->exists();
+            ->whereIn('role_name', [...AdminAssignmentService::OSA_ASSIGNABLE_ROLES, 'HR Admin']);
+        $this->scopeAuthorityYear($assignments, $schoolYear);
 
-        if ($isVerifiedOfficer) {
-            return true;
-        }
-
-        return $this->isOutgoingPresidentOrSecretary($user, $organization);
+        return $query->where(function (Builder $query) use ($user, $schoolYear, $assignments): void {
+            $query->whereIn('id', $assignments->select('organization_id'))
+                ->orWhereIn('id', $this->adviserAppointments($schoolYear)->where('user_id', $user->id)->select('organization_id'))
+                ->orWhereIn('id', OrganizationOfficerRoster::query()
+                    ->whereIn('id', $this->outgoingOfficers()->where('user_id', $user->id)->select('officer_roster_id'))
+                    ->select('organization_id'));
+        });
     }
 
-    public function authorizeChangeRequester(User $user, Organization $organization): void
+    public function rosterLocks(?SchoolYear $schoolYear): Builder
     {
-        if (! $this->canRequestOfficerChange($user, $organization)) {
-            abort(403, 'Unauthorized. Only active verified officers or advisers may submit an officer change request.');
-        }
-    }
-
-    private function isRosterLocked(OrganizationOfficerRoster $roster): bool
-    {
-        return OsaAuthorityOverride::query()
-            ->currentlyEffective()
+        return OsaAuthorityOverride::query()->currentlyEffective()
             ->where('action', OsaAuthorityOverride::ACTION_LOCK)
-            ->where('organization_id', $roster->organization_id)
-            ->where('school_year_id', $roster->school_year_id)
-            ->exists();
+            ->where('school_year_id', $schoolYear?->id)
+            ->whereNotNull('school_year_id');
     }
 
-    private function hasActiveVerifiedPresidentOrSecretary(Organization $organization, ?User $user = null): bool
+    public function isRosterLocked(OrganizationOfficerRoster $roster): bool
     {
+        return $roster->status === OrganizationOfficerRoster::STATUS_LOCKED
+            || $this->rosterLocks($roster->schoolYear)->where('organization_id', $roster->organization_id)->exists();
+    }
+
+    private function outgoingOfficers(?Organization $organization = null): Builder
+    {
+        $activeYear = SchoolYear::active();
+
         return OrganizationOfficer::query()
-            ->when($user, fn (Builder $query): Builder => $query->where('user_id', $user->id))
             ->where('status', OrganizationOfficer::STATUS_ACTIVE)
             ->whereIn('position_key', [OrganizationOfficer::POSITION_PRESIDENT, OrganizationOfficer::POSITION_SECRETARY])
-            ->whereHas('roster', function ($query) use ($organization): void {
-                $query->where('organization_id', $organization->id)
-                    ->where('status', OrganizationOfficerRoster::STATUS_VERIFIED);
-            })
-            ->exists();
+            ->whereHas('roster', function (Builder $query) use ($organization, $activeYear): void {
+                $query->when($organization, fn (Builder $query) => $query->where('organization_id', $organization->id))
+                    ->where('status', OrganizationOfficerRoster::STATUS_VERIFIED)
+                    ->where(function (Builder $query) use ($activeYear): void {
+                        $query->where('school_year_id', $activeYear?->id);
+
+                        if ($activeYear?->isTransitionOpen()) {
+                            $query->orWhere('school_year_id', SchoolYear::query()
+                                ->select('id')->where('status', SchoolYear::STATUS_CLOSED)
+                                ->where('starts_on', '<', $activeYear->starts_on)
+                                ->orderByDesc('starts_on')->limit(1));
+                        }
+                    });
+            });
     }
 
-    private function activeAdminAuthorityQuery(Organization $organization): Builder
+    private function legacyOfficers(Organization $organization): Builder
     {
-        return AdminAssignment::query()
+        $query = AdminAssignment::query()->currentlyEffective()
             ->where('organization_id', $organization->id)
-            ->where('status', AdminAssignment::STATUS_ACTIVE)
-            ->where(function ($query): void {
-                $query->where('is_primary_admin', true)
-                    ->orWhere('position_title', 'like', '%president%')
-                    ->orWhere('position_title', 'like', '%secretary%')
-                    ->orWhereIn('role_name', ['Society Admin', 'USG Admin', 'LSG Admin', 'Academic Unit Admin']);
-            });
+            ->whereNull('source_type')
+            ->whereIn('role_name', AdminAssignmentService::OSA_ASSIGNABLE_ROLES)
+            ->whereIn('position_title', ['President', 'Secretary']);
+
+        return $this->scopeAuthorityYear($query, SchoolYear::active());
+    }
+
+    private function scopeAuthorityYear(Builder $query, ?SchoolYear $schoolYear): Builder
+    {
+        return $query->where(function (Builder $query) use ($schoolYear): void {
+            $query->where('school_year_id', $schoolYear?->id);
+
+            if ($schoolYear) {
+                $query->orWhere(fn (Builder $legacy) => $legacy->whereNull('school_year_id')->where('academic_year', $schoolYear->label));
+            } else {
+                $query->whereRaw('1 = 0');
+            }
+        });
     }
 }

@@ -734,7 +734,6 @@ class ProposalWorkflowService
                 'condition_config' => [
                     'assigned_role' => 'osa',
                     'assigned_scope' => 'university',
-                    'allow_unassigned_required' => true,
                 ],
             ]);
 

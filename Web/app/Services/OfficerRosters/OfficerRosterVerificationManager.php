@@ -5,6 +5,7 @@ namespace App\Services\OfficerRosters;
 use App\Models\AuditLog;
 use App\Models\OrganizationOfficer;
 use App\Models\OrganizationOfficerRoster;
+use App\Models\SchoolYear;
 use App\Models\User;
 use App\Services\OfficerAuthorityProjectionService;
 use Illuminate\Support\Facades\DB;
@@ -14,22 +15,19 @@ class OfficerRosterVerificationManager
 {
     public function __construct(
         private readonly OfficerRosterAuthorization $authorization,
+        private readonly OfficerRosterOfficerSynchronizer $officers,
         private readonly OfficerAuthorityProjectionService $authorityProjections
     ) {}
 
     public function verifyRoster(OrganizationOfficerRoster $roster, User $adviser, ?string $remarks = null): OrganizationOfficerRoster
     {
-        $this->authorization->authorizeAdviser($adviser, $roster);
-
-        if ($roster->status !== OrganizationOfficerRoster::STATUS_SUBMITTED) {
-            throw ValidationException::withMessages([
-                'roster' => 'Only submitted officer rosters can be verified.',
-            ]);
-        }
-
-        $this->authorization->assertSchoolYearOpen($roster->schoolYear);
-
         return DB::transaction(function () use ($roster, $adviser, $remarks): OrganizationOfficerRoster {
+            $roster = $this->lockSubmittedRoster($roster, $adviser);
+            $this->authorization->assertSchoolYearOpen($roster->schoolYear);
+            $roster->load('officers.user');
+            $this->officers->assertCompleteRoster($roster);
+            $this->officers->validateExistingOfficers($roster, $roster->organization);
+
             $previousVerifiedRosters = OrganizationOfficerRoster::query()
                 ->where('organization_id', $roster->organization_id)
                 ->where('school_year_id', $roster->school_year_id)
@@ -78,21 +76,15 @@ class OfficerRosterVerificationManager
 
     public function requestChanges(OrganizationOfficerRoster $roster, User $adviser, string $remarks): OrganizationOfficerRoster
     {
-        $this->authorization->authorizeAdviser($adviser, $roster);
-
-        if ($roster->status !== OrganizationOfficerRoster::STATUS_SUBMITTED) {
-            throw ValidationException::withMessages([
-                'roster' => 'Only submitted officer rosters can have changes requested.',
-            ]);
-        }
-
-        if (trim($remarks) === '') {
-            throw ValidationException::withMessages([
-                'remarks' => 'Remarks are required when requesting changes on an officer roster.',
-            ]);
-        }
-
         return DB::transaction(function () use ($roster, $adviser, $remarks): OrganizationOfficerRoster {
+            $roster = $this->lockSubmittedRoster($roster, $adviser);
+
+            if (trim($remarks) === '') {
+                throw ValidationException::withMessages([
+                    'remarks' => 'Remarks are required when requesting changes on an officer roster.',
+                ]);
+            }
+
             $roster->status = OrganizationOfficerRoster::STATUS_CHANGES_REQUESTED;
             $roster->rejection_remarks = $remarks;
             $roster->save();
@@ -110,6 +102,19 @@ class OfficerRosterVerificationManager
 
             return $roster->load(['officers.user', 'verifiedBy', 'submittedBy']);
         });
+    }
+
+    private function lockSubmittedRoster(OrganizationOfficerRoster $roster, User $actor): OrganizationOfficerRoster
+    {
+        SchoolYear::query()->lockForUpdate()->findOrFail($roster->school_year_id);
+        $roster = OrganizationOfficerRoster::query()->lockForUpdate()->findOrFail($roster->id);
+        $this->authorization->authorizeAdviser($actor, $roster);
+
+        if (! $roster->isSubmitted()) {
+            throw ValidationException::withMessages(['roster' => 'Only submitted officer rosters can be reviewed.']);
+        }
+
+        return $roster;
     }
 
     public function projectOfficerAuthority(OrganizationOfficerRoster $roster, User $adviser): void

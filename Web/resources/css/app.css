@@ -1227,3 +1227,22 @@ button.sidebar-link {
     color: var(--color-text-tertiary);
     cursor: not-allowed;
 }
+
+/* ─── Evaluation Question Builder ────────────────────────── */
+.question-builder-list { display: grid; }
+.question-builder-item { display: grid; gap: 0.75rem; padding-block: 1rem; border-top: 1px solid var(--color-border); }
+.question-builder-head,
+.question-builder-foot,
+.question-builder-add-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.question-builder-title { font-weight: 600; color: var(--color-text-primary); }
+.question-builder-type { margin-left: 0.75rem; font-size: 0.8125rem; font-weight: 400; color: var(--color-text-secondary); }
+.question-builder-actions { display: flex; align-items: center; gap: 0.25rem; }
+.question-builder-actions .btn { min-width: 2.75rem; min-height: 2.75rem; }
+.question-builder-required { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; cursor: pointer; font-size: 0.875rem; color: var(--color-text-primary); }
+.question-builder-required input { width: 1.125rem; height: 1.125rem; accent-color: var(--color-primary); }
+.question-builder-add { display: grid; gap: 0.75rem; padding-top: 1rem; border-top: 1px solid var(--color-border); }
+.question-builder-types { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+.question-builder-choice { display: grid; gap: 0.125rem; padding: 0.75rem 1rem; text-align: left; cursor: pointer; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 0.5rem; color: var(--color-text-primary); }
+.question-builder-choice span { font-size: 0.8125rem; color: var(--color-text-secondary); }
+.question-builder-choice:hover { border-color: var(--color-primary); }
+.question-builder-choice:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }

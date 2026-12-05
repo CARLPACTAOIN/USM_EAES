@@ -16,6 +16,7 @@ class Evaluation extends Model
         'student_id',
         'evaluation_form_version_id',
         'section_scores',
+        'text_answers',
         'open_comment',
         'submitted_at',
     ];
@@ -24,6 +25,7 @@ class Evaluation extends Model
     {
         return [
             'section_scores' => 'array',
+            'text_answers' => 'array',
             'submitted_at' => 'datetime',
         ];
     }

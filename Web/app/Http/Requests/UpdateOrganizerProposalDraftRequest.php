@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Event;
+use App\Support\EvaluationQuestions;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -41,7 +42,19 @@ class UpdateOrganizerProposalDraftRequest extends FormRequest
             'budget_allocations' => ['sometimes', 'nullable', 'array'],
             'resolution_number' => ['sometimes', 'nullable', 'string', 'max:100'],
             'event_days' => ['sometimes', 'nullable', 'array'],
-            'evaluation_questions' => ['sometimes', 'nullable', 'array'],
+            'event_days.*' => ['array:day_number,date,start_time,end_time,sessions'],
+            'event_days.*.day_number' => ['nullable', 'integer', 'min:1'],
+            'event_days.*.date' => ['nullable', 'string'],
+            'event_days.*.start_time' => ['nullable', 'string'],
+            'event_days.*.end_time' => ['nullable', 'string'],
+            'event_days.*.sessions' => ['nullable', 'array'],
+            'event_days.*.sessions.*' => ['array:name,start_time,end_time,required_for_attendance'],
+            'event_days.*.sessions.*.name' => ['nullable', 'string', 'max:80'],
+            'event_days.*.sessions.*.start_time' => ['nullable', 'string'],
+            'event_days.*.sessions.*.end_time' => ['nullable', 'string'],
+            'event_days.*.sessions.*.required_for_attendance' => ['nullable', 'boolean'],
+            'evaluation_questions' => ['sometimes', 'nullable', 'array', 'max:'.EvaluationQuestions::MAX_QUESTIONS],
+            ...EvaluationQuestions::itemRules('evaluation_questions', 'nullable'),
             'activity_role' => ['prohibited'],
 
             'delegate_count' => ['sometimes', 'nullable', 'integer', 'min:0'],

@@ -1,14 +1,19 @@
-/* Eventia landing entrance: measures where the sweeping curve meets each element, starts the
-   sequence once the photograph can be shown, and hands over to the scroll cue. Styles: landing.css. */
+/* Eventia landing entrance: waits until the first view can be presented whole, measures where the
+   sweeping curve meets each element, and hands over to the scroll cue. The guest layout owns the
+   hold and its upper bound. Styles: landing.css. */
 (() => {
     const root = document.documentElement;
-    if (!root.classList.contains('enter')) return;
+    const entrance = window.eventiaEntrance;
+    if (!entrance || entrance.opened) return;
 
     const gate = document.querySelector('.gate');
     const panel = gate?.querySelector('.gate-panel');
-    const finish = () => root.classList.replace('enter', 'entered') && root.classList.remove('enter-go');
-    if (!panel || scrollY > 8 || gate.querySelector('.sign-in-error')) {
-        root.classList.remove('enter');
+    const finish = () => {
+        root.classList.replace('enter', 'entered') && root.classList.remove('enter-go');
+        entrance.finish();
+    };
+    if (!panel) {
+        entrance.open(false);
         return;
     }
 
@@ -46,20 +51,38 @@
     }
 
     function go() {
-        if (!root.classList.contains('enter') || root.classList.contains('enter-go')) return;
+        if (entrance.opened) return;
         measure();
-        root.classList.add('enter-go');
+        entrance.open(true);
         const running = () => document.getAnimations().filter(animation => animation.animationName?.startsWith('enter-'));
         Promise.allSettled(running().map(animation => animation.finished)).then(finish);
-        /* Someone already acting should not wait for it */
+        /* Someone already acting should not wait for it; keyboard focus needs the controls at once */
         const hurry = () => running().forEach(animation => animation.updatePlaybackRate(3.5));
-        ['wheel', 'touchmove', 'keydown'].forEach(type => addEventListener(type, hurry, { once: true, passive: true }));
+        ['wheel', 'touchstart', 'pointerdown'].forEach(type => addEventListener(type, event => entrance.acting(event) && hurry(), { passive: true }));
+        addEventListener('keydown', event => entrance.acting(event) && finish());
         addEventListener('resize', () => root.classList.contains('enter') && finish(), { once: true });
     }
 
+    /* Two consecutive frames with the same geometry: nothing is still moving the layout */
+    const frame = () => new Promise(requestAnimationFrame);
+    const geometry = () => [gate, panel, ...panel.querySelectorAll('.brand, h1, .google-button')]
+        .flatMap(element => Object.values(element.getBoundingClientRect().toJSON())).join();
+    async function stable() {
+        for (let before = null, now; ; before = now) {
+            await frame();
+            now = geometry();
+            if (now === before || entrance.opened) return;
+        }
+    }
+
     const photo = gate.querySelector('.gate-photo img');
-    const ready = Promise.allSettled([photo.decode(), document.fonts?.ready]);
-    Promise.race([ready, new Promise(resolve => setTimeout(resolve, 900))]).then(() => requestAnimationFrame(go));
+    const mark = gate.querySelector('.brand img');
+    const still = scrollY > 8 || gate.querySelector('.sign-in-error') || !root.classList.contains('enter');
+    /* Only what the first view shows. Without the photograph there is nothing to open on. */
+    Promise.all([photo.decode(), entrance.fonts, mark.decode().catch(() => {})])
+        .then(stable)
+        .then(() => still ? entrance.open(false) : go())
+        .catch(() => entrance.open(false));
 })();
 
 /* Eventia landing story: one lap of the USM oval, driven by native scroll position.
@@ -258,9 +281,11 @@
     }, { passive: true });
 
     if (allowed.matches) {
-        /* Decode before the scene arrives so its first frame does not hitch */
-        photo.loading = 'eager';
-        photo.decode?.().catch(() => {});
+        /* Decode before the scene arrives so its first frame does not hitch, but never while the gate is opening */
+        (window.eventiaEntrance?.done ?? Promise.resolve()).then(() => {
+            photo.loading = 'eager';
+            photo.decode?.().catch(() => {});
+        });
     }
 
     let width = innerWidth, height = innerHeight, pending = 0;
@@ -277,5 +302,5 @@
     });
     allowed.addEventListener('change', setup);
     setup();
-    document.fonts?.ready.then(setup);
+    window.eventiaEntrance?.fonts.then(setup);
 })();

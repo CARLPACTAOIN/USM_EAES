@@ -117,7 +117,9 @@ class ProposalWorkflowTaskService
 
         return match ($roleKey) {
             'osa' => User::role('Super Admin (OSA)')->orderBy('name')->get(),
-            'chief_security' => User::role('Chief Security')->orderBy('name')->get(),
+            'chief_security' => User::query()
+                ->whereIn('id', $this->chiefSecurityApproversForTask($task)->reorder()->select('user_id'))
+                ->orderBy('name')->get(),
             'proponent', 'organization_head', 'adviser' => new Collection($this->activeOfficersForTask($task)->pluck('user')->filter()->unique('id')->values()),
             'dept_chair', 'college_dean' => User::query()
                 ->whereIn('id', $this->institutionalApproversForTask($task)->reorder()->select('user_id'))
@@ -521,6 +523,18 @@ class ProposalWorkflowTaskService
         );
     }
 
+    /** @return Builder<AdminAssignment> */
+    private function chiefSecurityApproversForTask(ProposalWorkflowTask $task): Builder
+    {
+        $task->loadMissing('workflowRun.event', 'workflowRun.participationScope');
+        $subject = $task->workflowRun->participationScope ?? $task->workflowRun->event;
+        $schoolYearId = data_get($task->metadata, 'assignment.scope.school_year_id')
+            ?? $subject?->school_year_id
+            ?? $this->governance->resolveActiveSchoolYear()?->id;
+
+        return $this->governance->universityApprovers('Chief Security', $schoolYearId);
+    }
+
     private function hasMatchingInstitutionalAssignment(User $user, ProposalWorkflowTask $task): bool
     {
         $roleName = $this->roleNameForTask($task);
@@ -530,7 +544,7 @@ class ProposalWorkflowTaskService
         }
 
         if ($roleName === 'Chief Security') {
-            return $user->hasRole('Chief Security');
+            return $this->chiefSecurityApproversForTask($task)->where('user_id', $user->id)->exists();
         }
 
         $scope = data_get($task->metadata, 'assignment.scope', []);

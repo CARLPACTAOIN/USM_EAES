@@ -13,6 +13,7 @@ use App\Services\EventPermitService;
 use App\Services\EventProposalDraftService;
 use App\Services\EventSessionScheduleService;
 use App\Services\ParticipationScopeService;
+use App\Support\EvaluationQuestions;
 use App\Support\EventTenantScope;
 use DomainException;
 use Illuminate\Http\JsonResponse;
@@ -118,10 +119,7 @@ class EventProposalController extends Controller
             'event_days.*.sessions.*.end_time' => 'required|date_format:H:i',
             'event_days.*.sessions.*.required_for_attendance' => 'nullable|boolean',
             'parent_event_id' => 'nullable|uuid|exists:events,id',
-            'evaluation_questions' => 'required|array|min:1|max:10',
-            'evaluation_questions.*.id' => 'nullable|string|max:80',
-            'evaluation_questions.*.label' => 'required|string|max:180',
-            'evaluation_questions.*.description' => 'nullable|string|max:500',
+            ...EvaluationQuestions::rules('evaluation_questions'),
         ]);
 
         $this->addSessionScheduleValidation($validator, (array) $request->input('event_days', []));
@@ -241,10 +239,7 @@ class EventProposalController extends Controller
             'event_days.*.sessions.*.end_time' => 'required|date_format:H:i',
             'event_days.*.sessions.*.required_for_attendance' => 'nullable|boolean',
             'parent_event_id' => 'nullable|uuid|exists:events,id',
-            'evaluation_questions' => 'required|array|min:1|max:10',
-            'evaluation_questions.*.id' => 'nullable|string|max:80',
-            'evaluation_questions.*.label' => 'required|string|max:180',
-            'evaluation_questions.*.description' => 'nullable|string|max:500',
+            ...EvaluationQuestions::rules('evaluation_questions'),
         ]);
 
         $validator->after(function ($validator) use ($request, $event): void {

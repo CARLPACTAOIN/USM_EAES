@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\HomeRouteResolver;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -30,12 +31,7 @@ class GoogleAuthController extends Controller
             ->redirect();
     }
 
-    /**
-     * Obtain the user information from Google.
-     *
-     * @return RedirectResponse
-     */
-    public function handleGoogleCallback(Request $request)
+    public function handleGoogleCallback(Request $request, HomeRouteResolver $homeRoutes): RedirectResponse
     {
         try {
             $googleUser = Socialite::driver('google')->user();
@@ -84,24 +80,7 @@ class GoogleAuthController extends Controller
 
         Auth::login($user);
 
-        // Check if user has an admin role and redirect to dashboard, else student portal
-        if ($user->hasAnyRole(['Super Admin (OSA)', 'USG Admin', 'LSG Admin', 'Society Admin', 'Academic Unit Admin', 'Office Event Admin', 'HR Admin'])) {
-            return redirect('/dashboard');
-        }
-
-        if ($user->hasRole('Venue Custodian')) {
-            return redirect()->route('dashboard.workflow-tasks.index');
-        }
-
-        if (! $user->hasRole('Student')) {
-            Auth::logout();
-            $request->session()->invalidate();
-            $request->session()->regenerateToken();
-
-            return redirect()->route('login')->with('error', 'Faculty and staff portal access is pending HR roster activation.');
-        }
-
-        return redirect('/portal');
+        return redirect()->route($homeRoutes->resolve($user));
     }
 
     private function allowedEmailDomain(): string

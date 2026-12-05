@@ -7,6 +7,7 @@ use App\Models\College;
 use App\Models\Event;
 use App\Models\OfficerChangeRequest;
 use App\Models\Organization;
+use App\Models\OrganizationMembership;
 use App\Models\OrganizationOfficer;
 use App\Models\OrganizationOfficerRoster;
 use App\Models\OsaAuthorityOverride;
@@ -114,6 +115,13 @@ class OfficerAuthorityProjectionTest extends TestCase
             ->assertOk();
 
         $replacement = User::factory()->create(['user_type' => 'student']);
+        OrganizationMembership::create([
+            'user_id' => $replacement->id,
+            'organization_id' => $organization->id,
+            'school_year_id' => $schoolYear->id,
+            'status' => OrganizationMembership::STATUS_ACTIVE,
+            'membership_type' => 'primary_academic',
+        ]);
         $changeRequest = OfficerChangeRequest::create([
             'organization_id' => $organization->id,
             'officer_roster_id' => $roster->id,
@@ -562,8 +570,26 @@ class OfficerAuthorityProjectionTest extends TestCase
         ]);
         $president = User::factory()->create(['user_type' => 'student']);
         $secretary = User::factory()->create(['user_type' => 'student']);
+        foreach ([$president, $secretary] as $officer) {
+            OrganizationMembership::create([
+                'user_id' => $officer->id,
+                'organization_id' => $organization->id,
+                'school_year_id' => $schoolYear->id,
+                'status' => OrganizationMembership::STATUS_ACTIVE,
+                'membership_type' => 'primary_academic',
+            ]);
+        }
         $adviser = User::factory()->create(['user_type' => 'faculty_or_staff']);
         $adviser->assignRole('Faculty');
+        AdminAssignment::create([
+            'user_id' => $adviser->id,
+            'academic_year' => $schoolYear->label,
+            'role_name' => 'Organization Adviser',
+            'organization_id' => $organization->id,
+            'school_year_id' => $schoolYear->id,
+            'source_type' => AdminAssignment::SOURCE_OSA_DESIGNATION,
+            'status' => AdminAssignment::STATUS_ACTIVE,
+        ]);
 
         $roster = OrganizationOfficerRoster::create([
             'organization_id' => $organization->id,

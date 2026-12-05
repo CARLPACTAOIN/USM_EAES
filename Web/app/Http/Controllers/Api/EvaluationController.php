@@ -5,8 +5,8 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Evaluation;
 use App\Models\Event;
+use App\Support\EvaluationAnswers;
 use App\Support\EvaluationWindow;
-use App\Support\EventEvaluationForm;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -25,7 +25,8 @@ class EvaluationController extends Controller
 
         $validator = Validator::make($request->all(), [
             'event_id' => 'required|uuid|exists:events,id',
-            'section_scores' => 'required|array', // Likert scale results
+            'section_scores' => 'nullable|array',
+            'text_answers' => 'nullable|array',
             'open_comment' => 'nullable|string',
         ]);
 
@@ -38,26 +39,7 @@ class EvaluationController extends Controller
 
         $eventId = $request->input('event_id');
         $event = Event::with('evaluationFormVersion')->findOrFail($eventId);
-        $questionMap = EventEvaluationForm::questionMapForEvent($event);
-        $scoreRules = [];
-
-        foreach ($questionMap as $key => $question) {
-            $scoreRules["section_scores.{$key}"] = [
-                $question['required'] ? 'required' : 'nullable',
-                'integer',
-                'min:'.$question['scale_min'],
-                'max:'.$question['scale_max'],
-            ];
-        }
-
-        $scoreValidator = Validator::make($request->all(), $scoreRules);
-        $scoreValidator->after(function ($validator) use ($request, $questionMap): void {
-            foreach (array_keys((array) $request->input('section_scores', [])) as $key) {
-                if (! array_key_exists($key, $questionMap)) {
-                    $validator->errors()->add("section_scores.{$key}", 'This evaluation question does not belong to this event.');
-                }
-            }
-        });
+        $scoreValidator = EvaluationAnswers::validator($request, $event);
 
         if ($scoreValidator->fails()) {
             return response()->json([
@@ -101,7 +83,7 @@ class EvaluationController extends Controller
             'event_id' => $eventId,
             'student_id' => $user->id,
             'evaluation_form_version_id' => $event->evaluation_form_version_id,
-            'section_scores' => collect($request->input('section_scores'))->only(array_keys($questionMap))->all(),
+            ...EvaluationAnswers::collect($request, $event),
             'open_comment' => $request->input('open_comment'),
             'submitted_at' => Carbon::now(),
         ]);

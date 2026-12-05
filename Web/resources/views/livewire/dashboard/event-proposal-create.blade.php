@@ -615,64 +615,13 @@
                 <span class="proposal-section-step">7</span>
                 Evaluation form
             </legend>
-            @php($evaluationEditorOpen = $errors->has('evaluationQuestions') || $errors->has('evaluationQuestions.*.label') || $errors->has('evaluationQuestions.*.description'))
-            <div class="proposal-question-preview" aria-label="Evaluation questions preview">
-                @foreach($evaluationQuestions as $index => $question)
-                    <div wire:key="evaluation-question-preview-{{ $index }}" class="proposal-question-preview-item">
-                        <span class="proposal-question-preview-index">Q{{ $index + 1 }}</span>
-                        <span>{{ filled($question['label'] ?? '') ? $question['label'] : 'Untitled question' }}</span>
-                    </div>
-                @endforeach
+            <div wire:ignore wire:key="evaluation-question-builder-{{ $editing ? $eventId : 'new' }}">
+                <x-evaluation-question-builder :questions="$evaluationQuestions" name="evaluation_questions"
+                    @evaluation-questions-changed="$wire.set('evaluationQuestions', $event.detail, false)" />
             </div>
-
-            <details class="proposal-evaluation-editor" @if($evaluationEditorOpen) open @endif>
-                <summary class="proposal-evaluation-summary">
-                    <span>Customize questions</span>
-                    <span>{{ count($evaluationQuestions) }}/10</span>
-                </summary>
-                <div class="proposal-evaluation-editor-body">
-                    <div class="proposal-days-header">
-                        <p class="form-helper" style="margin-top: 0;">Rating questions use the fixed 1-5 scale.</p>
-                        <button type="button" wire:click="addQuestion" class="btn btn-sm btn-ghost" @disabled(count($evaluationQuestions) >= 10)>
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                            Add Question
-                        </button>
-                    </div>
-                    @foreach($evaluationQuestions as $index => $question)
-                        <div class="proposal-evaluation-question-row" wire:key="evaluation-question-{{ $index }}">
-                            <span class="proposal-day-index">Q{{ $index + 1 }}</span>
-                            <input type="hidden" name="evaluation_questions[{{ $index }}][id]" value="{{ $question['id'] ?? '' }}" wire:model="evaluationQuestions.{{ $index }}.id">
-                            <div>
-                                <label for="livewire-question-label-{{ $index }}" class="proposal-mini-label">Question <span class="text-(--color-destructive)">*</span></label>
-                                <input type="text"
-                                       id="livewire-question-label-{{ $index }}"
-                                       name="evaluation_questions[{{ $index }}][label]"
-                                       class="form-input text-sm @error('evaluationQuestions.'.$index.'.label') form-input-error @enderror"
-                                       maxlength="180"
-                                       required
-                                       value="{{ $question['label'] ?? '' }}"
-                                       wire:model="evaluationQuestions.{{ $index }}.label">
-                                @error('evaluationQuestions.'.$index.'.label') <p class="form-error" role="alert">{{ $message }}</p> @enderror
-                            </div>
-                            <div>
-                                <label for="livewire-question-description-{{ $index }}" class="proposal-mini-label">Description</label>
-                                <textarea id="livewire-question-description-{{ $index }}"
-                                          name="evaluation_questions[{{ $index }}][description]"
-                                          class="form-input text-sm @error('evaluationQuestions.'.$index.'.description') form-input-error @enderror"
-                                          rows="2"
-                                          maxlength="500"
-                                          wire:model="evaluationQuestions.{{ $index }}.description">{{ $question['description'] ?? '' }}</textarea>
-                                @error('evaluationQuestions.'.$index.'.description') <p class="form-error" role="alert">{{ $message }}</p> @enderror
-                            </div>
-                            <button type="button" wire:click="removeQuestion({{ $index }})" class="btn-icon btn-ghost text-(--color-destructive)" @disabled(count($evaluationQuestions) <= 1) aria-label="Remove evaluation question">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                            </button>
-                        </div>
-                    @endforeach
-                </div>
-            </details>
             <p class="form-helper">The open comment field is always included.</p>
             @error('evaluationQuestions') <p class="form-error" role="alert">{{ $message }}</p> @enderror
+            @error('evaluationQuestions.*') <p class="form-error" role="alert">{{ $message }}</p> @enderror
         </fieldset>
     </div>
 

@@ -1,12 +1,18 @@
 @php($allowedDomain = \Illuminate\Support\Str::lower(ltrim((string) config('services.eaes.allowed_email_domain', 'usm.edu.ph'), '@')))
+@php($gateSources = asset('images/landing/usm-gate-1100.webp').' 1100w, '.asset('images/landing/usm-gate-1680.webp').' 1680w, '.asset('images/landing/usm-gate-2048.webp').' 2048w')
+@php($gateSizes = '(min-width: 1024px) 85vw, (min-width: 640px) 100vw, 160vw')
 <x-layouts.guest title="Eventia | University of Southern Mindanao">
+    <x-slot:preload>
+        <link rel="preload" as="image" href="{{ asset('images/landing/usm-gate-2048.webp') }}" imagesrcset="{{ $gateSources }}" imagesizes="{{ $gateSizes }}" fetchpriority="high">
+        <link rel="preload" as="image" href="{{ asset('images/landing/eventia-mark.webp') }}">
+    </x-slot:preload>
     <main>
         <section class="gate" aria-labelledby="gate-title">
             <figure class="gate-photo">
                 <img src="{{ asset('images/landing/usm-gate-2048.webp') }}"
-                     srcset="{{ asset('images/landing/usm-gate-1100.webp') }} 1100w, {{ asset('images/landing/usm-gate-2048.webp') }} 2048w"
-                     sizes="(min-width: 1024px) 85vw, (min-width: 640px) 100vw, 160vw"
-                     width="2048" height="1366" fetchpriority="high"
+                     srcset="{{ $gateSources }}"
+                     sizes="{{ $gateSizes }}"
+                     width="2048" height="1365" fetchpriority="high"
                      alt="A student cycles toward the welcome gate of the University of Southern Mindanao.">
                 <figcaption class="photo-credit">Photo by MAiC Photography</figcaption>
             </figure>

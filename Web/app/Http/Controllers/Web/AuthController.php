@@ -3,11 +3,16 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
+use App\Support\HomeRouteResolver;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class AuthController extends Controller
 {
+    public function __construct(private readonly HomeRouteResolver $homeRoutes) {}
+
     /**
      * Show the login page.
      */
@@ -35,16 +40,8 @@ class AuthController extends Controller
     /**
      * Redirect authenticated user based on their role.
      */
-    private function redirectByRole($user)
+    private function redirectByRole(User $user): RedirectResponse
     {
-        if ($user->hasAnyRole(['Super Admin (OSA)', 'USG Admin', 'LSG Admin', 'Society Admin', 'Academic Unit Admin', 'Office Event Admin', 'HR Admin'])) {
-            return redirect()->route('dashboard');
-        }
-
-        if ($user->hasRole('Venue Custodian')) {
-            return redirect()->route('dashboard.workflow-tasks.index');
-        }
-
-        return redirect()->route('portal');
+        return redirect()->route($this->homeRoutes->resolve($user));
     }
 }

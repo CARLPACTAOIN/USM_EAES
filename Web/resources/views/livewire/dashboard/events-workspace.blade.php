@@ -185,9 +185,9 @@
                         $eventEndTime = $eventDays->last() ? $formatEventTime($eventDays->last()->end_time) : 'N/A';
                         $scheduleSummary = ($event->start_date?->format('M d, Y') ?? 'N/A')
                             . (($event->end_date && $event->start_date && $event->end_date->ne($event->start_date)) ? ' - ' . $event->end_date->format('M d, Y') : '');
-                        $eventEvaluationQuestions = \App\Support\EventEvaluationForm::questionsForEvent($event);
+                        $eventEvaluationQuestions = \App\Support\EventEvaluationForm::proposedQuestions($event);
                         $eventEvaluationQuestionsSummary = collect($eventEvaluationQuestions)
-                            ->map(fn ($question, $index) => ($index + 1) . '. ' . $question['label'] . ($question['description'] ? ' - ' . $question['description'] : ''))
+                            ->map(fn ($question, $index) => ($index + 1) . '. ' . $question['label'] . ($question['description'] ? ' - ' . $question['description'] : '') . ' (' . ($question['type'] === \App\Support\EvaluationQuestions::TYPE_OPEN_ENDED ? 'open-ended' : 'Likert scale') . ($question['required'] ? '' : ', optional') . ')')
                             ->implode(' | ');
                         $budgetCost = isset($budget['budget_cost']) && $budget['budget_cost'] !== null && $budget['budget_cost'] !== ''
                             ? 'PHP ' . number_format((float) $budget['budget_cost'], 2)

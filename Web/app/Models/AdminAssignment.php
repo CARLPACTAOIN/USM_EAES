@@ -22,6 +22,10 @@ class AdminAssignment extends Model
 
     public const SOURCE_OSA_OVERRIDE = 'osa_override';
 
+    public const SOURCE_OSA_DESIGNATION = 'osa_designation';
+
+    public const YEAR_UNASSIGNED = 'Unassigned';
+
     protected $fillable = [
         'user_id',
         'role_name',

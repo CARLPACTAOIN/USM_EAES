@@ -95,6 +95,11 @@ class RolePermissionSeeder extends Seeder
         Role::firstOrCreate(['name' => 'Venue Custodian', 'guard_name' => 'web']);
         Role::firstOrCreate(['name' => 'Venue Custodian', 'guard_name' => 'api']);
 
+        foreach (['Organization Adviser', 'Department Chairperson', 'College Dean'] as $roleName) {
+            Role::firstOrCreate(['name' => $roleName, 'guard_name' => 'web']);
+            Role::firstOrCreate(['name' => $roleName, 'guard_name' => 'api']);
+        }
+
         // Chief Security / Office of Security
         $chiefSecurity = Role::firstOrCreate(['name' => 'Chief Security', 'guard_name' => 'web']);
         $chiefSecurity->{$permissionMethod}([

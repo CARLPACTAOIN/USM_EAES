@@ -2,10 +2,24 @@
 
 namespace App\Support;
 
+use Closure;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class EvaluationQuestions
 {
+    public const MAX_QUESTIONS = 10;
+
+    public const TYPE_LIKERT = 'likert';
+
+    public const TYPE_OPEN_ENDED = 'open_ended';
+
+    // "rating" is the Likert alias API clients sent before types existed.
+    public const TYPES = [self::TYPE_LIKERT, self::TYPE_OPEN_ENDED, 'rating'];
+
+    public const TEXT_ANSWER_MAX = 2000;
+
     private const SCALE_LABELS = [
         '1' => 'Poor',
         '2' => 'Fair',
@@ -46,7 +60,7 @@ class EvaluationQuestions
     }
 
     /**
-     * @return list<array{id: string, label: string, description: string, required: bool, scale_min: int, scale_max: int, scale_labels: array<string, string>}>
+     * @return list<array{id: string, label: string, description: string, required: bool, type: string, scale_min?: int, scale_max?: int, scale_labels?: array<string, string>}>
      */
     public static function defaultSchema(): array
     {
@@ -61,7 +75,7 @@ class EvaluationQuestions
 
     /**
      * @param  array<int|string, mixed>  $questions
-     * @return list<array{id: string, label: string, description: string, required: bool, scale_min: int, scale_max: int, scale_labels: array<string, string>}>
+     * @return list<array{id: string, label: string, description: string, required: bool, type: string, scale_min?: int, scale_max?: int, scale_labels?: array<string, string>}>
      */
     public static function normalize(array $questions): array
     {
@@ -93,7 +107,8 @@ class EvaluationQuestions
                 $id,
                 $label,
                 $description,
-                filter_var($question['required'] ?? true, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? true
+                self::isRequired($question),
+                self::typeOf($question)
             );
         }
 
@@ -101,40 +116,115 @@ class EvaluationQuestions
     }
 
     /**
-     * @param  list<array{id: string, label: string, description: string, required: bool, scale_min: int, scale_max: int, scale_labels: array<string, string>}>  $questions
-     * @return array<string, array{label: string, description: string, required: bool, scale_min: int, scale_max: int, scale_labels: array<string, string>}>
+     * @param  list<array{id: string, label: string, description: string, required: bool, type: string, scale_min?: int, scale_max?: int, scale_labels?: array<string, string>}>  $questions
+     * @return array<string, array{label: string, description: string, required: bool, type: string, scale_min?: int, scale_max?: int, scale_labels?: array<string, string>}>
      */
     public static function toQuestionMap(array $questions): array
     {
         $map = [];
 
         foreach ($questions as $question) {
-            $map[$question['id']] = [
-                'label' => $question['label'],
-                'description' => $question['description'],
-                'required' => $question['required'],
-                'scale_min' => $question['scale_min'],
-                'scale_max' => $question['scale_max'],
-                'scale_labels' => $question['scale_labels'],
-            ];
+            $map[$question['id']] = Arr::except($question, 'id');
         }
 
         return $map;
     }
 
     /**
-     * @return array{id: string, label: string, description: string, required: bool, scale_min: int, scale_max: int, scale_labels: array<string, string>}
+     * @return array{id: string, label: string, description: string, required: bool, type: string, scale_min?: int, scale_max?: int, scale_labels?: array<string, string>}
      */
-    private static function schemaItem(string $id, string $label, string $description, bool $required = true): array
+    private static function schemaItem(string $id, string $label, string $description, bool $required = true, string $type = self::TYPE_LIKERT): array
     {
-        return [
+        $item = [
             'id' => $id,
             'label' => $label,
             'description' => $description,
             'required' => $required,
+            'type' => $type,
+        ];
+
+        return $type === self::TYPE_OPEN_ENDED ? $item : [
+            ...$item,
             'scale_min' => 1,
             'scale_max' => 5,
             'scale_labels' => self::SCALE_LABELS,
+        ];
+    }
+
+    /**
+     * Questions saved before types existed are Likert questions.
+     *
+     * @param  array<string, mixed>  $question
+     */
+    public static function typeOf(array $question): string
+    {
+        return ($question['type'] ?? null) === self::TYPE_OPEN_ENDED ? self::TYPE_OPEN_ENDED : self::TYPE_LIKERT;
+    }
+
+    /**
+     * @param  array<string, mixed>  $question
+     */
+    public static function isRequired(array $question): bool
+    {
+        return filter_var($question['required'] ?? true, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? true;
+    }
+
+    /**
+     * Editable fields of a question, kept as drafted.
+     *
+     * @param  array<string, mixed>  $question
+     * @return array{id: string, label: string, description: string, type: string, required: bool}
+     */
+    public static function editable(array $question): array
+    {
+        return [
+            'id' => (string) ($question['id'] ?? ''),
+            'label' => (string) ($question['label'] ?? ''),
+            'description' => (string) ($question['description'] ?? ''),
+            'type' => self::typeOf($question),
+            'required' => self::isRequired($question),
+        ];
+    }
+
+    /**
+     * Ratings, analytics and Gawad scores depend on at least one Likert question.
+     */
+    public static function hasLikert(mixed $questions): bool
+    {
+        return is_array($questions) && collect($questions)->contains(
+            fn (mixed $question): bool => is_array($question) && self::typeOf($question) === self::TYPE_LIKERT
+        );
+    }
+
+    /**
+     * Validation rules for a complete question list.
+     *
+     * @return array<string, list<mixed>>
+     */
+    public static function rules(string $field): array
+    {
+        return [
+            $field => ['required', 'array', 'min:1', 'max:'.self::MAX_QUESTIONS, function (string $attribute, mixed $value, Closure $fail): void {
+                if (! self::hasLikert($value)) {
+                    $fail('Add at least one Likert scale question.');
+                }
+            }],
+            ...self::itemRules($field, 'required'),
+        ];
+    }
+
+    /**
+     * @return array<string, list<mixed>>
+     */
+    public static function itemRules(string $field, string $labelPresence): array
+    {
+        return [
+            $field.'.*' => ['array'],
+            $field.'.*.id' => ['nullable', 'string', 'max:80'],
+            $field.'.*.label' => [$labelPresence, 'string', 'max:180'],
+            $field.'.*.description' => ['nullable', 'string', 'max:500'],
+            $field.'.*.type' => ['nullable', Rule::in(self::TYPES)],
+            $field.'.*.required' => ['nullable', 'boolean'],
         ];
     }
 

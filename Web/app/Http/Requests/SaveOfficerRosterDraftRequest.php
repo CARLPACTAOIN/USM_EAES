@@ -15,6 +15,15 @@ class SaveOfficerRosterDraftRequest extends FormRequest
         return $this->user() !== null;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if ($this->boolean('_roster_workspace') && is_array($this->input('officers'))) {
+            $this->merge([
+                'officers' => array_filter($this->input('officers'), fn ($officer) => filled($officer['user_id'] ?? null)),
+            ]);
+        }
+    }
+
     /**
      * Get the validation rules that apply to the request.
      *
