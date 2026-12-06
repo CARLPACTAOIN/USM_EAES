@@ -6,7 +6,6 @@ use App\Jobs\ResolveAttendanceJob;
 use App\Livewire\Dashboard\AnalyticsOverviewFilters;
 use App\Livewire\Dashboard\EventAttendanceRules;
 use App\Livewire\Dashboard\EventParticipantScopes;
-use App\Livewire\Dashboard\EventProposalCreate;
 use App\Livewire\Dashboard\EventProposalWorkflow;
 use App\Livewire\Dashboard\EventScannerAccess;
 use App\Livewire\Dashboard\EventsWorkspace;
@@ -537,12 +536,7 @@ class WebPortalTest extends TestCase
                 'specific_objectives' => ['Prepare packet details', 'Submit the proposal'],
                 'methodology' => 'Coordinate, document, and submit the proposal packet.',
                 'major_activities' => ['Planning workshop', 'Operations review'],
-                'program_activities' => [[
-                    'date' => $event->start_date?->toDateString() ?? today()->toDateString(),
-                    'time' => '08:00 - 12:00',
-                    'activity' => $event->title,
-                    'person_in_charge' => 'Test Proponent',
-                ]],
+                'program_activities' => $this->programForSingleDay($event),
                 'expected_output' => 'A submitted complete packet.',
                 'beneficiaries' => 'Target participants',
                 'budget_breakdown' => [['item' => 'Overall total', 'amount' => '1500.00']],
@@ -550,6 +544,19 @@ class WebPortalTest extends TestCase
         );
 
         return $venue;
+    }
+
+    private function programForSingleDay(Event $event): array
+    {
+        return [[
+            'date' => $event->start_date->toDateString(),
+            'start_time' => '08:00',
+            'end_time' => '12:00',
+            'session_name' => 'Session 1',
+            'time' => '08:00–12:00',
+            'activity' => $event->title,
+            'person_in_charge' => 'Test Proponent',
+        ]];
     }
 
     private function addSingleDaySchedule(Event $event): void
@@ -1583,133 +1590,6 @@ class WebPortalTest extends TestCase
         ]);
     }
 
-    public function test_livewire_event_proposal_revision_allows_full_edit_and_resubmit(): void
-    {
-        Storage::fake('local');
-
-        $h = $this->createHierarchy();
-        $societyAdmin = $this->createAdmin('Society Admin', $h['org']);
-
-        $event = Event::create([
-            'organization_id' => $h['org']->id,
-            'school_year_id' => $h['schoolYear']->id,
-            'title' => 'Revision Candidate Proposal',
-            'proposal_category' => 'activity',
-            'status' => Event::STATUS_DRAFT,
-            'start_date' => today()->addDays(7),
-            'end_date' => today()->addDays(7),
-            'proposal_document_path' => 'proposal-documents/original.docx',
-            'proposal_document_original_name' => 'original.docx',
-        ]);
-        EventDay::create([
-            'event_id' => $event->id,
-            'day_number' => 1,
-            'date' => today()->addDays(7),
-            'start_time' => '08:00',
-            'end_time' => '12:00',
-        ]);
-        EventEvaluationForm::createForEvent($event, $societyAdmin, $this->customEvaluationQuestions(), 'Evaluation - '.$event->title);
-        $revisionVenue = $this->confirmVenueForEvent($event);
-
-        Livewire::actingAs($societyAdmin)
-            ->test(EventProposalWorkflow::class, ['eventId' => $event->id])
-            ->call('submitProposal')
-            ->assertSet('errorNotice', null)
-            ->assertSet('notice', 'Proposal submitted for review.');
-
-        $revisionTask = ProposalWorkflowTask::query()
-            ->where('workflow_run_id', $event->fresh()->workflowRun()->firstOrFail()->id)
-            ->where('status', ProposalWorkflowTask::STATUS_AVAILABLE)
-            ->orderBy('display_order')
-            ->firstOrFail();
-        app(ProposalWorkflowTaskService::class)->decide(
-            $revisionTask,
-            $revisionTask->assignedUser,
-            ProposalWorkflowTask::DECISION_REVISION_REQUESTED,
-            'Update venue, budget, and evaluation questions.',
-            ['type' => 'packet_section', 'key' => 'budget']
-        );
-
-        $this->assertDatabaseHas('events', [
-            'id' => $event->id,
-            'status' => Event::STATUS_REVISION_REQUESTED,
-        ]);
-        $this->assertDatabaseHas('event_participation_scopes', [
-            'event_id' => $event->id,
-            'participation_role' => EventParticipationScope::ROLE_ORGANIZER,
-            'ppa_status' => EventParticipationScope::PPA_REVISION_REQUESTED,
-            'review_remarks' => 'Update venue, budget, and evaluation questions.',
-        ]);
-        $this->assertTrue(
-            $societyAdmin->fresh()->notifications->contains(
-                fn ($notification): bool => data_get($notification->data, 'kind') === 'workflow_task_revision_requested'
-            )
-        );
-
-        $this->travel(1)->seconds();
-
-        Livewire::actingAs($societyAdmin)
-            ->test(EventProposalCreate::class, ['eventId' => $event->id])
-            ->set('title', 'Revised Candidate Proposal')
-            ->set('proposalCategory', 'program')
-            ->set('startDate', today()->addDays(8)->toDateString())
-            ->set('endDate', today()->addDays(8)->toDateString())
-            ->set('locationType', 'on-campus')
-            ->set('venueId', $revisionVenue->id)
-            ->set('venueConfirmationOffice', $revisionVenue->managing_office)
-            ->set('venueConfirmationDate', today()->toDateString())
-            ->set('implementingOffice', 'PSITS')
-            ->set('targetParticipants', 'All society members')
-            ->set('sourceOfFund', 'Organization fund')
-            ->set('budgetCost', '1750')
-            ->set('majorActivities', "Planning workshop\nOperations review")
-            ->set('resolutionNumber', 'RES-2026-01')
-            ->set('eventDays', [[
-                'date' => today()->addDays(8)->toDateString(),
-                'start_time' => '09:00',
-                'end_time' => '15:00',
-            ]])
-            ->set('evaluationQuestions', [[
-                'id' => 'overall_revision',
-                'label' => 'How effective was the revised activity?',
-                'description' => 'Rate the overall activity.',
-            ]])
-            ->set('proposalDocument', UploadedFile::fake()->create('revised-proposal.docx', 128, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'))
-            ->call('createProposal')
-            ->assertHasNoErrors()
-            ->assertRedirect(route('dashboard.events', ['status' => Event::STATUS_REVISION_REQUESTED]));
-
-        $event->refresh();
-        $this->assertSame(Event::STATUS_REVISION_REQUESTED, $event->status);
-        $this->assertSame('Revised Candidate Proposal', $event->title);
-        $this->assertSame('revised-proposal.docx', $event->proposal_document_original_name);
-        $this->assertSame($revisionVenue->displayName(), $event->location_details);
-        $this->assertSame('1750', (string) ($event->budget_allocations['budget_cost'] ?? ''));
-        $this->assertDatabaseHas('event_days', [
-            'event_id' => $event->id,
-            'day_number' => 1,
-            'start_time' => '09:00',
-            'end_time' => '15:00',
-        ]);
-
-        Livewire::actingAs($societyAdmin)
-            ->test(EventProposalWorkflow::class, ['eventId' => $event->id])
-            ->call('submitProposal')
-            ->assertSet('errorNotice', null)
-            ->assertSet('notice', 'Proposal submitted for review.');
-
-        $this->assertDatabaseHas('events', [
-            'id' => $event->id,
-            'status' => Event::STATUS_SUBMITTED,
-        ]);
-        $this->assertDatabaseHas('event_participation_scopes', [
-            'event_id' => $event->id,
-            'participation_role' => EventParticipationScope::ROLE_ORGANIZER,
-            'ppa_status' => EventParticipationScope::PPA_SUBMITTED,
-            'review_remarks' => null,
-        ]);
-    }
-
     public function test_livewire_event_proposal_workflow_keeps_global_approval_unavailable(): void
     {
         $h = $this->createHierarchy();
@@ -1782,7 +1662,7 @@ class WebPortalTest extends TestCase
             ->assertOk()
             ->assertSee('Submitted For OSA')
             ->assertDontSee('Organizer Private Draft')
-            ->assertDontSee('New Event')
+            ->assertDontSee('Start proposal')
             ->assertDontSee('>Draft<', false);
 
         $this->actingAs($osaAdmin)
@@ -2160,21 +2040,11 @@ class WebPortalTest extends TestCase
             ->get(route('dashboard.events'))
             ->assertOk()
             ->assertSee('Society Private Draft')
-            ->assertSee('New Event')
-            ->assertSee('wire:submit.prevent="createProposal"', false)
-            ->assertSee('method="POST"', false)
-            ->assertSee('enctype="multipart/form-data"', false)
-            ->assertSee('name="_token"', false)
-            ->assertSee('name="proposal_document"', false)
-            ->assertSee('name="event_days[0][date]"', false)
-            ->assertSee('name="same_time_for_all_days"', false)
-            ->assertSee('evaluationQuestionBuilder(', false)
-            ->assertSee('Add question')
-            ->assertSee('Open-ended')
-            ->assertSee('Schedule and attendance')
-            ->assertSee('Daily attendance schedule')
-            ->assertSee('Same time for all days')
-            ->assertSee('Save Draft Proposal')
+            ->assertSee('Start proposal')
+            ->assertSee(route('dashboard.proposal-drafts.start'), false)
+            ->assertSee(route('dashboard.proposal-drafts.edit', $draft), false)
+            ->assertSee('Continue draft')
+            ->assertDontSee('create-event-modal', false)
             ->assertSee('Draft');
 
         $this->actingAs($societyAdmin)
@@ -2348,7 +2218,7 @@ class WebPortalTest extends TestCase
         Storage::disk('local')->assertExists($event->proposal_document_path);
     }
 
-    public function test_event_creation_fallback_preserves_typed_modal_values(): void
+    public function test_legacy_event_creation_flashes_valid_fields_after_validation_failure(): void
     {
         Storage::fake('local');
 
@@ -2387,21 +2257,13 @@ class WebPortalTest extends TestCase
                 'evaluation_questions' => $this->customEvaluationQuestions(),
             ])
             ->assertRedirect(route('dashboard.events'))
-            ->assertSessionHasErrors('venue_confirmation_document');
+            ->assertSessionHasErrors('venue_confirmation_document')
+            ->assertSessionHasInput('title', 'Fallback Preserved Event')
+            ->assertSessionHasInput('event_days.0.start_time', '09:00')
+            ->assertSessionHasInput('event_days.1.date', '2026-07-18')
+            ->assertSessionHasInput('collaborating_office', 'Guidance Office');
 
-        $this->actingAs($societyAdmin)
-            ->get(route('dashboard.events'))
-            ->assertOk()
-            ->assertSee('value="Fallback Preserved Event"', false)
-            ->assertSee('value="2026-07-17"', false)
-            ->assertSee('value="2026-07-18"', false)
-            ->assertSee('value="09:00"', false)
-            ->assertSee('value="13:00"', false)
-            ->assertSee('Kabacan Training Center')
-            ->assertSee('Guidance Office')
-            ->assertSee('RES-2026-010')
-            ->assertSee('Activity relevance')
-            ->assertSee('Facilitator quality');
+        $this->assertDatabaseMissing('events', ['title' => 'Fallback Preserved Event']);
     }
 
     public function test_event_creation_rejects_event_day_outside_event_date_range(): void
@@ -2476,202 +2338,6 @@ class WebPortalTest extends TestCase
         ]);
     }
 
-    public function test_livewire_event_proposal_create_saves_draft_with_softcopy_and_evaluation_form(): void
-    {
-        Storage::fake('local');
-
-        $h = $this->createHierarchy();
-        $societyAdmin = $this->createAdmin('Society Admin', $h['org']);
-
-        Livewire::actingAs($societyAdmin)
-            ->test(EventProposalCreate::class)
-            ->set('title', 'Livewire Created PPA Event')
-            ->set('proposalCategory', 'activity')
-            ->set('startDate', today()->addDays(10)->toDateString())
-            ->set('endDate', today()->addDays(10)->toDateString())
-            ->set('locationType', 'on-campus')
-            ->set('locationDetails', 'USM Gymnasium')
-            ->set('implementingOffice', 'PSITS')
-            ->set('targetParticipants', 'All BSIS students')
-            ->set('sourceOfFund', 'Organization fund')
-            ->set('budgetCost', '2500')
-            ->set('resolutionNumber', 'RES-LW-2026')
-            ->set('proposalDocument', UploadedFile::fake()->create('livewire-official-ppa.docx', 128, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'))
-            ->set('eventDays', [[
-                'date' => today()->addDays(10)->toDateString(),
-                'start_time' => '08:00',
-                'end_time' => '12:00',
-            ]])
-            ->set('evaluationQuestions', $this->customEvaluationQuestions())
-            ->call('createProposal')
-            ->assertRedirect(route('dashboard.events'));
-
-        $event = Event::where('title', 'Livewire Created PPA Event')->first();
-
-        $this->assertNotNull($event);
-        $this->assertSame($h['org']->id, $event->organization_id);
-        $this->assertSame('draft', $event->status);
-        $this->assertSame('student_affairs', $event->event_domain);
-        $this->assertSame('livewire-official-ppa.docx', $event->proposal_document_original_name);
-        $this->assertNotNull($event->evaluation_form_version_id);
-        $this->assertDatabaseHas('event_days', [
-            'event_id' => $event->id,
-            'day_number' => 1,
-            'start_time' => '08:00',
-            'end_time' => '12:00',
-        ]);
-        $this->assertDatabaseHas('event_participation_scopes', [
-            'event_id' => $event->id,
-            'participation_role' => EventParticipationScope::ROLE_ORGANIZER,
-            'organization_id' => $h['org']->id,
-        ]);
-        $this->assertDatabaseHas('evaluation_form_versions', [
-            'event_id' => $event->id,
-            'title' => 'Evaluation - Livewire Created PPA Event',
-        ]);
-        Storage::disk('local')->assertExists($event->proposal_document_path);
-    }
-
-    public function test_livewire_event_proposal_create_saves_canonical_packet_and_syncs_event_fields(): void
-    {
-        $h = $this->createHierarchy();
-        $societyAdmin = $this->createAdmin('Society Admin', $h['org']);
-        $this->ensureWorkflowApprovers($h['org'], $societyAdmin);
-        $eventDate = today()->addDays(12)->toDateString();
-
-        Livewire::actingAs($societyAdmin)
-            ->test(EventProposalCreate::class)
-            ->set('title', 'Canonical Packet Assembly')
-            ->set('proposalCategory', 'project')
-            ->set('activityRole', CanonicalPpaPacket::ROLE_CO_ORGANIZER)
-            ->set('startDate', $eventDate)
-            ->set('endDate', $eventDate)
-            ->set('locationType', 'off-campus')
-            ->set('locationDetails', 'Kabacan Training Center')
-            ->set('implementingOffice', 'PSITS')
-            ->set('collaboratingOffice', 'Guidance Office')
-            ->set('targetParticipants', '120 BSIS students')
-            ->set('sourceOfFund', 'Organization fund')
-            ->set('budgetCost', '3750')
-            ->set('proponentName', 'Jane Secretary')
-            ->set('proponentPosition', 'Secretary')
-            ->set('proponentOrganization', 'PSITS')
-            ->set('proponentEmail', 'jane.secretary@usm.edu.ph')
-            ->set('proponentContactNumber', '09171234567')
-            ->set('rationale', 'Student leadership continuity needs a structured activity.')
-            ->set('generalObjective', 'Prepare students for responsible event operations.')
-            ->set('specificObjectives', "Orient committee members\nValidate activity logistics")
-            ->set('methodology', 'Briefing, workshop, and guided output review.')
-            ->set('majorActivities', "Committee briefing\nOutput review")
-            ->set('expectedOutput', 'A validated activity operations checklist.')
-            ->set('eventDays', [[
-                'date' => $eventDate,
-                'start_time' => '08:00',
-                'end_time' => '12:00',
-            ]])
-            ->set('evaluationQuestions', $this->customEvaluationQuestions())
-            ->call('createProposal')
-            ->assertRedirect(route('dashboard.events'));
-
-        $event = Event::with('canonicalPpaPacket')->where('title', 'Canonical Packet Assembly')->firstOrFail();
-        $packet = $event->canonicalPpaPacket;
-
-        $this->assertNotNull($packet);
-        $this->assertSame(CanonicalPpaPacket::ROLE_CO_ORGANIZER, $packet->activity_role);
-        $this->assertSame($event->title, $packet->title);
-        $this->assertSame($event->proposal_category, $packet->proposal_category);
-        $this->assertSame($event->start_date->toDateString(), $packet->start_date->toDateString());
-        $this->assertSame($event->end_date->toDateString(), $packet->end_date->toDateString());
-        $this->assertSame($event->location_type, $packet->location_type);
-        $this->assertSame($event->location_details, $packet->location_details);
-        $this->assertSame($event->target_demographics['implementing_office'], $packet->implementing_office);
-        $this->assertSame($event->target_demographics['collaborating_office'], $packet->collaborating_office);
-        $this->assertSame($event->budget_allocations['source_of_fund'], $packet->source_of_fund);
-        $this->assertSame('3750.00', $packet->budget_cost);
-        $this->assertSame($societyAdmin->name, $packet->proponent_name);
-        $this->assertSame($societyAdmin->email, $packet->proponent_email);
-        $this->assertSame('President', $packet->proponent_position);
-        $this->assertSame($societyAdmin->id, $packet->prepared_by_user_id);
-        $this->assertSame('09171234567', $packet->proponent_contact_number);
-        $this->assertSame(['Orient committee members', 'Validate activity logistics'], $packet->specific_objectives);
-        $this->assertSame(['Committee briefing', 'Output review'], $packet->major_activities);
-        $this->assertSame(Event::STATUS_DRAFT, $event->status);
-    }
-
-    public function test_livewire_event_proposal_create_generates_daily_attendance_schedule(): void
-    {
-        $h = $this->createHierarchy();
-        $societyAdmin = $this->createAdmin('Society Admin', $h['org']);
-
-        Livewire::actingAs($societyAdmin)
-            ->test(EventProposalCreate::class)
-            ->set('startDate', '2026-07-17')
-            ->set('eventDays.0.start_time', '08:30')
-            ->set('eventDays.0.end_time', '11:00')
-            ->set('endDate', '2026-07-19')
-            ->assertSet('eventDays.0.date', '2026-07-17')
-            ->assertSet('eventDays.1.date', '2026-07-18')
-            ->assertSet('eventDays.2.date', '2026-07-19')
-            ->assertSet('eventDays.1.start_time', '08:30')
-            ->assertSet('eventDays.2.end_time', '11:00')
-            ->assertSee('Daily attendance schedule')
-            ->assertSee('Same time for all days')
-            ->assertSee('Save Draft Proposal');
-    }
-
-    public function test_livewire_event_proposal_create_allows_missing_softcopy_but_validates_questions_and_day_range(): void
-    {
-        Storage::fake('local');
-
-        $h = $this->createHierarchy();
-        $societyAdmin = $this->createAdmin('Society Admin', $h['org']);
-
-        $component = Livewire::actingAs($societyAdmin)
-            ->test(EventProposalCreate::class)
-            ->set('title', 'Invalid Livewire PPA Event')
-            ->set('proposalCategory', 'activity')
-            ->set('startDate', '2026-07-17')
-            ->set('endDate', '2026-07-17')
-            ->set('locationType', 'on-campus')
-            ->set('eventDays', [[
-                'date' => '2026-07-17',
-                'start_time' => '08:00',
-                'end_time' => '12:00',
-            ]])
-            ->set('evaluationQuestions', [])
-            ->call('createProposal')
-            ->assertHasErrors(['evaluationQuestions']);
-
-        $component
-            ->set('evaluationQuestions', [])
-            ->call('createProposal')
-            ->assertHasErrors(['evaluationQuestions']);
-
-        $component
-            ->set('evaluationQuestions', $this->customEvaluationQuestions())
-            ->set('eventDays', [[
-                'date' => '2026-01-17',
-                'start_time' => '20:30',
-                'end_time' => '23:00',
-            ]])
-            ->call('createProposal')
-            ->assertHasErrors(['eventDays.0.date']);
-
-        $component
-            ->set('eventDays', [[
-                'date' => '2026-07-17',
-                'start_time' => '20:30',
-                'end_time' => '08:30',
-            ]])
-            ->call('createProposal')
-            ->assertHasErrors(['eventDays.0.end_time'])
-            ->assertSee('Day 1 end time must be later than the start time.');
-
-        $this->assertDatabaseMissing('events', [
-            'title' => 'Invalid Livewire PPA Event',
-        ]);
-    }
-
     public function test_draft_without_canonical_packet_cannot_be_submitted(): void
     {
         $h = $this->createHierarchy();
@@ -2739,6 +2405,7 @@ class WebPortalTest extends TestCase
         $event = Event::with('canonicalPpaPacket')->where('title', 'Generated Online PPA')->firstOrFail();
         $this->assertNull($event->proposal_document_path);
         $this->assertSame('online', $event->canonicalPpaPacket->location_type);
+        $event->canonicalPpaPacket->update(['program_activities' => $this->programForSingleDay($event)]);
 
         $this->actingAs($societyAdmin)
             ->post(route('dashboard.events.submit', $event))
@@ -2792,6 +2459,7 @@ class WebPortalTest extends TestCase
             ->assertRedirect(route('dashboard.events'));
 
         $event = Event::where('title', 'Off Campus PPA Packet')->firstOrFail();
+        $event->canonicalPpaPacket->update(['program_activities' => $this->programForSingleDay($event)]);
 
         $this->actingAs($societyAdmin)
             ->post(route('dashboard.events.submit', $event))
@@ -2808,6 +2476,7 @@ class WebPortalTest extends TestCase
 
         $completeEvent = Event::with('canonicalPpaPacket')->where('title', 'Off Campus PPA Packet With Evidence')->firstOrFail();
         $this->assertSame('confirmation.pdf', $completeEvent->canonicalPpaPacket->venue_confirmation_document_original_name);
+        $completeEvent->canonicalPpaPacket->update(['program_activities' => $this->programForSingleDay($completeEvent)]);
 
         $packetEvidencePath = $completeEvent->canonicalPpaPacket->venue_confirmation_document_path;
         $packetEvidenceName = $completeEvent->canonicalPpaPacket->venue_confirmation_document_original_name;

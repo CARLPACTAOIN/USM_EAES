@@ -59,7 +59,7 @@ class ProposalSubmissionOverview
     {
         $readiness = $this->guard->readiness($event);
         $isOrganizer = $this->isOrganizer($event, $user);
-        $editUrl = $isOrganizer ? $this->editUrl($event) : null;
+        $editUrl = $isOrganizer ? route('dashboard.proposal-drafts.edit', $event) : null;
         $sections = [];
 
         if ($readiness['total_checks'] > 0) {
@@ -71,7 +71,7 @@ class ProposalSubmissionOverview
                     'checked' => $event->canonicalPpaPacket !== null || $key === 'basics',
                     'issues' => array_map(fn (array $issue): array => [
                         'message' => self::MESSAGES[$issue['field']] ?? $issue['message'],
-                        'url' => $editUrl && $event->status === Event::STATUS_DRAFT
+                        'url' => $editUrl
                             ? $editUrl.'?'.http_build_query(['section' => $index, 'fix' => $issue['field']])
                             : $editUrl,
                     ], $readiness['grouped_issues'][$key]),
@@ -112,12 +112,5 @@ class ProposalSubmissionOverview
             'submitLabel' => $this->workflows->submissionNeedsPresident($event, $user) ? 'Submit to President' : 'Submit proposal',
             'editUrl' => $editUrl,
         ];
-    }
-
-    private function editUrl(Event $event): string
-    {
-        return $event->status === Event::STATUS_DRAFT
-            ? route('dashboard.proposal-drafts.edit', $event)
-            : route('dashboard.events', ['status' => $event->status, 'modal' => 'proposal-edit', 'event' => $event]);
     }
 }

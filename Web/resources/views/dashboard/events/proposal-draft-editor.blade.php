@@ -7,7 +7,17 @@
         $majorActivitiesText = is_array($packet?->major_activities)
             ? implode("\n", $packet->major_activities)
             : ($packet?->major_activities ?? '');
-        $currentLocationType = $event->location_type ?: 'on-campus';
+        $currentLocationType = $event->location_type ?? '';
+        $targetSection = fn ($key) => match ($key) {
+            'proponent' => [1, 'basics-heading'],
+            'schedule' => [2, 'schedule-heading'],
+            'venue', 'venue_confirmation' => [2, 'venue-heading'],
+            'objectives' => [3, 'program-purpose-heading'],
+            'activities' => [3, 'program-approach-heading'],
+            'beneficiaries' => [3, 'program-reach-heading'],
+            'budget' => [4, 'budget-heading'],
+            default => [5, 'files-heading'],
+        };
     @endphp
 
     <div class="space-y-6 pb-16" x-data="ppaPacketWorkspace({
@@ -24,19 +34,63 @@
         initialEndDate: @js($event->end_date?->toDateString() ?? ''),
         initialEventDays: @js($eventDays),
         initialProgramActivities: @js($packet?->program_activities ?? []),
+        initialProposalCategory: @js($event->proposal_category),
+        isRevision: @js($isRevision),
+        submissionFailed: @js(session()->has('error') || $errors->any()),
     })">
         <p class="sr-only" role="alert" aria-live="assertive" x-text="focusedIssue"></p>
         <header class="page-header packet-header">
             <div>
                 <h1>{{ $event->title ?: 'Untitled Proposal Draft' }}</h1>
-                <p>Proposal draft{{ $event->title ? '' : ', unsaved' }} for SY {{ $event->schoolYear?->label ?? 'Active' }}. You can exit at any time; your draft remains available from Events.</p>
+                @if($isRevision)
+                    <p>Correct the returned items, then resubmit the proposal for review.</p>
+                @else
+                    <p>Proposal draft{{ $event->title ? '' : ', unsaved' }} for SY {{ $event->schoolYear?->label ?? 'Active' }}. You can exit at any time; your draft remains available from Events.</p>
+                @endif
             </div>
             <div class="page-header-actions">
                 <button type="button" @click="flushPendingBefore('{{ route('dashboard.events.proposal-preview', $event) }}')" class="btn btn-secondary">Proposal preview</button>
                 <button type="button" @click="flushPendingBefore('{{ route('dashboard.events.permit-preview', $event) }}')" class="btn btn-secondary">Permit preview</button>
-                <a href="{{ route('dashboard.events') }}" class="btn btn-ghost">Exit draft</a>
+                <a href="{{ route('dashboard.events') }}" class="btn btn-ghost">Back to Events</a>
             </div>
         </header>
+
+        @if($errors->any())
+            <ul class="card p-4 space-y-1 text-(--color-destructive)" role="alert">
+                @foreach($errors->all() as $message)
+                    <li>{{ $message }}</li>
+                @endforeach
+            </ul>
+        @endif
+
+        @if($isRevision)
+            <section class="card border-(--color-warning) bg-(--color-warning-light) p-5 space-y-3" aria-labelledby="returned-proposal-heading">
+                <h2 id="returned-proposal-heading" class="font-semibold">Revision requested</h2>
+                @forelse($returnedTasks as $task)
+                    <article id="returned-task-{{ $task->id }}" class="space-y-1">
+                        <h3 class="font-medium">{{ $task->title }} · {{ $task->decidedBy?->name ?? $task->assignedUser?->name ?? 'Recorded reviewer' }}</h3>
+                        <p>{{ $task->remarks ?: ($revisionCycle?->opened_by_task_id === $task->id ? $revisionCycle->overall_remarks : null) }}</p>
+                        <ul class="space-y-1">
+                            @foreach($revisionCycle?->items->where('workflow_task_id', $task->id) ?? [] as $item)
+                                @php([$section, $heading] = $targetSection($item->target_key))
+                                <li>
+                                    <a class="text-link" href="?section={{ $section }}#{{ $heading }}" @click.prevent="jumpTo({ section_index: {{ $section }}, target_id: @js($heading), message: @js($item->target_label) })">{{ $item->target_label }}</a>
+                                    @if($item->item_note)<span> · {{ $item->item_note }}</span>@endif
+                                </li>
+                            @endforeach
+                            @if(! $revisionCycle && ($target = data_get($task->metadata, 'revision.target')))
+                                @php([$section, $heading] = $targetSection($target['key'] ?? null))
+                                <li><a class="text-link" href="?section={{ $section }}#{{ $heading }}" @click.prevent="jumpTo({ section_index: {{ $section }}, target_id: @js($heading), message: @js($target['label']) })">{{ $target['label'] }}</a></li>
+                            @endif
+                        </ul>
+                    </article>
+                @empty
+                    @if($event->organizerParticipationScope?->review_remarks)
+                        <p>{{ $event->organizerParticipationScope->review_remarks }}</p>
+                    @endif
+                @endforelse
+            </section>
+        @endif
 
         <div class="packet-status">
             <p>Proposal <strong x-text="missingCount ? 'Needs attention' : 'Ready'">{{ $readiness['missing_count'] ? 'Needs attention' : 'Ready' }}</strong></p>
@@ -123,7 +177,7 @@
                                 PPA category <span class="text-red-500">*</span>
                             </label>
                             <select id="draft-category" name="proposal_category" class="form-input form-select"
-                                @change="queueSave('proposal_category', $event.target.value)">
+                                @change="updateProposalCategory($event.target.value)">
                                 <option value="">Select category</option>
                                 @foreach(['program' => 'Program', 'project' => 'Project', 'activity' => 'Activity'] as $value => $label)
                                     <option value="{{ $value }}" @selected($event->proposal_category === $value)>{{ $label }}</option>
@@ -175,91 +229,197 @@
                 </section>
 
                 <!-- ════════ SECTION 2: SCHEDULE AND VENUE ════════ -->
-                <section x-show="activeSection === 2" class="space-y-6" aria-labelledby="schedule-heading">
+                <section x-show="activeSection === 2" class="packet-section" aria-labelledby="schedule-heading">
                     <div>
                         <h2 id="schedule-heading" class="text-xl font-bold text-(--color-text-primary)">Schedule and venue</h2>
-                        <p class="mt-1 text-sm text-(--color-text-secondary)">Set when and where the activity will happen. Venue requirements adapt automatically to location type.</p>
+                        <p class="mt-1 text-sm text-(--color-text-secondary)">Set when the activity runs, day by day, and where it takes place.</p>
                     </div>
 
-                    <div class="grid gap-5 sm:grid-cols-2">
-                        <div>
-                            <label for="draft-start-date" class="form-label">
-                                Activity start date <span class="text-red-500">*</span>
-                            </label>
-                            <input id="draft-start-date" name="start_date" type="date" class="form-input"
-                                value="{{ $event->start_date?->toDateString() }}"
-                                @change="updateScheduleDate('start_date', $event.target.value)">
-                        </div>
-
-                        <div>
-                            <label for="draft-end-date" class="form-label">
-                                Activity end date <span class="text-red-500">*</span>
-                            </label>
-                            <input id="draft-end-date" name="end_date" type="date" class="form-input"
-                                value="{{ $event->end_date?->toDateString() }}"
-                                @change="updateScheduleDate('end_date', $event.target.value)">
-                        </div>
-
-                        <div id="draft-event-schedule" tabindex="-1" class="space-y-4 sm:col-span-2" @input="saveEventDays()">
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                                <h3 class="form-label mb-0">Daily schedule</h3>
-                                <button type="button" class="btn btn-secondary text-xs" x-cloak
-                                    x-show="hasScheduleRange && eventDays.length > 1" @click="copyFirstDaySchedule()">
-                                    Copy first day’s schedule to all days
-                                </button>
+                    <div class="packet-group" role="group" aria-labelledby="schedule-dates-heading">
+                        <h3 id="schedule-dates-heading" class="packet-group-title">When</h3>
+                        <div class="schedule-dates">
+                            <div>
+                                <label for="draft-start-date" class="form-label">
+                                    Start date <span class="text-red-500">*</span>
+                                </label>
+                                <input id="draft-start-date" name="start_date" type="date" class="form-input"
+                                    value="{{ $event->start_date?->toDateString() }}"
+                                    :aria-invalid="Boolean(scheduleDateError).toString()" aria-describedby="draft-dates-error"
+                                    @change="updateScheduleDate('start_date', $event.target.value)">
                             </div>
-                            <p class="text-sm text-(--color-text-secondary)" x-show="!hasScheduleRange">Enter a start and end date to set the daily schedule.</p>
-                            <template x-if="hasScheduleRange">
-                                <div class="space-y-4">
-                                    <template x-for="day in eventDays" :key="day.date">
-                                        <fieldset class="space-y-3 border-t border-(--color-border) pt-3">
-                                            <legend class="px-1 text-sm font-semibold" x-text="day.date"></legend>
-                                            <div class="grid gap-3 sm:grid-cols-2">
-                                                <label><span class="form-label">Day start</span><input type="time" class="form-input" x-model="day.start_time"></label>
-                                                <label><span class="form-label">Day end</span><input type="time" class="form-input" x-model="day.end_time"></label>
-                                            </div>
-                                            <template x-for="(session, index) in day.sessions" :key="index">
-                                                <fieldset class="space-y-2">
-                                                    <legend class="text-sm font-medium" x-text="'Session ' + (index + 1)"></legend>
-                                                    <div class="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                                                        <label><span class="form-label">Name (optional)</span><input type="text" maxlength="80" class="form-input" x-model="session.name"></label>
-                                                        <label><span class="form-label">Session start</span><input type="time" class="form-input" x-model="session.start_time"></label>
-                                                        <label><span class="form-label">Session end</span><input type="time" class="form-input" x-model="session.end_time"></label>
-                                                        <button type="button" class="btn btn-ghost text-xs" x-show="day.sessions.length > 1"
-                                                            :aria-label="'Remove session ' + (index + 1)" @click="removeEventSession(day, index)">Remove</button>
-                                                    </div>
-                                                </fieldset>
-                                            </template>
-                                            <button type="button" class="btn btn-secondary text-xs" @click="addEventSession(day)">Add session</button>
-                                        </fieldset>
-                                    </template>
+                            <span class="schedule-dates-sep" aria-hidden="true">to</span>
+                            <div>
+                                <label for="draft-end-date" class="form-label">
+                                    End date <span class="text-red-500">*</span>
+                                </label>
+                                <input id="draft-end-date" name="end_date" type="date" class="form-input"
+                                    value="{{ $event->end_date?->toDateString() }}" :min="startDate || null"
+                                    :aria-invalid="Boolean(scheduleDateError).toString()" aria-describedby="draft-dates-error"
+                                    @change="updateScheduleDate('end_date', $event.target.value)">
+                            </div>
+                            <p class="schedule-dates-summary" x-show="hasScheduleRange" x-text="scheduleRangeLabel" aria-live="polite"></p>
+                        </div>
+                        <p id="draft-dates-error" class="form-error" role="alert" x-cloak x-show="scheduleDateError" x-text="scheduleDateError"></p>
+
+                        <div id="draft-event-schedule" tabindex="-1" class="agenda agenda--schedule" role="group"
+                            aria-labelledby="draft-schedule-heading" aria-describedby="draft-schedule-help" @input="saveEventDays()">
+                            <div class="agenda-head">
+                                <div>
+                                    <h4 id="draft-schedule-heading" class="form-label">Daily schedule <span class="text-red-500">*</span></h4>
+                                    <p id="draft-schedule-help" class="form-helper">Give each day its hours, then split it into sessions. Attendance is taken per session, and the program of activities is planned inside them.</p>
                                 </div>
+                                <div class="agenda-tools" x-show="scheduleDays.length > 2">
+                                    <button type="button" class="btn btn-ghost btn-sm" @click="setAllScheduleDays(true)">Expand all</button>
+                                    <button type="button" class="btn btn-ghost btn-sm" @click="setAllScheduleDays(false)">Collapse all</button>
+                                </div>
+                            </div>
+
+                            <div class="agenda-empty" x-show="!hasScheduleRange">
+                                <p>Choose a start and end date. A schedule card appears for every day of the activity.</p>
+                            </div>
+
+                            <template x-if="hasScheduleRange">
+                                <ol class="agenda-days">
+                                    <template x-for="entry in scheduleDays" :key="entry.day.date">
+                                        <li class="agenda-day" :class="{ 'is-open': isScheduleDayOpen(entry), 'is-static': scheduleDays.length === 1 }">
+                                            <h5 class="agenda-day-heading">
+                                                <button type="button" class="agenda-day-toggle"
+                                                    @click="scheduleDays.length > 1 && toggleScheduleDay(entry)"
+                                                    :aria-expanded="scheduleDays.length > 1 ? isScheduleDayOpen(entry).toString() : null"
+                                                    :aria-controls="'schedule-day-' + entry.day.date">
+                                                    <span class="agenda-date" aria-hidden="true">
+                                                        <span x-text="formatAgendaDate(entry.day.date, { month: 'short' })"></span>
+                                                        <strong x-text="formatAgendaDate(entry.day.date, { day: 'numeric' })"></strong>
+                                                    </span>
+                                                    <span class="agenda-day-title">
+                                                        <strong x-text="formatAgendaDate(entry.day.date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })"></strong>
+                                                        <span x-text="(scheduleDays.length > 1 ? 'Day ' + entry.number + ' of ' + scheduleDays.length + ', ' : '') + scheduleDaySummary(entry)"></span>
+                                                    </span>
+                                                    <span class="badge" :class="entry.problems ? 'badge-warning' : 'badge-success'"
+                                                        x-text="entry.problems ? entry.problems + ' to finish' : 'Complete'"></span>
+                                                </button>
+                                            </h5>
+
+                                            <div class="agenda-day-body" :id="'schedule-day-' + entry.day.date" x-show="isScheduleDayOpen(entry)">
+                                                <div class="schedule-hours">
+                                                    <span class="schedule-hours-label" :id="'schedule-hours-' + entry.day.date">Day hours</span>
+                                                    <div class="agenda-time" role="group" :aria-labelledby="'schedule-hours-' + entry.day.date">
+                                                        <label class="agenda-field">
+                                                            <span class="agenda-field-label">Day starts</span>
+                                                            <input type="time" class="form-input" x-model="entry.day.start_time"
+                                                                @click="openTimePicker($event)"
+                                                                :aria-invalid="Boolean(dayTimeError(entry.day)).toString()"
+                                                                :aria-describedby="'schedule-hours-error-' + entry.day.date">
+                                                        </label>
+                                                        <span class="agenda-time-sep" aria-hidden="true">–</span>
+                                                        <label class="agenda-field">
+                                                            <span class="agenda-field-label">Day ends</span>
+                                                            <input type="time" class="form-input" x-model="entry.day.end_time"
+                                                                @click="openTimePicker($event)"
+                                                                :aria-invalid="Boolean(dayTimeError(entry.day)).toString()"
+                                                                :aria-describedby="'schedule-hours-error-' + entry.day.date">
+                                                        </label>
+                                                    </div>
+                                                    <span class="schedule-hours-help">Sessions must fit inside these hours.</span>
+                                                    <p class="form-error agenda-message" role="alert" :id="'schedule-hours-error-' + entry.day.date"
+                                                        x-show="dayTimeError(entry.day)" x-text="dayTimeError(entry.day)"></p>
+                                                </div>
+
+                                                <div class="agenda-session">
+                                                    <div class="agenda-columns" aria-hidden="true">
+                                                        <span>Session time</span><span>Session name</span>
+                                                    </div>
+                                                    <p class="agenda-note" x-show="sessionsOutOfOrder(entry.day)">
+                                                        These sessions are not in time order.
+                                                        <button type="button" class="agenda-link" @click="sortDaySessions(entry.day)">Sort by start time</button>
+                                                    </p>
+                                                    <ol class="agenda-items">
+                                                        <template x-for="(session, index) in entry.day.sessions" :key="index">
+                                                            <li class="agenda-item" :class="{
+                                                                    'is-complete': session.start_time && session.end_time && !sessionTimeError(entry.day, session),
+                                                                    'has-error': sessionTimeError(entry.day, session),
+                                                                }">
+                                                                <div class="agenda-time">
+                                                                    <label class="agenda-field">
+                                                                        <span class="agenda-field-label">Start</span>
+                                                                        <input type="time" class="form-input" x-model="session.start_time"
+                                                                            @click="openTimePicker($event)"
+                                                                            :min="entry.day.start_time || null" :max="entry.day.end_time || null"
+                                                                            :aria-label="'Start time, session ' + (index + 1)"
+                                                                            :aria-invalid="Boolean(sessionTimeError(entry.day, session)).toString()"
+                                                                            :aria-describedby="'schedule-session-error-' + entry.day.date + '-' + index">
+                                                                    </label>
+                                                                    <span class="agenda-time-sep" aria-hidden="true">–</span>
+                                                                    <label class="agenda-field">
+                                                                        <span class="agenda-field-label">End</span>
+                                                                        <input type="time" class="form-input" x-model="session.end_time"
+                                                                            @click="openTimePicker($event)"
+                                                                            :min="session.start_time || entry.day.start_time || null" :max="entry.day.end_time || null"
+                                                                            :aria-label="'End time, session ' + (index + 1)"
+                                                                            :aria-invalid="Boolean(sessionTimeError(entry.day, session)).toString()"
+                                                                            :aria-describedby="'schedule-session-error-' + entry.day.date + '-' + index">
+                                                                    </label>
+                                                                </div>
+                                                                <label class="agenda-field agenda-activity">
+                                                                    <span class="agenda-field-label">Session name (optional)</span>
+                                                                    <input type="text" maxlength="80" class="form-input" x-model="session.name"
+                                                                        :id="'schedule-session-' + entry.day.date + '-' + index + '-name'"
+                                                                        :aria-label="'Name of session ' + (index + 1) + ', optional'"
+                                                                        :placeholder="'Session ' + (index + 1) + ' (optional name)'">
+                                                                </label>
+                                                                <button type="button" class="btn btn-ghost btn-icon agenda-remove" x-show="entry.day.sessions.length > 1"
+                                                                    :aria-label="'Remove ' + (session.name?.trim() || 'session ' + (index + 1))"
+                                                                    @click="removeEventSession(entry.day, index)">
+                                                                    <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+                                                                </button>
+                                                                <p class="form-error agenda-message" role="alert" :id="'schedule-session-error-' + entry.day.date + '-' + index"
+                                                                    x-show="sessionTimeError(entry.day, session)" x-text="sessionTimeError(entry.day, session)"></p>
+                                                            </li>
+                                                        </template>
+                                                    </ol>
+                                                    <button type="button" class="agenda-add" @click="addEventSession(entry.day)">
+                                                        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+                                                        Add session
+                                                    </button>
+                                                </div>
+
+                                                <div class="schedule-copy" x-show="entry.number === 1 && scheduleDays.length > 1">
+                                                    <button type="button" class="btn btn-secondary btn-sm" @click="copyFirstDaySchedule()" x-text="copyFirstDayLabel()"
+                                                        aria-describedby="schedule-copy-help"></button>
+                                                    <p id="schedule-copy-help" class="form-helper">This replaces the hours and sessions already set on those days.</p>
+                                                </div>
+                                            </div>
+                                        </li>
+                                    </template>
+                                </ol>
                             </template>
                         </div>
-
-                        <div class="sm:col-span-2">
-                            <label for="draft-location-type" class="form-label">
-                                Where will this activity happen? <span class="text-red-500">*</span>
-                            </label>
-                            <select id="draft-location-type" name="location_type" class="form-input form-select"
-                                x-model="locationType"
-                                @change="queueSave('location_type', $event.target.value)">
-                                <option value="on-campus">On-campus (University venue catalog)</option>
-                                <option value="off-campus">Off-campus (External venue with confirmation)</option>
-                                <option value="online">Online (Virtual platform / webinar)</option>
-                            </select>
-                        </div>
                     </div>
 
-                    <!-- On-Campus Branch -->
-                    <div x-show="locationType === 'on-campus'" class="space-y-4 rounded-lg border border-(--color-border) p-5 bg-(--color-surface-raised)">
-                        <h3 class="text-sm font-semibold text-(--color-text-primary)">On-campus venue</h3>
-                        <p class="text-xs text-(--color-text-secondary)">Select an active venue from the university catalog or provide campus location details.</p>
+                    <div class="packet-group" role="group" aria-labelledby="venue-heading">
+                        <h3 id="venue-heading" class="packet-group-title">Where</h3>
+                        <fieldset id="draft-location-type" tabindex="-1" class="venue-types" aria-describedby="draft-location-type-help">
+                            <legend class="form-label">Venue type <span class="text-red-500">*</span></legend>
+                            <div class="venue-type-options">
+                                @foreach([
+                                    'on-campus' => ['On campus', 'A venue from the university catalog'],
+                                    'off-campus' => ['Off campus', 'An outside venue, with proof it was confirmed'],
+                                    'online' => ['Online', 'A virtual platform or meeting link'],
+                                ] as $value => [$typeLabel, $typeHint])
+                                    <label class="venue-type" :class="{ 'is-selected': locationType === '{{ $value }}' }">
+                                        <input type="radio" name="location_type" value="{{ $value }}" :checked="locationType === '{{ $value }}'"
+                                            @change="updateLocationType($event.target.value)">
+                                        <span><strong>{{ $typeLabel }}</strong><span>{{ $typeHint }}</span></span>
+                                    </label>
+                                @endforeach
+                            </div>
+                            <p id="draft-location-type-help" class="form-helper">Changing the type clears details that only apply to the previous one.</p>
+                        </fieldset>
 
-                        <div class="grid gap-4 sm:grid-cols-2">
-                            <div class="sm:col-span-2">
-                                <label for="draft-venue-id" class="form-label">Catalog venue</label>
-                                <select id="draft-venue-id" name="venue_id" class="form-input form-select"
+                        <div class="venue-panel" x-show="locationType" x-cloak>
+                            <div x-show="locationType === 'on-campus'">
+                                <label for="draft-venue-id" class="form-label">Campus venue <span class="text-red-500">*</span></label>
+                                <select id="draft-venue-id" name="venue_id" class="form-input form-select" x-ref="venueSelect" aria-describedby="draft-venue-id-help"
                                     @change="queueSave('venue_id', $event.target.value)">
                                     <option value="">Select a campus venue</option>
                                     @foreach($venues as $venue)
@@ -268,110 +428,86 @@
                                         </option>
                                     @endforeach
                                 </select>
+                                <p id="draft-venue-id-help" class="form-helper">Only active venues are listed. The venue’s custodian reviews this proposal; book the venue itself with its office as usual.</p>
                             </div>
 
-                            <div class="sm:col-span-2">
-                                <label for="draft-location-details" class="form-label">Campus specific room / hall notes</label>
-                                <input id="draft-location-details" name="location_details" type="text" class="form-input"
-                                    value="{{ $event->location_details }}" placeholder="e.g. Room 204, IT Building"
-                                    @input="queueSave('location_details', $event.target.value)" @change="queueSave('location_details', $event.target.value)">
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Off-Campus Branch -->
-                    <div x-show="locationType === 'off-campus'" class="space-y-4 rounded-lg border border-amber-800/40 p-5 bg-amber-950/10">
-                        <div class="flex items-center justify-between">
-                            <h3 class="text-sm font-semibold text-amber-300">External venue confirmation requirements</h3>
-                            <span class="badge badge-warning text-[10px]">Off-campus required</span>
-                        </div>
-                        <p class="text-xs text-(--color-text-secondary)">
-                            Off-campus proposals require confirming office records, date, and private confirmation evidence.
-                        </p>
-
-                        <div class="grid gap-4 sm:grid-cols-2">
-                            <div class="sm:col-span-2">
+                            <div>
                                 <label for="draft-location-details" class="form-label">
-                                    Off-campus venue name and complete address <span class="text-red-500">*</span>
+                                    <span x-show="locationType === 'on-campus'">Room or area <span class="venue-optional">(optional)</span></span>
+                                    <span x-show="locationType === 'off-campus'">Venue name and full address <span class="text-red-500">*</span></span>
+                                    <span x-show="locationType === 'online'">Platform or meeting link <span class="text-red-500">*</span></span>
                                 </label>
                                 <input id="draft-location-details" name="location_details" type="text" class="form-input"
-                                    value="{{ $event->location_details }}" placeholder="e.g. Southpoint Convention Center, Kabacan, Cotabato"
+                                    value="{{ $event->location_details }}"
+                                    :placeholder="{ 'on-campus': 'e.g. Room 204, IT Building', 'off-campus': 'e.g. Southpoint Convention Center, Kabacan, Cotabato', 'online': 'e.g. Zoom, meeting ID 123 456 7890' }[locationType] || ''"
                                     @input="queueSave('location_details', $event.target.value)" @change="queueSave('location_details', $event.target.value)">
                             </div>
 
-                            <div>
-                                <label for="draft-confirmation-office" class="form-label">
-                                    Confirming external office / authority <span class="text-red-500">*</span>
-                                </label>
-                                <input id="draft-confirmation-office" name="venue_confirmation_office" type="text" class="form-input"
-                                    value="{{ $event->venue_confirmation_office }}" placeholder="e.g. Municipal Tourism Office"
-                                    @input="queueSave('venue_confirmation_office', $event.target.value)" @change="queueSave('venue_confirmation_office', $event.target.value)">
-                            </div>
-
-                            <div>
-                                <label for="draft-confirmation-date" class="form-label">
-                                    Confirmation date <span class="text-red-500">*</span>
-                                </label>
-                                <input id="draft-confirmation-date" name="venue_confirmation_date" type="date" class="form-input"
-                                    value="{{ $event->venue_confirmation_date?->toDateString() }}"
-                                    @input="queueSave('venue_confirmation_date', $event.target.value)" @change="queueSave('venue_confirmation_date', $event.target.value)">
-                            </div>
-
-                            <div class="sm:col-span-2">
-                                <label for="draft-confirmation-reference" class="form-label">Confirmation reference number (optional)</label>
-                                <input id="draft-confirmation-reference" name="venue_confirmation_reference_number" type="text" class="form-input"
-                                    value="{{ $event->venue_confirmation_reference_number }}" placeholder="e.g. MTO-2026-CONF-044"
-                                    @input="queueSave('venue_confirmation_reference_number', $event.target.value)" @change="queueSave('venue_confirmation_reference_number', $event.target.value)">
-                            </div>
-
-                            <div class="sm:col-span-2 space-y-2">
-                                <label for="draft-venue-evidence" class="form-label">
-                                    Private venue confirmation evidence <span class="text-red-500">*</span>
-                                </label>
-                                @if($event->venue_confirmation_document_path)
-                                    <div class="flex items-center justify-between p-3 rounded-lg border border-(--color-border) bg-(--color-surface-raised) text-xs">
-                                        <div class="flex items-center gap-2">
-                                            <span class="text-(--color-success)">✓ Attached:</span>
-                                            <span class="font-medium text-(--color-text-primary)">{{ $event->venue_confirmation_document_original_name ?: 'Venue evidence' }}</span>
-                                        </div>
-                                        <div class="flex items-center gap-2">
-                                            <a href="{{ route('dashboard.events.venue-evidence', $event) }}" target="_blank" class="text-(--color-accent) hover:underline">Download</a>
-                                            <button type="button" @click="removeFile('clear_venue_confirmation_document')" class="text-red-400 hover:underline">Remove</button>
-                                        </div>
+                            <div class="venue-confirmation" x-show="locationType === 'off-campus'" role="group" aria-labelledby="venue-confirmation-heading">
+                                <div>
+                                    <h4 id="venue-confirmation-heading" class="venue-confirmation-title">Venue confirmation</h4>
+                                    <p class="form-helper">Record who confirmed the booking and attach the proof. The file is visible only to university approvers.</p>
+                                </div>
+                                <div class="venue-confirmation-grid">
+                                    <div>
+                                        <label for="draft-confirmation-office" class="form-label">
+                                            Confirming office <span class="text-red-500">*</span>
+                                        </label>
+                                        <input id="draft-confirmation-office" name="venue_confirmation_office" type="text" class="form-input"
+                                            value="{{ $event->venue_confirmation_office }}" placeholder="e.g. Municipal Tourism Office"
+                                            @input="queueSave('venue_confirmation_office', $event.target.value)" @change="queueSave('venue_confirmation_office', $event.target.value)">
                                     </div>
-                                @endif
-                                <input id="draft-venue-evidence" type="file" class="form-input"
-                                    accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
-                                    @change="uploadFile($event.target, 'venue_confirmation_document')">
-                                <p class="text-xs text-(--color-text-tertiary)">Accepted: PDF, DOC, DOCX, JPG, JPEG, PNG up to 10 MB. Evidence remains private to university approvers.</p>
+                                    <div x-data="{ futureDate: false }">
+                                        <label for="draft-confirmation-date" class="form-label">
+                                            Date confirmed <span class="text-red-500">*</span>
+                                        </label>
+                                        <input id="draft-confirmation-date" name="venue_confirmation_date" type="date" class="form-input"
+                                            value="{{ $event->venue_confirmation_date?->toDateString() }}" max="{{ today()->toDateString() }}"
+                                            :aria-invalid="futureDate.toString()" aria-describedby="draft-confirmation-date-error"
+                                            @input="futureDate = $event.target.value > '{{ today()->toDateString() }}'; queueSave('venue_confirmation_date', $event.target.value)"
+                                            @change="queueSave('venue_confirmation_date', $event.target.value)">
+                                        <p id="draft-confirmation-date-error" class="form-error" role="alert" x-cloak x-show="futureDate">The confirmation date can’t be in the future.</p>
+                                    </div>
+                                    <div>
+                                        <label for="draft-confirmation-reference" class="form-label">Reference number <span class="venue-optional">(optional)</span></label>
+                                        <input id="draft-confirmation-reference" name="venue_confirmation_reference_number" type="text" class="form-input"
+                                            value="{{ $event->venue_confirmation_reference_number }}" placeholder="e.g. MTO-2026-CONF-044"
+                                            @input="queueSave('venue_confirmation_reference_number', $event.target.value)" @change="queueSave('venue_confirmation_reference_number', $event.target.value)">
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label for="draft-venue-evidence" class="form-label">
+                                        Confirmation evidence <span class="text-red-500">*</span>
+                                    </label>
+                                    @if($event->venue_confirmation_document_path)
+                                        <div class="venue-file">
+                                            <span><span class="venue-file-state">Attached</span> {{ $event->venue_confirmation_document_original_name ?: 'Venue evidence' }}</span>
+                                            <span class="venue-file-actions">
+                                                <a href="{{ route('dashboard.events.venue-evidence', $event) }}" target="_blank" class="btn btn-ghost btn-sm">Download</a>
+                                                <button type="button" @click="removeFile('clear_venue_confirmation_document')" class="btn btn-ghost btn-sm venue-file-remove">Remove</button>
+                                            </span>
+                                        </div>
+                                    @endif
+                                    <input id="draft-venue-evidence" type="file" class="form-input venue-file-input"
+                                        accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" aria-describedby="draft-venue-evidence-help"
+                                        @change="uploadFile($event.target, 'venue_confirmation_document')">
+                                    <p id="draft-venue-evidence-help" class="form-helper">PDF, DOC, DOCX, JPG, or PNG, up to 10 MB.{{ $event->venue_confirmation_document_path ? ' Choosing a new file replaces the attached one.' : '' }}</p>
+                                </div>
                             </div>
-                        </div>
-                    </div>
-
-                    <!-- Online Branch -->
-                    <div x-show="locationType === 'online'" class="space-y-4 rounded-lg border border-(--color-border) p-5 bg-(--color-surface-raised)">
-                        <h3 class="text-sm font-semibold text-(--color-text-primary)">Online location</h3>
-                        <p class="text-xs text-(--color-text-secondary)">Provide platform and meeting connection details for virtual activities.</p>
-
-                        <div>
-                            <label for="draft-location-details" class="form-label">
-                                Platform or meeting link <span class="text-red-500">*</span>
-                            </label>
-                            <input id="draft-location-details" name="location_details" type="text" class="form-input"
-                                value="{{ $event->location_details }}" placeholder="e.g. Zoom (Meeting ID: 123 456 7890) / Google Meet"
-                                @input="queueSave('location_details', $event.target.value)" @change="queueSave('location_details', $event.target.value)">
                         </div>
                     </div>
                 </section>
 
                 <!-- ════════ SECTION 3: PROGRAM AND BENEFICIARIES ════════ -->
-                <section x-show="activeSection === 3" class="space-y-6" aria-labelledby="program-heading">
+                <section x-show="activeSection === 3" class="packet-section" aria-labelledby="program-heading">
                     <div>
                         <h2 id="program-heading" class="text-xl font-bold text-(--color-text-primary)">Program and beneficiaries</h2>
-                        <p class="mt-1 text-sm text-(--color-text-secondary)">Describe the rationale, objectives, methodology, program flow, and intended beneficiaries.</p>
+                        <p class="mt-1 text-sm text-(--color-text-secondary)">Explain why the activity matters, how it will run, and who it is for.</p>
                     </div>
 
-                    <div class="space-y-5">
+                    <div class="packet-group" role="group" aria-labelledby="program-purpose-heading">
+                        <h3 id="program-purpose-heading" class="packet-group-title">Purpose</h3>
                         <div>
                             <label for="draft-rationale" class="form-label">
                                 Rationale / Significance <span class="text-red-500">*</span>
@@ -396,13 +532,16 @@
                             <label for="draft-specific-objectives" class="form-label">
                                 Specific objectives <span class="text-red-500">*</span>
                             </label>
-                            <textarea id="draft-specific-objectives" rows="3" class="form-input"
+                            <textarea id="draft-specific-objectives" rows="3" class="form-input" aria-describedby="draft-specific-objectives-help"
                                 placeholder="Enter one specific objective per line"
                                 @input="queueSave('canonical_packet', { specific_objectives: $event.target.value })"
                                 @change="queueSave('canonical_packet', { specific_objectives: $event.target.value })">{{ $specificObjectivesText }}</textarea>
-                            <p class="text-xs text-(--color-text-tertiary) mt-1">Separate each objective on a new line.</p>
+                            <p id="draft-specific-objectives-help" class="form-helper">Put each objective on its own line.</p>
                         </div>
+                    </div>
 
+                    <div class="packet-group" role="group" aria-labelledby="program-approach-heading">
+                        <h3 id="program-approach-heading" class="packet-group-title">How it will run</h3>
                         <div>
                             <label for="draft-methodology" class="form-label">
                                 Methodology / Mechanics and guidelines <span class="text-red-500">*</span>
@@ -413,57 +552,154 @@
                                 @change="queueSave('canonical_packet', { methodology: $event.target.value })">{{ $packet?->methodology }}</textarea>
                         </div>
 
-                        <!-- Activities (Adaptive: Program activities table if 'activity', Major activities list otherwise) -->
                         <div id="draft-activities" tabindex="-1">
-                            @if($event->proposal_category === 'activity')
-                                <div class="space-y-3">
-                                    <div class="flex items-center justify-between">
-                                        <label class="form-label mb-0">Program of activities <span class="text-red-500">*</span></label>
-                                        <button type="button" @click="addActivityRow()" class="btn btn-secondary text-xs py-1 px-2.5">+ Add time slot</button>
+                            <template x-if="proposalCategory === 'activity'">
+                                <div class="agenda" role="group" aria-labelledby="draft-program-heading" aria-describedby="draft-program-help">
+                                    <div class="agenda-head">
+                                        <div>
+                                            <p class="form-label" id="draft-program-heading">Program of activities <span class="text-red-500">*</span></p>
+                                            <p id="draft-program-help" class="form-helper">List what happens in each session, in time order. Every session needs at least one item with a time, an activity, and a person in charge.</p>
+                                        </div>
+                                        <div class="agenda-tools" x-show="programDays.length">
+                                            <template x-if="programDays.length > 2">
+                                                <span class="agenda-tools-group">
+                                                    <button type="button" class="btn btn-ghost btn-sm" @click="setAllProgramDays(true)">Expand all</button>
+                                                    <button type="button" class="btn btn-ghost btn-sm" @click="setAllProgramDays(false)">Collapse all</button>
+                                                </span>
+                                            </template>
+                                            <button type="button" class="btn btn-secondary btn-sm" @click="setSection(2)">Edit days and sessions</button>
+                                        </div>
                                     </div>
-                                    <div class="table-responsive border border-(--color-border) rounded-lg">
-                                        <table class="data-table text-xs">
-                                            <thead>
-                                                <tr>
-                                                    <th>Time</th>
-                                                    <th>Activity / Topic</th>
-                                                    <th>Person in charge</th>
-                                                    <th class="w-12 text-center">Action</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                <template x-for="(row, index) in programActivities" :key="index">
-                                                    <tr>
-                                                        <td>
-                                                            <input type="text" x-model="row.time" @input="saveProgramActivities()" class="form-input py-1 text-xs" placeholder="08:00 AM">
-                                                        </td>
-                                                        <td>
-                                                            <input type="text" x-model="row.activity" @input="saveProgramActivities()" class="form-input py-1 text-xs" placeholder="Opening Ceremony">
-                                                        </td>
-                                                        <td>
-                                                            <input type="text" x-model="row.person_in_charge" @input="saveProgramActivities()" class="form-input py-1 text-xs" placeholder="Program Head">
-                                                        </td>
-                                                        <td class="text-center">
-                                                            <button type="button" @click="removeActivityRow(index)" class="text-red-400 hover:text-red-300 font-bold">×</button>
-                                                        </td>
-                                                    </tr>
-                                                </template>
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                </div>
-                            @else
-                                <div>
-                                    <label class="form-label">Major activities <span class="text-red-500">*</span></label>
-                                    <textarea rows="3" class="form-input"
-                                        placeholder="Enter major activity milestones (one per line)"
-                                        @input="queueSave('canonical_packet', { major_activities: $event.target.value })"
-                                        @change="queueSave('canonical_packet', { major_activities: $event.target.value })">{{ $majorActivitiesText }}</textarea>
-                                    <p class="text-xs text-(--color-text-tertiary) mt-1">One major activity milestone per line.</p>
-                                </div>
-                            @endif
-                        </div>
 
+                                    <div class="agenda-empty" x-show="!programDays.length">
+                                        <p>The program follows your daily schedule. Set the event dates and session hours first.</p>
+                                        <button type="button" @click="setSection(2)" class="btn btn-secondary btn-sm">Go to Schedule &amp; venue</button>
+                                    </div>
+
+                                    <ol class="agenda-days" x-show="programDays.length">
+                                        <template x-for="day in programDays" :key="day.date">
+                                            <li class="agenda-day" :class="{ 'is-open': isProgramDayOpen(day), 'is-static': programDays.length === 1 }">
+                                                <h4 class="agenda-day-heading">
+                                                    <button type="button" class="agenda-day-toggle"
+                                                        @click="programDays.length > 1 && toggleProgramDay(day)"
+                                                        :aria-expanded="programDays.length > 1 ? isProgramDayOpen(day).toString() : null"
+                                                        :aria-controls="'agenda-day-' + day.date">
+                                                        <span class="agenda-date" aria-hidden="true">
+                                                            <span x-text="formatAgendaDate(day.date, { month: 'short' })"></span>
+                                                            <strong x-text="formatAgendaDate(day.date, { day: 'numeric' })"></strong>
+                                                        </span>
+                                                        <span class="agenda-day-title">
+                                                            <strong x-text="formatAgendaDate(day.date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })"></strong>
+                                                            <span x-text="(programDays.length > 1 ? 'Day ' + day.number + ' of ' + programDays.length + ', ' : '')
+                                                                + formatClockRange(day.start_time, day.end_time) + ', '
+                                                                + day.itemCount + (day.itemCount === 1 ? ' item' : ' items')"></span>
+                                                        </span>
+                                                        <span class="badge" :class="day.openCount ? 'badge-warning' : 'badge-success'"
+                                                            x-text="day.openCount ? day.openCount + ' to finish' : 'Complete'"></span>
+                                                    </button>
+                                                </h4>
+
+                                                <div class="agenda-day-body" :id="'agenda-day-' + day.date" x-show="isProgramDayOpen(day)">
+                                                    <div class="agenda-columns" aria-hidden="true">
+                                                        <span>Time</span><span>Activity or topic</span><span>Person in charge</span>
+                                                    </div>
+
+                                                    <template x-for="session in day.sessions" :key="session.key">
+                                                        <section class="agenda-session" :aria-label="programSessionLabel(session) + ', ' + formatAgendaDate(day.date)">
+                                                            <div class="agenda-session-head">
+                                                                <strong x-text="programSessionLabel(session)"></strong>
+                                                                <span x-text="formatClockRange(session.session_start, session.session_end)"></span>
+                                                            </div>
+                                                            <p class="agenda-note is-error" x-show="!programSessionHoursValid(session)">
+                                                                This session has no valid hours yet.
+                                                                <button type="button" class="agenda-link" @click="setSection(2)">Set them in Schedule &amp; venue</button>
+                                                            </p>
+                                                            <p class="agenda-note" x-show="programItemsOutOfOrder(session)">
+                                                                These items are not in time order.
+                                                                <button type="button" class="agenda-link" @click="sortProgramItems(session)">Sort by start time</button>
+                                                            </p>
+
+                                                            <ol class="agenda-items">
+                                                                <template x-for="(item, index) in session.items" :key="item.uid">
+                                                                    <li class="agenda-item" :class="{
+                                                                            'is-complete': !programItemNeedsWork(session, item),
+                                                                            'has-error': programItemTimeError(session, item),
+                                                                            'has-warning': programItemOverlap(session, item),
+                                                                        }">
+                                                                        <div class="agenda-time">
+                                                                            <label class="agenda-field">
+                                                                                <span class="agenda-field-label">Start</span>
+                                                                                <input type="time" class="form-input" @click="openTimePicker($event)" :value="item.start_time ?? ''"
+                                                                                    :min="session.session_start || null" :max="session.session_end || null"
+                                                                                    :aria-label="'Start time, item ' + (index + 1) + ', ' + programSessionLabel(session)"
+                                                                                    @input="item.start_time = $event.target.value; saveProgramActivities()"
+                                                                                    :aria-invalid="Boolean(programItemTimeError(session, item)).toString()"
+                                                                                    :aria-describedby="'program-item-error-' + session.key + '-' + index">
+                                                                            </label>
+                                                                            <span class="agenda-time-sep" aria-hidden="true">–</span>
+                                                                            <label class="agenda-field">
+                                                                                <span class="agenda-field-label">End</span>
+                                                                                <input type="time" class="form-input" @click="openTimePicker($event)" :value="item.end_time ?? ''"
+                                                                                    :min="item.start_time || session.session_start || null" :max="session.session_end || null"
+                                                                                    :aria-label="'End time, item ' + (index + 1) + ', ' + programSessionLabel(session)"
+                                                                                    @input="item.end_time = $event.target.value; saveProgramActivities()"
+                                                                                    :aria-invalid="Boolean(programItemTimeError(session, item)).toString()"
+                                                                                    :aria-describedby="'program-item-error-' + session.key + '-' + index">
+                                                                            </label>
+                                                                        </div>
+                                                                        <label class="agenda-field agenda-activity">
+                                                                            <span class="agenda-field-label">Activity or topic</span>
+                                                                            <input type="text" class="form-input" :value="item.activity ?? session.session_name"
+                                                                                :id="'program-item-' + session.key + '-' + index + '-activity'"
+                                                                                :aria-label="'Activity or topic, item ' + (index + 1) + ', ' + programSessionLabel(session)"
+                                                                                placeholder="e.g. Opening remarks"
+                                                                                @input="item.activity = $event.target.value; saveProgramActivities()">
+                                                                        </label>
+                                                                        <label class="agenda-field agenda-person">
+                                                                            <span class="agenda-field-label">Person in charge</span>
+                                                                            <input type="text" class="form-input" :value="item.person_in_charge ?? ''"
+                                                                                :aria-label="'Person in charge, item ' + (index + 1) + ', ' + programSessionLabel(session)"
+                                                                                placeholder="Name or committee"
+                                                                                @input="item.person_in_charge = $event.target.value; saveProgramActivities()">
+                                                                        </label>
+                                                                        <button type="button" class="btn btn-ghost btn-icon agenda-remove" x-show="session.items.length > 1"
+                                                                            :aria-label="'Remove item ' + (index + 1) + ' from ' + programSessionLabel(session)"
+                                                                            @click="removeProgramItem(session, index)">
+                                                                            <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+                                                                        </button>
+                                                                        <p class="form-error agenda-message" role="alert" :id="'program-item-error-' + session.key + '-' + index"
+                                                                            x-show="programItemTimeError(session, item)" x-text="programItemTimeError(session, item)"></p>
+                                                                        <p class="agenda-message agenda-warning" x-show="!programItemTimeError(session, item) && programItemOverlap(session, item)"
+                                                                            x-text="programItemOverlap(session, item)"></p>
+                                                                    </li>
+                                                                </template>
+                                                            </ol>
+
+                                                            <button type="button" class="agenda-add" @click="addProgramItem(session)">
+                                                                <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+                                                                <span x-text="'Add item to ' + programSessionLabel(session)"></span>
+                                                            </button>
+                                                        </section>
+                                                    </template>
+                                                </div>
+                                            </li>
+                                        </template>
+                                    </ol>
+                                </div>
+                            </template>
+                            <div x-show="proposalCategory !== 'activity'" x-cloak>
+                                <label for="draft-major-activities" class="form-label">Major activities <span class="text-red-500">*</span></label>
+                                <textarea id="draft-major-activities" rows="3" class="form-input" aria-describedby="draft-major-activities-help"
+                                    placeholder="Enter major activity milestones (one per line)"
+                                    @input="queueSave('canonical_packet', { major_activities: $event.target.value })"
+                                    @change="queueSave('canonical_packet', { major_activities: $event.target.value })">{{ $majorActivitiesText }}</textarea>
+                                <p id="draft-major-activities-help" class="form-helper">Put each milestone on its own line.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="packet-group" role="group" aria-labelledby="program-reach-heading">
+                        <h3 id="program-reach-heading" class="packet-group-title">Outcome and reach</h3>
                         <div>
                             <label for="draft-expected-output" class="form-label">
                                 Expected output <span class="text-red-500">*</span>
@@ -474,7 +710,7 @@
                                 @change="queueSave('canonical_packet', { expected_output: $event.target.value })">{{ $packet?->expected_output }}</textarea>
                         </div>
 
-                        <div class="grid gap-5 sm:grid-cols-2">
+                        <div class="packet-reach-grid">
                             <div>
                                 <label for="draft-beneficiaries" class="form-label">
                                     Target beneficiaries / participants <span class="text-red-500">*</span>
@@ -487,7 +723,7 @@
 
                             <div>
                                 <label for="draft-delegate-count" class="form-label">Estimated delegate / participant count</label>
-                                <input id="draft-delegate-count" type="number" min="0" class="form-input"
+                                <input id="draft-delegate-count" type="number" min="0" inputmode="numeric" class="form-input"
                                     value="{{ $packet?->delegate_count }}" placeholder="e.g. 150"
                                     @input="queueSave('canonical_packet', { delegate_count: $event.target.value })"
                                     @change="queueSave('canonical_packet', { delegate_count: $event.target.value })">
@@ -524,8 +760,7 @@
                                 @input="queueSave('canonical_packet', { budget_cost: $event.target.value })"
                                 @change="queueSave('canonical_packet', { budget_cost: $event.target.value })">
                             <div id="draft-budget-item-total" class="mt-1 text-sm text-(--color-text-secondary)">
-                                <p>Item total <span x-text="(budgetItemCents / 100).toLocaleString('en-PH', { style: 'currency', currency: 'PHP' })"></span></p>
-                                <p x-cloak x-show="budgetMismatch" class="text-(--color-text-primary)">Item amounts must add up to the total budget cost.</p>
+                                <p>Item total <span x-text="formatPeso(budgetItemCents)"></span></p>
                             </div>
                         </div>
 
@@ -572,7 +807,29 @@
                                         </tr>
                                     </template>
                                 </tbody>
+                                <tfoot>
+                                    <tr>
+                                        <th scope="row" class="text-right">Item total</th>
+                                        <td class="font-semibold" x-text="formatPeso(budgetItemCents)"></td>
+                                        <td colspan="2" class="text-(--color-text-secondary)">
+                                            Total budget cost <span x-text="formatPeso(budgetTotalCents)"></span>
+                                        </td>
+                                    </tr>
+                                </tfoot>
                             </table>
+                        </div>
+                        <div role="status" aria-live="polite">
+                            <div x-cloak x-show="budgetMismatch"
+                                class="flex items-start gap-3 rounded-lg border border-(--color-warning) bg-(--color-warning-light) p-3 text-sm text-(--color-text-primary)">
+                                <svg class="mt-0.5 h-5 w-5 shrink-0 text-(--color-warning)" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+                                <p>
+                                    <strong>Items don’t match the total budget cost.</strong>
+                                    <span x-text="budgetDifferenceCents > 0
+                                        ? formatPeso(budgetDifferenceCents) + ' of the total is not itemized yet.'
+                                        : 'Items exceed the total by ' + formatPeso(-budgetDifferenceCents) + '.'"></span>
+                                    Adjust the items or the total before submitting.
+                                </p>
+                            </div>
                         </div>
                     </div>
                 </section>
@@ -655,7 +912,7 @@
                 <!-- ════════ SECTION 6: REVIEW AND SUBMIT ════════ -->
                 <section x-show="activeSection === 6" class="space-y-6" aria-labelledby="review-heading">
                     <div>
-                        <h2 id="review-heading" class="text-xl font-bold text-(--color-text-primary)">Review and submit</h2>
+                        <h2 id="review-heading" class="text-xl font-bold text-(--color-text-primary)">{{ $isRevision ? 'Review and resubmit' : 'Review and submit' }}</h2>
                         <p class="mt-1 text-sm text-(--color-text-secondary)">Resolve anything still missing, then send the proposal for review.</p>
                     </div>
 
@@ -692,19 +949,35 @@
                     </div>
 
                     <div class="rounded-lg border border-(--color-border) p-4 bg-(--color-surface-raised) text-sm text-(--color-text-secondary) space-y-2">
-                        <h3 class="font-semibold text-(--color-text-primary) text-sm">What happens after you submit</h3>
-                        <p>Your proposal goes to its reviewers and can no longer be edited unless one of them returns it for corrections.</p>
+                        <h3 class="font-semibold text-(--color-text-primary) text-sm">{{ $isRevision ? 'What happens after you resubmit' : 'What happens after you submit' }}</h3>
+                        <p>{{ $isRevision ? 'Your updated packet continues through the same approval process.' : 'Your proposal goes to its reviewers and can no longer be edited unless one of them returns it for corrections.' }}</p>
                         <p><a class="text-link" href="{{ route('dashboard.events.checklist', $event) }}" @click.prevent="flushPendingBefore($el.href)">See the reviewers and submission summary</a></p>
                     </div>
 
                     <!-- Submit Action Button -->
                     <div class="pt-2">
-                        <form method="POST" action="{{ route('dashboard.events.submit', $event) }}" @submit.prevent="submitAfterFlushing($event)">
+                        @if(session('error'))
+                            <p class="mb-4 rounded-lg border border-(--color-destructive) p-3 text-sm text-(--color-destructive)">{{ session('error') }}</p>
+                        @endif
+                        <form method="POST" action="{{ route('dashboard.events.submit', $event) }}" @submit.prevent="submitAfterFlushing($event)" class="space-y-4">
                             @csrf
+                            @foreach($revisionCycle?->items ?? [] as $item)
+                                @php($response = old('revision_responses.'.$item->id))
+                                <div>
+                                    <label class="form-label" for="revision-response-{{ $item->id }}">{{ $item->target_label }} · What did you change? (optional)</label>
+                                    <textarea id="revision-response-{{ $item->id }}" name="revision_responses[{{ $item->id }}]" class="form-input" rows="2" maxlength="2000">{{ is_string($response) ? $response : '' }}</textarea>
+                                </div>
+                            @endforeach
+                            @if($isRevision && !$revisionCycle && $returnedTasks->isNotEmpty())
+                                <label class="flex items-center gap-2">
+                                    <input type="checkbox" name="returned_tasks_addressed" value="1" @checked(old('returned_tasks_addressed')) required>
+                                    I addressed the returned tasks and corrected the proposal packet.
+                                </label>
+                            @endif
                             <button type="submit" class="btn btn-primary w-full py-3 text-base font-semibold"
                                 :disabled="missingCount > 0">
                                 <span x-show="missingCount > 0">Resolve missing requirements before submission</span>
-                                <span x-show="missingCount === 0">Submit for review</span>
+                                <span x-show="missingCount === 0">{{ $isRevision ? 'Resubmit' : 'Submit for review' }}</span>
                             </button>
                         </form>
                     </div>

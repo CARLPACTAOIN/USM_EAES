@@ -220,8 +220,8 @@ class ProposalOrganizerChecklistTest extends TestCase
             ->assertSee('Review target: Budget and funding')
             ->assertSee('#packet-section-budget', false)
             ->assertSee('Edit proposal')
-            ->assertSee('modal=proposal-edit', false)
-            ->assertSee('Submit proposal');
+            ->assertSee(route('dashboard.proposal-drafts.edit', $event), false)
+            ->assertDontSee('modal=proposal-edit', false);
     }
 
     public function test_checklist_lists_parallel_actions_prerequisite_blockers_and_latest_decision(): void
@@ -659,7 +659,11 @@ class ProposalOrganizerChecklistTest extends TestCase
             'specific_objectives' => ['Explain the approval workflow.'],
             'methodology' => 'Forum and guided workshop.',
             'program_activities' => [[
-                'time' => '08:00 - 10:00',
+                'date' => $event->start_date->toDateString(),
+                'start_time' => '08:00',
+                'end_time' => '10:00',
+                'session_name' => 'Session 1',
+                'time' => '08:00–10:00',
                 'activity' => 'Workflow forum',
                 'person_in_charge' => 'Organizer Lead',
             ]],

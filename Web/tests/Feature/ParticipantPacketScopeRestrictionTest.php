@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Livewire\Dashboard\EventProposalCreate;
 use App\Models\CanonicalPpaPacket;
 use App\Models\College;
 use App\Models\Department;
@@ -22,7 +21,6 @@ use DomainException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 class ParticipantPacketScopeRestrictionTest extends TestCase
@@ -119,62 +117,6 @@ class ParticipantPacketScopeRestrictionTest extends TestCase
         $event->refresh();
         $this->assertSame(CanonicalPpaPacket::ROLE_ORGANIZER, $event->canonicalPpaPacket->activity_role);
         $this->assertSame($originalTitle, $event->title);
-    }
-
-    public function test_livewire_proposal_create_rejects_participant_role(): void
-    {
-        $h = $this->createHierarchy();
-        $admin = $this->createAdmin($h['organizer']);
-        $eventDate = today()->addDays(10)->toDateString();
-
-        Livewire::actingAs($admin)
-            ->test(EventProposalCreate::class)
-            ->set('title', 'Livewire Direct Participant Attempt')
-            ->set('proposalCategory', 'activity')
-            ->set('activityRole', CanonicalPpaPacket::ROLE_PARTICIPANT)
-            ->set('startDate', $eventDate)
-            ->set('endDate', $eventDate)
-            ->set('locationType', 'off-campus')
-            ->set('locationDetails', 'Conference Center')
-            ->set('eventDays', [[
-                'date' => $eventDate,
-                'start_time' => '08:00',
-                'end_time' => '12:00',
-            ]])
-            ->set('evaluationQuestions', $this->customEvaluationQuestions())
-            ->call('createProposal')
-            ->assertHasErrors(['activityRole' => 'in']);
-
-        $this->assertDatabaseMissing('events', ['title' => 'Livewire Direct Participant Attempt']);
-    }
-
-    public function test_livewire_proposal_create_accepts_organizer_and_co_organizer_roles(): void
-    {
-        $h = $this->createHierarchy();
-        $admin = $this->createAdmin($h['organizer']);
-        $eventDate = today()->addDays(10)->toDateString();
-
-        Livewire::actingAs($admin)
-            ->test(EventProposalCreate::class)
-            ->set('title', 'Livewire Co-Organizer Test')
-            ->set('proposalCategory', 'activity')
-            ->set('activityRole', CanonicalPpaPacket::ROLE_CO_ORGANIZER)
-            ->set('startDate', $eventDate)
-            ->set('endDate', $eventDate)
-            ->set('locationType', 'off-campus')
-            ->set('locationDetails', 'Conference Center')
-            ->set('eventDays', [[
-                'date' => $eventDate,
-                'start_time' => '08:00',
-                'end_time' => '12:00',
-            ]])
-            ->set('evaluationQuestions', $this->customEvaluationQuestions())
-            ->call('createProposal')
-            ->assertHasNoErrors()
-            ->assertRedirect(route('dashboard.events'));
-
-        $event = Event::with('canonicalPpaPacket')->where('title', 'Livewire Co-Organizer Test')->firstOrFail();
-        $this->assertSame(CanonicalPpaPacket::ROLE_CO_ORGANIZER, $event->canonicalPpaPacket->activity_role);
     }
 
     public function test_api_proposal_store_rejects_participant_role_top_level_and_canonical_packet(): void

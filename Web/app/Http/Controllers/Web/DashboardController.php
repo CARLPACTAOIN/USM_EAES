@@ -119,13 +119,7 @@ class DashboardController extends Controller
      */
     public function events(Request $request)
     {
-        $user = $request->user();
-        $canCreateProposals = $user->can('create-proposals');
-
-        return view('dashboard.events.index', compact(
-            'user',
-            'canCreateProposals'
-        ));
+        return view('dashboard.events.index', ['user' => $request->user()]);
     }
 
     public function scannerCandidates(Request $request, Event $event)
@@ -541,7 +535,7 @@ class DashboardController extends Controller
             );
             $this->eventNotifications->notifyPendingInvitationsForEvent($event->fresh(['organization', 'participationScopes.organization', 'participationScopes.delegatedOrganization']));
         } catch (DomainException $exception) {
-            return redirect()->back()->with('error', $exception->getMessage());
+            return redirect()->back()->withInput()->with('error', $exception->getMessage());
         }
 
         return redirect()->route('dashboard.events.checklist', $event)->with('success', 'Proposal submitted for review.');

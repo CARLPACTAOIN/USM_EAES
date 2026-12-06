@@ -115,6 +115,12 @@ class EventsWorkspace extends Component
 
         app(DashboardEventWorkspaceService::class)->eventForWorkspace($user, $this->workspace, $eventId);
 
+        if ($modal === 'proposal-edit') {
+            $this->redirectRoute('dashboard.proposal-drafts.edit', ['event' => $eventId]);
+
+            return;
+        }
+
         // Submitting and tracking a proposal has its own page; only invitations stay in a dialog.
         if ($modal === 'workflow' && $this->workspace === 'organized') {
             $this->redirectRoute('dashboard.events.checklist', ['event' => $eventId]);

@@ -387,7 +387,7 @@ class ProposalWorkflowNotificationTest extends TestCase
         $data = $notification->data;
         $this->assertSame('workflow_task_revision_requested', $data['kind']);
         $this->assertSame(
-            route('dashboard.events.checklist', ['event' => $event, 'focus_task' => $task]).'#workflow-task-'.$task->id,
+            route('dashboard.proposal-drafts.edit', $event).'#returned-task-'.$task->id,
             $data['link']
         );
         $this->assertStringContainsString('Please update the venue risk assessment section.', $data['message']);

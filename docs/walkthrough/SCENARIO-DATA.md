@@ -8,7 +8,7 @@ Planned values. Record creation in PROGRESS.md.
 - Participant: CEIT LSG (seeded)
 - Venue: USM Gymnasium, Kabacan Main Campus
 - Event A: ICT Week Opening Assembly, future date, for returns and the venue amendment
-- Event B: ICT Week Tech Talk, scheduled on the scanning day
+- Event B: ICT Week Tech Talk, 2026-12-07 18:00-20:00 (one session), the scanning day; dates may be shifted by script for testing (record each shift in PROGRESS.md)
 
 ## Baseline after migrate and seed (verified on scratch SQLite)
 

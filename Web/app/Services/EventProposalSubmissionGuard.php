@@ -377,7 +377,7 @@ class EventProposalSubmissionGuard
         $proposalCategory = $packet->proposal_category ?: $event->proposal_category;
         $totalChecks++;
         if ($proposalCategory === 'activity') {
-            if (! $this->hasCompleteProgramActivities($packet->program_activities)) {
+            if (! $this->hasCompleteProgramActivities($event, $packet->program_activities)) {
                 $issues[] = [
                     'section' => 'program_and_beneficiaries',
                     'section_index' => 3,
@@ -385,7 +385,7 @@ class EventProposalSubmissionGuard
                     'field' => 'program_activities',
                     'target_id' => 'draft-activities',
                     'label' => 'program of activities',
-                    'message' => 'Complete program of activities with time, activity, and person-in-charge is required.',
+                    'message' => 'Add at least one item per session. Fill in each item’s activity, person-in-charge, and times within its session.',
                 ];
             } else {
                 $passedChecks++;
@@ -631,7 +631,7 @@ class EventProposalSubmissionGuard
     }
 
     /** @return list<string> */
-    private function missingStructuredPacketRequirements(object $packet, ?string $proposalCategory): array
+    private function missingStructuredPacketRequirements(Event $event, CanonicalPpaPacket $packet, ?string $proposalCategory): array
     {
         $missing = [];
 
@@ -640,7 +640,7 @@ class EventProposalSubmissionGuard
         }
 
         if ($proposalCategory === 'activity') {
-            if (! $this->hasCompleteProgramActivities($packet->program_activities)) {
+            if (! $this->hasCompleteProgramActivities($event, $packet->program_activities)) {
                 $missing[] = 'program of activities';
             }
         } elseif (! $this->hasNonBlankList($packet->major_activities)) {
@@ -669,24 +669,65 @@ class EventProposalSubmissionGuard
         return false;
     }
 
-    private function hasCompleteProgramActivities(mixed $activities): bool
+    private function hasCompleteProgramActivities(Event $event, ?array $activities): bool
     {
-        if (! is_array($activities) || $activities === []) {
-            return false;
-        }
+        $sessions = [];
+        foreach ($this->schedules->proposalDays($event) as $day) {
+            $date = $day['date'] ?? null;
+            if (! is_string($date) || blank($date) || empty($day['sessions'])) {
+                return false;
+            }
 
-        foreach ($activities as $activity) {
-            if (
-                is_array($activity)
-                && ! blank($activity['time'] ?? null)
-                && ! blank($activity['activity'] ?? null)
-                && (! blank($activity['person_in_charge'] ?? null) || ! blank($activity['persons_involved'] ?? null))
-            ) {
-                return true;
+            foreach ($day['sessions'] as $session) {
+                $start = $session['start_time'] ?? null;
+                $end = $session['end_time'] ?? null;
+                if (! $this->isProgramTime($start) || ! $this->isProgramTime($end) || $start >= $end) {
+                    return false;
+                }
+                $sessions["$date|$start|$end"] = true;
             }
         }
 
-        return false;
+        if ($sessions === []) {
+            return false;
+        }
+
+        $remaining = $sessions;
+        foreach ($activities ?? [] as $item) {
+            $date = $item['date'] ?? null;
+            $start = $item['start_time'] ?? null;
+            $end = $item['end_time'] ?? null;
+            if (
+                ! is_array($item)
+                || ! is_string($date)
+                || ! $this->isProgramTime($start) || ! $this->isProgramTime($end) || $start >= $end
+                || ! is_string($item['activity'] ?? null) || blank($item['activity'])
+                || ! is_string($item['person_in_charge'] ?? null) || blank($item['person_in_charge'])
+            ) {
+                return false;
+            }
+
+            // Rows saved before item times were added used the session window as their own times.
+            $usesSessionWindow = array_key_exists('session_start', $item) || array_key_exists('session_end', $item);
+            $sessionStart = $usesSessionWindow ? ($item['session_start'] ?? null) : $start;
+            $sessionEnd = $usesSessionWindow ? ($item['session_end'] ?? null) : $end;
+            if (! $this->isProgramTime($sessionStart) || ! $this->isProgramTime($sessionEnd)) {
+                return false;
+            }
+
+            $key = "$date|$sessionStart|$sessionEnd";
+            if (! isset($sessions[$key]) || $start < $sessionStart || $end > $sessionEnd) {
+                return false;
+            }
+            unset($remaining[$key]);
+        }
+
+        return $remaining === [];
+    }
+
+    private function isProgramTime(mixed $time): bool
+    {
+        return is_string($time) && preg_match('/\A(?:[01][0-9]|2[0-3]):[0-5][0-9]\z/', $time) === 1;
     }
 
     private function hasCompleteBudgetBreakdown(mixed $items): bool

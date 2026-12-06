@@ -827,7 +827,10 @@ class ProposalProcessTemplateManagementTest extends TestCase
             'methodology' => 'Conduct the event on campus.',
             'program_activities' => [[
                 'date' => today()->addMonth()->toDateString(),
-                'time' => '08:00 - 17:00',
+                'start_time' => '08:00',
+                'end_time' => '17:00',
+                'session_name' => 'Session 1',
+                'time' => '08:00–17:00',
                 'activity' => $event->title,
                 'person_in_charge' => 'Organizer Lead',
             ]],

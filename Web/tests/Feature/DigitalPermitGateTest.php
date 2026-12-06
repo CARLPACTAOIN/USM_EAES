@@ -224,6 +224,7 @@ class DigitalPermitGateTest extends TestCase
         $this->assertSame($run->id, $version->workflow_run_id);
         $this->assertSame($osaTrail->reference_id, $version->verification_reference);
         $this->assertSame('Digital Permit Packet', data_get($version->canonical_packet_snapshot, 'title'));
+        $this->assertSame($event->canonicalPpaPacket->program_activities, data_get($version->canonical_packet_snapshot, 'program_activities'));
         $this->assertSame($event->venue_confirmation_document_path, data_get($version->evidence_snapshot, 'venue_confirmation_document_path'));
         $this->assertSame([$securityTrail->id, $osaTrail->id], collect($version->approval_metadata_snapshot)->pluck('approval_trail_id')->all());
         $this->assertDatabaseHas('permit_copy_owners', ['event_permit_version_id' => $version->id, 'owner_type' => 'osa', 'owner_name' => 'Office of Student Affairs']);
@@ -478,7 +479,10 @@ class DigitalPermitGateTest extends TestCase
             'methodology' => 'Route and approve the workflow.',
             'program_activities' => [[
                 'date' => today()->addMonth()->toDateString(),
-                'time' => '08:00 - 12:00',
+                'start_time' => '08:00',
+                'end_time' => '12:00',
+                'session_name' => 'Session 1',
+                'time' => '08:00–12:00',
                 'activity' => 'Permit activity',
                 'person_in_charge' => 'Permit Proponent',
             ]],

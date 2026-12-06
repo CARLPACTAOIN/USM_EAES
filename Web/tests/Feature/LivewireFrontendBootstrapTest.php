@@ -30,7 +30,7 @@ class LivewireFrontendBootstrapTest extends TestCase
     public function test_modal_editor_controls_use_immediate_alpine_state(): void
     {
         $appJs = file_get_contents(resource_path('js/app.js'));
-        $createView = file_get_contents(resource_path('views/livewire/dashboard/event-proposal-create.blade.php'));
+        $editorView = file_get_contents(resource_path('views/dashboard/events/proposal-draft-editor.blade.php'));
         $rulesView = file_get_contents(resource_path('views/livewire/dashboard/event-attendance-rules.blade.php'));
         $workflowView = file_get_contents(resource_path('views/livewire/dashboard/event-proposal-workflow.blade.php'));
         $participantScopesView = file_get_contents(resource_path('views/livewire/dashboard/event-participant-scopes.blade.php'));
@@ -38,15 +38,12 @@ class LivewireFrontendBootstrapTest extends TestCase
         $adminAccessView = file_get_contents(resource_path('views/dashboard/admin-users/index.blade.php'));
         $eventsIndexView = file_get_contents(resource_path('views/dashboard/events/index.blade.php'));
 
-        $this->assertStringContainsString("Alpine.data('eventScheduleEditor'", $appJs);
+        $this->assertStringContainsString("Alpine.data('ppaPacketWorkspace'", $appJs);
         $this->assertStringContainsString("Alpine.data('adminAssignmentForm'", $appJs);
         $this->assertStringContainsString("Alpine.data('organizationForm'", $appJs);
         $this->assertStringContainsString("Alpine.data('participantAudienceBuilder'", $appJs);
-        $this->assertStringContainsString("\$wire.entangle('eventDays')", $createView);
-        $this->assertStringContainsString('x-on:click="addDay()"', $createView);
-        $this->assertStringContainsString('x-on:click="removeDay(index)"', $createView);
-        $this->assertStringNotContainsString('wire:click="addDay"', $createView);
-        $this->assertStringNotContainsString('wire:click="removeDay', $createView);
+        $this->assertStringContainsString('x-data="ppaPacketWorkspace(', $editorView);
+        $this->assertStringNotContainsString('create-event-modal', $eventsIndexView);
 
         $this->assertStringContainsString("\$wire.entangle('eventLateCutoffMin')", $rulesView);
         $this->assertStringContainsString("'is-selected': String(cutoff) === '15'", $rulesView);

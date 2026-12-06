@@ -245,20 +245,20 @@ Evidence: **Run** = observed in execution. **Code** = read in source, not reprod
 - **Recommendation:** UI/UX pass on the Workflow Templates page (owner request): wizard start step, modal scrolling, and the related items in Task 8.1 notes.
 
 ## F-030 Proposal drafts have no event times, days, or sessions
-- **Status:** Fixed 2026-12-06 (Codex, uncommitted); awaiting owner check in Task 9.1b. Per-day schedule with sessions in Schedule and venue; stored on the draft and written to `event_days` and sessions at first submission and resubmission; readiness blocks a missing or invalid schedule. 79 tests in OrganizerProposalDraftTest and ProposalWorkflowTest passed on rerun.
+- **Status:** Fixed 2026-12-06 (commit abfa92e); confirmed by owner in Task 9.1b. Inline time errors and budget warning added after owner feedback. Per-day schedule with sessions in Schedule and venue; stored on the draft and written to `event_days` and sessions at first submission and resubmission; readiness blocks a missing or invalid schedule. 79 tests in OrganizerProposalDraftTest and ProposalWorkflowTest passed on rerun.
 - **Module / role:** proposal draft editor / Secretary. **Severity:** High. **Evidence:** Run (owner, Task 9.1 I: no place to set times or sessions; database: 0 `event_days`, readiness 100% and submittable), Code
 - **Expected / actual:** the packet captures each day's start and end time and its sessions (PRD Feature 2.1 schedule details; Epic 4 and Feature 5.3 compute attendance and lifecycle from `event_days`) / the document workspace (`proposal-draft-editor.blade.php`, `OrganizerProposalDraftService`) saves only start and end dates. Days and sessions are written only by `EventProposalDraftService`, which serves the legacy Livewire revision modal and the API.
 - **Impact:** a draft can be submitted and approved with no schedule, which leaves the scanner, scan windows, lifecycle phases, and evaluation window without data (stages 15 to 18).
 - **Recommendation:** add a per-day schedule with sessions to the Schedule and venue section, saved through the same day/session normalizer, and add a readiness check requiring at least one complete day.
 
 ## F-031 Budget items are not reconciled with the total budget
-- **Status:** Fixed 2026-12-06 (Codex, uncommitted); awaiting owner check in Task 9.1b.
+- **Status:** Fixed 2026-12-06 (commit abfa92e); confirmed by owner in Task 9.1b. Inline time errors and budget warning added after owner feedback.
 - **Module / role:** proposal draft editor / Secretary. **Severity:** Medium. **Evidence:** Run (owner, Task 9.1 G: total 5,000, items 300; readiness 100%)
 - **Root cause:** `hasCompleteBudgetBreakdown` only needs one item with a name and a numeric amount.
 - **Recommendation:** show the item sum next to the total and flag a mismatch before submission, or derive the total from the items.
 
 ## F-032 Proposal dates are not checked for order or lead time
-- **Status:** Fixed 2026-12-06 (Codex, uncommitted); awaiting owner check in Task 9.1b.
+- **Status:** Fixed 2026-12-06 (commit abfa92e); confirmed by owner in Task 9.1b. Inline time errors and budget warning added after owner feedback.
 - **Module / role:** proposal draft editor / Secretary. **Severity:** Medium. **Evidence:** Run (owner, Task 9.1 E: end before start not flagged; the saved draft starts 2026-12-06, the day after it was written, at 100%)
 - **Root cause:** the guard only checks that both dates are present; the request accepts any date.
 - **Recommendation:** require end on or after start, and a start date in the future. A minimum lead time is an OSA policy question to ask before adding one.
@@ -268,3 +268,52 @@ Evidence: **Run** = observed in execution. **Code** = read in source, not reprod
 - **Module / role:** proposal draft editor / Secretary. **Severity:** Low. **Evidence:** Run (Task 9.1 F; database: on-campus draft still has `venue_confirmation_document_original_name` "img002.pdf" on the event and packet, with no attachment row)
 - **Expected / actual:** switching away from off-campus clears or hides the private evidence / the file reference and stored file remain, so it may reappear in previews or permit snapshots.
 - **Recommendation:** clear the evidence (and delete the private file) when the location type leaves off-campus, or keep it only while off-campus is selected; check the preview and permit snapshot paths.
+
+## F-034 Location dropdown shows On-campus when nothing is saved
+- **Status:** Fixed 2026-12-06 (uncommitted): the dropdown starts on a disabled "Select where the activity will happen" option until a type is saved, and no venue branch shows until then. Draft tests pass (21).
+- **Module / role:** proposal draft editor / Secretary, President. **Severity:** Medium. **Evidence:** Run (owner, Task 9.1 D; Task 9.2 E: Event B at 93% with "Select a venue classification" while the dropdown read On-campus and USM Gymnasium was saved; database `location_type` null)
+- **Root cause:** the view defaulted the displayed type to `on-campus` when `location_type` was null; only a change event saved it.
+
+## F-035 Program of activities has no date and repeats the schedule
+- **Status:** Fixed 2026-12-06 (Codex, uncommitted; 80 tests in OrganizerProposalDraftTest and ProposalWorkflowTest pass, Codex ran 408; Claude checked add item and the out-of-session error in Chrome with saving blocked); awaiting owner check. Owner decision: the program stays (it is part of USM's PPA) and is required for Activity proposals; its rows are generated from the schedule, one per session per day, with date, time and session filled in, so the organizer types only the activity and person-in-charge. A session can hold several program items: its first row is automatic, more can be added, and each item's times must fall inside its session. An earlier per-day agenda design and a removal were both abandoned and backed out.
+- **Module / role:** proposal draft editor / Secretary, President. **Severity:** Medium. **Evidence:** Run (owner, Task 9.2: no date field; preview shows N/A for Date; times are free text such as "8-9"; the same times are entered again after the day/session schedule)
+- **Root cause:** the editor saves `{time, activity, person_in_charge}` while the preview reads `date`; the program predates the per-day schedule (F-030).
+
+## F-036 Draft proposals and draft template versions cannot be deleted
+- **Status:** Open (owner request, deferred).
+- **Module / role:** Events, Workflow Templates / organizer, OSA. **Severity:** Low. **Evidence:** Run (owner, Stage 9 close: a test draft had to be deleted by Claude in the database)
+- **Expected / actual:** an organizer can delete an unsubmitted draft, and OSA can delete an unpublished template draft / no delete action exists.
+- **Recommendation:** allow deletion only before first submission (proposal) or publication (template), with confirmation and an audit entry; never for submitted proposals or published versions.
+
+## F-037 Missing-approver error does not say what is missing or what to do
+- **Status:** Open.
+- **Module / role:** proposal submission / Secretary, President. **Severity:** Low. **Evidence:** Run (owner, Task 10.1 B and E: toast "College Dean could not be resolved for workflow step College Dean Endorsement."; cause: the only active Dean is appointed to CFCST, PSITS is in CEIT)
+- **Expected / actual:** the submitter learns that the CEIT Dean is not appointed and that OSA has been alerted / the message names neither the college nor the next step. OSA did receive "Workflow assignment failed" (as the PRD requires).
+- **Recommendation:** name the office and scope ("No active College Dean for CEIT") and add "OSA has been notified; your draft is unchanged."
+
+## F-038 Permit certificate looks cluttered and has no USM logo
+- **Status:** Open (owner request). The USM logo file is not in the repository; the owner needs to supply an approved copy.
+- **Module / role:** permit certificate / OSA, organizer. **Severity:** Medium. **Evidence:** Run (owner, Task 12.1 B: v1 certificate "cluttered and unorganized")
+- **Recommendation:** redesign the certificate layout (UI/UX pass): institutional header with the USM logo, clear permit identity block (event, organizer, dates, venue, version, verification reference), schedule, and the approval metadata blocks, printable on one page.
+
+## F-039 Approvers have no history of the proposals they reviewed
+- **Status:** Open.
+- **Module / role:** Workflow Tasks / institutional approvers (Security, Custodian, Chair, Dean, Adviser). **Severity:** Medium. **Evidence:** Run (owner, Task 12.1 E: Ernesto and Teresita could not find Event B after approval), Code (the Workflow Tasks inbox lists only open tasks; `userCanAccessEventTaskContext` already lets an assigned approver open the event's documents and certificate at any status, so this is a navigation gap, not a permission block)
+- **Expected / actual:** an approver can look back at the proposals they decided and their permits; the Office of Security, a Permit Copy Owner (PRD Feature 2.5), can open its permit copies / once decided, the proposal disappears from their view.
+- **Recommendation:** add a "Reviewed" or history view to Workflow Tasks (decided tasks with decision, date, event status, and links to the task page, previews, and permit certificate).
+
+## F-040 Returned proposals open the old edit popup, so they cannot be corrected or resubmitted
+- **Status:** Fixed 2026-12-06 (Codex, uncommitted): revisions move to the page editor with the reviewer's remarks, jump links, and Resubmit; the old popup (`EventProposalCreate`) is deleted; N/A fields re-sourced. Claude reran 93 proposal tests (pass), repaired the demo seeder (program format and future-start rule), and confirmed in Chrome that Corrections → Edit proposal opens the editor with the remarks banner without saving anything. Awaiting owner redo of Task 11.2 C-G.
+- **Module / role:** Events, revision loop / Secretary, President. **Severity:** High. **Evidence:** Run (owner, Task 11.2 C-G: "Edit Proposal" opened the legacy create/edit popup, which has no budget breakdown or schedule/program rows; nothing could be resubmitted; several displayed values show N/A because they read fields only the old popup filled). Database: Event A unchanged by the popup.
+- **Expected / actual:** a returned proposal opens in the same editor it was drafted in, shows the remarks, and can be corrected and resubmitted (PRD Feature 2.4) / the old popup opens and the loop stops.
+
+## F-041 Editor says "Saved just now" when nothing was saved
+- **Status:** Open.
+- **Module / role:** proposal draft editor / organizer. **Severity:** Low. **Evidence:** Run (Claude, Chrome: opening Event A in revision mode showed "Saved just now"; database packet `updated_at` unchanged)
+- **Recommendation:** show the last real save time from the server ("Last saved 2:10 PM") until the first autosave in this visit.
+
+## F-042 Revision links do not lead to the section that needs correction
+- **Status:** Open.
+- **Module / role:** checklist, revision editor / Secretary, President. **Severity:** Low. **Evidence:** Run (owner, Task 11.2 C and E: checklist "Edit proposal" opens the editor at Basics; the checklist's "Review target: Budget and funding" link opens the proposal preview at `#packet-section-budget` instead of the editor)
+- **Expected / actual:** both lead into the editor at the returned section (Budget) / the editor's first section, or the read-only preview.
+- **Recommendation:** for revision_requested proposals, link review targets and "Edit proposal" to the editor with the first returned section selected (`?section=4` plus the field anchor); keep the preview link as a separate "View" action.

@@ -70,19 +70,7 @@
                     <p class="form-label">Major Activities / Program of Activities</p>
                     @if(($packet->program_activities ?? []) !== [])
                         <div class="table-responsive mt-2">
-                            <table class="data-table">
-                                <thead><tr><th>Date</th><th>Time</th><th>Activity</th><th>Person-in-Charge</th></tr></thead>
-                                <tbody>
-                                    @foreach($packet->program_activities as $activity)
-                                        <tr>
-                                            <td>{{ $activity['date'] ?? 'N/A' }}</td>
-                                            <td>{{ $activity['time'] ?? 'N/A' }}</td>
-                                            <td>{{ $activity['activity'] ?? 'N/A' }}</td>
-                                            <td>{{ $activity['person_in_charge'] ?? 'N/A' }}</td>
-                                        </tr>
-                                    @endforeach
-                                </tbody>
-                            </table>
+                            <x-proposal-program-table :activities="$packet->program_activities" />
                         </div>
                     @else
                         <ul class="list-disc pl-5">

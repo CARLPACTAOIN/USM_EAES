@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Livewire\Dashboard\EventProposalCreate;
 use App\Models\AdminAssignment;
 use App\Models\CanonicalPpaPacket;
 use App\Models\College;
@@ -24,7 +23,6 @@ use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 class VenueAvailabilityTest extends TestCase
@@ -101,30 +99,6 @@ class VenueAvailabilityTest extends TestCase
         $this->actingAs($organizer)->get(route('dashboard.venue-availability'))
             ->assertOk()
             ->assertSee('System-recorded usage only; confirm reservation with the managing office.');
-    }
-
-    public function test_proposal_modal_warns_about_confirmed_catalog_venue_usage(): void
-    {
-        [, $organization] = $this->hierarchy();
-        $organizer = $this->admin('Society Admin', $organization);
-        $venue = Venue::factory()->create(['name' => 'Main Gym']);
-        $date = today()->addMonth()->toDateString();
-
-        $this->event($organization, [
-            'title' => 'Approved Assembly',
-            'status' => Event::STATUS_APPROVED,
-            'venue_id' => $venue->id,
-            'location_details' => $venue->displayName(),
-        ], $date, '10:00', '12:00');
-
-        Livewire::actingAs($organizer)
-            ->test(EventProposalCreate::class)
-            ->set('startDate', $date)
-            ->set('endDate', $date)
-            ->set('eventDays', [['date' => $date, 'start_time' => '09:30', 'end_time' => '10:30']])
-            ->set('venueId', $venue->id)
-            ->assertSee('Confirmed system-recorded usage overlaps this venue/time.')
-            ->assertSee('Open full availability view');
     }
 
     public function test_manual_on_campus_venue_stays_in_draft_without_creating_catalog_record(): void

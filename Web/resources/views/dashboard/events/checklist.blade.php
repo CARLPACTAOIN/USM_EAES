@@ -193,29 +193,7 @@
                                 <a class="btn btn-secondary" href="{{ $packetEditUrl }}">Edit proposal</a>
                             @endif
 
-                            @if($event->status === \App\Models\Event::STATUS_REVISION_REQUESTED && $returnedTasks->isNotEmpty())
-                                <form method="POST" action="{{ route('dashboard.events.submit', $event) }}" class="space-y-3">
-                                    @csrf
-                                    @php($revisionCycle = $workflowRun?->revisionCycles->first())
-                                    @if($revisionCycle)
-                                        <div class="revision-list">
-                                            <p class="font-semibold">Revision cycle {{ $revisionCycle->cycle_number }} corrections</p>
-                                            <p class="mt-1">{{ $revisionCycle->overall_remarks }}</p>
-                                            <ul class="mt-2 space-y-1">
-                                                @foreach($revisionCycle->items as $item)
-                                                    <li>
-                                                        <a class="font-medium underline decoration-rose-300 underline-offset-2" href="{{ route('dashboard.events.proposal-preview', $event) }}#{{ $item->target_anchor }}" target="_blank" rel="noopener">{{ $item->target_label }}</a>
-                                                        @if($item->item_note)<span class="text-(--color-text-secondary)">— {{ $item->item_note }}</span>@endif
-                                                        <label class="mt-2 block text-xs font-semibold" for="revision-response-{{ $item->id }}">Your response (optional)</label>
-                                                        <textarea id="revision-response-{{ $item->id }}" name="revision_responses[{{ $item->id }}]" class="form-input mt-1" rows="2" maxlength="2000">{{ old('revision_responses.'.$item->id) }}</textarea>
-                                                    </li>
-                                                @endforeach
-                                            </ul>
-                                        </div>
-                                    @endif
-                                    <button type="submit" class="btn btn-primary">{{ $submitLabel }}</button>
-                                </form>
-                            @elseif($event->status === \App\Models\Event::STATUS_DRAFT)
+                            @if($canEditPacket && $event->status === \App\Models\Event::STATUS_DRAFT)
                                 <form method="POST" action="{{ route('dashboard.events.submit', $event) }}">
                                     @csrf
                                     <button type="submit" class="btn btn-primary">{{ $submitLabel }}</button>

@@ -394,6 +394,7 @@ class DemoScenarioSeeder extends Seeder
             'date' => $date->copy()->addDays($day)->toDateString(),
             'start_time' => $start,
             'end_time' => $end,
+            'sessions' => [['name' => $name, 'start_time' => $start, 'end_time' => $end, 'required_for_attendance' => true]],
         ]);
         $event = $drafts->save($event, $actor, [
             'title' => $title,
@@ -416,7 +417,12 @@ class DemoScenarioSeeder extends Seeder
                 'methodology' => 'Faculty demonstrations followed by small-group exercises and open feedback.',
                 'program_activities' => $schedule->map(fn (array $day): array => [
                     'date' => $day['date'],
-                    'time' => $day['start_time'].' - '.$day['end_time'],
+                    'session_start' => $day['start_time'],
+                    'session_end' => $day['end_time'],
+                    'session_name' => $name,
+                    'start_time' => $day['start_time'],
+                    'end_time' => $day['end_time'],
+                    'time' => $day['start_time'].'–'.$day['end_time'],
                     'activity' => $name,
                     'person_in_charge' => $actor->name,
                 ])->all(),
@@ -427,17 +433,55 @@ class DemoScenarioSeeder extends Seeder
         ]);
 
         foreach ($schedule as $index => $day) {
-            $event->eventDays()->firstOrCreate(['day_number' => $index + 1], $day);
+            $event->eventDays()->firstOrCreate(['day_number' => $index + 1], collect($day)->except('sessions')->all());
         }
 
         if ($draft) {
             return $event;
         }
 
+        // Submission requires a future start, so past and same-day fixtures are submitted
+        // with future dates and moved back to their real dates before any decision or permit.
+        $shiftDays = $date->copy()->startOfDay()->isAfter(now()->startOfDay())
+            ? 0
+            : (int) $date->copy()->startOfDay()->diffInDays(now()->addDay()->startOfDay());
+        if ($shiftDays > 0) {
+            $this->shiftProposalDates($event, $shiftDays);
+        }
         $event = app(EventPermitService::class)->submit($event->fresh(), $actor);
+        if ($shiftDays > 0) {
+            $this->shiftProposalDates($event, -$shiftDays);
+            $event = $event->fresh();
+        }
         $this->routeDemoTasks($event->workflowRun()->sole());
 
         return $event;
+    }
+
+    /** Move a fixture proposal's dates by whole days across the event, its days, and its packet. */
+    private function shiftProposalDates(Event $event, int $days): void
+    {
+        $shift = fn (mixed $date): ?string => $date ? Carbon::parse($date)->addDays($days)->toDateString() : null;
+
+        $event->eventDays()->get()->each(fn ($day) => $day->update(['date' => $shift($day->date)]));
+        $demographics = $event->target_demographics ?? [];
+        if (is_array($demographics['event_days'] ?? null)) {
+            $demographics['event_days'] = collect($demographics['event_days'])
+                ->map(fn (array $day): array => ['date' => $shift($day['date'] ?? null)] + $day)->all();
+        }
+        $event->update([
+            'start_date' => $shift($event->start_date),
+            'end_date' => $shift($event->end_date),
+            'target_demographics' => $demographics,
+        ]);
+
+        $packet = $event->canonicalPpaPacket()->first();
+        $packet?->update([
+            'start_date' => $shift($packet->start_date),
+            'end_date' => $shift($packet->end_date),
+            'program_activities' => collect($packet->program_activities ?? [])
+                ->map(fn (array $item): array => ['date' => $shift($item['date'] ?? null)] + $item)->all(),
+        ]);
     }
 
     private function routeDemoTasks(ProposalWorkflowRun $run): void

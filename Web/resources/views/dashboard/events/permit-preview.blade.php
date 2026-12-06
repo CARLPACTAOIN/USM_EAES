@@ -51,19 +51,8 @@
         <section class="card p-5">
             <h2 class="text-lg font-semibold">Schedule</h2>
             <div class="table-responsive mt-4">
-                <table class="data-table">
-                    <thead><tr><th>Date</th><th>Time</th><th>Activity</th><th>Person-in-Charge</th></tr></thead>
-                    <tbody>
-                        @foreach($packet->program_activities ?? [] as $activity)
-                            <tr>
-                                <td>{{ $activity['date'] ?? 'N/A' }}</td>
-                                <td>{{ $activity['time'] ?? 'N/A' }}</td>
-                                <td>{{ $activity['activity'] ?? $packet->title }}</td>
-                                <td>{{ $activity['person_in_charge'] ?? $packet->proponent_name }}</td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
+                <x-proposal-program-table :activities="$packet->program_activities"
+                    :activity-fallback="$packet->title" :person-fallback="$packet->proponent_name" />
             </div>
         </section>
 

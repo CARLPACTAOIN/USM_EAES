@@ -78,11 +78,7 @@ class OrganizerChecklistService
                 && ! $user->hasRole('Super Admin (OSA)')
                 && in_array($event->status, [Event::STATUS_DRAFT, Event::STATUS_REVISION_REQUESTED], true),
             'submitLabel' => $this->workflows->submissionNeedsPresident($event, $user) ? 'Submit to President' : 'Submit proposal',
-            'packetEditUrl' => route('dashboard.events', [
-                'status' => Event::STATUS_REVISION_REQUESTED,
-                'modal' => 'proposal-edit',
-                'event' => $event,
-            ]),
+            'packetEditUrl' => route('dashboard.proposal-drafts.edit', $event),
         ];
     }
 

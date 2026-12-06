@@ -82,6 +82,7 @@ class OrganizerProposalDraftService
     public function __construct(
         private readonly AdminScopeService $adminScopes,
         private readonly ProposalGovernanceService $governance,
+        private readonly EventSessionScheduleService $schedules,
     ) {}
 
     public function start(User $actor): Event
@@ -166,7 +167,8 @@ class OrganizerProposalDraftService
                 $demographics['evaluation_questions'] = $data['evaluation_questions'];
                 $eventUpdates['target_demographics'] = $demographics;
             }
-            if (Arr::has($data, 'event_days')) {
+            $scheduleChanged = Arr::has($data, 'event_days') && $data['event_days'] != $this->schedules->proposalDays($event);
+            if ($scheduleChanged) {
                 $demographics = $eventUpdates['target_demographics'] ?? ($event->target_demographics ?? []);
                 $demographics['event_days'] = $data['event_days'];
                 $eventUpdates['target_demographics'] = $demographics;
@@ -205,6 +207,13 @@ class OrganizerProposalDraftService
 
             $packet = $event->canonicalPpaPacket()->firstOrFail();
             $packetUpdates = $this->packetUpdates($data, $eventUpdates);
+            if ($scheduleChanged) {
+                $packetUpdates['schedule_summary'] = [
+                    'start_date' => $event->start_date?->toDateString(),
+                    'end_date' => $event->end_date?->toDateString(),
+                    'event_days' => $data['event_days'],
+                ];
+            }
             if ($event->usesRosterProponent()) {
                 unset($packetUpdates['proponent_name'], $packetUpdates['proponent_email'], $packetUpdates['proponent_position']);
             }

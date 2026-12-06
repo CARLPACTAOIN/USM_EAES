@@ -94,6 +94,9 @@ Alpine.data('ppaPacketWorkspace', ({
     initialEndDate = '',
     initialEventDays = [],
     initialProgramActivities = [],
+    initialProposalCategory = '',
+    isRevision = false,
+    submissionFailed = false,
 }) => ({
     eventId,
     saveUrl,
@@ -117,7 +120,8 @@ Alpine.data('ppaPacketWorkspace', ({
     startDate: initialStartDate,
     endDate: initialEndDate,
     eventDays: initialEventDays,
-    programActivities: Array.isArray(initialProgramActivities) && initialProgramActivities.length ? initialProgramActivities : [{ time: '', activity: '', person_in_charge: '' }],
+    proposalCategory: initialProposalCategory,
+    programEntries: {},
     debounceTimer: null,
 
     sectionMap: {
@@ -131,13 +135,38 @@ Alpine.data('ppaPacketWorkspace', ({
 
     init() {
         this.syncEventDays();
+        for (const day of this.eventDays) {
+            this.programEntries[day.date] = (day.sessions ?? []).map(() => []);
+        }
+        for (const row of Array.isArray(initialProgramActivities) ? initialProgramActivities : []) {
+            if (!row || !Object.hasOwn(row, 'start_time') || !Object.hasOwn(row, 'end_time')) continue;
+
+            const day = this.eventDays.find(day => day.date === row.date);
+            const sessions = day?.sessions ?? [];
+
+            const start = Object.hasOwn(row, 'session_start') ? row.session_start : row.start_time;
+            const end = Object.hasOwn(row, 'session_end') ? row.session_end : row.end_time;
+            const matchesWindow = session => (session.start_time || '') === (start || '')
+                && (session.end_time || '') === (end || '');
+            let index = sessions.findIndex(session => matchesWindow(session) && session.name === row.session_name);
+            if (index === -1) index = sessions.findIndex(matchesWindow);
+            if (index === -1) continue;
+
+            this.programEntries[day.date][index].push({
+                start_time: row.start_time ?? (start ? '' : undefined),
+                end_time: row.end_time ?? (end ? '' : undefined),
+                activity: row.activity ?? '',
+                person_in_charge: row.person_in_charge ?? '',
+            });
+        }
+        this.syncProgramEntries();
 
         const savedSection = sessionStorage.getItem('eaes_ppa_draft_section_' + this.eventId);
         const urlParams = new URLSearchParams(window.location.search);
         const paramSection = urlParams.get('section');
         const hashSection = window.location.hash ? window.location.hash.replace('#section-', '') : null;
 
-        const candidate = paramSection || hashSection || savedSection;
+        const candidate = submissionFailed ? '6' : (paramSection || hashSection || savedSection);
         if (candidate) {
             const num = parseInt(candidate, 10);
             if (num >= 1 && num <= 6) {
@@ -183,15 +212,118 @@ Alpine.data('ppaPacketWorkspace', ({
 
     saveEventDays() {
         this.queueSave('event_days', this.eventDays);
+        this.syncProgramEntries();
+        this.saveProgramActivities();
     },
 
     addEventSession(day) {
-        day.sessions.push(scheduleSession({}));
+        // A new session fills the first free stretch of the day, so it starts out valid.
+        let gap = null;
+        if (day.start_time && day.end_time && day.start_time < day.end_time) {
+            let cursor = day.start_time;
+            const taken = day.sessions.filter(s => s.start_time && s.end_time && s.start_time < s.end_time)
+                .sort((a, b) => a.start_time.localeCompare(b.start_time));
+            for (const session of taken) {
+                if (session.start_time > cursor) { gap = [cursor, session.start_time]; break; }
+                if (session.end_time > cursor) cursor = session.end_time;
+            }
+            if (!gap && cursor < day.end_time) gap = [cursor, day.end_time];
+        }
+        day.sessions.push({ ...scheduleSession({}), start_time: gap?.[0] ?? '', end_time: gap?.[1] ?? '' });
         this.saveEventDays();
+        const index = day.sessions.length - 1;
+        this.$nextTick(() => document.getElementById(`schedule-session-${day.date}-${index}-name`)?.focus());
+    },
+
+    // The server clears fields that do not apply to the new venue type; clear them here too
+    // so a hidden input never shows a value that is no longer saved.
+    updateLocationType(value) {
+        this.locationType = value;
+        this.queueSave('location_type', value);
+        if (value !== 'on-campus' && this.$refs.venueSelect) this.$refs.venueSelect.value = '';
+        if (value !== 'off-campus') {
+            ['draft-confirmation-office', 'draft-confirmation-date', 'draft-confirmation-reference']
+                .forEach(id => { const input = document.getElementById(id); if (input) input.value = ''; });
+        }
+    },
+
+    // Time fields hide Chrome's clock icon to fit the agenda columns; a click opens the picker instead.
+    openTimePicker(event) {
+        try { event.target.showPicker?.(); } catch { /* the picker is optional */ }
+    },
+
+    scheduleOpenDays: {},
+
+    get scheduleDays() {
+        if (!this.hasScheduleRange) return [];
+        return this.eventDays.map((day, index) => ({ day, number: index + 1, problems: this.scheduleDayProblems(day) }));
+    },
+
+    scheduleDayProblems(day) {
+        const dayHours = !day.start_time || !day.end_time || this.dayTimeError(day) ? 1 : 0;
+        return dayHours + day.sessions.filter(session => !session.start_time || !session.end_time
+            || this.sessionTimeError(day, session)).length;
+    },
+
+    isScheduleDayOpen(entry) {
+        if (Object.hasOwn(this.scheduleOpenDays, entry.day.date)) return this.scheduleOpenDays[entry.day.date];
+        const days = this.scheduleDays;
+        if (days.length <= 2) return true;
+        return (days.find(d => d.problems > 0) || days[0]).day.date === entry.day.date;
+    },
+
+    toggleScheduleDay(entry) {
+        this.scheduleOpenDays[entry.day.date] = !this.isScheduleDayOpen(entry);
+    },
+
+    setAllScheduleDays(open) {
+        this.scheduleOpenDays = Object.fromEntries(this.eventDays.map(day => [day.date, open]));
+    },
+
+    scheduleDaySummary(entry) {
+        const count = entry.day.sessions.length;
+        return this.formatClockRange(entry.day.start_time, entry.day.end_time) + ', ' + count + (count === 1 ? ' session' : ' sessions');
+    },
+
+    get scheduleRangeLabel() {
+        if (!this.hasScheduleRange) return '';
+        const count = this.eventDays.length;
+        return count === 1 ? '1 day' : `${count} days`;
+    },
+
+    // Mirrors the readiness checks for the date range so problems show beside the dates.
+    get scheduleDateError() {
+        const start = parseScheduleDate(this.startDate);
+        const end = parseScheduleDate(this.endDate);
+        if (start && end && end < start) return 'The end date must be on or after the start date.';
+        const today = formatScheduleDate(new Date(Date.UTC(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())));
+        if (start && this.startDate <= today) return 'The start date must be after today.';
+        return '';
+    },
+
+    sessionsOutOfOrder(day) {
+        const starts = day.sessions.map(session => session.start_time).filter(Boolean);
+        return starts.some((start, index) => index > 0 && start < starts[index - 1]);
+    },
+
+    sortDaySessions(day) {
+        // Program items are stored by session position, so they move with their session.
+        const entries = this.programEntries[day.date] || [];
+        const pairs = day.sessions.map((session, index) => [session, entries[index]]);
+        pairs.sort(([a], [b]) => (a.start_time || '99:99').localeCompare(b.start_time || '99:99'));
+        day.sessions = pairs.map(([session]) => session);
+        this.programEntries[day.date] = pairs.map(([, items]) => items ?? [{}]);
+        this.saveEventDays();
+    },
+
+    copyFirstDayLabel() {
+        const others = this.eventDays.length - 1;
+        return others === 1 ? 'Use these hours and sessions for the other day' : `Use these hours and sessions for the other ${others} days`;
     },
 
     removeEventSession(day, index) {
         if (day.sessions.length <= 1) return;
+        this.programEntries[day.date]?.splice(index, 1);
         day.sessions.splice(index, 1);
         this.saveEventDays();
     },
@@ -206,12 +338,45 @@ Alpine.data('ppaPacketWorkspace', ({
         this.saveEventDays();
     },
 
+    // Live field checks mirroring EventSessionScheduleService; blanks are left to readiness.
+    dayTimeError(day) {
+        if (!day.start_time || !day.end_time) return '';
+        return day.start_time >= day.end_time ? 'The day must end after it starts.' : '';
+    },
+
+    sessionTimeError(day, session) {
+        if (!session.start_time || !session.end_time) return '';
+        if (session.start_time >= session.end_time) return 'End time must be after the start time.';
+        if (day.start_time && day.end_time && day.start_time < day.end_time
+            && (session.start_time < day.start_time || session.end_time > day.end_time)) {
+            return `Keep this session within the day's hours, ${this.formatClockRange(day.start_time, day.end_time)}.`;
+        }
+        const overlap = day.sessions.find(other => other !== session
+            && other.start_time && other.end_time && other.start_time < other.end_time
+            && session.start_time < other.end_time && other.start_time < session.end_time);
+        if (!overlap) return '';
+        const name = overlap.name?.trim() || 'Session ' + (day.sessions.indexOf(overlap) + 1);
+        return `Overlaps ${name} (${this.formatClockRange(overlap.start_time, overlap.end_time)}). Sessions can touch but not overlap.`;
+    },
+
+    formatPeso(cents) {
+        return (cents / 100).toLocaleString('en-PH', { style: 'currency', currency: 'PHP' });
+    },
+
     get budgetItemCents() {
         return this.budgetBreakdown.reduce((total, row) => total + budgetCents(row.amount), 0);
     },
 
     get budgetMismatch() {
-        return this.budgetCost !== '' && budgetCents(this.budgetCost) !== this.budgetItemCents;
+        return this.budgetCost !== '' && this.budgetCost !== null && budgetCents(this.budgetCost) !== this.budgetItemCents;
+    },
+
+    get budgetTotalCents() {
+        return budgetCents(this.budgetCost);
+    },
+
+    get budgetDifferenceCents() {
+        return this.budgetTotalCents - this.budgetItemCents;
     },
 
     setSection(num) {
@@ -229,9 +394,12 @@ Alpine.data('ppaPacketWorkspace', ({
             this.setSection(issue.section_index);
         }
         this.focusedIssue = issue.message;
+        if (issue.target_id === 'draft-activities') this.openProgramDaysNeedingWork();
+        if (issue.target_id === 'draft-event-schedule') this.scheduleOpenDays = Object.fromEntries(this.scheduleDays.map(d => [d.day.date, d.problems > 0 || this.isScheduleDayOpen(d)]));
         this.$nextTick(() => {
             const el = document.getElementById(issue.target_id);
             if (el) {
+                if (el.matches('h2, h3')) el.tabIndex = -1;
                 el.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 setTimeout(() => {
                     el.focus();
@@ -366,9 +534,11 @@ Alpine.data('ppaPacketWorkspace', ({
         }
 
         const confirmed = await window.eventiaConfirm({
-            title: 'Submit this proposal?',
-            message: 'Confirm first submission of this Canonical PPA Packet. It will bind the active Published Template Version to this workflow and start the institutional approval route.',
-            action: 'Submit proposal',
+            title: isRevision ? 'Resubmit this proposal?' : 'Submit this proposal?',
+            message: isRevision
+                ? 'Send your updated packet and responses back for review.'
+                : 'Confirm first submission of this Canonical PPA Packet. It will bind the active Published Template Version to this workflow and start the institutional approval route.',
+            action: isRevision ? 'Resubmit' : 'Submit proposal',
         });
         if (confirmed) form.submit();
     },
@@ -456,23 +626,182 @@ Alpine.data('ppaPacketWorkspace', ({
         });
     },
 
-    addActivityRow() {
-        this.programActivities.push({ time: '', activity: '', person_in_charge: '' });
+    updateProposalCategory(value) {
+        this.proposalCategory = value;
+        this.queueSave('proposal_category', value);
         this.saveProgramActivities();
     },
 
-    removeActivityRow(index) {
-        this.programActivities.splice(index, 1);
-        if (this.programActivities.length === 0) {
-            this.programActivities.push({ time: '', activity: '', person_in_charge: '' });
+    syncProgramEntries() {
+        // Keep item lists by date and session position in the editor, independent of time sorting.
+        this.programEntries = Object.fromEntries(this.eventDays.map(day => [
+            day.date,
+            (day.sessions ?? []).map((session, index) => {
+                const existing = this.programEntries[day.date]?.[index];
+                const items = existing?.length ? existing : [{}];
+                items.forEach(item => { item.uid ??= ++this.programItemUid; });
+                // Once set, item times survive a change to their session window.
+                items[0].start_time ??= session.start_time || undefined;
+                items[0].end_time ??= session.end_time || undefined;
+                return items;
+            }),
+        ]));
+    },
+
+    get programSessions() {
+        if (!this.hasScheduleRange) return [];
+
+        return [...this.eventDays].sort((a, b) => a.date.localeCompare(b.date)).flatMap(day =>
+            day.sessions.map((session, index) => ({
+                key: day.date + ':' + index,
+                position: index,
+                items: this.programEntries[day.date][index],
+                date: day.date,
+                session_start: session.start_time || '',
+                session_end: session.end_time || '',
+                session_name: session.name || '',
+            })).sort((a, b) => a.session_start.localeCompare(b.session_start) || a.session_end.localeCompare(b.session_end))
+        );
+    },
+
+    // The agenda view: sessions grouped under their event day, in time order.
+    get programDays() {
+        const days = [];
+        for (const session of this.programSessions) {
+            let day = days.at(-1);
+            if (day?.date !== session.date) {
+                const source = this.eventDays.find(d => d.date === session.date) || {};
+                day = { date: session.date, start_time: source.start_time || '', end_time: source.end_time || '', sessions: [] };
+                days.push(day);
+            }
+            day.sessions.push(session);
         }
+        return days.map((day, index) => {
+            const items = day.sessions.flatMap(session => session.items);
+            const open = day.sessions.filter(session => !this.programSessionHoursValid(session)).length
+                + day.sessions.reduce((total, session) => total + session.items
+                    .filter(item => this.programItemNeedsWork(session, item)).length, 0);
+            return { ...day, number: index + 1, itemCount: items.length, openCount: open };
+        });
+    },
+
+    programItemUid: 0,
+    programOpenDays: {},
+
+    isProgramDayOpen(day) {
+        if (Object.hasOwn(this.programOpenDays, day.date)) return this.programOpenDays[day.date];
+        const days = this.programDays;
+        if (days.length <= 2) return true;
+        const first = days.find(d => d.openCount > 0) || days[0];
+        return first.date === day.date;
+    },
+
+    toggleProgramDay(day) {
+        this.programOpenDays[day.date] = !this.isProgramDayOpen(day);
+    },
+
+    setAllProgramDays(open) {
+        this.programOpenDays = Object.fromEntries(this.programDays.map(day => [day.date, open]));
+    },
+
+    openProgramDaysNeedingWork() {
+        this.programOpenDays = Object.fromEntries(this.programDays.map(day => [day.date, day.openCount > 0 || this.isProgramDayOpen(day)]));
+    },
+
+    formatClock(time) {
+        const match = /^(\d{2}):(\d{2})$/.exec(time || '');
+        if (!match) return '';
+        const hours = Number(match[1]);
+        return `${hours % 12 || 12}:${match[2]} ${hours < 12 ? 'AM' : 'PM'}`;
+    },
+
+    formatClockRange(start, end) {
+        return start && end ? `${this.formatClock(start)} – ${this.formatClock(end)}` : 'Hours not set';
+    },
+
+    formatAgendaDate(date, options = { weekday: 'long', month: 'long', day: 'numeric' }) {
+        const parsed = parseScheduleDate(date);
+        return parsed ? parsed.toLocaleDateString('en-PH', { ...options, timeZone: 'UTC' }) : date;
+    },
+
+    programSessionLabel(session) {
+        return session.session_name || 'Session ' + (session.position + 1);
+    },
+
+    programSessionHoursValid(session) {
+        return Boolean(session.session_start && session.session_end && session.session_start < session.session_end);
+    },
+
+    programItemNeedsWork(session, item) {
+        return !item.start_time || !item.end_time || !(item.activity ?? session.session_name)?.trim()
+            || !item.person_in_charge?.trim() || Boolean(this.programItemTimeError(session, item));
+    },
+
+    addProgramItem(session) {
+        // Continue where the agenda left off so items stay chronological by default.
+        const last = [...session.items].filter(item => item.end_time).sort((a, b) => a.end_time.localeCompare(b.end_time)).at(-1);
+        const start = last?.end_time && (!session.session_end || last.end_time < session.session_end) ? last.end_time : '';
+        session.items.push({ uid: ++this.programItemUid, start_time: start, end_time: '', activity: '', person_in_charge: '' });
         this.saveProgramActivities();
+        this.$nextTick(() => document.getElementById(`program-item-${session.key}-${session.items.length - 1}-activity`)?.focus());
+    },
+
+    removeProgramItem(session, index) {
+        if (session.items.length <= 1) return;
+        session.items.splice(index, 1);
+        this.saveProgramActivities();
+    },
+
+    programItemsOutOfOrder(session) {
+        const starts = session.items.map(item => item.start_time).filter(Boolean);
+        return starts.some((start, index) => index > 0 && start < starts[index - 1]);
+    },
+
+    sortProgramItems(session) {
+        session.items.sort((a, b) => (a.start_time || '99:99').localeCompare(b.start_time || '99:99')
+            || (a.end_time || '99:99').localeCompare(b.end_time || '99:99'));
+        this.saveProgramActivities();
+    },
+
+    programItemTimeError(session, item) {
+        const { start_time: start, end_time: end } = item;
+        if (start && end && start >= end) return 'End time must be after the start time.';
+        if (session.session_start && session.session_end && [start, end].some(time =>
+            time && (time < session.session_start || time > session.session_end))) {
+            return `Keep this item within the session hours, ${this.formatClockRange(session.session_start, session.session_end)}.`;
+        }
+        return '';
+    },
+
+    // Overlaps are allowed (parallel activities) but worth a second look, so this only warns.
+    programItemOverlap(session, item) {
+        if (!item.start_time || !item.end_time || item.start_time >= item.end_time) return '';
+        const other = session.items.find(candidate => candidate !== item
+            && candidate.start_time && candidate.end_time && candidate.start_time < candidate.end_time
+            && item.start_time < candidate.end_time && candidate.start_time < item.end_time);
+        if (!other) return '';
+        const name = (other.activity ?? session.session_name)?.trim();
+        return `Runs at the same time as ${name ? `“${name}”` : 'another item'} (${this.formatClockRange(other.start_time, other.end_time)}).`;
     },
 
     saveProgramActivities() {
+        if (this.proposalCategory !== 'activity' || !this.hasScheduleRange) return;
+
         this.queueSave('canonical_packet', {
-            program_activities: this.programActivities
-                .filter(row => row.activity && row.activity.trim() !== '')
+            program_activities: this.programSessions.flatMap(({ key, position, items, ...session }) =>
+                items.map(item => {
+                    const start = item.start_time || '';
+                    const end = item.end_time || '';
+                    return {
+                        ...session,
+                        start_time: start,
+                        end_time: end,
+                        activity: item.activity ?? session.session_name,
+                        person_in_charge: item.person_in_charge ?? '',
+                        time: start && end ? start + '–' + end : '',
+                    };
+                })
+            ),
         });
     },
 }));
@@ -634,214 +963,6 @@ Alpine.data('eventDaysForm', (initialDays = [], initialQuestions = []) => ({
         if (this.evaluationQuestions.length > 1) {
             this.evaluationQuestions.splice(index, 1);
         }
-    }
-}));
-
-/* ─── Livewire Event Schedule Editor ─────────────────────── */
-Alpine.data('eventScheduleEditor', (initialDays, initialStartDate, initialEndDate, initialSameTime, initialErrors = {}) => ({
-    days: initialDays,
-    startDate: initialStartDate,
-    endDate: initialEndDate,
-    sameTimeForAllDays: initialSameTime,
-    errors: initialErrors || {},
-    init() {
-        if (!Array.isArray(this.days) || this.days.length === 0) {
-            this.days = [this.blankDay()];
-        }
-
-        this.days.forEach(day => this.ensureDaySessions(day));
-    },
-    blankDay() {
-        return { date: '', start_time: '', end_time: '', sessions: [] };
-    },
-    blankSession(day = {}, index = 0) {
-        return scheduleSession(day, `Session ${index + 1}`);
-    },
-    ensureDaySessions(day) {
-        if (!Array.isArray(day.sessions) || day.sessions.length === 0) {
-            day.sessions = [this.blankSession(day, 0)];
-        }
-
-        return day.sessions;
-    },
-    addSession(dayIndex) {
-        const day = this.days[dayIndex];
-
-        if (!day) {
-            return;
-        }
-
-        const sessions = this.ensureDaySessions(day);
-        sessions.push(this.blankSession(day, sessions.length));
-        this.days = [...this.days];
-        this.clearScheduleErrors();
-    },
-    removeSession(dayIndex, sessionIndex) {
-        const day = this.days[dayIndex];
-
-        if (!day) {
-            return;
-        }
-
-        const sessions = this.ensureDaySessions(day);
-
-        if (sessions.length <= 1) {
-            return;
-        }
-
-        sessions.splice(sessionIndex, 1);
-        this.days = [...this.days];
-        this.clearScheduleErrors();
-    },
-    splitDay(dayIndex) {
-        const day = this.days[dayIndex];
-
-        if (!day?.start_time || !day?.end_time) {
-            return;
-        }
-
-        day.sessions = [
-            { name: 'Session 1', start_time: day.start_time, end_time: '12:00', required_for_attendance: true },
-            { name: 'Session 2', start_time: '13:00', end_time: day.end_time, required_for_attendance: true },
-        ];
-        this.days = [...this.days];
-        this.clearScheduleErrors();
-    },
-    parseDate(value) {
-        return parseScheduleDate(value);
-    },
-    formatDate(date) {
-        return formatScheduleDate(date);
-    },
-    handleStartDateChange() {
-        const start = this.parseDate(this.startDate);
-        const end = this.parseDate(this.endDate);
-
-        if (!start) {
-            return;
-        }
-
-        if (!end || end < start) {
-            this.endDate = this.startDate;
-        }
-
-        this.syncDaysToDateRange();
-    },
-    handleEndDateChange() {
-        const end = this.parseDate(this.endDate);
-
-        if (!end) {
-            return;
-        }
-
-        if (!this.parseDate(this.startDate)) {
-            this.startDate = this.endDate;
-        }
-
-        this.syncDaysToDateRange();
-    },
-    addDay() {
-        const end = this.parseDate(this.endDate);
-
-        if (end) {
-            end.setUTCDate(end.getUTCDate() + 1);
-            this.endDate = this.formatDate(end);
-            this.syncDaysToDateRange();
-        } else {
-            this.days = [...this.days, this.blankDay()];
-        }
-
-        this.clearScheduleErrors();
-    },
-    removeDay(index) {
-        if (this.days.length <= 1) {
-            return;
-        }
-
-        this.days.splice(index, 1);
-        this.days = [...this.days];
-        this.clearScheduleErrors();
-    },
-    syncDaysToDateRange() {
-        const start = this.parseDate(this.startDate);
-        const end = this.parseDate(this.endDate);
-
-        if (!start || !end || end < start) {
-            return;
-        }
-
-        const existingDays = Array.isArray(this.days) ? this.days : [];
-        const daysByDate = new Map(
-            existingDays
-                .filter(day => day?.date)
-                .map(day => [day.date, day])
-        );
-        this.days = scheduleDates(start, end).map((date, index) => {
-            const previous = daysByDate.get(date) || existingDays[index] || {};
-            return {
-                date,
-                start_time: previous.start_time || '',
-                end_time: previous.end_time || '',
-                sessions: Array.isArray(previous.sessions) ? previous.sessions : [],
-            };
-        });
-
-        if (this.sameTimeForAllDays) {
-            this.applyFirstDayTimesToAllDays();
-        }
-
-        this.clearScheduleErrors();
-    },
-    applyFirstDayTimesToAllDays() {
-        const firstDay = this.days[0];
-
-        if (!firstDay) {
-            return;
-        }
-
-        this.days.forEach((day) => {
-            if (firstDay.start_time) {
-                day.start_time = firstDay.start_time;
-            }
-
-            if (firstDay.end_time) {
-                day.end_time = firstDay.end_time;
-            }
-
-            if (Array.isArray(day.sessions) && day.sessions.length === 1) {
-                day.sessions[0].start_time = day.start_time;
-                day.sessions[0].end_time = day.end_time;
-            }
-        });
-    },
-    syncDayTime(index, field) {
-        if (!this.sameTimeForAllDays || !this.days[index]) {
-            return;
-        }
-
-        const value = this.days[index][field] || '';
-        this.days.forEach(day => {
-            day[field] = value;
-
-            if (Array.isArray(day.sessions) && day.sessions.length === 1) {
-                day.sessions[0][field] = value;
-            }
-        });
-    },
-    dayError(index, field) {
-        const messages = this.errors[`eventDays.${index}.${field}`];
-
-        return Array.isArray(messages) ? messages[0] : (messages || '');
-    },
-    sessionError(dayIndex, sessionIndex, field) {
-        const messages = this.errors[`eventDays.${dayIndex}.sessions.${sessionIndex}.${field}`];
-
-        return Array.isArray(messages) ? messages[0] : (messages || '');
-    },
-    clearScheduleErrors() {
-        this.errors = Object.fromEntries(
-            Object.entries(this.errors).filter(([key]) => !key.startsWith('eventDays.'))
-        );
     }
 }));
 

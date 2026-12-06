@@ -8,17 +8,6 @@
         'eventId' => request('event', ''),
     ])
 
-    @if($canCreateProposals)
-    {{-- Create Event Modal (HTML dialog) --}}
-    <dialog id="create-event-modal"
-            class="proposal-modal"
-            aria-labelledby="create-event-modal-title"
-            aria-describedby="create-event-modal-description"
-            onclick="if (event.target === this) this.close()">
-        @livewire('dashboard.event-proposal-create')
-    </dialog>
-    @endif
-
     @if($user->hasRole('Super Admin (OSA)'))
     {{-- Proposal Review Details Modal --}}
     <dialog id="proposal-detail-modal"
@@ -684,21 +673,4 @@
         });
     </script>
 
-    @if($errors->any())
-        <script>
-            document.addEventListener('DOMContentLoaded', () => {
-                const modal = document.getElementById('create-event-modal');
-                if (modal?.showModal && !modal.open) {
-                    modal.showModal();
-                    setTimeout(() => {
-                        const summary = modal.querySelector('#proposal-create-error-summary, #proposal-create-error-notice');
-                        const body = modal.querySelector('.proposal-modal-body');
-
-                        body?.scrollTo({ top: 0, behavior: 'auto' });
-                        (summary ?? modal.querySelector('.form-input-error'))?.focus();
-                    }, 50);
-                }
-            });
-        </script>
-    @endif
 </x-layouts.app>

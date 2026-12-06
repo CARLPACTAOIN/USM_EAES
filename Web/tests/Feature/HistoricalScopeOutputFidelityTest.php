@@ -320,7 +320,10 @@ class HistoricalScopeOutputFidelityTest extends TestCase
             'methodology' => 'Conclave methodology.',
             'program_activities' => [[
                 'date' => '2025-10-15',
-                'time' => '08:00 - 17:00',
+                'start_time' => '08:00',
+                'end_time' => '17:00',
+                'session_name' => 'Session 1',
+                'time' => '08:00–17:00',
                 'activity' => 'Conclave session',
                 'person_in_charge' => 'Original Secretary 2025',
             ]],

@@ -500,8 +500,8 @@ class OrganizerProposalDraftTest extends TestCase
                     'Day 2 Hackathon',
                 ],
                 'program_activities' => [
-                    ['time' => '08:00 AM', 'activity' => 'Registration', 'persons_involved' => 'Secretariat'],
-                    ['time' => '09:00 AM', 'activity' => 'Opening Ceremony', 'persons_involved' => 'Organizers'],
+                    $this->programRow(today()->addDays(2)->toDateString(), 'Registration'),
+                    $this->programRow(today()->addDays(3)->toDateString(), 'Opening Ceremony'),
                 ],
             ],
         ];
@@ -521,6 +521,89 @@ class OrganizerProposalDraftTest extends TestCase
         $evaluation = $guard->evaluate($event->fresh());
         $this->assertTrue($evaluation['submittable']);
         $this->assertSame(100, $evaluation['score']);
+    }
+
+    public function test_program_items_round_trip_and_all_items_must_fit_their_sessions(): void
+    {
+        $event = $this->startDraft();
+        $date = today()->addWeek()->toDateString();
+        $nextDate = today()->addDays(8)->toDateString();
+        $day = $this->scheduleDay($date);
+        $day['sessions'][] = ['name' => 'Afternoon workshop', 'start_time' => '13:00', 'end_time' => '15:00'];
+        $first = $this->programRow($date, 'Morning topic');
+        $second = array_replace($this->programRow($date, 'Afternoon topic'), [
+            'session_start' => '13:00',
+            'session_end' => '15:00',
+            'start_time' => '13:00',
+            'end_time' => '15:00',
+            'session_name' => 'Afternoon workshop',
+            'time' => '13:00–15:00',
+        ]);
+        $third = $this->programRow($nextDate, 'Second day topic');
+        $extra = array_replace($first, [
+            'start_time' => '09:30',
+            'end_time' => '10:00',
+            'activity' => 'Morning discussion',
+            'person_in_charge' => 'Facilitator',
+            'time' => '09:30–10:00',
+        ]);
+        $url = route('dashboard.proposal-drafts.save', $event);
+        $apiUrl = '/api/v1/proposal-drafts/'.$event->id;
+
+        $this->patchJson($url, [
+            'proposal_category' => 'activity',
+            'start_date' => $date,
+            'end_date' => $nextDate,
+            'event_days' => [$day, $this->scheduleDay($nextDate)],
+        ])->assertOk();
+
+        $legacy = ['time' => '1:00 PM', 'activity' => 'Legacy topic', 'person_in_charge' => 'Legacy organizer'];
+        $rows = [$third, $second, $extra, $first];
+        $invalidPrograms = [[$third, $first, $extra], [$legacy, ...$rows]];
+        foreach ([
+            ['activity' => '  '],
+            ['person_in_charge' => '  '],
+            ['start_time' => '08:59'],
+            ['end_time' => '11:01'],
+            ['end_time' => '09:30'],
+            ['end_time' => '09:15'],
+            ['end_time' => ''],
+            ['end_time' => '09:70'],
+            ['session_end' => '11:30'],
+        ] as $changes) {
+            $invalidPrograms[] = [...$rows, array_replace($extra, $changes)];
+        }
+
+        foreach ($invalidPrograms as $invalidRows) {
+            $response = $this->patchJson($url, [
+                'canonical_packet' => ['program_activities' => $invalidRows],
+            ])->assertOk()->assertJsonPath('readiness.is_submittable', false);
+
+            $issue = collect($response->json('readiness.issues'))->firstWhere('field', 'program_activities');
+            $this->assertSame('program_and_beneficiaries', $issue['section'] ?? null);
+            $this->assertSame('draft-activities', $issue['target_id'] ?? null);
+        }
+
+        Sanctum::actingAs($this->organizerAdmin);
+        $response = $this->patchJson($apiUrl, ['canonical_packet' => ['program_activities' => $rows]])
+            ->assertOk()->assertJsonPath('event.canonical_ppa_packet.program_activities', $rows);
+        $this->assertNotContains('program_activities', array_column($response->json('readiness.issues'), 'field'));
+        $this->getJson($apiUrl)->assertOk()->assertJsonPath('event.canonical_ppa_packet.program_activities', $rows);
+
+        $this->patchJson($apiUrl, ['canonical_packet' => ['program_activities' => [...$rows, $legacy]]])->assertOk();
+        foreach (['proposal-preview', 'permit-preview'] as $preview) {
+            $this->actingAs($this->organizerAdmin)->get(route('dashboard.events.'.$preview, $event))
+                ->assertOk()
+                ->assertSeeInOrder([
+                    '<td>—</td>', '<td>—</td>', '<td>Legacy topic</td>',
+                    'Morning workshop (09:00–11:00)',
+                    '<td>'.$date.'</td>', '<td>09:00–11:00</td>', '<td>Morning topic</td>',
+                    '<td>'.$date.'</td>', '<td>09:30–10:00</td>', '<td>Morning discussion</td>',
+                    'Afternoon workshop (13:00–15:00)',
+                    '<td>'.$date.'</td>', '<td>13:00–15:00</td>', '<td>Afternoon topic</td>',
+                    '<td>'.$nextDate.'</td>', '<td>09:00–11:00</td>', '<td>Second day topic</td>',
+                ], false);
+        }
     }
 
     public function test_schedule_autosave_round_trips_without_creating_event_days(): void
@@ -628,6 +711,21 @@ class OrganizerProposalDraftTest extends TestCase
             'start_time' => '08:00',
             'end_time' => '17:00',
             'sessions' => [['name' => 'Morning workshop', 'start_time' => '09:00', 'end_time' => '11:00']],
+        ];
+    }
+
+    private function programRow(string $date, string $activity): array
+    {
+        return [
+            'date' => $date,
+            'session_start' => '09:00',
+            'session_end' => '11:00',
+            'start_time' => '09:00',
+            'end_time' => '11:00',
+            'session_name' => 'Morning workshop',
+            'activity' => $activity,
+            'person_in_charge' => 'Secretariat',
+            'time' => '09:00–11:00',
         ];
     }
 

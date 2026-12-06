@@ -126,7 +126,7 @@ class EventNotificationService
                 'title' => 'Proposal revision requested',
                 'body' => "OSA returned {$scope->event->title} for revision.",
                 'action_label' => 'Revise proposal',
-                'action_url' => route('dashboard.events', ['status' => Event::STATUS_REVISION_REQUESTED]),
+                'action_url' => route('dashboard.proposal-drafts.edit', $scope->event),
                 'severity' => 'warning',
                 'needs_action' => true,
             ]
@@ -448,8 +448,8 @@ class EventNotificationService
             [
                 'title' => 'Workflow task returned for revision',
                 'body' => "{$task->title} returned {$event->title} for organizer correction.{$remarks}",
-                'action_label' => 'Open Organizer Checklist',
-                'action_url' => $this->organizerChecklistUrl($event, $task),
+                'action_label' => 'Revise proposal',
+                'action_url' => route('dashboard.proposal-drafts.edit', $event).'#returned-task-'.$task->id,
                 'severity' => 'warning',
                 'needs_action' => true,
                 'workflow_task_id' => $task->id,
@@ -624,7 +624,7 @@ class EventNotificationService
                     ? 'Proposal revision requested'
                     : ($scope->invitation_acknowledged_at ? 'Participant PPA needs action' : 'Invitation needs acknowledgement'),
                 $scope->participation_role === EventParticipationScope::ROLE_ORGANIZER
-                    ? route('dashboard.events', ['status' => Event::STATUS_REVISION_REQUESTED])
+                    ? route('dashboard.proposal-drafts.edit', $scope->event)
                     : route('dashboard.events', ['workspace' => 'participating'])
             ))
             ->values();

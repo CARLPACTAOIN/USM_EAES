@@ -369,6 +369,17 @@ class UsmEaesTest extends TestCase
                     'general_objective' => 'Conduct a university-wide student assembly.',
                     'specific_objectives' => ['Orient students on annual priorities', 'Collect student feedback'],
                     'methodology' => 'Program briefing, open forum, and synthesis.',
+                    'program_activities' => [[
+                        'date' => Carbon::tomorrow()->toDateString(),
+                        'session_start' => '08:00',
+                        'session_end' => '12:00',
+                        'start_time' => '08:00',
+                        'end_time' => '12:00',
+                        'session_name' => 'Session 1',
+                        'time' => '08:00–12:00',
+                        'activity' => 'General assembly',
+                        'person_in_charge' => 'USG Secretary',
+                    ]],
                     'expected_output' => 'Documented university-wide assembly outputs.',
                 ],
                 'start_date' => Carbon::tomorrow()->toDateString(),
@@ -413,6 +424,9 @@ class UsmEaesTest extends TestCase
         $this->assertSame($usgAdmin->name, $event->canonicalPpaPacket->proponent_name);
         $this->assertSame($usgAdmin->email, $event->canonicalPpaPacket->proponent_email);
         $this->assertSame('President', $event->canonicalPpaPacket->proponent_position);
+        $this->assertSame('Session 1', $event->canonicalPpaPacket->program_activities[0]['session_name']);
+        $this->assertSame('08:00', $event->canonicalPpaPacket->program_activities[0]['session_start']);
+        $this->assertSame('12:00', $event->canonicalPpaPacket->program_activities[0]['session_end']);
         $this->assertDatabaseHas('event_days', [
             'event_id' => $eventId,
             'day_number' => 1,

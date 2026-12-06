@@ -436,7 +436,9 @@ class EventProposalDraftService
                 'specific_objectives' => $this->normalizeList($packet['specific_objectives'] ?? []),
                 'methodology' => $this->blankToNull($packet['methodology'] ?? null),
                 'major_activities' => $this->normalizeList($packet['major_activities'] ?? []),
-                'program_activities' => $this->normalizeProgramActivities($packet['program_activities'] ?? [], $data),
+                'program_activities' => isset($packet['program_activities'])
+                    ? $this->normalizeProgramActivities($packet['program_activities'], $data)
+                    : ($existingPacket?->program_activities ?? $this->normalizeProgramActivities(null, $data)),
                 'expected_output' => $this->blankToNull($packet['expected_output'] ?? null),
                 'beneficiaries' => $this->blankToNull($packet['beneficiaries'] ?? ($target['target_participants'] ?? null)),
                 'budget_breakdown' => $this->normalizeBudgetBreakdown($packet['budget_breakdown'] ?? [], $budget),
@@ -564,13 +566,15 @@ class EventProposalDraftService
 
     /**
      * @param  array<string, mixed>  $data
-     * @return list<array{date: string, time: string, activity: string, person_in_charge: ?string}>
+     * @return list<array<string, mixed>>
      */
     private function normalizeProgramActivities(mixed $value, array $data): array
     {
-        if (is_array($value) && $value !== []) {
+        if (is_array($value)) {
             return collect($value)
-                ->map(fn (mixed $activity): array => [
+                ->filter(fn (mixed $activity): bool => is_array($activity))
+                ->map(fn (array $activity): array => [
+                    ...array_intersect_key($activity, array_flip(['start_time', 'end_time', 'session_start', 'session_end', 'session_name', 'persons_involved'])),
                     'date' => (string) data_get($activity, 'date', ''),
                     'time' => (string) data_get($activity, 'time', ''),
                     'activity' => (string) data_get($activity, 'activity', ''),
@@ -579,6 +583,10 @@ class EventProposalDraftService
                 ->filter(fn (array $activity): bool => filled($activity['date']) || filled($activity['time']) || filled($activity['activity']) || filled($activity['person_in_charge']))
                 ->values()
                 ->all();
+        }
+
+        if ($data['proposal_category'] === 'activity') {
+            return [];
         }
 
         return collect($data['event_days'] ?? [])

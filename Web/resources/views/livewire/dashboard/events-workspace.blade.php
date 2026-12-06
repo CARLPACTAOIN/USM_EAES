@@ -160,37 +160,50 @@
                         $primaryParticipantScope = $isParticipatingWorkspace ? $participantScopes->first() : null;
                         $target = $event->target_demographics ?? [];
                         $budget = $event->budget_allocations ?? [];
-                        $formatEventTime = function ($time): string {
-                            if (!$time) {
+                        $packet = $event->canonicalPpaPacket;
+                        $organizerName = $packet?->proponent_organization ?: ($event->organization_name_snapshot ?: $event->organization?->name);
+                        $startDate = $packet?->start_date ?? $event->start_date;
+                        $endDate = $packet?->end_date ?? $event->end_date;
+                        $locationType = $packet?->location_type ?? $event->location_type;
+                        $location = $packet?->location_details ?: ($event->location_details ?: $event->venue?->displayName());
+                        $formatScheduleValue = function ($value, string $format): string {
+                            if (blank($value)) {
                                 return 'N/A';
                             }
 
                             try {
-                                return \Carbon\Carbon::parse($time)->format('g:i A');
+                                return \Carbon\Carbon::parse($value)->format($format);
                             } catch (\Throwable) {
-                                return substr((string) $time, 0, 5);
+                                return 'N/A';
                             }
                         };
-                        $eventDays = $event->eventDays
-                            ->sortBy('day_number')
-                            ->values();
+                        $materializedDays = $event->eventDays->map(fn ($day) => [
+                            'date' => $day->date?->toDateString(),
+                            'start_time' => $day->start_time,
+                            'end_time' => $day->end_time,
+                        ])->all();
+                        $eventDays = collect($target['event_days'] ?? ($materializedDays ?: data_get($packet?->schedule_summary, 'event_days', [])))
+                            ->sortBy('date')->values();
                         $eventDaysSummary = $eventDays
-                            ->map(function ($day) use ($formatEventTime) {
-                                $timeRange = trim($formatEventTime($day->start_time) . ' - ' . $formatEventTime($day->end_time));
+                            ->map(function ($day, $index) use ($formatScheduleValue) {
+                                $date = $formatScheduleValue($day['date'] ?? null, 'M d, Y');
+                                $start = $formatScheduleValue($day['start_time'] ?? null, 'g:i A');
+                                $end = $formatScheduleValue($day['end_time'] ?? null, 'g:i A');
 
-                                return 'D' . $day->day_number . ': ' . ($day->date?->format('M d, Y') ?? 'N/A') . ' ' . $timeRange;
+                                return 'D' . ($index + 1) . ": $date $start - $end";
                             })
                             ->implode(' | ');
-                        $eventStartTime = $eventDays->first() ? $formatEventTime($eventDays->first()->start_time) : 'N/A';
-                        $eventEndTime = $eventDays->last() ? $formatEventTime($eventDays->last()->end_time) : 'N/A';
-                        $scheduleSummary = ($event->start_date?->format('M d, Y') ?? 'N/A')
-                            . (($event->end_date && $event->start_date && $event->end_date->ne($event->start_date)) ? ' - ' . $event->end_date->format('M d, Y') : '');
+                        $eventStartTime = $formatScheduleValue($eventDays->first()['start_time'] ?? null, 'g:i A');
+                        $eventEndTime = $formatScheduleValue($eventDays->last()['end_time'] ?? null, 'g:i A');
+                        $scheduleSummary = ($startDate?->format('M d, Y') ?? 'N/A')
+                            . (($endDate && $startDate && $endDate->ne($startDate)) ? ' - ' . $endDate->format('M d, Y') : '');
                         $eventEvaluationQuestions = \App\Support\EventEvaluationForm::proposedQuestions($event);
                         $eventEvaluationQuestionsSummary = collect($eventEvaluationQuestions)
                             ->map(fn ($question, $index) => ($index + 1) . '. ' . $question['label'] . ($question['description'] ? ' - ' . $question['description'] : '') . ' (' . ($question['type'] === \App\Support\EvaluationQuestions::TYPE_OPEN_ENDED ? 'open-ended' : 'Likert scale') . ($question['required'] ? '' : ', optional') . ')')
                             ->implode(' | ');
-                        $budgetCost = isset($budget['budget_cost']) && $budget['budget_cost'] !== null && $budget['budget_cost'] !== ''
-                            ? 'PHP ' . number_format((float) $budget['budget_cost'], 2)
+                        $budgetAmount = $packet?->budget_cost ?? ($budget['budget_cost'] ?? null);
+                        $budgetCost = filled($budgetAmount)
+                            ? 'PHP ' . number_format((float) $budgetAmount, 2)
                             : 'N/A';
                         $approvedScopes = $eventScopes
                             ->filter(fn ($scope) => $scope->status === 'active' && (!$scope->ppa_required || in_array($scope->ppa_status, ['approved', 'not_required'], true)));
@@ -226,7 +239,7 @@
                         <td data-label="Event">
                             <p class="font-medium text-(--color-text-primary)">{{ $event->title }}</p>
                             <p class="text-xs text-(--color-text-tertiary)">
-                                {{ ucfirst($event->proposal_category ?? 'activity') }} &middot; {{ $event->eventDays->count() }} day(s)
+                                {{ ucfirst($event->proposal_category ?? 'activity') }} &middot; {{ $eventDays->count() }} day(s)
                             </p>
                             @if($event->parentEvent)
                                 <p class="text-xs text-(--color-text-tertiary)">Parent: {{ Str::limit($event->parentEvent->title, 32) }}</p>
@@ -236,20 +249,20 @@
                             @endif
                         </td>
                         <td data-label="Organization">
-                            <span class="text-sm text-(--color-text-secondary)">{{ $event->organization?->acronym ?? 'N/A' }}</span>
+                            <span class="text-sm text-(--color-text-secondary)">{{ $event->organization?->acronym ?: ($organizerName ?: 'N/A') }}</span>
                         </td>
                         <td data-label="Dates">
                             <div class="date-cell" title="{{ $eventDaysSummary ?: $scheduleSummary }}">
                                 <span class="date-cell-range">
-                                    {{ $event->start_date?->format('M d') }}@if($event->end_date && $event->end_date->ne($event->start_date)) – {{ $event->end_date->format('M d') }}@endif, {{ $event->start_date?->format('Y') }}
+                                    {{ $startDate?->format('M d') }}@if($endDate && $endDate->ne($startDate)) – {{ $endDate->format('M d') }}@endif, {{ $startDate?->format('Y') }}
                                 </span>
                                 <span class="date-cell-time">
                                     {{ $eventStartTime }} – {{ $eventEndTime }}
                                 </span>
-                                @if($event->eventDays->count() > 1)
+                                @if($eventDays->count() > 1)
                                     <span class="date-cell-days">
                                         <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-                                        {{ $event->eventDays->count() }} days
+                                        {{ $eventDays->count() }} days
                                     </span>
                                 @endif
                             </div>
@@ -351,7 +364,7 @@
                                             title="View proposal details"
                                             data-detail-trigger
                                             data-detail-title="{{ $event->title }}"
-                                            data-detail-organizer="{{ trim(($event->organization?->acronym ? $event->organization->acronym . ' - ' : '') . ($event->organization?->name ?? 'N/A')) }}"
+                                            data-detail-organizer="{{ trim(($event->organization?->acronym ? $event->organization->acronym . ' - ' : '') . ($organizerName ?: 'N/A')) }}"
                                             data-detail-status="{{ ucwords(str_replace('_', ' ', $event->status)) }}"
                                             data-detail-category="{{ ucfirst($event->proposal_category ?? 'activity') }}"
                                             data-detail-parent="{{ $event->parentEvent ? trim(($event->parentEvent->organization?->acronym ? $event->parentEvent->organization->acronym . ' - ' : '') . $event->parentEvent->title) : 'None' }}"
@@ -359,12 +372,12 @@
                                             data-detail-start-time="{{ $eventStartTime }}"
                                             data-detail-end-time="{{ $eventEndTime }}"
                                             data-detail-days="{{ $eventDaysSummary ?: 'No event days recorded' }}"
-                                            data-detail-location-type="{{ $event->location_type ? ucwords(str_replace('-', ' ', $event->location_type)) : 'N/A' }}"
-                                            data-detail-location-details="{{ $event->location_details ?: 'N/A' }}"
-                                            data-detail-implementing-office="{{ $target['implementing_office'] ?? 'N/A' }}"
-                                            data-detail-collaborating-office="{{ $target['collaborating_office'] ?? 'N/A' }}"
-                                            data-detail-target-participants="{{ $target['target_participants'] ?? 'N/A' }}"
-                                            data-detail-source-of-fund="{{ $budget['source_of_fund'] ?? 'N/A' }}"
+                                            data-detail-location-type="{{ $locationType ? ucwords(str_replace('-', ' ', $locationType)) : 'N/A' }}"
+                                            data-detail-location-details="{{ $location ?: 'N/A' }}"
+                                            data-detail-implementing-office="{{ $packet?->implementing_office ?: ($target['implementing_office'] ?? 'N/A') }}"
+                                            data-detail-collaborating-office="{{ $packet?->collaborating_office ?: ($target['collaborating_office'] ?? 'N/A') }}"
+                                            data-detail-target-participants="{{ $packet?->beneficiaries ?: ($target['target_participants'] ?? 'N/A') }}"
+                                            data-detail-source-of-fund="{{ $packet?->source_of_fund ?: ($budget['source_of_fund'] ?? 'N/A') }}"
                                             data-detail-budget-cost="{{ $budgetCost }}"
                                             data-detail-resolution-number="{{ $event->resolution_number ?: 'N/A' }}"
                                             data-detail-softcopy-url="{{ $event->proposal_document_path ? route('dashboard.events.proposal-document', $event->id) : '' }}"
@@ -387,22 +400,9 @@
 
                                     {{-- Edit --}}
                                     @if($canEditProposal)
-                                    @if($event->status === \App\Models\Event::STATUS_DRAFT)
-                                        <a class="btn btn-sm btn-secondary"
-                                           href="{{ route('dashboard.proposal-drafts.edit', $event) }}"
-                                           title="Continue draft proposal">
-                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11 5.5H6.75A2.25 2.25 0 004.5 7.75v9.5a2.25 2.25 0 002.25 2.25h9.5a2.25 2.25 0 002.25-2.25V13m-2.25-9.75l3 3m0 0l-9.5 9.5H6.75v-3l9.5-9.5z"/></svg>
-                                            Continue draft
+                                        <a class="btn btn-sm btn-secondary" href="{{ route('dashboard.proposal-drafts.edit', $event) }}">
+                                            {{ $event->status === 'revision_requested' ? 'Revise' : 'Continue draft' }}
                                         </a>
-                                    @else
-                                        <button type="button"
-                                                class="btn btn-sm btn-secondary"
-                                                title="{{ $event->status === 'revision_requested' ? 'Revise returned proposal' : 'Edit draft proposal' }}"
-                                                wire:click="openModal('proposal-edit', '{{ $event->id }}')">
-                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11 5.5H6.75A2.25 2.25 0 004.5 7.75v9.5a2.25 2.25 0 002.25 2.25h9.5a2.25 2.25 0 002.25-2.25V13m-2.25-9.75l3 3m0 0l-9.5 9.5H6.75v-3l9.5-9.5z"/></svg>
-                                            {{ $event->status === 'revision_requested' ? 'Revise' : 'Edit' }}
-                                        </button>
-                                    @endif
                                     @endif
 
                                     {{-- Scopes --}}
@@ -494,7 +494,6 @@
     @if($activeModal && $activeEvent)
         @php
             $activeModalId = match ($activeModal) {
-                'proposal-edit' => 'edit-event-modal-'.$activeEvent->id,
                 'participant-scopes' => 'participant-scope-modal-'.$activeEvent->id,
                 'attendance-rules' => 'attendance-rules-modal-'.$activeEvent->id,
                 'scanner-access' => 'scanner-session-modal-'.$activeEvent->id,
@@ -504,13 +503,11 @@
         <dialog id="{{ $activeModalId }}"
                 wire:key="events-workspace-modal-{{ $activeModal }}-{{ $activeEvent->id }}"
                 wire:ignore.self
-                class="proposal-modal {{ match ($activeModal) { 'workflow' => 'modal-sm', 'proposal-edit' => '', default => 'modal-md' } }}"
+                class="proposal-modal {{ match ($activeModal) { 'workflow' => 'modal-sm', default => 'modal-md' } }}"
                 x-init="$nextTick(() => $el.showModal())"
                 x-on:close="$wire.closeModal()"
                 onclick="if (event.target === this) this.close()">
-            @if($activeModal === 'proposal-edit')
-                @livewire('dashboard.event-proposal-create', ['eventId' => $activeEvent->id], key('event-proposal-edit-' . $activeEvent->id . '-' . $activeEvent->updated_at?->timestamp))
-            @elseif($activeModal === 'workflow')
+            @if($activeModal === 'workflow')
                 <div class="proposal-modal-form">
                     <div class="proposal-modal-header">
                         <div>

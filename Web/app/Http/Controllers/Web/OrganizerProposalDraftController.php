@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\UpdateOrganizerProposalDraftRequest;
 use App\Models\Event;
+use App\Models\ProposalRevisionCycle;
+use App\Models\ProposalWorkflowTask;
 use App\Models\Venue;
 use App\Services\EventProposalSubmissionGuard;
 use App\Services\EventSessionScheduleService;
@@ -35,6 +37,17 @@ class OrganizerProposalDraftController extends Controller
         $eventData = $this->drafts->view($event, $request->user());
         $readiness = $this->guard->readiness($eventData);
         $venues = Venue::active()->orderBy('name')->get();
+        $isRevision = $eventData->status === Event::STATUS_REVISION_REQUESTED;
+        $run = $isRevision ? $eventData->workflowRun : null;
+        $revisionCycle = $run?->revisionCycles()
+            ->where('status', ProposalRevisionCycle::STATUS_OPEN)
+            ->with('items')
+            ->first();
+        $returnedTasks = $run?->tasks()
+            ->where('status', ProposalWorkflowTask::STATUS_REVISION_REQUESTED)
+            ->with(['decidedBy', 'assignedUser'])
+            ->orderBy('display_order')
+            ->get() ?? collect();
 
         return view('dashboard.events.proposal-draft-editor', [
             'event' => $eventData,
@@ -43,6 +56,9 @@ class OrganizerProposalDraftController extends Controller
             'venues' => $venues,
             'eventDays' => $this->schedules->proposalDays($eventData),
             'evaluationQuestions' => EventEvaluationForm::editableQuestions($eventData),
+            'isRevision' => $isRevision,
+            'revisionCycle' => $revisionCycle,
+            'returnedTasks' => $returnedTasks,
         ]);
     }
 

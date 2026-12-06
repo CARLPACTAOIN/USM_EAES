@@ -548,6 +548,68 @@ class ProposalWorkflowTest extends TestCase
         return ['President submission' => [true], 'President review decision' => [false]];
     }
 
+    public function test_secretary_resubmits_a_workspace_revision_to_the_president_first(): void
+    {
+        [$organization, $president] = $this->setupOrganizationWithOrganizer('lsg');
+        $secretary = $this->secretaryFor($organization, $president);
+        $event = app(EventPermitService::class)->submit($this->createSubmittableEvent($organization, $president), $president);
+        $run = $event->workflowRun;
+        $tasks = $run->tasks()->get()->keyBy('assigned_role');
+        $adviser = $tasks['adviser'];
+        app(ProposalWorkflowTaskService::class)->decide(
+            $adviser,
+            $adviser->assignedUser,
+            ProposalWorkflowTask::DECISION_REVISION_REQUESTED,
+            'Clarify the funding source.',
+            ['type' => 'packet_section', 'key' => 'budget'],
+        );
+        $item = $run->revisionCycles()->sole()->items()->sole();
+        $editor = route('dashboard.proposal-drafts.edit', $event);
+
+        $this->actingAs($secretary)
+            ->get(route('dashboard.events', ['status' => Event::STATUS_REVISION_REQUESTED]))
+            ->assertOk()
+            ->assertSee('href="'.$editor.'"', false)
+            ->assertSeeText('Revise');
+        $this->get(route('dashboard.events', ['modal' => 'proposal-edit', 'event' => $event]))
+            ->assertRedirect($editor);
+        $this->get($editor)
+            ->assertOk()
+            ->assertSeeText($adviser->assignedUser->name)
+            ->assertSeeText('Clarify the funding source.')
+            ->assertSeeText('Budget and funding')
+            ->assertSee('href="?section=4#budget-heading"', false)
+            ->assertSee('name="revision_responses['.$item->id.']"', false);
+
+        $responses = ['revision_responses' => [$item->id => 'Identified the funding account.']];
+        $this->from($editor)
+            ->post(route('dashboard.events.submit', $event), $responses)
+            ->assertRedirect($editor)
+            ->assertSessionHas('error', 'Edit the returned proposal packet before resubmitting the workflow task.')
+            ->assertSessionHasInput('revision_responses.'.$item->id, 'Identified the funding account.');
+        $this->assertSame(Event::STATUS_REVISION_REQUESTED, $event->fresh()->status);
+
+        $this->patchJson(route('dashboard.proposal-drafts.save', $event), [
+            'canonical_packet' => [
+                'source_of_fund' => 'Student Development Account',
+                'budget_cost' => 1750,
+                'budget_breakdown' => [['item' => 'Workshop materials', 'amount' => 1750]],
+            ],
+        ])->assertOk()
+            ->assertJsonPath('packet.source_of_fund', 'Student Development Account')
+            ->assertJsonPath('packet.budget_breakdown.0.item', 'Workshop materials');
+        $this->assertEquals(1750, $event->canonicalPpaPacket()->sole()->budget_breakdown[0]['amount']);
+
+        $this->from($editor)
+            ->post(route('dashboard.events.submit', $event), $responses)
+            ->assertRedirect(route('dashboard.events.checklist', $event))
+            ->assertSessionHasNoErrors();
+        $this->assertSame(Event::STATUS_SUBMITTED, $event->fresh()->status);
+        $this->assertSame('Identified the funding account.', $item->fresh()->organizer_response);
+        $this->assertSame([$tasks['organization_head']->id], $run->tasks()->where('status', ProposalWorkflowTask::STATUS_AVAILABLE)->pluck('id')->all());
+        $this->assertSame(ProposalWorkflowTask::STATUS_BLOCKED, $adviser->fresh()->status);
+    }
+
     #[DataProvider('venueAmendmentEndorsements')]
     public function test_secretary_venue_amendment_keeps_endorsement_after_president_is_replaced(bool $presidentSubmitted): void
     {
@@ -1473,11 +1535,30 @@ class ProposalWorkflowTest extends TestCase
                     'resolution_number' => 'RES-2026-E2E',
                     'budget_breakdown' => [['item' => 'Workshop materials', 'amount' => 15000]],
                     'major_activities' => ['Workshop', 'Prototype presentation'],
-                    'program_activities' => [[
-                        'time' => '08:00 AM',
-                        'activity' => 'Workshop',
-                        'persons_involved' => 'Organizing committee',
-                    ]],
+                    'program_activities' => [
+                        [
+                            'date' => today()->addMonth()->toDateString(),
+                            'session_start' => '08:30',
+                            'session_end' => '11:30',
+                            'start_time' => '08:30',
+                            'end_time' => '11:30',
+                            'session_name' => 'Morning workshop',
+                            'time' => '08:30–11:30',
+                            'activity' => 'Workshop',
+                            'person_in_charge' => 'Organizing committee',
+                        ],
+                        [
+                            'date' => today()->addMonth()->toDateString(),
+                            'session_start' => '13:00',
+                            'session_end' => '16:30',
+                            'start_time' => '13:00',
+                            'end_time' => '16:30',
+                            'session_name' => 'Prototype presentation',
+                            'time' => '13:00–16:30',
+                            'activity' => 'Present prototypes',
+                            'person_in_charge' => 'Organizing committee',
+                        ],
+                    ],
                 ],
             ])
             ->assertOk()
@@ -1486,6 +1567,15 @@ class ProposalWorkflowTest extends TestCase
         $event->refresh();
         $this->assertFalse($event->eventDays()->exists());
         $this->actingAs($organizer)
+            ->get(route('dashboard.events'))
+            ->assertOk()
+            ->assertSee('8:00 AM')
+            ->assertSee('5:00 PM')
+            ->assertSee(route('dashboard.proposal-drafts.edit', $event), false);
+        $this->get(route('dashboard.events.checklist', $event))
+            ->assertOk()
+            ->assertSee(route('dashboard.proposal-drafts.edit', $event), false);
+        $this->actingAs($organizer)
             ->get(route('dashboard.events.proposal-preview', $event))
             ->assertOk()
             ->assertSee('End-to-end Proposal Journey')
@@ -1493,6 +1583,14 @@ class ProposalWorkflowTest extends TestCase
 
         $this->post(route('dashboard.events.submit', $event))
             ->assertRedirect(route('dashboard.events.checklist', $event));
+        $this->actingAs(User::role('Super Admin (OSA)')->firstOrFail())
+            ->get(route('dashboard.events'))
+            ->assertOk()
+            ->assertSee('data-detail-source-of-fund="Student Development Fund"', false)
+            ->assertSee('data-detail-budget-cost="PHP 15,000.00"', false)
+            ->assertSee('data-detail-target-participants="Information systems students"', false)
+            ->assertSee('data-detail-start-time="8:00 AM"', false)
+            ->assertSee('data-detail-end-time="5:00 PM"', false);
         $day = $event->eventDays()->sole();
         $this->assertSame(today()->addMonth()->toDateString(), $day->date->toDateString());
         $this->assertSame('08:00', substr($day->start_time, 0, 5));
@@ -1511,16 +1609,32 @@ class ProposalWorkflowTest extends TestCase
             $adviserTask->assignedUser()->firstOrFail(),
             ProposalWorkflowTask::DECISION_REVISION_REQUESTED,
             'Please clarify the intended beneficiaries.',
-            [['type' => 'packet_section', 'key' => 'beneficiaries', 'note' => 'State the intended student cohort.']],
+            [
+                ['type' => 'packet_section', 'key' => 'beneficiaries', 'note' => 'State the intended student cohort.'],
+                ['type' => 'packet_section', 'key' => 'schedule', 'note' => 'Give the workshop a later start.'],
+            ],
         );
 
         $cycle = $run->revisionCycles()->firstOrFail();
-        $item = $cycle->items()->sole();
+        $item = $cycle->items()->where('target_key', 'beneficiaries')->sole();
         $this->assertSame(ProposalRevisionCycle::STATUS_OPEN, $cycle->status);
 
         $this->actingAs($organizer)
             ->patchJson(route('dashboard.proposal-drafts.save', $event), [
-                'canonical_packet' => ['beneficiaries' => 'Information systems students in their second through fourth years'],
+                'canonical_packet' => [
+                    'beneficiaries' => 'Information systems students in their second through fourth years',
+                    'program_activities' => [[
+                        'date' => $day->date->toDateString(),
+                        'session_start' => '09:00',
+                        'session_end' => '12:00',
+                        'start_time' => '09:00',
+                        'end_time' => '12:00',
+                        'session_name' => 'Revised workshop',
+                        'time' => '09:00–12:00',
+                        'activity' => 'Workshop',
+                        'person_in_charge' => 'Organizing committee',
+                    ]],
+                ],
                 'event_days' => [[
                     'date' => $day->date->toDateString(),
                     'start_time' => '08:00',
@@ -1531,11 +1645,12 @@ class ProposalWorkflowTest extends TestCase
             ->assertOk();
         $this->assertSame('Morning workshop', $day->sessions()->firstOrFail()->name);
 
-        app(EventPermitService::class)->submit(
-            $event->fresh(),
-            $organizer,
-            [$item->id => 'Clarified the intended student cohort.'],
-        );
+        $this->actingAs($organizer)
+            ->from(route('dashboard.proposal-drafts.edit', $event))
+            ->post(route('dashboard.events.submit', $event), [
+                'revision_responses' => [$item->id => 'Clarified the intended student cohort.'],
+            ])
+            ->assertRedirect(route('dashboard.events.checklist', $event));
         $this->assertSame('Revised workshop', $event->eventDays()->sole()->sessions()->sole()->name);
 
         for ($attempt = 0; $attempt < 5; $attempt++) {
@@ -1993,7 +2108,10 @@ class ProposalWorkflowTest extends TestCase
             'methodology' => 'Conduct workshops and coding competitions.',
             'program_activities' => [[
                 'date' => today()->addMonth()->toDateString(),
-                'time' => '08:00 - 17:00',
+                'start_time' => '08:00',
+                'end_time' => '17:00',
+                'session_name' => 'Session 1',
+                'time' => '08:00–17:00',
                 'activity' => $event->title,
                 'person_in_charge' => 'Organizer Lead',
             ]],
