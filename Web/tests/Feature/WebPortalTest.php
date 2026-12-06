@@ -3391,6 +3391,7 @@ class WebPortalTest extends TestCase
         $h = $this->createHierarchy();
         $partnerOrg = Organization::create([
             'college_id' => $h['college']->id,
+            'department_id' => $h['department']->id,
             'name' => 'Partner Society',
             'acronym' => 'PARTNER',
             'type' => 'society',
@@ -3470,6 +3471,10 @@ class WebPortalTest extends TestCase
         $this->assertNotNull($notification);
         $this->assertSame('participant_scope_invitation', $notification->data['kind']);
         $this->assertSame('Visible Invitation Event', $notification->data['event_title']);
+        $this->assertSame(
+            route('dashboard.events.participant-scopes.edit', [$event, $notification->data['participation_scope_id']]),
+            $notification->data['action_url'],
+        );
 
         $this->actingAs($partnerAdmin)
             ->get(route('dashboard.notifications'))
@@ -3573,6 +3578,7 @@ class WebPortalTest extends TestCase
         $osa = $this->createAdmin('Super Admin (OSA)');
         $partnerOrg = Organization::create([
             'college_id' => $h['college']->id,
+            'department_id' => $h['department']->id,
             'name' => 'Review Notification Partner',
             'acronym' => 'RNP',
             'type' => 'society',
@@ -3649,7 +3655,7 @@ class WebPortalTest extends TestCase
         $this->assertSame('participant_scope_acknowledged', $receipt->data['kind']);
     }
 
-    public function test_livewire_participant_scope_register_submits_own_ppa_upload(): void
+    public function test_participant_ppa_editor_submits_own_ppa_upload(): void
     {
         app(AdminAssignmentService::class)->bootstrapOsa('osa.participant@usm.edu.ph', 'Participant OSA');
 
@@ -3658,6 +3664,7 @@ class WebPortalTest extends TestCase
         $h = $this->createHierarchy();
         $partnerOrg = Organization::create([
             'college_id' => $h['college']->id,
+            'department_id' => $h['department']->id,
             'name' => 'Livewire Submit Partner',
             'acronym' => 'LSP',
             'type' => 'society',
@@ -3675,15 +3682,12 @@ class WebPortalTest extends TestCase
         ]);
         $scope = $this->createParticipantScope($event, $partnerOrg);
 
-        Livewire::actingAs($partnerAdmin)
-            ->test(EventParticipantScopes::class, [
-                'eventId' => $event->id,
-                'isParticipatingWorkspace' => true,
+        $this->actingAs($partnerAdmin)
+            ->post(route('dashboard.events.participant-scopes.submit', [$event, $scope]), [
+                'supporting_document' => UploadedFile::fake()->create('partner-ppa.pdf', 128, 'application/pdf'),
             ])
-            ->set('ppaSoftcopies.'.$scope->id, UploadedFile::fake()->create('livewire-partner-ppa.pdf', 128, 'application/pdf'))
-            ->call('submitParticipantPpa', $scope->id)
-            ->assertSet('notice', 'Participant PPA submitted for OSA review.')
-            ->assertDispatched('notifications-updated');
+            ->assertRedirectToRoute('dashboard.events.participant-scopes.edit', [$event, $scope])
+            ->assertSessionHas('success', 'Participant PPA submitted for review.');
 
         $scope->refresh();
 
@@ -3764,6 +3768,7 @@ class WebPortalTest extends TestCase
         $osa = $this->createAdmin('Super Admin (OSA)');
         $partnerOrg = Organization::create([
             'college_id' => $h['college']->id,
+            'department_id' => $h['department']->id,
             'name' => 'Revision Partner',
             'acronym' => 'RVP',
             'type' => 'society',
@@ -3798,13 +3803,17 @@ class WebPortalTest extends TestCase
             'review_remarks' => 'Please attach the corrected participant PPA.',
         ]);
 
-        Livewire::actingAs($partnerAdmin)
-            ->test(EventParticipantScopes::class, [
-                'eventId' => $event->id,
-                'isParticipatingWorkspace' => true,
+        $this->actingAs($partnerAdmin)
+            ->get(route('dashboard.events.participant-scopes.edit', [$event, $scope]))
+            ->assertOk()
+            ->assertSee('Please attach the corrected participant PPA.')
+            ->assertSee('Resubmit for review');
+
+        $this->actingAs($partnerAdmin)
+            ->post(route('dashboard.events.participant-scopes.submit', [$event, $scope]), [
+                'delegate_count' => 4,
             ])
-            ->call('submitParticipantPpa', $scope->id)
-            ->assertSet('notice', 'Participant PPA submitted for OSA review.');
+            ->assertSessionHas('success', 'Participant PPA submitted for review.');
 
         $this->assertDatabaseHas('event_participation_scopes', [
             'id' => $scope->id,
@@ -3818,13 +3827,9 @@ class WebPortalTest extends TestCase
             'review_remarks' => 'Denied by OSA.',
         ]);
 
-        Livewire::actingAs($partnerAdmin)
-            ->test(EventParticipantScopes::class, [
-                'eventId' => $event->id,
-                'isParticipatingWorkspace' => true,
-            ])
-            ->call('submitParticipantPpa', $scope->id)
-            ->assertSet('errorNotice', 'Only draft or revision-requested participant PPAs can be submitted.');
+        $this->actingAs($partnerAdmin)
+            ->post(route('dashboard.events.participant-scopes.submit', [$event, $scope]))
+            ->assertSessionHasErrors(['submission' => 'Only draft or revision-requested participant PPAs can be submitted.']);
 
         $this->assertSame(EventParticipationScope::PPA_REJECTED, $scope->fresh()->ppa_status);
     }
@@ -3875,7 +3880,8 @@ class WebPortalTest extends TestCase
             ->test(EventParticipantScopes::class, ['eventId' => $event->id])
             ->set('selectedOrganizationIds', [$partnerOrg->id])
             ->call('addParticipantScopes')
-            ->assertSet('errorNotice', 'Every selected audience already has an active participant scope for the event.');
+            ->assertHasErrors('participantScopeSelection')
+            ->assertSee('Every selected audience already has an active participant scope for the event.');
     }
 
     public function test_livewire_participant_scope_builder_creates_college_and_all_scopes(): void

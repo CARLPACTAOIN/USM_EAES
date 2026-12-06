@@ -84,7 +84,9 @@
                                                         {{ $task->display_order }}. {{ $task->title }}
                                                     @endif
                                                 </h3>
-                                                @if($task->status === \App\Models\ProposalWorkflowTask::STATUS_NOT_REQUIRED && ($reason = \App\Models\ProposalProcessStep::notRequiredLabel(data_get($task->metadata, 'reason'))))
+                                                @if($reason = data_get($task->metadata, 'auto_approved_by_submission')
+                                                    ? \App\Models\ProposalProcessStep::PRESIDENT_SUBMISSION_APPROVAL_LABEL
+                                                    : \App\Models\ProposalProcessStep::notRequiredLabel(data_get($task->metadata, 'reason')))
                                                     <p class="mt-1 text-xs text-(--color-text-secondary)">{{ $reason }}</p>
                                                 @else
                                                     <p class="mt-1 text-xs text-(--color-text-secondary)">Assigned to {{ data_get($summary, 'assignee.name') }}</p>

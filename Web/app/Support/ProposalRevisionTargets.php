@@ -44,6 +44,20 @@ class ProposalRevisionTargets
     {
         $packet = $this->packetForTask($task);
 
+        if ($packet?->isParticipant()) {
+            return [
+                'Packet sections' => [
+                    $this->option(self::TYPE_PACKET_SECTION, 'proponent', 'Proponent details', 'Name, position, email, and contact number.'),
+                    $this->option(self::TYPE_PACKET_SECTION, 'objectives', 'Participation remarks and objectives', 'Remarks and specific objectives for this participant.'),
+                    $this->option(self::TYPE_PACKET_SECTION, 'budget', 'Budget and funding', 'Source of fund, budget contribution, and itemized expenses.'),
+                    $this->option(self::TYPE_PACKET_SECTION, 'beneficiaries', 'Delegate count', 'Number of delegates from the participant organization.'),
+                ],
+                'Attachment requirements' => [
+                    $this->option(self::TYPE_ATTACHMENT_REQUIREMENT, CanonicalPpaAttachment::TYPE_SUPPORTING, 'Supporting file', 'Supporting document for this participant.'),
+                ],
+            ];
+        }
+
         return [
             'Packet sections' => $this->packetSectionOptions(),
             'Attachment requirements' => $this->attachmentRequirementOptions($packet),
@@ -249,7 +263,6 @@ class ProposalRevisionTargets
 
         if (
             ! $packet
-            || $packet->isParticipant()
             || filled($packet->supporting_document_path)
             || $packet->attachments->contains('attachment_type', CanonicalPpaAttachment::TYPE_SUPPORTING)
         ) {

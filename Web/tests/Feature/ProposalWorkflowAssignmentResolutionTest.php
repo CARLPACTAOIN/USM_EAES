@@ -137,14 +137,6 @@ class ProposalWorkflowAssignmentResolutionTest extends TestCase
             college: $participant['college'],
             schoolYear: $participantSchoolYear,
         );
-        $this->createTemplateForOrganizationType('society', [
-            ['participant_proponent', 'Participant Proponent', 'proponent', 'organization'],
-            ['participant_head', 'Participant Organization Head', 'organization_head', 'organization'],
-            ['participant_adviser', 'Participant Adviser', 'adviser', 'organization'],
-            ['participant_chair', 'Participant Department Chair', 'dept_chair', 'department'],
-            ['participant_dean', 'Participant College Dean', 'college_dean', 'college'],
-        ], EventParticipationScope::ROLE_PARTICIPANT);
-
         $event = $this->createEvent($organizer);
         $scope = EventParticipationScope::create([
             'event_id' => $event->id,
@@ -163,13 +155,12 @@ class ProposalWorkflowAssignmentResolutionTest extends TestCase
         $run = app(ProposalWorkflowService::class)->bindParticipantSubmission($scope, $participant['secretary']);
         $tasks = $run->tasks()->get()->keyBy('step_key');
 
-        $this->assertSame($participant['secretary']->id, $tasks['participant_proponent']->assigned_user_id);
-        $this->assertSame($participant['president']->id, $tasks['participant_head']->assigned_user_id);
-        $this->assertSame($participant['adviser']->id, $tasks['participant_adviser']->assigned_user_id);
-        $this->assertSame($participant['chair']->id, $tasks['participant_chair']->assigned_user_id);
-        $this->assertSame($participant['dean']->id, $tasks['participant_dean']->assigned_user_id);
+        $this->assertSame($participant['president']->id, $tasks['participant_president_endorsement']->assigned_user_id);
+        $this->assertSame($participant['adviser']->id, $tasks['participant_adviser_review']->assigned_user_id);
+        $this->assertSame($participant['chair']->id, $tasks['participant_chair_review']->assigned_user_id);
+        $this->assertSame($participant['dean']->id, $tasks['participant_dean_review']->assigned_user_id);
 
-        $participantScope = $tasks['participant_chair']->metadata['assignment']['scope'];
+        $participantScope = $tasks['participant_chair_review']->metadata['assignment']['scope'];
         $this->assertSame($participant['organization']->id, $participantScope['organization_id']);
         $this->assertSame($participant['department']->id, $participantScope['department_id']);
         $this->assertSame($participant['college']->id, $participantScope['college_id']);

@@ -157,6 +157,7 @@ class DashboardEventWorkspaceService
             'participationScopes.organization',
             'participationScopes.college',
             'participationScopes.delegatedOrganization',
+            'participationScopes.currentPermitVersion',
             'scannerSessions' => function ($query): void {
                 $query->with(['scannerUser', 'participationScope.organization'])
                     ->withCount([
@@ -242,10 +243,13 @@ class DashboardEventWorkspaceService
         $events->each(function (Event $event) use ($adminScope, $workspace): void {
             $event->setAttribute('attendance_policy_locked', $this->attendancePolicyLocked($event));
 
-            $event->participationScopes->each(function (EventParticipationScope $scope) use ($event, $adminScope): void {
+            $event->participationScopes->each(function (EventParticipationScope $scope) use ($event, $adminScope, $workspace): void {
                 $scope->setRelation('event', $event);
                 $scope->setAttribute('current_admin_owns_scope', $this->adminScopeMatchesParticipantScope($adminScope, $scope));
                 $scope->setAttribute('current_admin_can_manage_scope', $this->participationScopes->authorityCanManageScope($adminScope, $scope));
+                if ($workspace === 'participating') {
+                    $scope->setAttribute('current_admin_can_open_ppa', $this->participationScopes->authorityCanManageScope($adminScope, $scope, forParticipantPpa: true));
+                }
             });
 
             if ($workspace !== 'participating') {
@@ -340,6 +344,7 @@ class DashboardEventWorkspaceService
                 'participationScopes.organization',
                 'participationScopes.college',
                 'participationScopes.delegatedOrganization',
+                'participationScopes.currentPermitVersion',
             ]);
         });
     }

@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Exceptions\WorkflowAssignmentResolutionException;
-use App\Models\ApprovalTrail;
 use App\Models\AuditLog;
 use App\Models\CanonicalPpaAttachment;
 use App\Models\Event;
@@ -32,6 +31,7 @@ class EventPermitService
         private readonly ProposalWorkflowService $proposalWorkflows,
         private readonly ProposalWorkflowAssignmentResolver $assignments,
         private readonly EventSessionScheduleService $sessionSchedules,
+        private readonly ParticipantPermitService $participantPermits,
     ) {}
 
     /** @param array<string, string|null> $revisionResponses */
@@ -159,7 +159,7 @@ class EventPermitService
 
             $approvedAt = now();
             $versionNumber = $lockedEvent->permit_version + 1;
-            $approvalMetadata = $this->approvalMetadataSnapshot($lockedEvent);
+            $approvalMetadata = $run->approvalMetadataSnapshot();
             $verificationReference = $this->verificationReference($approvalMetadata, $lockedEvent, $versionNumber);
 
             $lockedEvent->permitVersions()->whereNull('superseded_at')->update(['superseded_at' => $approvedAt]);
@@ -191,6 +191,7 @@ class EventPermitService
                 'approval_metadata_snapshot' => $approvalMetadata,
             ]);
             $this->createPermitCopyOwners($permitVersion, $lockedEvent, $approvedAt);
+            $this->participantPermits->issueForEvent($lockedEvent);
 
             $isAmendment = filled($lockedEvent->pending_venue_amendment_reason);
             $lockedEvent->update([
@@ -243,6 +244,7 @@ class EventPermitService
             $returnedTasks = $this->proposalWorkflows->returnVenueDependentTasksForAmendment($event, $actor, $reason);
 
             $event->permitVersions()->whereNull('superseded_at')->update(['superseded_at' => now()]);
+            $this->participantPermits->supersedeForEvent($event);
             $event->scannerSessions()->where(function ($query): void {
                 $query->whereNull('closure_kind')->orWhere('closure_kind', '!=', ScannerSession::CLOSURE_SECURITY);
             })->get()
@@ -326,7 +328,9 @@ class EventPermitService
 
         $hasUnsatisfiedRequiredTask = $requiredTasks->contains(function (ProposalWorkflowTask $workflowTask) use ($event, $run): bool {
             if ($workflowTask->status === ProposalWorkflowTask::STATUS_APPROVED) {
-                return false;
+                return $workflowTask->assigned_role === 'organization_head'
+                    && (data_get($workflowTask->metadata, 'auto_approved_by_submission') || data_get($run->metadata, 'president_submission_trail_id'))
+                    && ! $this->hasPresidentSubmissionEvidence($workflowTask, $run);
             }
 
             if (data_get($run->metadata, 'submitter_based_endorsement')
@@ -368,54 +372,23 @@ class EventPermitService
         $metadata = $trail?->metadata;
 
         return $trail?->workflow_run_id === $run->id
-            && $trail->decision === ProposalWorkflowTask::DECISION_NOT_REQUIRED
-            && $trail->resulting_status === ProposalWorkflowTask::STATUS_NOT_REQUIRED
+            && (($task->status === ProposalWorkflowTask::STATUS_NOT_REQUIRED
+                    && $trail->decision === ProposalWorkflowTask::DECISION_NOT_REQUIRED
+                    && $trail->resulting_status === ProposalWorkflowTask::STATUS_NOT_REQUIRED
+                    && data_get($metadata, 'actor_kind') === 'system')
+                || ($task->status === ProposalWorkflowTask::STATUS_APPROVED
+                    && $trail->decision === ProposalWorkflowTask::DECISION_APPROVED
+                    && $trail->resulting_status === ProposalWorkflowTask::STATUS_APPROVED
+                    && $task->decided_by === $trail->actor_id
+                    && data_get($metadata, 'actor_kind') === 'submission'))
             && $trail->assigned_role === 'organization_head'
             && filled($trail->actor_id)
-            && data_get($metadata, 'actor_kind') === 'system'
             && data_get($metadata, 'reason') === ProposalProcessStep::SUBMITTED_BY_ORGANIZATION_HEAD
             && data_get($metadata, 'triggered_by') === $trail->actor_id
             && data_get($metadata, 'president_assignment.assigned_user_snapshot.id') === $trail->actor_id
             && data_get($metadata, 'president_assignment.source.type') === 'verified_officer_roster'
             && filled(data_get($metadata, 'president_assignment.source.id'))
             && data_get($metadata, 'organization_type') === data_get($run->metadata, 'organization_type');
-    }
-
-    /**
-     * @return list<array<string, mixed>>
-     */
-    private function approvalMetadataSnapshot(Event $event): array
-    {
-        $run = $event->workflowRun()
-            ->with(['tasks.approvalTrails.actor'])
-            ->first();
-
-        if (! $run) {
-            return [];
-        }
-
-        return $run->tasks
-            ->sortBy('display_order')
-            ->flatMap(fn (ProposalWorkflowTask $task) => $task->approvalTrails
-                ->sortBy('decided_at')
-                ->map(fn (ApprovalTrail $trail): array => [
-                    'approval_trail_id' => $trail->id,
-                    'workflow_task_id' => $task->id,
-                    'step_key' => $task->step_key,
-                    'step_title' => $task->title,
-                    'assigned_role' => $trail->assigned_role,
-                    'assigned_scope' => $trail->assigned_scope,
-                    'decision' => $trail->decision,
-                    'remarks' => $trail->remarks,
-                    'reference_id' => $trail->reference_id,
-                    'actor_id' => data_get($trail->metadata, 'actor_kind') === 'system' ? null : $trail->actor_id,
-                    'triggered_by' => data_get($trail->metadata, 'triggered_by'),
-                    'actor_name' => data_get($trail->metadata, 'actor_kind') === 'system' ? 'System' : $trail->actor?->name,
-                    'actor_email' => data_get($trail->metadata, 'actor_kind') === 'system' ? null : $trail->actor?->email,
-                    'decided_at' => $trail->decided_at?->toIso8601String(),
-                ]))
-            ->values()
-            ->all();
     }
 
     /**

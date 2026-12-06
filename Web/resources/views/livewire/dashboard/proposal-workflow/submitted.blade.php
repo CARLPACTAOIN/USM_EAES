@@ -26,6 +26,8 @@
         'reviewer' => $task->assignedUser?->name,
         'role' => data_get($task->metadata, 'assignment.role_label'),
         'not_required' => $task->status === \App\Models\ProposalWorkflowTask::STATUS_NOT_REQUIRED,
+        'approved_on_submission' => data_get($task->metadata, 'auto_approved_by_submission', false),
+        'submission_label' => \App\Models\ProposalProcessStep::PRESIDENT_SUBMISSION_APPROVAL_LABEL,
         'not_required_reason' => data_get($task->metadata, 'reason'),
         'unassigned' => false,
         'state' => $task->status === \App\Models\ProposalWorkflowTask::STATUS_AVAILABLE ? 'current' : null,

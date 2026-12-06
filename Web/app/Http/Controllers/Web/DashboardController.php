@@ -3,9 +3,7 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\SaveParticipantPacketDraftRequest;
 use App\Http\Requests\SubmitEventProposalRequest;
-use App\Http\Requests\SubmitParticipantPacketRequest;
 use App\Jobs\ResolveAttendanceJob;
 use App\Models\AdminAssignment;
 use App\Models\AuditLog;
@@ -748,88 +746,27 @@ class DashboardController extends Controller
             abort(403, 'Only the invited participant organization can acknowledge this invitation.');
         }
 
+        if ($request->boolean('return_to_packet')) {
+            return redirect()->route('dashboard.events.participant-scopes.edit', [$event, $participationScope])
+                ->with('success', 'Participant invitation acknowledged.');
+        }
+
         return redirect()->route('dashboard.events', ['workspace' => 'participating'])
             ->with('success', 'Participant invitation acknowledged.');
-    }
-
-    public function saveParticipantScopeDraft(SaveParticipantPacketDraftRequest $request, Event $event, EventParticipationScope $participationScope)
-    {
-        $this->authorizeParticipantScopeAccess($event, $participationScope, $request->user());
-        abort_unless($participationScope->isParticipant(), 422, 'Participant packets can only be created for invited participant scopes.');
-
-        $validated = $request->validated();
-
-        $file = $request->file('supporting_document') ?? $request->file('ppa_softcopy');
-
-        $this->participantPackets->saveDraft($participationScope, $request->user(), $validated, $file);
-
-        return redirect()->back()->with('success', 'Participant PPA draft saved.');
-    }
-
-    public function submitParticipantScope(SubmitParticipantPacketRequest $request, Event $event, EventParticipationScope $participationScope)
-    {
-        $this->authorizeParticipantScopeAccess($event, $participationScope, $request->user());
-        abort_unless($participationScope->isParticipant(), 422, 'Participant packets can only be created for invited participant scopes.');
-
-        if (! $participationScope->ppa_required) {
-            return redirect()->back()->with('error', 'This participant scope does not require a PPA.');
-        }
-
-        if (! in_array($participationScope->ppa_status, [EventParticipationScope::PPA_DRAFT, EventParticipationScope::PPA_REVISION_REQUESTED], true)) {
-            return redirect()->back()->with('error', 'Only draft or revision-requested participant PPAs can be submitted.');
-        }
-
-        $validated = $request->validated();
-
-        $file = $request->file('supporting_document') ?? $request->file('ppa_softcopy');
-        $existingPacket = $participationScope->canonicalPpaPacket;
-
-        // Provide smart defaults for legacy callers that only send ppa_softcopy file or empty submit payload
-        if (blank($validated['proponent_name'] ?? null)) {
-            $validated['proponent_name'] = $existingPacket?->proponent_name ?: $request->user()->name;
-        }
-        if (blank($validated['proponent_position'] ?? null)) {
-            $validated['proponent_position'] = $existingPacket?->proponent_position ?: 'Organization Officer';
-        }
-        if (blank($validated['proponent_organization'] ?? null)) {
-            $validated['proponent_organization'] = $existingPacket?->proponent_organization ?: $participationScope->displayName();
-        }
-        if (blank($validated['proponent_email'] ?? null)) {
-            $validated['proponent_email'] = $existingPacket?->proponent_email ?: $request->user()->email;
-        }
-        if (! array_key_exists('delegate_count', $validated) || $validated['delegate_count'] === null) {
-            $validated['delegate_count'] = $existingPacket?->delegate_count ?? 1;
-        }
-        if (blank($validated['source_of_fund'] ?? null)) {
-            $validated['source_of_fund'] = $existingPacket?->source_of_fund ?: 'Organization Funds';
-        }
-        if (! array_key_exists('budget_cost', $validated) || $validated['budget_cost'] === null) {
-            $validated['budget_cost'] = $existingPacket?->budget_cost ?? 0;
-        }
-        if (! array_key_exists('budget_breakdown', $validated) || $validated['budget_breakdown'] === null) {
-            if ($existingPacket?->budget_breakdown) {
-                $validated['budget_breakdown'] = $existingPacket->budget_breakdown;
-            }
-        }
-
-        try {
-            $this->participantPackets->submitPacket($participationScope, $request->user(), $validated, $file);
-        } catch (DomainException $exception) {
-            return redirect()->back()->with('error', $exception->getMessage());
-        }
-
-        return redirect()->back()->with('success', 'Participant PPA submitted for OSA review.');
     }
 
     public function participantProposalPreview(Request $request, Event $event, EventParticipationScope $participationScope): View
     {
         $user = $request->user();
-        if (! $user->hasRole('Super Admin (OSA)')) {
+        if (! $user->hasRole('Super Admin (OSA)')
+            && ! $this->participationScopes->canManageScope($user, $participationScope, forParticipantPpa: true)
+            && ! $this->proposalWorkflowTasks->userCanAccessParticipantTaskContext($user, $participationScope)) {
             $this->authorizeParticipantScopeAccess($event, $participationScope, $user);
         }
         abort_unless($participationScope->event_id === $event->id, 404);
 
-        $packet = $this->participantPackets->getOrCreatePacket($participationScope, $user);
+        abort_unless($participationScope->isParticipant(), 404);
+        $packet = $this->participantPackets->editorPacket($participationScope);
         $packet->loadMissing('attachments');
 
         return view('dashboard.events.proposal-preview', [
@@ -842,7 +779,9 @@ class DashboardController extends Controller
     public function downloadParticipantEvidence(Request $request, Event $event, EventParticipationScope $participationScope)
     {
         $user = $request->user();
-        if (! $user->hasRole('Super Admin (OSA)')) {
+        if (! $user->hasRole('Super Admin (OSA)')
+            && ! $this->participationScopes->canManageScope($user, $participationScope, forParticipantPpa: true)
+            && ! $this->proposalWorkflowTasks->userCanAccessParticipantTaskContext($user, $participationScope)) {
             $this->authorizeParticipantScopeAccess($event, $participationScope, $user);
         }
         abort_unless($participationScope->event_id === $event->id, 404);
@@ -1170,10 +1109,18 @@ class DashboardController extends Controller
 
     public function downloadCanonicalAttachment(Request $request, Event $event, CanonicalPpaAttachment $attachment): StreamedResponse
     {
-        $this->authorizeEventAccess($event, $request->user());
-
         $packet = $attachment->packet;
-        abort_unless($packet && $packet->event_id === $event->id && $packet->event_participation_scope_id === null, 404);
+        abort_unless($packet && $packet->event_id === $event->id, 404);
+        if ($packet->event_participation_scope_id) {
+            $scope = $packet->participationScope;
+            abort_unless($scope && $scope->event_id === $event->id && $scope->isParticipant(), 404);
+            $user = $request->user();
+            abort_unless($user->hasRole('Super Admin (OSA)')
+                || $this->participationScopes->canManageScope($user, $scope, forParticipantPpa: true)
+                || $this->proposalWorkflowTasks->userCanAccessParticipantTaskContext($user, $scope), 403);
+        } else {
+            $this->authorizeEventAccess($event, $request->user());
+        }
         abort_unless(Storage::exists($attachment->path), 404, 'PPA attachment not found.');
 
         return Storage::download($attachment->path, $attachment->original_name);

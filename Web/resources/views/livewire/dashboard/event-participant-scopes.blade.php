@@ -11,7 +11,7 @@
     <div class="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
         <div>
             <h3 class="font-semibold text-sm text-text-primary">Scope Register</h3>
-            <p class="text-xs text-text-tertiary">Participant PPA actions update here without leaving the modal.</p>
+            <p class="text-xs text-text-tertiary">View invitations, PPA statuses, and review actions.</p>
         </div>
         <span class="badge badge-pending">{{ $eventScopes->count() }} {{ Str::plural('scope', $eventScopes->count()) }}</span>
     </div>
@@ -20,7 +20,6 @@
         @forelse($eventScopes as $scope)
             @php
                 $actions = $scopeActionState[$scope->id] ?? [];
-                $submitTarget = "submitParticipantPpa('{$scope->id}')";
                 $ackTarget = "acknowledgeInvitation('{$scope->id}')";
                 $reviewTarget = "reviewParticipantPpa('{$scope->id}')";
                 $approveTarget = "approveParticipantPpa('{$scope->id}')";
@@ -87,95 +86,14 @@
                             </button>
                         @endif
 
-                        @if($actions['canSubmit'] ?? false)
-                            <div class="rounded border border-(--color-border) bg-(--color-surface-muted) p-3 text-xs space-y-3">
-                                <div class="rounded bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 p-2 text-[0.75rem] text-sky-900 dark:text-sky-200 space-y-1">
-                                    <p class="font-semibold">Parent Event Venue & Dates (Inherited Read-Only):</p>
-                                    <p><strong>Venue:</strong> {{ $event->location_details ?: ($event->venue?->name ?? 'Campus Venue') }} ({{ ucwords(str_replace('-', ' ', (string) $event->location_type)) }})</p>
-                                    <p><strong>Dates:</strong> {{ $event->start_date?->toFormattedDateString() }} - {{ $event->end_date?->toFormattedDateString() }}</p>
-                                    <p class="text-[0.7rem] text-sky-700 dark:text-sky-300">No separate venue booking is required. The parent event's approved permit covers participant scopes.</p>
-                                </div>
+                        @if($actions['canOpenPpa'] ?? false)
+                            <a class="btn btn-sm btn-secondary" href="{{ route('dashboard.events.participant-scopes.edit', [$event, $scope]) }}">
+                                {{ $scope->acceptsParticipantPpaChanges() ? 'Open Participant PPA editor' : 'View Participant PPA' }}
+                            </a>
+                        @endif
 
-                                <div class="grid gap-2 sm:grid-cols-2">
-                                    <div>
-                                        <label class="font-medium text-text-secondary">Proponent Name</label>
-                                        <input type="text"
-                                               class="form-input text-xs w-full mt-0.5"
-                                               placeholder="Coordinator / Officer Name"
-                                               wire:model="packetForms.{{ $scope->id }}.proponent_name">
-                                    </div>
-                                    <div>
-                                        <label class="font-medium text-text-secondary">Position</label>
-                                        <input type="text"
-                                               class="form-input text-xs w-full mt-0.5"
-                                               placeholder="President / Representative"
-                                               wire:model="packetForms.{{ $scope->id }}.proponent_position">
-                                    </div>
-                                    <div>
-                                        <label class="font-medium text-text-secondary">Organization</label>
-                                        <input type="text"
-                                               class="form-input text-xs w-full mt-0.5"
-                                               wire:model="packetForms.{{ $scope->id }}.proponent_organization">
-                                    </div>
-                                    <div>
-                                        <label class="font-medium text-text-secondary">Email Address</label>
-                                        <input type="email"
-                                               class="form-input text-xs w-full mt-0.5"
-                                               wire:model="packetForms.{{ $scope->id }}.proponent_email">
-                                    </div>
-                                    <div>
-                                        <label class="font-medium text-text-secondary">Delegate Count</label>
-                                        <input type="number"
-                                               min="1"
-                                               class="form-input text-xs w-full mt-0.5"
-                                               placeholder="Expected delegates"
-                                               wire:model="packetForms.{{ $scope->id }}.delegate_count">
-                                    </div>
-                                    <div>
-                                        <label class="font-medium text-text-secondary">Source of Fund</label>
-                                        <input type="text"
-                                               class="form-input text-xs w-full mt-0.5"
-                                               placeholder="e.g. Org Funds, College Subsidy"
-                                               wire:model="packetForms.{{ $scope->id }}.source_of_fund">
-                                    </div>
-                                    <div class="sm:col-span-2">
-                                        <label class="font-medium text-text-secondary">Budget Contribution / Cost (PHP)</label>
-                                        <input type="number"
-                                               step="0.01"
-                                               min="0"
-                                               class="form-input text-xs w-full mt-0.5"
-                                               placeholder="0.00"
-                                               wire:model="packetForms.{{ $scope->id }}.budget_cost">
-                                    </div>
-                                    <div class="sm:col-span-2">
-                                        <label class="font-medium text-text-secondary">Supporting Checklist Evidence (Delegate list, travel order, endorsement)</label>
-                                        <input type="file"
-                                               class="form-input text-xs w-full mt-0.5"
-                                               accept=".pdf,.doc,.docx"
-                                               wire:model="supportingDocuments.{{ $scope->id }}">
-                                        @if($packetForms[$scope->id]['has_supporting_document'] ?? false)
-                                            <p class="mt-1 text-[0.7rem] text-success">
-                                                Attached evidence: {{ $packetForms[$scope->id]['supporting_document_name'] ?? 'File uploaded' }}
-                                            </p>
-                                        @endif
-                                    </div>
-                                </div>
-
-                                <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-(--color-border)">
-                                    <button type="button"
-                                            class="btn btn-xs btn-secondary"
-                                            wire:click="saveParticipantDraft('{{ $scope->id }}')"
-                                            wire:loading.attr="disabled">
-                                        Save Draft
-                                    </button>
-                                    <button type="button"
-                                            class="btn btn-xs btn-primary"
-                                            wire:click="submitParticipantPacket('{{ $scope->id }}')"
-                                            wire:loading.attr="disabled">
-                                        Submit Packet
-                                    </button>
-                                </div>
-                            </div>
+                        @if($scope->isParticipant() && $scope->currentPermitVersion)
+                            <a class="btn btn-sm btn-secondary" href="{{ route('dashboard.participant-scopes.permit-certificate', [$event, $scope]) }}">Participant permit</a>
                         @endif
 
                         @if($actions['canReview'] ?? false)
@@ -208,7 +126,7 @@
                                 </div>
                             @endif
 
-                        @if(!($actions['canAcknowledge'] ?? false) && !($actions['canSubmit'] ?? false) && !($actions['canReview'] ?? false) && !($actions['canFinalize'] ?? false))
+                        @if(!($actions['canAcknowledge'] ?? false) && !($actions['canOpenPpa'] ?? false) && !($actions['canReview'] ?? false) && !($actions['canFinalize'] ?? false))
                             <span class="rounded-lg border border-(--color-border) bg-(--color-surface-muted) px-3 py-2 text-center text-xs font-medium text-text-tertiary">
                                 No action needed
                             </span>
@@ -409,12 +327,16 @@
                 <button type="submit"
                         class="btn btn-sm btn-primary"
                         wire:loading.attr="disabled"
-                        wire:target="addParticipantScopes">
+                        wire:target="addParticipantScopes"
+                        @error('participantScopeSelection') aria-describedby="participant-scope-selection-error" @enderror>
                     <span wire:loading.remove wire:target="addParticipantScopes" x-text="submitLabel()">
                         {{ $selectionCount > 1 ? 'Add ' . $selectionCount . ' scopes' : 'Add Scope' }}
                     </span>
                     <span wire:loading wire:target="addParticipantScopes">Adding...</span>
                 </button>
+                @error('participantScopeSelection')
+                    <p id="participant-scope-selection-error" class="text-sm text-(--color-destructive)" role="alert">{{ $message }}</p>
+                @enderror
             </div>
         </form>
     </section>

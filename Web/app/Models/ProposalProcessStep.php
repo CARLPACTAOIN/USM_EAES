@@ -32,6 +32,10 @@ class ProposalProcessStep extends Model
 
     public const SUBMITTED_BY_ORGANIZATION_HEAD = 'submitted_by_organization_head';
 
+    public const PRESIDENT_SUBMISSION_APPROVAL_LABEL = "Approved: endorsed by the President's submission";
+
+    public const NO_PARTICIPANT_ORGANIZATION_ROUTE = 'no_participant_organization_route';
+
     public static function requiresOrganizationEndorsement(?string $organizationType): bool
     {
         return in_array($organizationType, self::ORGANIZATION_HEAD_TYPES, true);
@@ -42,6 +46,7 @@ class ProposalProcessStep extends Model
         return match ($reason) {
             self::SUBMITTED_BY_ORGANIZATION_HEAD => "Endorsed by President's submission",
             self::ORGANIZATION_TYPE_EXCLUDED => "Not part of this organization's route",
+            self::NO_PARTICIPANT_ORGANIZATION_ROUTE => 'No organization review applies to this participant scope',
             default => null,
         };
     }

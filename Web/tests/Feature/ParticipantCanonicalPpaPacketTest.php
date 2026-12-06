@@ -24,11 +24,12 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+use Tests\Support\BuildsParticipantReviewers;
 use Tests\TestCase;
 
 class ParticipantCanonicalPpaPacketTest extends TestCase
 {
-    use RefreshDatabase;
+    use BuildsParticipantReviewers, RefreshDatabase;
 
     protected SchoolYear $schoolYear;
 
@@ -178,23 +179,7 @@ class ParticipantCanonicalPpaPacketTest extends TestCase
 
         $service = app(ParticipantPpaPacketService::class);
 
-        // 1. Missing supporting checklist evidence fails
-        try {
-            $service->submitPacket($scope, $partnerAdmin, [
-                'proponent_name' => 'Valid Name',
-                'proponent_position' => 'President',
-                'proponent_organization' => $partnerOrg->name,
-                'proponent_email' => 'partner@usm.edu.ph',
-                'delegate_count' => 10,
-                'source_of_fund' => 'Org funds',
-                'budget_cost' => 0,
-            ]);
-            $this->fail('Expected submission to fail for missing supporting checklist evidence.');
-        } catch (DomainException $e) {
-            $this->assertStringContainsString('supporting checklist evidence', $e->getMessage());
-        }
-
-        // 2. Missing delegate count fails
+        // Missing delegate count fails
         try {
             $service->submitPacket($scope, $partnerAdmin, [
                 'proponent_name' => 'Valid Name',
@@ -204,13 +189,13 @@ class ParticipantCanonicalPpaPacketTest extends TestCase
                 'delegate_count' => null,
                 'source_of_fund' => 'Org funds',
                 'budget_cost' => 0,
-            ], UploadedFile::fake()->create('evidence.pdf', 100));
+            ]);
             $this->fail('Expected submission to fail for missing delegate count.');
         } catch (DomainException $e) {
             $this->assertStringContainsString('delegate count', $e->getMessage());
         }
 
-        // 3. Delegate count < 1 fails
+        // Delegate count < 1 fails
         try {
             $service->submitPacket($scope, $partnerAdmin, [
                 'proponent_name' => 'Valid Name',
@@ -226,7 +211,7 @@ class ParticipantCanonicalPpaPacketTest extends TestCase
             $this->assertStringContainsString('delegate count', $e->getMessage());
         }
 
-        // 4. Budget cost > 0 but missing breakdown fails
+        // Budget cost > 0 but missing breakdown fails
         try {
             $service->submitPacket($scope, $partnerAdmin, [
                 'proponent_name' => 'Valid Name',
@@ -243,7 +228,8 @@ class ParticipantCanonicalPpaPacketTest extends TestCase
             $this->assertStringContainsString('budget breakdown', $e->getMessage());
         }
 
-        // 5. Valid submission with all required fields succeeds
+        // A complete, itemized packet can be submitted without evidence.
+        $this->participantReviewers($partnerOrg, $this->schoolYear, $partnerAdmin);
         $packet = $service->submitPacket($scope, $partnerAdmin, [
             'proponent_name' => 'Valid Name',
             'proponent_position' => 'President',
@@ -256,12 +242,12 @@ class ParticipantCanonicalPpaPacketTest extends TestCase
                 ['item' => 'Delegates Transportation', 'amount' => 1200],
                 ['item' => 'Materials and Snacks', 'amount' => 800],
             ],
-        ], UploadedFile::fake()->create('delegates-endorsement.pdf', 100));
+        ]);
 
         $this->assertSame(EventParticipationScope::PPA_SUBMITTED, $scope->fresh()->ppa_status);
         $this->assertSame(15, $packet->delegate_count);
         $this->assertSame(2000.0, (float) $packet->budget_cost);
-        $this->assertSame('delegates-endorsement.pdf', $packet->supporting_document_original_name);
+        $this->assertNull($packet->supporting_document_original_name);
         $this->assertNotNull($scope->fresh()->submitted_at);
         $this->assertSame($partnerAdmin->id, $scope->fresh()->submitted_by);
     }
@@ -273,6 +259,7 @@ class ParticipantCanonicalPpaPacketTest extends TestCase
         $h = $this->createHierarchy();
         $partnerOrg = $this->createOrganization($h['college'], 'Single Submission Partner', 'SSP');
         $partnerAdmin = $this->createAdmin($partnerOrg);
+        $this->participantReviewers($partnerOrg, $this->schoolYear, $partnerAdmin);
 
         $event = $this->createEvent($h['organizer'], 'University Science Expo');
         CanonicalPpaPacket::factory()->for($event)->create();
@@ -306,6 +293,7 @@ class ParticipantCanonicalPpaPacketTest extends TestCase
         $osa = $this->createAdmin($h['organizer'], 'Super Admin (OSA)');
         $partnerOrg = $this->createOrganization($h['college'], 'Web Route Partner', 'WRP');
         $partnerAdmin = $this->createAdmin($partnerOrg);
+        $this->participantReviewers($partnerOrg, $this->schoolYear, $partnerAdmin);
 
         $event = $this->createEvent($h['organizer'], 'Inter-College Academic Derby');
         CanonicalPpaPacket::factory()->for($event)->create([
@@ -338,7 +326,7 @@ class ParticipantCanonicalPpaPacketTest extends TestCase
         // 2. Submit packet
         $this->actingAs($partnerAdmin)
             ->post(route('dashboard.events.participant-scopes.submit', [$event->id, $scope->id]))
-            ->assertSessionHas('success', 'Participant PPA submitted for OSA review.');
+            ->assertSessionHas('success', 'Participant PPA submitted for review.');
 
         $this->assertSame(EventParticipationScope::PPA_SUBMITTED, $scope->fresh()->ppa_status);
 
@@ -393,16 +381,12 @@ class ParticipantCanonicalPpaPacketTest extends TestCase
         $this->assertArrayNotHasKey('path', $packet->fresh(['attachments'])->toArray()['attachments'][0] ?? []);
     }
 
-    public function test_livewire_component_saves_draft_and_submits_canonical_packet(): void
+    public function test_scope_register_links_to_participant_editor_without_an_inline_packet_form(): void
     {
-        app(AdminAssignmentService::class)->bootstrapOsa('osa.participant@usm.edu.ph', 'Participant OSA');
-
         $h = $this->createHierarchy();
-        $partnerOrg = $this->createOrganization($h['college'], 'Livewire Packet Partner', 'LPP');
+        $partnerOrg = $this->createOrganization($h['college'], 'Page Editor Partner', 'PEP');
         $partnerAdmin = $this->createAdmin($partnerOrg);
-
-        $event = $this->createEvent($h['organizer'], 'Livewire Canonical Event');
-        CanonicalPpaPacket::factory()->for($event)->create();
+        $event = $this->createEvent($h['organizer']);
         $scope = $this->createParticipantScope($event, $partnerOrg);
 
         Livewire::actingAs($partnerAdmin)
@@ -410,26 +394,8 @@ class ParticipantCanonicalPpaPacketTest extends TestCase
                 'eventId' => $event->id,
                 'isParticipatingWorkspace' => true,
             ])
-            ->set("packetForms.{$scope->id}.proponent_name", 'Livewire Lead')
-            ->set("packetForms.{$scope->id}.proponent_position", 'Officer')
-            ->set("packetForms.{$scope->id}.delegate_count", 20)
-            ->set("packetForms.{$scope->id}.source_of_fund", 'Society Funds')
-            ->set("packetForms.{$scope->id}.budget_cost", 1000)
-            ->set("budgetBreakdowns.{$scope->id}", [
-                ['item' => 'Delegates kits', 'amount' => 1000],
-            ])
-            ->set("supportingDocuments.{$scope->id}", UploadedFile::fake()->create('livewire-evidence.pdf', 100))
-            ->call('submitParticipantPacket', $scope->id)
-            ->assertSet('notice', 'Participant PPA submitted for OSA review.')
-            ->assertDispatched('notifications-updated');
-
-        $scope->refresh();
-        $this->assertSame(EventParticipationScope::PPA_SUBMITTED, $scope->ppa_status);
-        $packet = $scope->canonicalPpaPacket;
-        $this->assertNotNull($packet);
-        $this->assertSame('Livewire Lead', $packet->proponent_name);
-        $this->assertSame(20, $packet->delegate_count);
-        $this->assertSame(CanonicalPpaPacket::ROLE_PARTICIPANT, $packet->activity_role);
+            ->assertSee(route('dashboard.events.participant-scopes.edit', [$event, $scope]))
+            ->assertDontSee('Budget contribution');
     }
 
     private function createHierarchy(): array
@@ -482,6 +448,7 @@ class ParticipantCanonicalPpaPacketTest extends TestCase
     {
         return Organization::create([
             'college_id' => $college->id,
+            'department_id' => Department::where('college_id', $college->id)->value('id') ?? Department::factory()->for($college)->create()->id,
             'name' => $name.' '.uniqid(),
             'acronym' => $acronym.rand(10, 99),
             'type' => 'society',

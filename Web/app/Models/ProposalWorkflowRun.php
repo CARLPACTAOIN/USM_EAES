@@ -64,6 +64,35 @@ class ProposalWorkflowRun extends Model
         return $tasksByStep->firstWhere('assigned_role', 'organization_head')?->satisfiesDependents($tasksByStep) !== true;
     }
 
+    /** @return list<array<string, mixed>> */
+    public function approvalMetadataSnapshot(): array
+    {
+        $this->loadMissing('tasks.approvalTrails.actor');
+
+        return $this->tasks
+            ->sortBy('display_order')
+            ->flatMap(fn (ProposalWorkflowTask $task) => $task->approvalTrails
+                ->sortBy([['decided_at', 'asc'], ['id', 'asc']])
+                ->map(fn (ApprovalTrail $trail): array => [
+                    'approval_trail_id' => $trail->id,
+                    'workflow_task_id' => $task->id,
+                    'step_key' => $task->step_key,
+                    'step_title' => $task->title,
+                    'assigned_role' => $trail->assigned_role,
+                    'assigned_scope' => $trail->assigned_scope,
+                    'decision' => $trail->decision,
+                    'remarks' => $trail->remarks,
+                    'reference_id' => $trail->reference_id,
+                    'actor_id' => data_get($trail->metadata, 'actor_kind') === 'system' ? null : $trail->actor_id,
+                    'triggered_by' => data_get($trail->metadata, 'triggered_by'),
+                    'actor_name' => data_get($trail->metadata, 'actor_kind') === 'system' ? 'System' : $trail->actor?->name,
+                    'actor_email' => data_get($trail->metadata, 'actor_kind') === 'system' ? null : $trail->actor?->email,
+                    'decided_at' => $trail->decided_at?->toIso8601String(),
+                ]))
+            ->values()
+            ->all();
+    }
+
     public function event(): BelongsTo
     {
         return $this->belongsTo(Event::class, 'event_id');

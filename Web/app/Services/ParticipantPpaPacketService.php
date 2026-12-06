@@ -22,6 +22,18 @@ class ParticipantPpaPacketService
         private readonly ProposalWorkflowService $workflows,
     ) {}
 
+    public function editorPacket(EventParticipationScope $scope, ?User $actor = null): CanonicalPpaPacket
+    {
+        $this->assertParticipantScope($scope);
+        $scope->loadMissing('event.canonicalPpaPacket', 'canonicalPpaPacket', 'organization', 'department', 'college', 'program');
+
+        $packet = $scope->canonicalPpaPacket ?? $this->newPacket($scope, $actor);
+        $packet->setRelation('participationScope', $scope);
+        $this->syncParentContext($packet, $scope->event);
+
+        return $packet;
+    }
+
     public function getOrCreatePacket(EventParticipationScope $scope, ?User $actor = null): CanonicalPpaPacket
     {
         $this->assertParticipantScope($scope);
@@ -39,11 +51,11 @@ class ParticipantPpaPacketService
             : CanonicalPpaPacket::where('event_participation_scope_id', $scope->id)->first();
 
         if (! $packet) {
-            $packet = $this->initializePacket($scope, $actor);
+            $packet = $this->newPacket($scope, $actor);
         } else {
             $this->syncParentContext($packet, $scope->event);
-            $packet->save();
         }
+        $packet->save();
 
         $scope->setRelation('canonicalPpaPacket', $packet);
 
@@ -59,6 +71,21 @@ class ParticipantPpaPacketService
         array $data = [],
         mixed $supportingDocument = null,
     ): CanonicalPpaPacket {
+        return DB::transaction(function () use ($scope, $actor, $data, $supportingDocument): CanonicalPpaPacket {
+            Event::query()->lockForUpdate()->findOrFail($scope->event_id);
+            $scope->refresh();
+            $this->assertParticipantScope($scope);
+
+            if (! $scope->acceptsParticipantPpaChanges()) {
+                throw new DomainException('Only active draft or revision-requested participant PPAs can be edited.');
+            }
+
+            return $this->persistDraft($scope, $actor, $data, $supportingDocument);
+        });
+    }
+
+    private function persistDraft(EventParticipationScope $scope, User $actor, array $data, mixed $supportingDocument): CanonicalPpaPacket
+    {
         $packet = $this->getOrCreatePacket($scope, $actor);
         $event = $scope->event;
 
@@ -71,8 +98,8 @@ class ParticipantPpaPacketService
         if (array_key_exists('proponent_position', $data)) {
             $packet->proponent_position = $this->blankToNull($data['proponent_position']);
         }
-        if (array_key_exists('proponent_organization', $data)) {
-            $packet->proponent_organization = $this->blankToNull($data['proponent_organization']) ?: $scope->displayName();
+        if (array_key_exists('proponent_organization', $data) || blank($packet->proponent_organization)) {
+            $packet->proponent_organization = $this->blankToNull($data['proponent_organization'] ?? null) ?: $scope->displayName();
         }
         if (array_key_exists('proponent_email', $data)) {
             $packet->proponent_email = $this->blankToNull($data['proponent_email']);
@@ -158,53 +185,30 @@ class ParticipantPpaPacketService
             throw new DomainException('Only draft or revision-requested participant PPAs can be submitted.');
         }
 
-        // Save any submitted form payload or files into draft
-        $packet = $this->saveDraft($scope, $actor, $data, $supportingDocument);
+        $result = DB::transaction(function () use ($scope, $actor, $data, $supportingDocument): array|DomainException {
+            $packet = $this->saveDraft($scope, $actor, $data, $supportingDocument);
 
-        // Strictly assert all participant-specific required fields
-        $this->submissionGuard->assertParticipantSubmittable($packet);
+            try {
+                $this->submissionGuard->assertParticipantSubmittable($packet);
 
-        try {
-            $reopenedTasks = DB::transaction(function () use ($scope, $actor, $packet): Collection {
-                Event::query()->lockForUpdate()->findOrFail($scope->event_id);
-                $scope->refresh();
-                if (! in_array($scope->ppa_status, [EventParticipationScope::PPA_DRAFT, EventParticipationScope::PPA_REVISION_REQUESTED], true)) {
-                    throw new DomainException('Only draft or revision-requested participant PPAs can be submitted.');
-                }
+                $tasks = $this->submitDraft($scope, $actor, $packet, $data);
+            } catch (DomainException $exception) {
+                // Keep draft corrections and uploads even when submission is refused.
+                return $exception;
+            }
 
-                $reopenedTasks = collect();
-                if ($scope->ppa_status === EventParticipationScope::PPA_REVISION_REQUESTED) {
-                    $reopenedTasks = $this->workflows->reopenReturnedTasksForResubmission(
-                        $scope->event,
-                        scope: $scope,
-                        actor: $actor,
-                    );
-                }
-                // Single-entry participant submission
-                $scope->update([
-                    'ppa_status' => EventParticipationScope::PPA_SUBMITTED,
-                    'submitted_by' => $actor->id,
-                    'submitted_at' => now(),
-                    'review_remarks' => null,
-                    'ppa_softcopy_path' => $packet->supporting_document_path,
-                    'ppa_softcopy_original_name' => $packet->supporting_document_original_name,
-                ]);
+            return [$packet, $tasks];
+        });
 
-                if ($reopenedTasks->isEmpty()) {
-                    $this->workflows->bindParticipantSubmission(
-                        $scope->fresh(['event.organization', 'organization']),
-                        $actor
-                    );
-                }
-
-                return $reopenedTasks;
-            });
-        } catch (WorkflowAssignmentResolutionException $exception) {
-            rescue(fn () => $this->workflows->alertOsaAboutAssignmentFailure($scope->event, $exception));
-
-            throw $exception;
+        if ($result instanceof WorkflowAssignmentResolutionException) {
+            rescue(fn () => $this->workflows->alertOsaAboutAssignmentFailure($scope->event, $result));
         }
 
+        if ($result instanceof DomainException) {
+            throw $result;
+        }
+
+        [$packet, $reopenedTasks] = $result;
         $reopenedTasks->each(fn ($task) => $this->notifications->notifyWorkflowTaskResubmitted($task));
 
         $this->notifications->notifyParticipantScopeSubmitted(
@@ -214,7 +218,42 @@ class ParticipantPpaPacketService
         return $packet->fresh(['event', 'participationScope', 'venue']);
     }
 
-    private function initializePacket(EventParticipationScope $scope, ?User $actor = null): CanonicalPpaPacket
+    private function submitDraft(EventParticipationScope $scope, User $actor, CanonicalPpaPacket $packet, array $data): Collection
+    {
+        return DB::transaction(function () use ($scope, $actor, $packet, $data): Collection {
+            $this->workflows->assertParticipantPresidentExists($scope);
+            $reopenedTasks = collect();
+            if ($scope->ppa_status === EventParticipationScope::PPA_REVISION_REQUESTED) {
+                $reopenedTasks = $this->workflows->reopenReturnedTasksForResubmission(
+                    $scope->event,
+                    revisionResponses: $data['revision_responses'] ?? [],
+                    legacyReturnedTasksAddressed: (bool) ($data['returned_tasks_addressed'] ?? false),
+                    scope: $scope,
+                    actor: $actor,
+                );
+            }
+            // Single-entry participant submission
+            $scope->update([
+                'ppa_status' => EventParticipationScope::PPA_SUBMITTED,
+                'submitted_by' => $actor->id,
+                'submitted_at' => now(),
+                'review_remarks' => null,
+                'ppa_softcopy_path' => $packet->supporting_document_path,
+                'ppa_softcopy_original_name' => $packet->supporting_document_original_name,
+            ]);
+
+            if ($reopenedTasks->isEmpty()) {
+                $this->workflows->bindParticipantSubmission(
+                    $scope->fresh(['event.organization', 'organization']),
+                    $actor
+                );
+            }
+
+            return $reopenedTasks;
+        });
+    }
+
+    private function newPacket(EventParticipationScope $scope, ?User $actor = null): CanonicalPpaPacket
     {
         $event = $scope->event;
         $parentPacket = $event->canonicalPpaPacket;
@@ -234,7 +273,6 @@ class ParticipantPpaPacketService
         ]);
 
         $this->syncParentContext($packet, $event);
-        $packet->save();
 
         return $packet;
     }
@@ -284,7 +322,7 @@ class ParticipantPpaPacketService
     }
 
     /**
-     * @return list<array{item: string, amount: float}>
+     * @return list<array{item: string, amount: float|null, notes?: string}>
      */
     private function normalizeBudgetBreakdown(mixed $items): array
     {
@@ -301,14 +339,19 @@ class ParticipantPpaPacketService
             $item = trim((string) ($entry['item'] ?? ''));
             $amount = $entry['amount'] ?? null;
 
-            if ($item === '' && ! is_numeric($amount)) {
+            $notes = trim((string) ($entry['notes'] ?? ''));
+
+            if ($item === '' && ! is_numeric($amount) && $notes === '') {
                 continue;
             }
 
             $normalized[] = [
                 'item' => $item,
-                'amount' => is_numeric($amount) ? (float) $amount : 0.0,
+                'amount' => is_numeric($amount) ? (float) $amount : null,
             ];
+            if ($notes !== '') {
+                $normalized[array_key_last($normalized)]['notes'] = $notes;
+            }
         }
 
         return $normalized;

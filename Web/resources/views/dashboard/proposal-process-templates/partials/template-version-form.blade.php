@@ -117,6 +117,10 @@
                 steps: config.steps.map(step => ({ organization_types: [], ...step })),
                 rules: (config.rules && config.rules.length) ? JSON.parse(JSON.stringify(config.rules)) : [],
 
+                get isParticipant() {
+                    return this.rules.some(rule => rule.status === 'active' && rule.organizer_role === 'participant');
+                },
+
                 get isOrganizer() {
                     const activeRules = this.rules.filter(rule => rule.status === 'active');
                     return this.templateName.trim() === config.organizerTemplateName
@@ -186,7 +190,7 @@
                     }
                 },
                 isPresidentStep(step) {
-                    return step.assigned_role === 'organization_head' && this.isOrganizer;
+                    return step.assigned_role === 'organization_head' && (this.isOrganizer || this.isParticipant);
                 },
                 getEarlierSteps(currentIndex) {
                     return this.steps.slice(0, currentIndex).filter(s => s.step_key && s.step_key.trim().length > 0);
@@ -532,7 +536,9 @@
                                 </template>
                                 @foreach ($roleLabels as $role => $label)
                                     @if($role === 'proponent')
-                                        <template x-if="!isOrganizer"><option value="{{ $role }}">{{ $label }}</option></template>
+                                        <template x-if="!isOrganizer && !isParticipant"><option value="{{ $role }}">{{ $label }}</option></template>
+                                    @elseif(in_array($role, ['venue_custodian', 'chief_security'], true))
+                                        <template x-if="!isParticipant"><option value="{{ $role }}">{{ $label }}</option></template>
                                     @else
                                         <option value="{{ $role }}">{{ $label }}</option>
                                     @endif

@@ -362,19 +362,19 @@ class ParticipationScopeService
         return null;
     }
 
-    public function canManageScope(User $admin, EventParticipationScope $scope): bool
+    public function canManageScope(User $admin, EventParticipationScope $scope, bool $forParticipantPpa = false): bool
     {
-        return $this->authorityCanManageScope($this->adminScopes->forUser($admin), $scope);
+        return $this->authorityCanManageScope($this->adminScopes->forUser($admin), $scope, $forParticipantPpa);
     }
 
-    public function authorityCanManageScope(?AdminScope $adminScope, EventParticipationScope $scope): bool
+    public function authorityCanManageScope(?AdminScope $adminScope, EventParticipationScope $scope, bool $forParticipantPpa = false): bool
     {
         if (! $adminScope) {
             return false;
         }
 
         if ($adminScope->isSuperAdmin()) {
-            return true;
+            return ! $forParticipantPpa;
         }
 
         $scope->loadMissing(['event.organization', 'organization', 'delegatedOrganization']);
@@ -384,11 +384,18 @@ class ParticipationScopeService
             return false;
         }
 
-        if ($scope->capture_mode === 'delegated_scanning' && $scope->delegatedOrganization) {
+        if ($forParticipantPpa && (! $scope->isParticipant()
+            || $scope->status !== EventParticipationScope::STATUS_ACTIVE
+            || $scope->event?->status === Event::STATUS_DRAFT
+            || ($scope->event?->organization_id && $scope->event->organization_id === $adminScope->organizationId))) {
+            return false;
+        }
+
+        if (! $forParticipantPpa && $scope->capture_mode === 'delegated_scanning' && $scope->delegatedOrganization) {
             return $adminScope->canAccessOrganization($scope->delegatedOrganization);
         }
 
-        if (in_array($scope->capture_mode, ['parent_scanning', 'central_gate'], true)) {
+        if (! $forParticipantPpa && in_array($scope->capture_mode, ['parent_scanning', 'central_gate'], true)) {
             return $adminScope->canAccessEvent($scope->event);
         }
 
@@ -412,7 +419,7 @@ class ParticipationScopeService
             return $adminScope->collegeId === $scope->college_id;
         }
 
-        return $adminScope->canAccessEvent($scope->event);
+        return ! $forParticipantPpa && $adminScope->canAccessEvent($scope->event);
     }
 
     public function canViewScope(User $admin, EventParticipationScope $scope): bool

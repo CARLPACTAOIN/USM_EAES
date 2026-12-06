@@ -4,7 +4,9 @@
     @foreach($steps as $step)
         <li @class(['is-done' => ($step['state'] ?? null) === 'done', 'is-current' => ($step['state'] ?? null) === 'current'])>
             <strong>{{ $step['title'] }}</strong>
-            @if($step['not_required'])
+            @if($step['approved_on_submission'] ?? false)
+                <p>{{ $step['submission_label'] ?? 'Approved on submission' }}</p>
+            @elseif($step['not_required'])
                 <p>{{ \App\Models\ProposalProcessStep::notRequiredLabel($step['not_required_reason'] ?? null) ?? 'Not needed for this venue' }}</p>
             @elseif($step['unassigned'])
                 <p class="route-problem">No eligible {{ $step['role'] }} assigned</p>

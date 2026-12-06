@@ -303,13 +303,14 @@ class ProposalProcessTemplateManagementService
 
     public function previewRoute(ProposalProcessTemplateVersion $version, string $organizationType): array
     {
-        $isOrganizer = $this->isOrganizerVersion($version);
+        $usesEndorsementPolicy = $this->isOrganizerVersion($version)
+            || $version->applicabilityRules->where('status', ProposalTemplateApplicabilityRule::STATUS_ACTIVE)->contains('organizer_role', 'participant');
 
         return $version->steps->map(fn (ProposalProcessStep $step): array => [
             'title' => $step->title,
             'step_key' => $step->step_key,
             'not_required' => $this->assignments->normalizeRoleKey(data_get($step->condition_config, 'assigned_role')) === 'organization_head'
-                && $isOrganizer
+                && $usesEndorsementPolicy
                 ? ! ProposalProcessStep::requiresOrganizationEndorsement($organizationType)
                 : $step->excludesOrganizationType($organizationType),
             'venue_gate' => $this->assignments->normalizeRoleKey($step->condition_config['assigned_role'] ?? null) === 'venue_custodian',
@@ -318,16 +319,25 @@ class ProposalProcessTemplateManagementService
 
     private function validateForPublication(ProposalProcessTemplateVersion $version): void
     {
-        if (! $this->isOrganizerVersion($version)) {
+        $activeRules = $version->applicabilityRules->where('status', ProposalTemplateApplicabilityRule::STATUS_ACTIVE);
+        $participant = $activeRules->contains('organizer_role', 'participant');
+        if (! $participant && ! $this->isOrganizerVersion($version)) {
             return;
         }
 
         $errors = [];
+        if ($participant && $activeRules->contains(fn ($rule) => $rule->organizer_role !== 'participant')) {
+            $errors['rules'] = 'Use separate template versions for participant and organizer routes.';
+        }
         foreach ($version->steps->values() as $index => $step) {
             $config = $step->condition_config ?? [];
             $role = $this->assignments->normalizeRoleKey($config['assigned_role'] ?? null);
             if ($role === 'proponent' || ! isset(ProposalWorkflowAssignmentResolver::REVIEWER_ROLES[$role])) {
                 $errors["steps.{$index}.assigned_role"] = 'Select a supported reviewer role.';
+            }
+
+            if ($participant && in_array($role, ['venue_custodian', 'chief_security'], true)) {
+                $errors["steps.{$index}.assigned_role"] = 'Participant routes cannot include Venue Custodian or Chief Security.';
             }
 
             if ($role === 'organization_head' && ! $step->is_required) {
@@ -350,12 +360,14 @@ class ProposalProcessTemplateManagementService
             }
         }
 
-        // Every matched organization type shares this graph. An excluded step
-        // satisfies its prerequisite links, and the two final gates are unconditional.
         try {
-            $this->custodian->assertSafeGraph($version);
+            if ($participant) {
+                $this->assertParticipantOsaGate($version);
+            } else {
+                $this->custodian->assertSafeGraph($version);
+            }
             if (! app(OrganizerStepApplicabilityTemplateCutover::class)->hasEndorsementGraph($version->steps)) {
-                throw new DomainException('Every organizer review must follow one required President endorsement with no prerequisites or applicability overrides.');
+                throw new DomainException('Every review must follow one required President endorsement with no prerequisites or applicability overrides.');
             }
         } catch (DomainException $exception) {
             $errors['steps'] = $exception->getMessage();
@@ -363,6 +375,28 @@ class ProposalProcessTemplateManagementService
 
         if ($errors !== []) {
             throw ValidationException::withMessages($errors);
+        }
+    }
+
+    private function assertParticipantOsaGate(ProposalProcessTemplateVersion $version): void
+    {
+        $this->custodian->assertOrderedDependencies($version);
+        $osa = $version->steps->filter(fn ($step) => $this->assignments->normalizeRoleKey(data_get($step->condition_config, 'assigned_role')) === 'osa');
+        $gate = $osa->first();
+        if ($osa->count() !== 1 || ! $gate->is_required || ! $gate->is_gate
+            || $gate->display_order !== $version->steps->max('display_order')) {
+            throw new DomainException('A participant template must end with one required OSA gate.');
+        }
+
+        $prerequisites = [$gate->id => true];
+        foreach ($version->steps->sortByDesc('display_order') as $step) {
+            if (isset($prerequisites[$step->id])) {
+                foreach ($step->dependencies as $dependency) {
+                    $prerequisites[$dependency->prerequisite_step_id] = true;
+                }
+            } elseif ($step->is_required) {
+                throw new DomainException('The participant OSA gate must follow all required reviews.');
+            }
         }
     }
 

@@ -73,6 +73,8 @@ class DemoScenarioSeeder extends Seeder
         'College Dean' => 'scenario.dean@usm.edu.ph',
         'Chief Security' => 'scenario.security@usm.edu.ph',
         'Acting Department Chairperson' => 'scenario.acting.chair@usm.edu.ph',
+        'LSG Admin / President' => 's.scenario.lsg@usm.edu.ph',
+        'LSG Admin / Secretary' => 's.scenario.lsg.secretary@usm.edu.ph',
     ];
 
     private const COLLEGE_CODE = 'CDS-DEMO';

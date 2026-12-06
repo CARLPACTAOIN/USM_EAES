@@ -358,7 +358,9 @@
                                 <p class="mt-1 text-xs text-(--color-text-tertiary)">
                                     Decided by {{ data_get($trail->metadata, 'actor_kind') === 'system' ? 'System' : ($trail->actor?->name ?? 'System') }} &bull; Role: {{ str($trail->assigned_role ?: 'Approver')->replace('_', ' ')->title() }}
                                 </p>
-                                @if($reason = \App\Models\ProposalProcessStep::notRequiredLabel(data_get($trail->metadata, 'reason')))
+                                @if($reason = data_get($trail->metadata, 'actor_kind') === 'submission'
+                                     ? \App\Models\ProposalProcessStep::PRESIDENT_SUBMISSION_APPROVAL_LABEL
+                                     : \App\Models\ProposalProcessStep::notRequiredLabel(data_get($trail->metadata, 'reason')))
                                     <p class="mt-1 text-xs text-(--color-text-secondary)">{{ $reason }}</p>
                                 @endif
                                 @if(data_get($trail->metadata, 'revision_target.label'))

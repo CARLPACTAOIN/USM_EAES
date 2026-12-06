@@ -341,3 +341,72 @@ Evidence: **Run** = observed in execution. **Code** = read in source, not reprod
 - **Expected / actual:** a check when the venue is satisfied for its type (managed venue: Custodian step; online: nothing needed; off-campus: evidence uploaded) / "!" for any event without an uploaded document. Event A shows a check only because of a leftover upload (F-033).
 - **Impact:** a finished, approved proposal looks incomplete.
 - **Recommendation:** reuse the submission guard's venue rule for this indicator; for managed venues, reflect the Custodian task state.
+
+## F-046 A society can invite participant scopes, which the PRD gives only to other organizer types
+- **Status:** Open. Owner chose to test it as built (2026-12-06) and decide later.
+- **Module / role:** Event Proposals, Participating organizations / Society Admin. **Severity:** Medium (PRD conflict). **Evidence:** Code (`EventParticipantScopes::canAddScopes` and `DashboardController::storeParticipantScope` check only `create-proposals` and event access; `invite-participant-scopes` is never checked)
+- **Steps:** as PSITS (society), open an approved event and add CEIT LSG as a participant.
+- **Expected / actual:** PRD Feature 2.6 lets USG, LSG, academic-unit, and office organizers invite, and the PRD role table gives `invite-participant-scopes` only to Academic Unit and Office admins / any organizer with `create-proposals` can invite.
+- **Impact:** a society can bring a higher-level body (its own LSG) under its permit, the reverse of the "sub-organizational PPAs" the PRD describes.
+- **Recommendation:** owner decides which organizer types may invite; then enforce one permission and align the PRD role table with Feature 2.6.
+
+## F-047 Onboarding allows one organization, so an LSG officer cannot also belong to their society
+- **Status:** Open
+- **Module / role:** Student onboarding / Student. **Severity:** Medium. **Evidence:** Code (`StudentProfileService::update` deactivates the previous `primary_academic` membership and creates one; there is no other membership type or path). Seen while setting up the CEIT LSG roster
+- **Steps:** a PSITS member is elected CEIT LSG President.
+- **Expected / actual:** they can hold both memberships (rosters require membership; PRD §3.1 mentions multi-membership hydration) / they must switch their single organization to CEIT LSG and leave PSITS, which also removes them from PSITS rosters and audiences.
+- **Impact:** LSG and USG officers, and students in more than one organization, cannot be represented.
+- **Recommendation:** decide how secondary memberships are created (student request, officer or OSA approval) and allow more than one active membership per School Year.
+
+## F-048 Participant scope messages appear at the top of the modal, out of view
+- **Status:** Fixed 2026-12-07 (Codex, uncommitted): full-page Participant PPA editor (`ParticipantPpaEditorController`, `participant-ppa-editor.blade.php`) with read-only parent-event details, status badge, editable participant fields and budget items, field-level errors and errors beside Submit; supporting file optional. Codex: 199 targeted tests pass, pint and build pass. Claude reran 64 participant tests (pass), viewed Isabel's page in Chrome without saving, and fixed a stray `>` in `ppa-budget-items.blade.php` that printed raw markup. Owner confirms in Task 13.1b.
+- **Module / role:** Event Proposals, Scopes modal / organizer, participant. **Severity:** Low. **Evidence:** Run (owner, Task 13.1 A and F)
+- **Steps:** add the organizer itself as a participant (A), or submit an incomplete participant PPA (F).
+- **Expected / actual:** the message shows next to the action or field / it shows at the top of the modal and is missed unless the user scrolls up; the submission error is one sentence listing every missing item.
+- **Recommendation:** errors at the field and beside the submit action, as in the proposal page editor.
+
+## F-049 A participant PPA with a budget cannot be submitted
+- **Status:** Fixed 2026-12-07 (Codex, uncommitted): full-page Participant PPA editor (`ParticipantPpaEditorController`, `participant-ppa-editor.blade.php`) with read-only parent-event details, status badge, editable participant fields and budget items, field-level errors and errors beside Submit; supporting file optional. Codex: 199 targeted tests pass, pint and build pass. Claude reran 64 participant tests (pass), viewed Isabel's page in Chrome without saving, and fixed a stray `>` in `ppa-budget-items.blade.php` that printed raw markup. Owner confirms in Task 13.1b.
+- **Module / role:** Participant PPA / participant admin. **Severity:** High (blocks Feature 2.6). **Evidence:** Run (owner, Task 13.1 G), Code (`EventProposalSubmissionGuard::missingParticipantRequirements` requires a complete budget breakdown when the contribution is above zero)
+- **Steps:** as Isabel, enter a budget contribution and submit.
+- **Expected / actual:** the participant can itemize its own budget / "budget breakdown" is required but the owner found no way to edit it.
+- **Recommendation:** participant-owned budget items in the participant editor (F-051).
+
+## F-050 Participant PPA requires supporting checklist evidence
+- **Status:** Fixed 2026-12-07 (Codex, uncommitted): full-page Participant PPA editor (`ParticipantPpaEditorController`, `participant-ppa-editor.blade.php`) with read-only parent-event details, status badge, editable participant fields and budget items, field-level errors and errors beside Submit; supporting file optional. Codex: 199 targeted tests pass, pint and build pass. Claude reran 64 participant tests (pass), viewed Isabel's page in Chrome without saving, and fixed a stray `>` in `ppa-budget-items.blade.php` that printed raw markup. Owner confirms in Task 13.1b.
+- **Module / role:** Participant PPA / participant admin. **Severity:** Medium. **Evidence:** Run (owner, Task 13.1 F), Code (`missingParticipantRequirements` requires a `supporting` attachment). The PRD (Features 2.1, 2.6) does not require a file
+- **Expected / actual:** owner: the invitation recorded in Eventia is the evidence, so the file is optional / submission is refused without it.
+- **Recommendation:** make the supporting file optional.
+
+## F-051 Participant PPA is edited in a modal, not in the proposal page editor
+- **Status:** Fixed 2026-12-07 (Codex, uncommitted): full-page Participant PPA editor (`ParticipantPpaEditorController`, `participant-ppa-editor.blade.php`) with read-only parent-event details, status badge, editable participant fields and budget items, field-level errors and errors beside Submit; supporting file optional. Codex: 199 targeted tests pass, pint and build pass. Claude reran 64 participant tests (pass), viewed Isabel's page in Chrome without saving, and fixed a stray `>` in `ppa-budget-items.blade.php` that printed raw markup. Owner confirms in Task 13.1b.
+- **Module / role:** Participant PPA / participant admin. **Severity:** Medium. **Evidence:** Run (owner, Task 13.1 B, G)
+- **Expected / actual:** owner: a page like the proposal editor, with the parent event's fields read-only and the participant's own fields editable (delegate count, budget, budget breakdown, source of fund, proponent details, optional files), and a visible PPA status / a section of the Scopes modal; the owner could not find the PPA status.
+- **Recommendation:** reuse the page editor and its readiness panel for participant packets (PRD Feature 2.6 allows a participant-specific checklist and revision loop).
+
+## F-052 Participant PPAs go to OSA alone, skipping the organization's approvers
+- **Status:** Fixed 2026-12-07 (Codex, uncommitted): participant Template Version 2 (migration `2026_12_07_021315_publish_participant_route_template_successor`), participant President gate and visibility, `ParticipantApprovalRouteTest`. Claude reran the targeted suites (90 pass). Migrated `eaes` (owner approved); Chrome: Workflow Templates shows Standard Participant PPA Workflow v2, 5 steps, Active.
+- **Module / role:** Participant PPA workflow / OSA, approvers. **Severity:** High (owner). **Evidence:** Run (owner, Task 13.2 C3, D: resubmission went straight to OSA, which approved), Code (`ensureDefaultPublishedParticipantTemplate` creates one step, `participant_osa_approval`)
+- **Expected / actual:** owner: a participant PPA goes through the same approvers as an organizer proposal of its organization type; for an LSG, every approver except Department Chairperson (no department) / OSA is the only step.
+- **PRD conflict:** Feature 2.6 allows a participant-specific template but forbids duplicating venue-use, permit-copy-owner, and Venue Custodian routing unless an approved template adds it; Submitter-Based Organization Endorsement (Feature 2.2 clarification) gives participant PPAs no Organization Head task. Needs an explicit owner override recorded in Off-PRD / Deviations before implementing.
+- **Owner decision (2026-12-07, approved override of the PRD sections above):** participant route = President endorsement (automatic Approved when the President submits, see F-055), then Adviser, Department Chairperson, and College Dean as the organizer applicability rules give for the participant's organization type (Chair for academic organizations such as societies; not for an LSG, which has no department), then OSA. Never Venue Custodian or Chief Security. CEIT LSG: President, Adviser, College Dean, OSA. A society participant: President, Adviser, Chair, Dean, OSA. Record in Off-PRD / Deviations and update the PRD clarification when implemented.
+- **Safe fix:** publish a successor participant Template Version; the existing CEIT LSG run (approved 2026-12-07 01:37) keeps its bound version, per Feature 2.1.
+
+## F-053 Participant PPA editor looks poor
+- **Module / role:** Participant PPA editor / participant admin. **Severity:** Low. **Evidence:** Run (owner, Task 13.2 C1: "Yes, pero pangit": opens with remarks at Budget, but looks bad)
+- **Expected / actual:** visual quality matching the organizer page editor / owner finds it unattractive. Specifics not yet given.
+- **Recommendation:** UI/UX pass with the owner's specifics, when F-052 changes the participant flow.
+
+## F-054 Approved participant has no permit of its own
+- **Status:** Fixed 2026-12-07 (Codex, uncommitted): `participant_permit_versions`, `ParticipantPermitService`, participant certificate and history routes, backfill `eaes:issue-participant-permits`, `ParticipantPermitTest`. Versioned with the parent permit (resolves the open question). Owner-approved backfill issued CEIT LSG v1 on Event B (dry run found 1, rerun found 0). Chrome: Isabel's permit history lists v1 under the parent permit; the certificate renders Role Participant, CEIT LSG, parent venue and dates, its approval trail, no copy owners. The certificate is a PDF download, like the organizer permit.
+- **Module / role:** Participant PPA / permit, participant admin. **Severity:** Medium. **Evidence:** Run (owner, Task 13.2 D: no permit to view after Maribel approved CEIT LSG's PPA)
+- **Expected / actual:** owner (2026-12-07): an approved participant gets its own permit, the same certificate design as the organizer's, with activity role Participant, its organization, and its approval / none.
+- **PRD fit:** Feature 2.1 already gives the Student Activity Permit an activity role (Organizer, Co-Organizer, Participant) rendered from the packet; Feature 2.6 says the participant inherits the parent's venue, dates, and permit context and must not duplicate permit-copy-owner routing. So: render from the parent permit's details plus the participant packet; no separate copy owners, no venue confirmation. A parent permit supersession (Stage 14) should supersede it too.
+- **Open:** whether the participant permit is versioned with the parent permit or regenerated on view.
+
+## F-055 President's own submission is recorded as Not Required instead of an automatic approval
+- **Status:** Fixed 2026-12-07 (Codex, uncommitted): `recordPresidentSubmissionApproval` for first submission and resubmission; legacy Not Required trails still validate for permits. Chrome: Event B keeps its original Not Required entry.
+- **Module / role:** Proposal workflow, organizer and participant / President. **Severity:** Medium. **Evidence:** Run (Task 10.2 E: Event B submitted by Janelle shows President Not Required in the Approval Trail), Code
+- **Expected / actual:** owner (2026-12-07): the endorsement is still required, so when the President submits, the President task is recorded as Approved automatically, with submitter, reason, and time / recorded as Not Required.
+- **PRD conflict:** Submitter-Based Organization Endorsement (Feature 2.2 clarification) says Not Required. Owner approved the override for organizer and participant proposals; record in Off-PRD / Deviations and update the PRD when implemented.
+- **Safe fix:** affects new submissions and resubmissions only; existing Approval Trail entries stay as recorded. The rule that an earlier President approval never carries over to a Secretary resubmission still applies.

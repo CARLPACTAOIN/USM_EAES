@@ -12,10 +12,11 @@ Never use `/dev/login/{role}` or `/dev/login/psits-admin`: they can create colle
 | Mikaela Bautista, Secretary (from Task 5.2) | s.scenario.student@usm.edu.ph | 3 | Verified Secretary, Society Admin |
 | Nico Tolentino, scanner | s.scenario.scanner@usm.edu.ph | 3 | Created |
 | Carmela Flores, incomplete profile | s.scenario.incomplete@usm.edu.ph | 3 | Created |
-| Lourdes Villanueva, Adviser | scenario.adviser@usm.edu.ph | 3 | Designated PSITS Adviser; verified roster (self-verified, F-007) |
+| Lourdes Villanueva, Adviser | scenario.adviser@usm.edu.ph | 3 | Designated PSITS Adviser; verified roster (self-verified, F-007). Also CEIT LSG Adviser from 2026-12-06 (prepared and verified that roster) |
 | Ramon Mendoza, Department Chair | scenario.chair@usm.edu.ph | 3, authority at 6 | Appointed (Task 6.2) |
 | Ma. Elena Santos, Dean | scenario.dean@usm.edu.ph | 3, authority at 6 | Appointed Dean of CFCST in Task 6.2 (should be CEIT; correction in Task 10.2) |
 | Ernesto Reyes, Chief Security | scenario.security@usm.edu.ph | 3, authority at 6 | Created by Claude; appointed Chief Security (Task 6.2) |
 | Teresita Ramos, Venue Custodian | scenario.custodian@usm.edu.ph | 7 | Custodian 2026-2027, linked to USM Gymnasium (Task 7.2); renamed from "Scenario Custodian" |
 | Victor Dela Pena, acting Department Chair | scenario.acting.chair@usm.edu.ph | 11 | Created by Claude 2026-12-06 (Faculty, no appointment yet); allowlisted in `LOGIN_EMAILS` |
-| Isabel Garcia, LSG Admin | scenario.lsg@usm.edu.ph | 13 | Planned |
+| Isabel Garcia, CEIT LSG President | s.scenario.lsg@usm.edu.ph | 13 | Created by Claude 2026-12-06 (BSCS 3rd year, 23-90005, organization CEIT LSG); verified President, LSG Admin |
+| Rafael Torres, CEIT LSG Secretary | s.scenario.lsg.secretary@usm.edu.ph | 13 | Created by Claude 2026-12-06 (BSCS 2nd year, 24-90006, organization CEIT LSG); verified Secretary, LSG Admin |

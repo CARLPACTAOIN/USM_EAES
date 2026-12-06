@@ -98,9 +98,14 @@ Alpine.data('ppaPacketWorkspace', ({
     initialProposalCategory = '',
     isRevision = false,
     submissionFailed = false,
+    explicitSave = false,
+    budgetErrors = {},
 }) => ({
     eventId,
     saveUrl,
+    explicitSave,
+    budgetErrors,
+    submitting: false,
     activeSection: 1,
     status: initialSavedTime ? 'Last saved ' + initialSavedTime : 'Not saved yet',
     saveFailed: false,
@@ -135,6 +140,8 @@ Alpine.data('ppaPacketWorkspace', ({
     },
 
     init() {
+        if (this.explicitSave) return;
+
         this.syncEventDays();
         for (const day of this.eventDays) {
             this.programEntries[day.date] = (day.sessions ?? []).map(() => []);
@@ -393,6 +400,14 @@ Alpine.data('ppaPacketWorkspace', ({
     },
 
     jumpTo(issue) {
+        if (this.explicitSave) {
+            const el = document.getElementById(issue.target_id);
+            this.focusedIssue = issue.message;
+            el?.scrollIntoView({ block: 'center' });
+            el?.focus({ preventScroll: true });
+            return;
+        }
+
         if (issue.section_index) {
             this.setSection(issue.section_index);
         }
@@ -618,6 +633,8 @@ Alpine.data('ppaPacketWorkspace', ({
     },
 
     saveBudgetBreakdown() {
+        if (this.explicitSave) return;
+
         this.queueSave('canonical_packet', {
             budget_breakdown: this.budgetBreakdown
                 .filter(row => (row.item && row.item.trim() !== '') || row.amount !== '')
@@ -627,6 +644,16 @@ Alpine.data('ppaPacketWorkspace', ({
                     notes: row.notes || '',
                 }))
         });
+    },
+
+    submitParticipantForm(event) {
+        if (this.submitting) {
+            event.preventDefault();
+            return;
+        }
+
+        // Keep the submitter available until the browser builds the native form request.
+        setTimeout(() => { this.submitting = true; }, 0);
     },
 
     updateProposalCategory(value) {

@@ -2,10 +2,10 @@
 
 namespace App\Services;
 
+use App\Exceptions\ParticipantPpaReadinessException;
 use App\Models\CanonicalPpaAttachment;
 use App\Models\CanonicalPpaPacket;
 use App\Models\Event;
-use App\Models\EventParticipationScope;
 use App\Models\ProposalWorkflowTask;
 use App\Support\EvaluationQuestions;
 use App\Support\EventEvaluationForm;
@@ -572,70 +572,65 @@ class EventProposalSubmissionGuard
     /** @return list<string> */
     public function missingParticipantRequirements(CanonicalPpaPacket $packet): array
     {
-        $packet->loadMissing('attachments');
-        $missing = [];
+        return array_column($this->participantReadiness($packet)['issues'], 'label');
+    }
 
-        if ($packet->activity_role !== CanonicalPpaPacket::ROLE_PARTICIPANT) {
-            $missing[] = 'participant activity role';
-        }
+    public function participantReadiness(CanonicalPpaPacket $packet): array
+    {
+        $scope = $packet->participationScope;
+        $budgetItems = is_array($packet->budget_breakdown) ? $packet->budget_breakdown : [];
+        $completeBudget = $this->hasCompleteBudgetBreakdown($budgetItems)
+            && collect($budgetItems)->every(fn (mixed $row): bool => is_array($row)
+                && filled($row['item'] ?? null)
+                && is_numeric($row['amount'] ?? null)
+                && (float) $row['amount'] >= 0);
+        $budgetIssue = match (true) {
+            ((float) $packet->budget_cost > 0 || $budgetItems !== []) && ! $completeBudget => 'Enter a description and amount for each budget item.',
+            $packet->budget_cost !== null
+                && $this->budgetItemCents($budgetItems) !== (int) round((float) $packet->budget_cost * 100) => 'Budget item amounts must add up to the budget contribution.',
+            default => null,
+        };
 
-        if (blank($packet->event_participation_scope_id)) {
-            $missing[] = 'associated participation scope';
-        } else {
-            $scope = $packet->relationLoaded('participationScope') && $packet->participationScope
-                ? $packet->participationScope
-                : $packet->participationScope()->first();
+        $checks = [
+            'activity_role' => ['participant activity role', $packet->activity_role === CanonicalPpaPacket::ROLE_PARTICIPANT, 'basics'],
+            'participation_scope' => ['associated participation scope', filled($packet->event_participation_scope_id), 'basics'],
+            'invited_scope' => ['invited participant participation scope', ! $scope || $scope->isParticipant(), 'basics'],
+            'proponent_name' => ['proponent name', filled($packet->proponent_name), 'basics'],
+            'proponent_position' => ['proponent position', filled($packet->proponent_position), 'basics'],
+            'proponent_organization' => ['proponent organization', filled($packet->proponent_organization), 'basics'],
+            'proponent_email' => ['proponent email address', filled($packet->proponent_email), 'basics'],
+            'delegate_count' => ['delegate count', $packet->delegate_count > 0, 'basics', 'Enter at least one delegate.'],
+            'source_of_fund' => ['source of fund', filled($packet->source_of_fund), 'budget'],
+            'budget_cost' => ['budget contribution', $packet->budget_cost !== null && (float) $packet->budget_cost >= 0, 'budget'],
+            'budget_breakdown' => ['budget breakdown', $budgetIssue === null, 'budget', $budgetIssue],
+        ];
 
-            if ($scope && $scope->participation_role !== EventParticipationScope::ROLE_PARTICIPANT) {
-                $missing[] = 'invited participant participation scope';
+        $issues = [];
+        foreach ($checks as $field => [$label, $passed, $section]) {
+            if (! $passed) {
+                $issues[] = [
+                    'field' => $field,
+                    'label' => $label,
+                    'message' => $checks[$field][3] ?? ucfirst($label).' is required.',
+                    'section' => $section,
+                    'section_title' => $section === 'budget' ? 'Budget' : 'Participant details',
+                    'target_id' => 'participant-'.str_replace('_', '-', $field),
+                ];
             }
         }
 
-        if (blank($packet->proponent_name)) {
-            $missing[] = 'proponent name';
-        }
-
-        if (blank($packet->proponent_position)) {
-            $missing[] = 'proponent position';
-        }
-
-        if (blank($packet->proponent_organization)) {
-            $missing[] = 'proponent organization';
-        }
-
-        if (blank($packet->proponent_email)) {
-            $missing[] = 'proponent email address';
-        }
-
-        if ($packet->delegate_count === null || $packet->delegate_count < 1) {
-            $missing[] = 'delegate count';
-        }
-
-        if (blank($packet->source_of_fund)) {
-            $missing[] = 'source of fund';
-        }
-
-        if ($packet->budget_cost === null || (float) $packet->budget_cost < 0) {
-            $missing[] = 'budget contribution';
-        }
-
-        if ((float) $packet->budget_cost > 0 && ! $this->hasCompleteBudgetBreakdown($packet->budget_breakdown)) {
-            $missing[] = 'budget breakdown';
-        }
-
-        if (! $this->hasStoredAttachment($packet, CanonicalPpaAttachment::TYPE_SUPPORTING, $packet->supporting_document_path, allowMissingStorageInTests: true)) {
-            $missing[] = 'supporting checklist evidence';
-        }
-
-        return array_values(array_unique($missing));
+        return $this->formatEvaluation(count($checks), count($checks) - count($issues), $issues);
     }
 
     public function assertParticipantSubmittable(CanonicalPpaPacket $packet): void
     {
-        $missing = $this->missingParticipantRequirements($packet);
+        $issues = $this->participantReadiness($packet)['issues'];
 
-        if ($missing !== []) {
-            throw new DomainException('Complete the following before participant packet submission: '.implode(', ', $missing).'.');
+        if ($issues !== []) {
+            throw new ParticipantPpaReadinessException(
+                array_column($issues, 'message', 'field'),
+                array_column($issues, 'label'),
+            );
         }
     }
 
@@ -798,7 +793,6 @@ class EventProposalSubmissionGuard
         CanonicalPpaPacket $packet,
         string $type,
         ?string $legacyPath,
-        bool $allowMissingStorageInTests = false,
     ): bool {
         $attachment = $packet->attachments->firstWhere('attachment_type', $type);
         if (blank($legacyPath)) {
@@ -812,6 +806,6 @@ class EventProposalSubmissionGuard
 
         $path = $attachmentPath ?: $legacyPath;
 
-        return filled($path) && (($allowMissingStorageInTests && app()->runningUnitTests()) || Storage::exists($path));
+        return filled($path) && Storage::exists($path);
     }
 }

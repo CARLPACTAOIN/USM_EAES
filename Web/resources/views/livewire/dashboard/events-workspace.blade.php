@@ -158,6 +158,7 @@
                             ->where('participation_role', \App\Models\EventParticipationScope::ROLE_PARTICIPANT)
                             ->values();
                         $primaryParticipantScope = $isParticipatingWorkspace ? $participantScopes->first() : null;
+                        $participantPpaScope = $isParticipatingWorkspace ? $participantScopes->firstWhere('current_admin_can_open_ppa', true) : null;
                         $target = $event->target_demographics ?? [];
                         $budget = $event->budget_allocations ?? [];
                         $packet = $event->canonicalPpaPacket;
@@ -406,16 +407,21 @@
                                     @endif
 
                                     {{-- Scopes --}}
+                                    @if($participantPpaScope)
+                                        <a class="btn btn-sm btn-secondary" href="{{ route('dashboard.events.participant-scopes.edit', [$event, $participantPpaScope]) }}">
+                                            {{ $participantPpaScope->acceptsParticipantPpaChanges()
+                                                ? ($participantPpaScope->ppa_status === 'revision_requested' ? 'Revise PPA' : 'Submit PPA')
+                                                : 'View Participant PPA' }}
+                                        </a>
+                                        @if($participantPpaScope->currentPermitVersion)
+                                            <a class="btn btn-sm btn-secondary" href="{{ route('dashboard.participant-scopes.permit-certificate', [$event, $participantPpaScope]) }}">Participant permit</a>
+                                        @endif
+                                    @endif
                                     <button type="button"
                                             class="btn btn-sm btn-secondary"
                                             title="{{ $isParticipatingWorkspace ? 'Your participant PPA scope' : 'Manage participant scopes' }}"
                                             wire:click="openModal('participant-scopes', '{{ $event->id }}')">
-                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8.25 6.75h7.5M8.25 12h7.5m-7.5 5.25h4.5M4.5 5.25A2.25 2.25 0 016.75 3h10.5a2.25 2.25 0 012.25 2.25v13.5A2.25 2.25 0 0117.25 21H6.75a2.25 2.25 0 01-2.25-2.25V5.25z"/></svg>
-                                        @if($isParticipatingWorkspace && $primaryParticipantScope && in_array($primaryParticipantScope->ppa_status, ['draft', 'revision_requested'], true))
-                                            Submit PPA
-                                        @else
-                                            Scopes
-                                        @endif
+                                        Scopes
                                     </button>
 
                                     {{-- Attendance Rules --}}

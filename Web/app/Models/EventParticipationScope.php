@@ -165,6 +165,16 @@ class EventParticipationScope extends Model
         return $this->hasMany(ScannerSession::class, 'event_participation_scope_id');
     }
 
+    public function permitVersions(): HasMany
+    {
+        return $this->hasMany(ParticipantPermitVersion::class)->orderByDesc('version_number');
+    }
+
+    public function currentPermitVersion(): HasOne
+    {
+        return $this->hasOne(ParticipantPermitVersion::class)->whereNull('superseded_at')->orderByDesc('version_number');
+    }
+
     public function workflowRun(): HasOne
     {
         return $this->hasOne(ProposalWorkflowRun::class, 'event_participation_scope_id');
@@ -211,6 +221,14 @@ class EventParticipationScope extends Model
     public function isParticipant(): bool
     {
         return $this->participation_role === self::ROLE_PARTICIPANT;
+    }
+
+    public function acceptsParticipantPpaChanges(): bool
+    {
+        return $this->isParticipant()
+            && $this->status === self::STATUS_ACTIVE
+            && $this->ppa_required
+            && in_array($this->ppa_status, [self::PPA_DRAFT, self::PPA_REVISION_REQUESTED], true);
     }
 
     public function displayName(): string

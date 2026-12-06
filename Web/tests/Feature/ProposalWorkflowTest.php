@@ -86,7 +86,7 @@ class ProposalWorkflowTest extends TestCase
 
         $run = $workflow->bindFirstSubmission($event, $organizer);
         $tasks = $run->tasks()->orderBy('display_order')->get();
-        $applicable = [...$endorsements, 'chief_security', 'venue_custodian', 'osa'];
+        $applicable = [...(ProposalProcessStep::requiresOrganizationEndorsement($type) ? ['organization_head'] : []), ...$endorsements, 'chief_security', 'venue_custodian', 'osa'];
         $this->assertSame($version->id, $run->template_version_id);
         $this->assertSame($type, $run->metadata['organization_type']);
         $this->assertCount(7, $tasks);
@@ -103,9 +103,7 @@ class ProposalWorkflowTest extends TestCase
         );
         $this->assertNotContains(true, array_column($preview, 'unassigned'));
         foreach (collect($preview)->where('not_required', true) as $row) {
-            $expectedReason = $row['role_key'] === 'organization_head' && ProposalProcessStep::requiresOrganizationEndorsement($type)
-                ? ProposalProcessStep::SUBMITTED_BY_ORGANIZATION_HEAD : ProposalProcessStep::ORGANIZATION_TYPE_EXCLUDED;
-            $this->assertSame($expectedReason, $row['not_required_reason']);
+            $this->assertSame(ProposalProcessStep::ORGANIZATION_TYPE_EXCLUDED, $row['not_required_reason']);
         }
 
         foreach ($tasks->where('status', ProposalWorkflowTask::STATUS_NOT_REQUIRED) as $task) {
@@ -116,9 +114,7 @@ class ProposalWorkflowTest extends TestCase
             $this->assertSame(ProposalWorkflowTask::DECISION_NOT_REQUIRED, $trail->decision);
             $this->assertSame($task->assigned_role, $trail->assigned_role);
             $this->assertNotNull($trail->decided_at);
-            $expectedReason = $task->assigned_role === 'organization_head' && ProposalProcessStep::requiresOrganizationEndorsement($type)
-                ? ProposalProcessStep::SUBMITTED_BY_ORGANIZATION_HEAD : ProposalProcessStep::ORGANIZATION_TYPE_EXCLUDED;
-            $this->assertSame($expectedReason, $trail->metadata['reason']);
+            $this->assertSame(ProposalProcessStep::ORGANIZATION_TYPE_EXCLUDED, $trail->metadata['reason']);
             $this->assertSame($type, $trail->metadata['organization_type']);
         }
 
@@ -434,7 +430,7 @@ class ProposalWorkflowTest extends TestCase
         $workflow->ensureDefaultPublishedTemplate();
         $this->assertSame('organization_head', $workflow->previewOrganizerRoute($event, $secretary)[0]['role_key']);
         $this->assertFalse($workflow->previewOrganizerRoute($event, $secretary)[0]['not_required']);
-        $this->assertSame(ProposalProcessStep::SUBMITTED_BY_ORGANIZATION_HEAD, $workflow->previewOrganizerRoute($event, $president)[0]['not_required_reason']);
+        $this->assertTrue($workflow->previewOrganizerRoute($event, $president)[0]['approved_on_submission']);
 
         match ($channel) {
             'web' => $this->actingAs($secretary)->post(route('dashboard.events.submit', $event))->assertRedirect()->assertSessionHasNoErrors(),
@@ -534,8 +530,8 @@ class ProposalWorkflowTest extends TestCase
             $this->assertSame($headApprover->id, $head->fresh()->assigned_user_id);
             $service->decide($head->fresh(), $headApprover, 'approved');
         } else {
-            $this->assertSame(ProposalWorkflowTask::STATUS_NOT_REQUIRED, $head->fresh()->status);
-            $trail = $head->approvalTrails()->where('decision', 'not_required')->sole();
+            $this->assertSame(ProposalWorkflowTask::STATUS_APPROVED, $head->fresh()->status);
+            $trail = $head->approvalTrails()->where('decision', 'approved')->sole();
             $this->assertSame($president->id, $trail->actor_id);
             $this->assertSame($trail->id, $run->fresh()->metadata['president_submission_trail_id']);
         }
@@ -646,6 +642,57 @@ class ProposalWorkflowTest extends TestCase
         $this->assertSame($before, $head->fresh()->getAttributes());
         $this->assertSame($president->id, $head->approvalTrails()->sole()->actor_id);
         $this->assertSame($secretary->name, $event->fresh()->currentPermitVersion->proposal_snapshot['submitted_by_name']);
+    }
+
+    public function test_permit_accepts_the_legacy_president_submission_trail(): void
+    {
+        [$organization, $president] = $this->setupOrganizationWithOrganizer('usg');
+        $secretary = $this->secretaryFor($organization, $president);
+        $event = $this->createSubmittableEvent($organization, $secretary);
+        EventEvaluationForm::createForEvent($event, $secretary, EvaluationQuestions::defaultSchema(), 'Evaluation');
+        $event = app(EventPermitService::class)->submit($event, $secretary);
+        $run = $event->workflowRun;
+        $head = $run->tasks()->where('assigned_role', 'organization_head')->sole();
+
+        // Seed the historical task and trail shape before exercising the live permit gate.
+        $evidence = [
+            'reason' => ProposalProcessStep::SUBMITTED_BY_ORGANIZATION_HEAD,
+            'triggered_by' => $president->id,
+            'recorded_at' => $run->submitted_at->toIso8601String(),
+            'organization_type' => 'usg',
+            'president_assignment' => $head->metadata['assignment'],
+        ];
+        $head->update([
+            'status' => ProposalWorkflowTask::STATUS_NOT_REQUIRED,
+            'decision' => ProposalWorkflowTask::DECISION_NOT_REQUIRED,
+            'assigned_user_id' => null,
+            'available_at' => null,
+            'completed_at' => $run->submitted_at,
+            'metadata' => ['system_not_required' => true] + $evidence,
+        ]);
+        $trail = $head->approvalTrails()->create([
+            'proposal_id' => $event->id,
+            'workflow_run_id' => $run->id,
+            'actor_id' => $president->id,
+            'decision' => ProposalWorkflowTask::DECISION_NOT_REQUIRED,
+            'reference_id' => 'AT-legacy-president-submission',
+            'previous_status' => ProposalWorkflowTask::STATUS_AVAILABLE,
+            'resulting_status' => ProposalWorkflowTask::STATUS_NOT_REQUIRED,
+            'assigned_role' => 'organization_head',
+            'assigned_scope' => 'organization',
+            'decided_at' => $run->submitted_at,
+            'metadata' => ['actor_kind' => 'system'] + $evidence,
+        ]);
+        $run->update(['metadata' => ['president_submission_trail_id' => $trail->id] + $run->metadata]);
+        $event->organizerParticipationScope->update(['submitted_by' => $president->id]);
+        $run->tasks()->where('assigned_role', 'adviser')->update(['status' => ProposalWorkflowTask::STATUS_AVAILABLE]);
+
+        foreach (['adviser', 'chief_security', 'venue_custodian', 'osa'] as $role) {
+            $this->approveByRole($event, $role);
+        }
+        $this->assertSame(1, $event->fresh()->permit_version);
+        $this->assertSame(ProposalWorkflowTask::DECISION_NOT_REQUIRED, $trail->fresh()->decision);
+        $this->assertSame($trail->id, $run->fresh()->metadata['president_submission_trail_id']);
     }
 
     public function test_forged_president_submission_metadata_cannot_issue_a_permit(): void
@@ -772,7 +819,7 @@ class ProposalWorkflowTest extends TestCase
         $this->submitThroughApi($event, $president);
         $this->assertSame($secretary->id, $event->fresh()->proponent_user_id);
         $this->assertSame($president->id, $event->fresh()->organizerParticipationScope->submitted_by);
-        $this->assertSame(ProposalWorkflowTask::STATUS_NOT_REQUIRED, $event->fresh()->workflowRun->tasks()->where('assigned_role', 'organization_head')->sole()->status);
+        $this->assertSame(ProposalWorkflowTask::STATUS_APPROVED, $event->fresh()->workflowRun->tasks()->where('assigned_role', 'organization_head')->sole()->status);
     }
 
     public function test_osa_override_cannot_substitute_for_a_verified_president(): void
@@ -834,7 +881,7 @@ class ProposalWorkflowTest extends TestCase
     {
         $migration = require database_path('migrations/2026_11_30_000000_publish_organization_endorsement_template_successors.php');
         $migration->up();
-        $this->assertDatabaseCount('proposal_process_template_versions', 0);
+        $this->assertSame(0, ProposalProcessTemplateVersion::whereHas('template', fn ($query) => $query->where('name', '!=', 'Standard Participant PPA Workflow'))->count());
 
         [$organization, $president] = $this->setupOrganizationWithOrganizer();
         $secretary = $this->secretaryFor($organization, $president);
@@ -1431,8 +1478,15 @@ class ProposalWorkflowTest extends TestCase
         $this->assertCount(7, $tasks);
 
         $head = $tasks->firstWhere('assigned_role', 'organization_head');
-        $this->assertSame(ProposalWorkflowTask::STATUS_NOT_REQUIRED, $head->status);
-        $this->assertSame($organizer->id, $head->approvalTrails()->sole()->actor_id);
+        $this->assertSame(ProposalWorkflowTask::STATUS_APPROVED, $head->status);
+        $this->assertSame(ProposalWorkflowTask::DECISION_APPROVED, $head->decision);
+        $this->assertSame($organizer->id, $head->decided_by);
+        $this->assertTrue($head->decided_at->equalTo($run->submitted_at));
+        $this->assertTrue($head->completed_at->equalTo($run->submitted_at));
+        $trail = $head->approvalTrails()->sole();
+        $this->assertSame($organizer->id, $trail->actor_id);
+        $this->assertSame('submission', $trail->metadata['actor_kind']);
+        $this->assertSame($trail->id, $run->metadata['president_submission_trail_id']);
 
         // President submission endorses the proposal and opens Adviser review.
         $adviserTask = $tasks->firstWhere('step_key', 'adviser_endorsement');
@@ -1543,7 +1597,7 @@ class ProposalWorkflowTest extends TestCase
                             'start_time' => '08:30',
                             'end_time' => '11:30',
                             'session_name' => 'Morning workshop',
-                            'time' => '08:30–11:30',
+                            'time' => '08:30Ã¢â‚¬â€œ11:30',
                             'activity' => 'Workshop',
                             'person_in_charge' => 'Organizing committee',
                         ],
@@ -1554,7 +1608,7 @@ class ProposalWorkflowTest extends TestCase
                             'start_time' => '13:00',
                             'end_time' => '16:30',
                             'session_name' => 'Prototype presentation',
-                            'time' => '13:00–16:30',
+                            'time' => '13:00Ã¢â‚¬â€œ16:30',
                             'activity' => 'Present prototypes',
                             'person_in_charge' => 'Organizing committee',
                         ],
@@ -1630,7 +1684,7 @@ class ProposalWorkflowTest extends TestCase
                         'start_time' => '09:00',
                         'end_time' => '12:00',
                         'session_name' => 'Revised workshop',
-                        'time' => '09:00–12:00',
+                        'time' => '09:00Ã¢â‚¬â€œ12:00',
                         'activity' => 'Workshop',
                         'person_in_charge' => 'Organizing committee',
                     ]],
@@ -2111,7 +2165,7 @@ class ProposalWorkflowTest extends TestCase
                 'start_time' => '08:00',
                 'end_time' => '17:00',
                 'session_name' => 'Session 1',
-                'time' => '08:00–17:00',
+                'time' => '08:00Ã¢â‚¬â€œ17:00',
                 'activity' => $event->title,
                 'person_in_charge' => 'Organizer Lead',
             ]],

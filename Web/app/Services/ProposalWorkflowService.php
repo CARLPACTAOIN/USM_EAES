@@ -90,6 +90,7 @@ class ProposalWorkflowService
                 return $existing;
             }
 
+            $this->assertParticipantPresidentExists($scope);
             $templateVersion = $this->resolveApplicableParticipantTemplateVersion($scope);
 
             return $this->createRunFromTemplate($event, $actor, $templateVersion, $scope);
@@ -190,6 +191,7 @@ class ProposalWorkflowService
         $reactivated = new Collection;
         foreach ($allTasks as $task) {
             if (($reevaluateEndorsement && $task->assigned_role === 'organization_head')
+                || data_get($task->metadata, 'reason') === ProposalProcessStep::NO_PARTICIPANT_ORGANIZATION_ROUTE
                 || $task->processStep?->excludesOrganizationType($organizationType)
                 || ($task->assigned_role === 'organization_head' && data_get($run->metadata, 'submitter_based_endorsement')
                     && ! ProposalProcessStep::requiresOrganizationEndorsement($organizationType))
@@ -402,7 +404,7 @@ class ProposalWorkflowService
     /**
      * Describe the review steps a first submission would create, without writing anything.
      *
-     * @return list<array{title: string, reviewer: string|null, role: string|null, role_key: string|null, not_required: bool, not_required_reason?: string, unassigned: bool}>
+     * @return list<array{title: string, reviewer: string|null, role: string|null, role_key: string|null, not_required: bool, not_required_reason?: string, approved_on_submission?: bool, unassigned: bool}>
      */
     public function previewOrganizerRoute(Event $event, User $actor): array
     {
@@ -447,7 +449,7 @@ class ProposalWorkflowService
                 }
 
                 if ($this->presidentSubmitted($assignment, $organizationType, $actor)) {
-                    return ['not_required' => true, 'not_required_reason' => ProposalProcessStep::SUBMITTED_BY_ORGANIZATION_HEAD] + $preview;
+                    return ['approved_on_submission' => true] + $preview;
                 }
 
                 return [
@@ -461,7 +463,11 @@ class ProposalWorkflowService
 
     private function organizerTypeForApplicability(Event $event, ?EventParticipationScope $scope): ?string
     {
-        return $scope === null && $event->event_domain !== 'hr' ? $event->organization?->type : null;
+        if ($event->event_domain === 'hr') {
+            return null;
+        }
+
+        return $scope ? $scope->organization?->type : $event->organization?->type;
     }
 
     private function custodianStepIsExempt(ProposalProcessStep $step, Event $event, ?EventParticipationScope $scope): bool
@@ -503,7 +509,7 @@ class ProposalWorkflowService
 
         $targetRole = $scope ? EventParticipationScope::ROLE_PARTICIPANT
             : ($event->canonicalPpaPacket?->activity_role === CanonicalPpaPacket::ROLE_CO_ORGANIZER ? 'co_organizer' : EventParticipationScope::ROLE_ORGANIZER);
-        $subjectOrganization = $scope?->organization ?: $event->organization;
+        $subjectOrganization = $scope ? $scope->organization : $event->organization;
         $subjectCollegeId = $scope?->college_id ?: $subjectOrganization?->college_id;
         $subjectOrgType = $subjectOrganization?->type ?? $subjectOrganization?->organization_type;
         $rules = $rules->filter(fn (ProposalTemplateApplicabilityRule $rule): bool => ($rule->college_id === null || $rule->college_id === $subjectCollegeId)
@@ -715,33 +721,48 @@ class ProposalWorkflowService
                 ]
             );
 
+            $template = ProposalProcessTemplate::query()->lockForUpdate()->findOrFail($template->id);
             $publishedVersion = $template->publishedVersion;
-            if ($publishedVersion) {
+            if ($publishedVersion && $publishedVersion->version_number >= 2) {
                 return $publishedVersion;
             }
 
-            $version = ProposalProcessTemplateVersion::create([
-                'template_id' => $template->id,
-                'version_number' => 1,
+            $version = $template->versions()->create([
+                'version_number' => 2,
                 'status' => ProposalProcessTemplateVersion::STATUS_DRAFT,
-                'summary' => 'Initial participant PPA approval workflow template version.',
+                'summary' => 'Participant organization endorsement and institutional approval route.',
             ]);
 
-            ProposalProcessStep::create([
-                'template_version_id' => $version->id,
-                'step_key' => 'participant_osa_approval',
-                'title' => 'Participant OSA Approval',
-                'description' => 'Final participant PPA review by the Office of Student Affairs.',
-                'step_type' => ProposalProcessStep::TYPE_APPROVAL,
-                'phase' => 'participant_ppa',
-                'display_order' => 1,
-                'is_required' => true,
-                'is_gate' => true,
-                'condition_config' => [
-                    'assigned_role' => 'osa',
-                    'assigned_scope' => 'university',
-                ],
-            ]);
+            $route = [
+                ['participant_president_endorsement', 'President Endorsement', 'organization_head', 'organization'],
+                ['participant_adviser_review', 'Adviser Review', 'adviser', 'organization'],
+                ['participant_chair_review', 'Department Chairperson Review', 'dept_chair', 'department'],
+                ['participant_dean_review', 'College Dean Review', 'college_dean', 'college'],
+                ['participant_osa_approval', 'Participant OSA Approval', 'osa', 'university'],
+            ];
+            $previous = null;
+            foreach ($route as $index => [$key, $title, $role, $scope]) {
+                $config = ['assigned_role' => $role, 'assigned_scope' => $scope];
+                if (isset(OrganizerStepApplicabilityTemplateCutover::DEFAULT_TYPES[$role])) {
+                    $config['organization_types'] = OrganizerStepApplicabilityTemplateCutover::DEFAULT_TYPES[$role];
+                }
+                $step = $version->steps()->create([
+                    'step_key' => $key,
+                    'title' => $title,
+                    'step_type' => $index === 0 ? ProposalProcessStep::TYPE_ENDORSEMENT : ProposalProcessStep::TYPE_APPROVAL,
+                    'phase' => 'participant_ppa',
+                    'display_order' => $index + 1,
+                    'is_required' => true,
+                    'is_gate' => $role === 'osa',
+                    'condition_config' => $config,
+                ]);
+                if ($previous) {
+                    $step->dependencies()->create(['prerequisite_step_id' => $previous->id]);
+                }
+                $previous = $step;
+            }
+
+            $publishedVersion?->applicabilityRules()->update(['status' => ProposalTemplateApplicabilityRule::STATUS_INACTIVE]);
 
             ProposalTemplateApplicabilityRule::create([
                 'template_version_id' => $version->id,
@@ -791,7 +812,14 @@ class ProposalWorkflowService
         foreach ($steps as $step) {
             $hasPrerequisites = $step->dependencies->isNotEmpty();
 
-            $exemption = $this->organizationTypeExclusion($step, $organizationType, $hrOrganizerType);
+            $role = $this->assignmentResolver->normalizeRoleKey(data_get($step->condition_config, 'assigned_role'));
+            if ($scope && in_array($role, ['venue_custodian', 'chief_security'], true)) {
+                throw new DomainException('Participant routes cannot include Venue Custodian or Chief Security.');
+            }
+
+            $exemption = $scope && $organizationType === null && $role !== 'osa'
+                ? ['reason' => ProposalProcessStep::NO_PARTICIPANT_ORGANIZATION_ROUTE]
+                : $this->organizationTypeExclusion($step, $organizationType, $hrOrganizerType);
             $notRequired = $exemption !== [] || $this->custodianStepIsExempt($step, $event, $scope);
             $assignment = $notRequired
                 ? [
@@ -802,12 +830,7 @@ class ProposalWorkflowService
                 ]
                 : $this->assignmentResolver->resolve($event, $step, $actor, $scope);
 
-            if ($this->presidentSubmitted($assignment, $organizationType, $actor)) {
-                $notRequired = true;
-                $exemption = $this->presidentSubmissionEvidence($assignment, $organizationType);
-                $assignment['assigned_user_id'] = null;
-                $assignment['metadata'] = [];
-            }
+            $autoApproved = $this->presidentSubmitted($assignment, $organizationType, $actor);
 
             $status = $hasPrerequisites ? ProposalWorkflowTask::STATUS_BLOCKED : ProposalWorkflowTask::STATUS_AVAILABLE;
 
@@ -823,14 +846,16 @@ class ProposalWorkflowService
                 'assigned_user_id' => $assignment['assigned_user_id'],
                 'assigned_role' => $assignment['assigned_role'],
                 'assigned_scope' => $assignment['assigned_scope'],
-                'available_at' => ! $notRequired && $status === ProposalWorkflowTask::STATUS_AVAILABLE ? $submittedAt : null,
+                'available_at' => ! $notRequired && ! $autoApproved && $status === ProposalWorkflowTask::STATUS_AVAILABLE ? $submittedAt : null,
                 'metadata' => $assignment['metadata'] + [
                     'proposal_subject' => $scope ? EventParticipationScope::ROLE_PARTICIPANT : EventParticipationScope::ROLE_ORGANIZER,
                     'event_participation_scope_id' => $scope?->id,
                 ],
             ]);
             if ($notRequired) {
-                $this->recordSystemNotRequired($event, $createdTask, $actor, $status, $submittedAt, $exemption, $run);
+                $this->recordSystemNotRequired($event, $createdTask, $actor, $status, $submittedAt, $exemption);
+            } elseif ($autoApproved) {
+                $this->recordPresidentSubmissionApproval($run, $createdTask, $actor, $status, $submittedAt, $this->presidentSubmissionEvidence($assignment, $organizationType));
             }
         }
 
@@ -839,7 +864,7 @@ class ProposalWorkflowService
 
         $freshRun = $run->fresh(['tasks']);
         foreach ($freshRun->tasks as $createdTask) {
-            if ($createdTask->assigned_user_id && ($scope !== null || $event->event_domain === 'hr' || $createdTask->status === ProposalWorkflowTask::STATUS_AVAILABLE)) {
+            if ($createdTask->assigned_user_id && ($event->event_domain === 'hr' || $createdTask->status === ProposalWorkflowTask::STATUS_AVAILABLE)) {
                 $this->notifications->notifyWorkflowTaskAssigned($createdTask);
             }
         }
@@ -895,17 +920,44 @@ class ProposalWorkflowService
         return $this->assignmentResolver->normalizeRoleKey(data_get($step->condition_config, 'assigned_role')) === 'organization_head';
     }
 
-    public function submissionNeedsPresident(Event $event, User $actor): bool
+    public function submissionNeedsPresident(Event $event, User $actor, ?EventParticipationScope $scope = null): bool
     {
-        $run = $event->workflowRun;
-        $type = $run ? data_get($run->metadata, 'organization_type') : $this->organizerTypeForApplicability($event, null);
-        if (! $event->organization || ! ProposalProcessStep::requiresOrganizationEndorsement($type)
-            || $event->pending_venue_amendment_reason
-            || ($run && ! data_get($run->metadata, 'submitter_based_endorsement'))) {
-            return false;
-        }
+        return $this->requiresSubmissionPresident($event, $scope)
+            && $this->submissionPresident($event, $scope)?->id !== $actor->id;
+    }
 
-        return app(ProposalGovernanceService::class)->resolveOrganizationHead($event->organization, $event->schoolYear)?->id !== $actor->id;
+    public function assertParticipantPresidentExists(EventParticipationScope $scope): void
+    {
+        if ($this->requiresSubmissionPresident($scope->event, $scope) && ! $this->submissionPresident($scope->event, $scope)) {
+            $step = OrganizerStepApplicabilityTemplateCutover::headAttributes();
+
+            throw new WorkflowAssignmentResolutionException(
+                'Organization Head could not be resolved for workflow step President Endorsement.',
+                'organization_head',
+                'Organization Head',
+                'participant_president_endorsement',
+                $step['title'],
+            );
+        }
+    }
+
+    private function requiresSubmissionPresident(Event $event, ?EventParticipationScope $scope): bool
+    {
+        $run = $scope ? $scope->workflowRun : $event->workflowRun;
+        $type = $run ? data_get($run->metadata, 'organization_type') : $this->organizerTypeForApplicability($event, $scope);
+
+        return ProposalProcessStep::requiresOrganizationEndorsement($type)
+            && ($scope !== null || ! $event->pending_venue_amendment_reason)
+            && (! $run || data_get($run->metadata, 'submitter_based_endorsement'));
+    }
+
+    private function submissionPresident(Event $event, ?EventParticipationScope $scope): ?User
+    {
+        $organization = $scope ? $scope->organization : $event->organization;
+
+        return $organization
+            ? app(ProposalGovernanceService::class)->resolveOrganizationHead($organization, $scope?->schoolYear ?? $event->schoolYear)
+            : null;
     }
 
     private function presidentSubmitted(array $assignment, ?string $organizationType, User $actor): bool
@@ -924,7 +976,7 @@ class ProposalWorkflowService
         ];
     }
 
-    private function recordSystemNotRequired(Event $event, ProposalWorkflowTask $task, User $trigger, string $previousStatus, \DateTimeInterface $time, array $metadata = [], ?ProposalWorkflowRun $run = null): void
+    private function recordSystemNotRequired(Event $event, ProposalWorkflowTask $task, User $trigger, string $previousStatus, \DateTimeInterface $time, array $metadata = []): void
     {
         $evidence = ['triggered_by' => $trigger->id, 'recorded_at' => $time->format(DATE_ATOM)] + $metadata;
         $task->update([
@@ -933,7 +985,7 @@ class ProposalWorkflowService
             'completed_at' => $time,
             'metadata' => ['system_not_required' => true] + $evidence + ($task->metadata ?? []),
         ]);
-        $trail = ApprovalTrail::create([
+        ApprovalTrail::create([
             'proposal_id' => $event->id,
             'workflow_run_id' => $task->workflow_run_id,
             'workflow_task_id' => $task->id,
@@ -947,10 +999,35 @@ class ProposalWorkflowService
             'decided_at' => $time,
             'metadata' => ['actor_kind' => 'system'] + $evidence,
         ]);
+    }
 
-        if ($run && ($metadata['reason'] ?? null) === ProposalProcessStep::SUBMITTED_BY_ORGANIZATION_HEAD) {
-            $run->update(['metadata' => ['president_submission_trail_id' => $trail->id] + $run->metadata]);
-        }
+    private function recordPresidentSubmissionApproval(ProposalWorkflowRun $run, ProposalWorkflowTask $task, User $president, string $previousStatus, \DateTimeInterface $time, array $metadata): void
+    {
+        $evidence = ['triggered_by' => $president->id, 'recorded_at' => $time->format(DATE_ATOM)] + $metadata;
+        $task->update([
+            'status' => ProposalWorkflowTask::STATUS_APPROVED,
+            'decision' => ProposalWorkflowTask::DECISION_APPROVED,
+            'decided_by' => $president->id,
+            'decided_at' => $time,
+            'completed_at' => $time,
+            'metadata' => ['auto_approved_by_submission' => true] + $evidence + ($task->metadata ?? []),
+        ]);
+        $trail = ApprovalTrail::create([
+            'proposal_id' => $run->event_id,
+            'workflow_run_id' => $run->id,
+            'workflow_task_id' => $task->id,
+            'actor_id' => $president->id,
+            'decision' => ProposalWorkflowTask::DECISION_APPROVED,
+            'reference_id' => 'AT-'.$task->id.'-'.Str::uuid(),
+            'previous_status' => $previousStatus,
+            'resulting_status' => ProposalWorkflowTask::STATUS_APPROVED,
+            'assigned_role' => $task->assigned_role,
+            'assigned_scope' => $task->assigned_scope,
+            'decided_at' => $time,
+            'metadata' => ['actor_kind' => 'submission'] + $evidence,
+        ]);
+
+        $run->update(['metadata' => ['president_submission_trail_id' => $trail->id] + $run->metadata]);
     }
 
     private function reopenAfterEndorsement(Event $event, ProposalWorkflowRun $run, User $actor, Collection $reactivated): Collection
@@ -961,7 +1038,7 @@ class ProposalWorkflowService
             return $reactivated;
         }
         $time = $run->submitted_at;
-        $assignment = $this->assignmentResolver->resolve($event, $head->processStep, $actor);
+        $assignment = $this->assignmentResolver->resolve($event, $head->processStep, $actor, $run->participationScope);
         $organizationType = $run->metadata['organization_type'];
         $previousStatus = $head->status;
         $metadata = $run->metadata;
@@ -969,7 +1046,7 @@ class ProposalWorkflowService
         $run->update(['metadata' => $metadata]);
 
         $headMetadata = $head->metadata ?? [];
-        unset($headMetadata['system_not_required'], $headMetadata['reason'], $headMetadata['triggered_by'], $headMetadata['recorded_at'], $headMetadata['president_assignment']);
+        unset($headMetadata['auto_approved_by_submission'], $headMetadata['system_not_required'], $headMetadata['reason'], $headMetadata['triggered_by'], $headMetadata['recorded_at'], $headMetadata['president_assignment']);
         $head->update([
             'status' => ProposalWorkflowTask::STATUS_BLOCKED,
             'decision' => null,
@@ -984,8 +1061,7 @@ class ProposalWorkflowService
 
         $reactivated = $reactivated->reject(fn (ProposalWorkflowTask $task): bool => $task->is($head))->values();
         if ($this->presidentSubmitted($assignment, $organizationType, $actor)) {
-            $head->update(['assigned_user_id' => null]);
-            $this->recordSystemNotRequired($event, $head, $actor, $previousStatus, $time, $this->presidentSubmissionEvidence($assignment, $organizationType), $run);
+            $this->recordPresidentSubmissionApproval($run, $head, $actor, $previousStatus, $time, $this->presidentSubmissionEvidence($assignment, $organizationType));
         }
 
         foreach ($tasks->whereIn('status', [ProposalWorkflowTask::STATUS_AVAILABLE, ProposalWorkflowTask::STATUS_IN_PROGRESS]) as $task) {

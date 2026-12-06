@@ -33,6 +33,7 @@ class ProposalWorkflowTaskService
         private readonly EventPermitService $eventPermits,
         private readonly ProposalRevisionTargets $revisionTargets,
         private readonly ProposalGovernanceService $governance,
+        private readonly ParticipantPermitService $participantPermits,
     ) {}
 
     public const ACTIVE_STATUSES = [
@@ -489,7 +490,6 @@ class ProposalWorkflowTaskService
 
         return $task->assigned_role !== 'organization_head'
             && data_get($run->metadata, 'submitter_based_endorsement')
-            && $run->status !== ProposalWorkflowRun::STATUS_REJECTED
             && $run->organizationEndorsementIsPending(
                 $run->tasks()->with('processStep.dependencies')->get()->keyBy('process_step_id')
             );
@@ -499,6 +499,16 @@ class ProposalWorkflowTaskService
     {
         return $user->hasRole('Super Admin (OSA)')
             && $user->can('approve-proposals');
+    }
+
+    public function userCanAccessParticipantTaskContext(User $user, EventParticipationScope $scope): bool
+    {
+        return ProposalWorkflowTask::query()
+            ->whereHas('workflowRun', fn (Builder $query) => $query->where('event_participation_scope_id', $scope->id))
+            ->where(fn (Builder $query) => $query->where('assigned_user_id', $user->id)->orWhere('decided_by', $user->id))
+            ->get()
+            ->contains(fn (ProposalWorkflowTask $task): bool => $this->userCanViewTask($user, $task)
+                || $this->userCanViewCompletedTask($user, $task));
     }
 
     public function userCanAccessEventTaskContext(User $user, Event $event): bool
@@ -1092,6 +1102,7 @@ class ProposalWorkflowTaskService
             'review_remarks' => null,
             'approved_at' => $completedAt,
         ]);
+        $this->participantPermits->issue($scope, $run, $actor);
     }
 
     private function participantScopeForRun(ProposalWorkflowRun $run): ?EventParticipationScope

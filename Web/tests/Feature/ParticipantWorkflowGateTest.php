@@ -13,10 +13,7 @@ use App\Models\EventScannerAssignment;
 use App\Models\Organization;
 use App\Models\OrganizationMembership;
 use App\Models\Program;
-use App\Models\ProposalProcessStep;
-use App\Models\ProposalProcessTemplate;
 use App\Models\ProposalProcessTemplateVersion;
-use App\Models\ProposalTemplateApplicabilityRule;
 use App\Models\ProposalWorkflowRun;
 use App\Models\ProposalWorkflowTask;
 use App\Models\SchoolYear;
@@ -27,6 +24,7 @@ use App\Services\EventAnalyticsCache;
 use App\Services\EventAnalyticsService;
 use App\Services\ParticipantPpaPacketService;
 use App\Services\ParticipationScopeService;
+use App\Services\ProposalWorkflowService;
 use App\Services\ProposalWorkflowTaskService;
 use App\Services\ScannerAssignmentService;
 use App\Services\ScannerSessionService;
@@ -38,11 +36,12 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
+use Tests\Support\BuildsParticipantReviewers;
 use Tests\TestCase;
 
 class ParticipantWorkflowGateTest extends TestCase
 {
-    use RefreshDatabase;
+    use BuildsParticipantReviewers, RefreshDatabase;
 
     protected SchoolYear $schoolYear;
 
@@ -83,7 +82,10 @@ class ParticipantWorkflowGateTest extends TestCase
         $this->assertNull($fixture['event']->fresh()->workflowRun);
         $this->assertSame(EventParticipationScope::PPA_SUBMITTED, $fixture['scope']->fresh()->ppa_status);
 
-        $task = $run->tasks->first();
+        $head = $run->tasks->firstWhere('assigned_role', 'organization_head');
+        $this->assertSame(ProposalWorkflowTask::STATUS_APPROVED, $head->status);
+        $this->assertSame($fixture['participantAdmin']->id, $head->decided_by);
+        $task = $this->approveParticipantReviewsBeforeOsa($run);
         $this->assertNotNull($task);
         $this->assertSame(ProposalWorkflowTask::STATUS_AVAILABLE, $task->status);
         $this->assertSame($fixture['osa']->id, $task->assigned_user_id);
@@ -108,6 +110,138 @@ class ParticipantWorkflowGateTest extends TestCase
         $this->assertSame(ProposalWorkflowRun::STATUS_APPROVED, $run->fresh()->status);
         $this->assertSame(EventParticipationScope::PPA_APPROVED, $fixture['scope']->fresh()->ppa_status);
         $this->assertNotNull($fixture['scope']->fresh()->approved_at);
+    }
+
+    public function test_participant_ppa_editor_saves_and_submits_an_itemized_contribution_without_a_file(): void
+    {
+        ['event' => $event, 'scope' => $scope, 'participantAdmin' => $admin, 'participantOrg' => $organization] = $this->createWorkflowFixture();
+        $version = $this->createParticipantTemplate();
+        $routes = [$event, $scope];
+        $editor = route('dashboard.events.participant-scopes.edit', $routes);
+
+        $event->update(['target_demographics' => ['event_days' => [[
+            'date' => today()->toDateString(),
+            'start_time' => '09:00',
+            'end_time' => '11:00',
+            'sessions' => [['name' => 'Opening session', 'start_time' => '09:30', 'end_time' => '10:30']],
+        ]]]]);
+
+        $this->actingAs($admin)->get(route('dashboard.events', ['workspace' => 'participating']))
+            ->assertOk()
+            ->assertSee($editor);
+        $this->get($editor)
+            ->assertOk()
+            ->assertSeeInOrder([$event->title, $organization->name, 'Draft', 'From the parent event'])
+            ->assertSee('Opening session')
+            ->assertSee('Main Campus Ground')
+            ->assertSee('Supporting file (optional)');
+        $this->assertNull($scope->fresh()->canonicalPpaPacket);
+        $this->post(route('dashboard.events.participant-scopes.acknowledge', $routes), ['return_to_packet' => 1])
+            ->assertRedirect($editor);
+        $this->assertNotNull($scope->fresh()->invitation_acknowledged_at);
+
+        $draft = array_replace($this->validParticipantPacketData($organization), [
+            'title' => 'Forged title',
+            'location_details' => 'Forged venue',
+            'start_date' => '2099-01-01',
+            'program_activities' => [['activity' => 'Forged program']],
+            'budget_cost' => '12.30',
+            'budget_breakdown' => [['item' => 'Transport', 'amount' => '12.29']],
+        ]);
+        $this->post(route('dashboard.events.participant-scopes.draft', $routes), $draft)
+            ->assertRedirect($editor)
+            ->assertSessionHasNoErrors();
+        $packet = $scope->fresh()->canonicalPpaPacket;
+        $this->assertSame($event->title, $packet->title);
+        $this->assertSame('Main Campus Ground', $packet->location_details);
+        $this->assertSame($event->start_date->toDateString(), $packet->start_date->toDateString());
+        $this->assertNull($packet->program_activities);
+
+        $submit = route('dashboard.events.participant-scopes.submit', $routes);
+        $this->post($submit, $draft)
+            ->assertRedirect($editor.'#participant-submit')
+            ->assertSessionHasErrors(['budget_breakdown' => 'Budget item amounts must add up to the budget contribution.']);
+        $this->get($editor)
+            ->assertSee('aria-describedby="participant-budget-breakdown-error"', false)
+            ->assertSee('aria-invalid="true"', false)
+            ->assertSee('id="participant-submit-errors"', false);
+        $this->assertSame(EventParticipationScope::PPA_DRAFT, $scope->fresh()->ppa_status);
+
+        $this->post($submit, ['proponent_position' => ''])
+            ->assertSessionHasErrors('proponent_position');
+        $this->get($editor)->assertSee('aria-describedby="participant-proponent-position-error"', false);
+
+        $this->post($submit, array_replace($draft, [
+            'budget_breakdown' => [
+                ['item' => 'Transport', 'amount' => '12.10', 'notes' => 'Bus'],
+                ['item' => 'Printing', 'amount' => '0.20'],
+            ],
+        ]))->assertRedirect($editor)->assertSessionHasNoErrors();
+
+        $scope->refresh();
+        $this->assertSame(EventParticipationScope::PPA_SUBMITTED, $scope->ppa_status);
+        $this->assertSame('Bus', $scope->canonicalPpaPacket->budget_breakdown[0]['notes']);
+        $this->assertCount(0, $scope->canonicalPpaPacket->attachments);
+        $this->assertSame($version->id, $scope->workflowRun->template_version_id);
+        $this->assertSame('participant_osa_approval', $scope->workflowRun->tasks()->where('assigned_role', 'osa')->sole()->processStep->step_key);
+        $this->post(route('dashboard.events.participant-scopes.draft', $routes), ['delegate_count' => 99])
+            ->assertSessionHasErrors('submission');
+        $this->assertSame(12, $scope->fresh()->canonicalPpaPacket->delegate_count);
+    }
+
+    public function test_parent_scanning_does_not_grant_participant_ppa_editor_access_to_the_organizer(): void
+    {
+        $fixture = $this->createWorkflowFixture();
+        $scope = $fixture['scope'];
+        $scope->update(['capture_mode' => 'parent_scanning']);
+        $routes = [$fixture['event'], $scope];
+        $editor = route('dashboard.events.participant-scopes.edit', $routes);
+        $organizerAdmin = $this->createAdmin('Society Admin', $fixture['organizerOrg']);
+
+        $this->actingAs($organizerAdmin)->get($editor)->assertOk()->assertDontSee('Save draft');
+        foreach ([$organizerAdmin, $fixture['osa'], $fixture['scanner']] as $actor) {
+            $this->actingAs($actor)
+                ->post(route('dashboard.events.participant-scopes.draft', $routes), ['delegate_count' => 15])
+                ->assertForbidden();
+            $this->post(route('dashboard.events.participant-scopes.submit', $routes), ['budget_cost' => -1])
+                ->assertForbidden();
+        }
+        $this->get($editor)->assertForbidden();
+        $this->assertNull($scope->fresh()->canonicalPpaPacket);
+        $this->actingAs($fixture['participantAdmin'])->get($editor)->assertOk()->assertSee('Save draft');
+    }
+
+    public function test_participant_ppa_editor_resubmits_a_returned_workflow_on_the_same_run(): void
+    {
+        ['event' => $event, 'scope' => $scope, 'participantAdmin' => $admin, 'participantOrg' => $organization, 'osa' => $osa] = $this->createWorkflowFixture();
+        $this->createParticipantTemplate();
+        $routes = [$event, $scope];
+        $editor = route('dashboard.events.participant-scopes.edit', $routes);
+        $submit = route('dashboard.events.participant-scopes.submit', $routes);
+
+        $this->actingAs($admin)->post($submit, $this->validParticipantPacketData($organization))
+            ->assertRedirect($editor)->assertSessionHasNoErrors();
+        $run = $scope->fresh()->workflowRun;
+        $task = $this->approveParticipantReviewsBeforeOsa($run);
+        app(ProposalWorkflowTaskService::class)->decide(
+            $task,
+            $osa,
+            ProposalWorkflowTask::DECISION_REVISION_REQUESTED,
+            'Please correct the delegate count.',
+            [['type' => 'packet_section', 'key' => 'beneficiaries']],
+        );
+        $notification = $admin->notifications()->get()->firstWhere('data.kind', 'workflow_task_revision_requested');
+        $this->assertSame($editor, $notification?->data['action_url']);
+        $this->get($editor)->assertOk()->assertSee('Please correct the delegate count.')->assertSee('Resubmit for review');
+
+        $this->post($submit, ['delegate_count' => 14])
+            ->assertRedirect($editor)->assertSessionHasNoErrors();
+        $this->assertSame($run->id, $scope->fresh()->workflowRun->id);
+        $this->assertSame(EventParticipationScope::PPA_SUBMITTED, $scope->fresh()->ppa_status);
+        $this->assertSame(14, $scope->fresh()->canonicalPpaPacket->delegate_count);
+        $this->assertSame(ProposalWorkflowTask::STATUS_BLOCKED, $task->fresh()->status);
+        $this->assertSame(ProposalWorkflowTask::STATUS_APPROVED, $run->tasks()->where('assigned_role', 'organization_head')->sole()->status);
+        $this->assertSame(ProposalWorkflowTask::STATUS_AVAILABLE, $run->tasks()->where('assigned_role', 'adviser')->sole()->status);
     }
 
     public function test_participant_workflow_approval_controls_scanner_runtime_gates(): void
@@ -189,10 +323,7 @@ class ParticipantWorkflowGateTest extends TestCase
             ->assertStatus(423)
             ->assertJsonFragment(['reason' => 'participant_ppa_locked']);
 
-        $task = ProposalWorkflowRun::where('event_participation_scope_id', $fixture['scope']->id)
-            ->firstOrFail()
-            ->tasks()
-            ->firstOrFail();
+        $task = $this->approveParticipantReviewsBeforeOsa($fixture['scope']->fresh()->workflowRun);
 
         app(ProposalWorkflowTaskService::class)->decide(
             $task,
@@ -240,10 +371,7 @@ class ParticipantWorkflowGateTest extends TestCase
             collect($summaryBeforeApproval['participant_scopes'])->contains('id', $fixture['scope']->id)
         );
 
-        $task = ProposalWorkflowRun::where('event_participation_scope_id', $fixture['scope']->id)
-            ->firstOrFail()
-            ->tasks()
-            ->firstOrFail();
+        $task = $this->approveParticipantReviewsBeforeOsa($fixture['scope']->fresh()->workflowRun);
 
         app(ProposalWorkflowTaskService::class)->decide(
             $task,
@@ -264,44 +392,7 @@ class ParticipantWorkflowGateTest extends TestCase
 
     private function createParticipantTemplate(): ProposalProcessTemplateVersion
     {
-        $template = ProposalProcessTemplate::factory()->create([
-            'name' => 'Participant PPA Workflow',
-        ]);
-
-        $version = ProposalProcessTemplateVersion::factory()->for($template, 'template')->create([
-            'version_number' => 1,
-            'status' => ProposalProcessTemplateVersion::STATUS_DRAFT,
-        ]);
-
-        ProposalProcessStep::factory()->create([
-            'template_version_id' => $version->id,
-            'step_key' => 'participant_osa_approval',
-            'title' => 'Participant OSA Approval',
-            'step_type' => ProposalProcessStep::TYPE_APPROVAL,
-            'phase' => 'participant_ppa',
-            'display_order' => 1,
-            'is_required' => true,
-            'is_gate' => true,
-            'condition_config' => [
-                'assigned_role' => 'osa',
-                'assigned_scope' => 'university',
-            ],
-        ]);
-
-        ProposalTemplateApplicabilityRule::factory()->create([
-            'template_version_id' => $version->id,
-            'priority' => 100,
-            'organizer_role' => EventParticipationScope::ROLE_PARTICIPANT,
-            'is_default' => false,
-            'status' => ProposalTemplateApplicabilityRule::STATUS_ACTIVE,
-        ]);
-
-        $version->update([
-            'status' => ProposalProcessTemplateVersion::STATUS_PUBLISHED,
-            'published_at' => now(),
-        ]);
-
-        return $version->fresh();
+        return app(ProposalWorkflowService::class)->ensureDefaultPublishedParticipantTemplate();
     }
 
     /**
@@ -359,6 +450,7 @@ class ParticipantWorkflowGateTest extends TestCase
         $participantOrg->programs()->attach($program->id);
 
         $participantAdmin = $this->createAdmin('Society Admin', $participantOrg);
+        $this->participantReviewers($participantOrg, $this->schoolYear, $participantAdmin);
         $osa = $this->createAdmin('Super Admin (OSA)');
         $scanner = $this->createStudent($participantOrg, $program);
 

@@ -765,65 +765,7 @@
                         </div>
                     </div>
 
-                    <!-- Itemized Budget Breakdown Table -->
-                    <div id="draft-budget-breakdown" tabindex="-1" class="space-y-3 pt-2">
-                        <div class="flex items-center justify-between">
-                            <label class="form-label mb-0">Itemized budget breakdown <span class="text-red-500">*</span></label>
-                            <button type="button" @click="addBudgetRow()" class="btn btn-secondary text-xs py-1 px-2.5">+ Add expense item</button>
-                        </div>
-                        <div class="table-responsive border border-(--color-border) rounded-lg">
-                            <table class="data-table text-xs">
-                                <thead>
-                                    <tr>
-                                        <th>Item description</th>
-                                        <th class="w-36">Amount (PHP)</th>
-                                        <th>Notes / remarks</th>
-                                        <th class="w-12 text-center">Action</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <template x-for="(row, index) in budgetBreakdown" :key="index">
-                                        <tr>
-                                            <td>
-                                                <input type="text" x-model="row.item" @input="saveBudgetBreakdown()" class="form-input py-1 text-xs" placeholder="e.g. Certificates & Medals">
-                                            </td>
-                                            <td>
-                                                <input type="number" step="0.01" min="0" x-model="row.amount" @input="saveBudgetBreakdown()" class="form-input py-1 text-xs" placeholder="0.00">
-                                            </td>
-                                            <td>
-                                                <input type="text" x-model="row.notes" @input="saveBudgetBreakdown()" class="form-input py-1 text-xs" placeholder="Optional notes">
-                                            </td>
-                                            <td class="text-center">
-                                                <button type="button" @click="removeBudgetRow(index)" class="text-red-400 hover:text-red-300 font-bold">×</button>
-                                            </td>
-                                        </tr>
-                                    </template>
-                                </tbody>
-                                <tfoot>
-                                    <tr>
-                                        <th scope="row" class="text-right">Item total</th>
-                                        <td class="font-semibold" x-text="formatPeso(budgetItemCents)"></td>
-                                        <td colspan="2" class="text-(--color-text-secondary)">
-                                            Total budget cost <span x-text="formatPeso(budgetTotalCents)"></span>
-                                        </td>
-                                    </tr>
-                                </tfoot>
-                            </table>
-                        </div>
-                        <div role="status" aria-live="polite">
-                            <div x-cloak x-show="budgetMismatch"
-                                class="flex items-start gap-3 rounded-lg border border-(--color-warning) bg-(--color-warning-light) p-3 text-sm text-(--color-text-primary)">
-                                <svg class="mt-0.5 h-5 w-5 shrink-0 text-(--color-warning)" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
-                                <p>
-                                    <strong>Items don’t match the total budget cost.</strong>
-                                    <span x-text="budgetDifferenceCents > 0
-                                        ? formatPeso(budgetDifferenceCents) + ' of the total is not itemized yet.'
-                                        : 'Items exceed the total by ' + formatPeso(-budgetDifferenceCents) + '.'"></span>
-                                    Adjust the items or the total before submitting.
-                                </p>
-                            </div>
-                        </div>
-                    </div>
+                    <x-ppa-budget-items />
                 </section>
 
                 <!-- ════════ SECTION 5: EVALUATION AND SUPPORTING FILES ════════ -->
@@ -908,37 +850,7 @@
                         <p class="mt-1 text-sm text-(--color-text-secondary)">Resolve anything still missing, then send the proposal for review.</p>
                     </div>
 
-                    <!-- Authoritative Readiness Card -->
-                    <div class="p-5 rounded-lg border border-(--color-border) bg-(--color-surface-raised) space-y-4">
-                        <div class="flex items-center justify-between">
-                            <h3 class="text-base font-semibold text-(--color-text-primary)">Completion</h3>
-                            <span class="text-2xl font-black text-(--color-accent)" x-text="score + '%'">{{ $readiness['score'] }}%</span>
-                        </div>
-
-                        <div x-show="missingCount > 0" class="space-y-3">
-                            <p class="text-xs font-semibold text-amber-400 ">
-                                <span x-text="missingCount"></span> <span x-text="missingCount === 1 ? 'item' : 'items'">items</span> to resolve before submission
-                            </p>
-                            <div class="space-y-2">
-                                <template x-for="(issue, idx) in issues" :key="idx">
-                                    <div class="flex items-center justify-between p-2.5 rounded bg-(--color-surface-raised) border border-(--color-border) text-xs">
-                                        <div class="space-y-0.5">
-                                            <span class="font-semibold text-(--color-text-primary)" x-text="issue.label"></span>
-                                            <p class="text-(--color-text-tertiary)" x-text="issue.message"></p>
-                                        </div>
-                                    <button type="button" @click="jumpTo(issue)" :aria-label="'Fix ' + issue.label + ': ' + issue.message" class="text-xs text-(--color-accent) font-semibold hover:underline shrink-0 ml-3">
-                                            Fix in <span x-text="issue.section_title"></span>
-                                        </button>
-                                    </div>
-                                </template>
-                            </div>
-                        </div>
-
-                        <div x-show="missingCount === 0" class="p-4 rounded bg-(--color-surface-raised) border border-(--color-border) text-xs text-(--color-success) flex items-center gap-2">
-                            <span class="text-base">✓</span>
-                            <span>Everything required is filled in. Ready to submit.</span>
-                        </div>
-                    </div>
+                    <x-ppa-readiness-panel :readiness="$readiness" />
 
                     <div class="rounded-lg border border-(--color-border) p-4 bg-(--color-surface-raised) text-sm text-(--color-text-secondary) space-y-2">
                         <h3 class="font-semibold text-(--color-text-primary) text-sm">{{ $isRevision ? 'What happens after you resubmit' : 'What happens after you submit' }}</h3>

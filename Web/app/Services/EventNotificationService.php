@@ -37,12 +37,13 @@ class EventNotificationService
             $scope,
             [
                 'title' => 'Participant invitation needs acknowledgement',
-                'body' => "{$scope->event->title} invited {$scope->displayName()} to submit a participant PPA.",
-                'action_label' => 'Open Participating Events',
+                'body' => "{$scope->event->title} invited {$scope->displayName()} to participate.",
+                'action_label' => 'Open Participant PPA',
                 'action_url' => route('dashboard.events', ['workspace' => 'participating']),
                 'severity' => 'warning',
                 'needs_action' => true,
-            ]
+            ],
+            linkParticipantPpa: true,
         );
     }
 
@@ -459,27 +460,34 @@ class EventNotificationService
 
     public function notifyWorkflowTaskRevisionRequested(ProposalWorkflowTask $task): int
     {
-        $task->loadMissing(['workflowRun.event.organization', 'assignedUser']);
+        $task->loadMissing(['workflowRun.event.organization', 'workflowRun.participationScope', 'assignedUser']);
         $event = $task->workflowRun->event;
-        $scope = $this->participationScopesForNotification($event);
+        $participantScope = $task->workflowRun->participationScope;
+        $scope = $participantScope ?? $this->participationScopesForNotification($event);
+        $recipients = $participantScope
+            ? $this->participantRecipientAdmins($scope)
+            : $this->organizerRecipients($scope);
         $remarks = filled($task->remarks) ? " Remarks: {$task->remarks}" : '';
 
         return $this->notifyUsers(
-            $this->organizerRecipients($scope),
+            $recipients,
             'workflow_task_revision_requested:'.$task->id.':'.optional($task->decided_at)->timestamp,
             'workflow_task_revision_requested',
             $scope,
             [
                 'title' => 'Workflow task returned for revision',
-                'body' => "{$task->title} returned {$event->title} for organizer correction.{$remarks}",
-                'action_label' => 'Revise proposal',
-                'action_url' => route('dashboard.proposal-drafts.edit', $event).'#returned-task-'.$task->id,
+                'body' => "{$task->title} returned {$event->title} for correction.{$remarks}",
+                'action_label' => $participantScope ? 'Revise PPA' : 'Revise proposal',
+                'action_url' => $participantScope
+                    ? route('dashboard.events', ['workspace' => 'participating'])
+                    : route('dashboard.proposal-drafts.edit', $event).'#returned-task-'.$task->id,
                 'severity' => 'warning',
                 'needs_action' => true,
                 'workflow_task_id' => $task->id,
                 'workflow_run_id' => $task->workflow_run_id,
                 'remarks' => $task->remarks,
-            ]
+            ],
+            linkParticipantPpa: $participantScope !== null,
         );
     }
 
@@ -530,7 +538,8 @@ class EventNotificationService
                 'action_url' => route('dashboard.events', ['workspace' => 'participating']),
                 'severity' => $status === EventParticipationScope::PPA_APPROVED ? 'success' : ($needsAction ? 'warning' : 'info'),
                 'needs_action' => $needsAction,
-            ]
+            ],
+            linkParticipantPpa: $needsAction,
         );
     }
 
@@ -565,11 +574,12 @@ class EventNotificationService
                         [
                             'title' => 'Participant invitation reminder',
                             'body' => "{$scope->event->title} still needs acknowledgement or participant PPA action.",
-                            'action_label' => 'Open Participating Events',
+                            'action_label' => 'Open Participant PPA',
                             'action_url' => route('dashboard.events', ['workspace' => 'participating']),
                             'severity' => 'warning',
                             'needs_action' => true,
-                        ]
+                        ],
+                        linkParticipantPpa: true,
                     );
 
                     $scope->forceFill(['invitation_last_reminded_at' => now()])->save();
@@ -649,7 +659,7 @@ class EventNotificationService
                     : ($scope->invitation_acknowledged_at ? 'Participant PPA needs action' : 'Invitation needs acknowledgement'),
                 $scope->participation_role === EventParticipationScope::ROLE_ORGANIZER
                     ? route('dashboard.proposal-drafts.edit', $scope->event)
-                    : route('dashboard.events', ['workspace' => 'participating'])
+                    : ($this->participantPacketUrl($scope, $user) ?? route('dashboard.events', ['workspace' => 'participating']))
             ))
             ->values();
     }
@@ -695,12 +705,15 @@ class EventNotificationService
         return true;
     }
 
-    private function notifyUsers(Collection $users, string $key, string $kind, EventParticipationScope $scope, array $payload): int
+    private function notifyUsers(Collection $users, string $key, string $kind, EventParticipationScope $scope, array $payload, bool $linkParticipantPpa = false): int
     {
         $sent = 0;
 
         foreach ($users->unique('id') as $user) {
             $userPayload = $this->payload($key, $kind, $scope, $payload);
+            if ($linkParticipantPpa && $editorUrl = $this->participantPacketUrl($scope, $user)) {
+                $userPayload['action_url'] = $editorUrl;
+            }
             if ($this->notifyUser($user, $key, $userPayload)) {
                 $sent++;
             }
@@ -810,6 +823,13 @@ class EventNotificationService
         }
 
         return $scope->college_id && $adminScope->isLsgAdmin() && $adminScope->collegeId === $scope->college_id;
+    }
+
+    private function participantPacketUrl(EventParticipationScope $scope, User $user): ?string
+    {
+        return app(ParticipationScopeService::class)->canManageScope($user, $scope, forParticipantPpa: true)
+            ? route('dashboard.events.participant-scopes.edit', [$scope->event_id, $scope])
+            : null;
     }
 
     private function scopeActionItem(EventParticipationScope $scope, string $label, string $url): array

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Services\ParticipationScopeService;
 use Illuminate\Foundation\Http\FormRequest;
 
 abstract class ParticipantPacketRequest extends FormRequest
@@ -11,7 +12,28 @@ abstract class ParticipantPacketRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return $this->user() !== null;
+        $event = $this->route('event');
+        $scope = $this->route('participationScope');
+
+        abort_unless($scope?->event_id === $event?->id, 404);
+
+        if (! $this->user()) {
+            return false;
+        }
+
+        $scopes = app(ParticipationScopeService::class);
+        if (! $scope->isParticipant()) {
+            abort_if($scopes->canManageScope($this->user(), $scope), 422, 'Participant packets can only be created for invited participant scopes.');
+
+            return false;
+        }
+
+        return $scopes->canManageScope($this->user(), $scope, forParticipantPpa: true);
+    }
+
+    protected function getRedirectUrl(): string
+    {
+        return route('dashboard.events.participant-scopes.edit', [$this->route('event'), $this->route('participationScope')]).'#participant-submit';
     }
 
     /**
@@ -29,9 +51,14 @@ abstract class ParticipantPacketRequest extends FormRequest
             'proponent_contact_number' => ['nullable', 'string', 'max:50'],
             'beneficiaries' => ['nullable', 'string', 'max:1000'],
             'source_of_fund' => ['nullable', 'string', 'max:255'],
-            'budget_cost' => ['nullable', 'numeric', 'min:0'],
-            'budget_breakdown' => ['nullable', 'array'],
+            'budget_cost' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999.99'],
+            'budget_breakdown' => ['nullable', 'array', 'list'],
+            'budget_breakdown.*' => ['array:item,amount,notes'],
+            'budget_breakdown.*.item' => ['nullable', 'string', 'max:255'],
+            'budget_breakdown.*.amount' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999.99'],
+            'budget_breakdown.*.notes' => ['nullable', 'string', 'max:1000'],
             'rationale' => ['nullable', 'string', 'max:2000'],
+            'specific_objectives' => ['nullable', 'string', 'max:4000'],
             'supporting_document' => ['nullable', 'file', 'mimes:pdf,doc,docx', 'max:10240'],
         ];
     }

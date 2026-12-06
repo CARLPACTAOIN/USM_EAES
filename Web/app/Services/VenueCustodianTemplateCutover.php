@@ -144,11 +144,18 @@ class VenueCustodianTemplateCutover
             }
         }
 
+        $this->assertOrderedDependencies($version);
+    }
+
+    public function assertOrderedDependencies(ProposalProcessTemplateVersion $version): void
+    {
+        $version->loadMissing('steps.dependencies');
+        $steps = $version->steps->keyBy('id');
         $visiting = [];
         $visited = [];
         $visit = function (string $id) use (&$visit, &$visiting, &$visited, $steps): void {
             if (isset($visiting[$id])) {
-                throw new DomainException('The Custodian cutover would create a workflow dependency cycle.');
+                throw new DomainException('The template would create a workflow dependency cycle.');
             }
             if (isset($visited[$id])) {
                 return;
@@ -184,7 +191,7 @@ class VenueCustodianTemplateCutover
         while ($remaining->isNotEmpty()) {
             $ready = $remaining->first(fn ($step) => $step->dependencies->every(fn ($dependency) => isset($done[$dependency->prerequisite_step_id])));
             if (! $ready) {
-                throw new DomainException('The Custodian cutover would create a workflow dependency cycle.');
+                throw new DomainException('The template would create a workflow dependency cycle.');
             }
             $ready->update(['display_order' => $order++]);
             $done[$ready->id] = true;
