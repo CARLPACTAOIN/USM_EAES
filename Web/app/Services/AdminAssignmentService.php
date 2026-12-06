@@ -320,8 +320,8 @@ class AdminAssignmentService
                 'revocation_reason' => $reason,
             ]);
 
-            if ($assignment->role_name === 'Venue Custodian') {
-                app(ProposalWorkflowTaskService::class)->pauseIneligibleCustodianTasks($assignment->user_id);
+            if (in_array($assignment->role_name, ['Department Chairperson', 'College Dean', 'Chief Security', 'Venue Custodian'], true)) {
+                app(ProposalWorkflowTaskService::class)->pauseIneligibleApproverTasks($assignment->user_id);
             }
 
             $this->syncUserProjection($assignment->user->fresh());
@@ -348,8 +348,8 @@ class AdminAssignmentService
         DB::transaction(function () use ($assignment, $expiredBy) {
             $assignment->update(['status' => AdminAssignment::STATUS_EXPIRED]);
 
-            if ($assignment->role_name === 'Venue Custodian') {
-                app(ProposalWorkflowTaskService::class)->pauseIneligibleCustodianTasks($assignment->user_id);
+            if (in_array($assignment->role_name, ['Department Chairperson', 'College Dean', 'Chief Security', 'Venue Custodian'], true)) {
+                app(ProposalWorkflowTaskService::class)->pauseIneligibleApproverTasks($assignment->user_id);
             }
 
             $this->syncUserProjection($assignment->user->fresh());

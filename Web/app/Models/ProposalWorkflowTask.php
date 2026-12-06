@@ -99,6 +99,12 @@ class ProposalWorkflowTask extends Model
             );
     }
 
+    public function needsReassignment(): bool
+    {
+        return $this->status === self::STATUS_PAUSED
+            && (bool) data_get($this->metadata, 'eligibility.paused', data_get($this->metadata, 'custodian_eligibility.paused'));
+    }
+
     protected function casts(): array
     {
         return [

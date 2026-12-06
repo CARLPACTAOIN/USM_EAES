@@ -8,21 +8,13 @@
             ? implode("\n", $packet->major_activities)
             : ($packet?->major_activities ?? '');
         $currentLocationType = $event->location_type ?? '';
-        $targetSection = fn ($key) => match ($key) {
-            'proponent' => [1, 'basics-heading'],
-            'schedule' => [2, 'schedule-heading'],
-            'venue', 'venue_confirmation' => [2, 'venue-heading'],
-            'objectives' => [3, 'program-purpose-heading'],
-            'activities' => [3, 'program-approach-heading'],
-            'beneficiaries' => [3, 'program-reach-heading'],
-            'budget' => [4, 'budget-heading'],
-            default => [5, 'files-heading'],
-        };
+        $initialSavedTime = $packet?->updated_at?->format('g:i A');
     @endphp
 
     <div class="space-y-6 pb-16" x-data="ppaPacketWorkspace({
         eventId: @js($event->id),
         saveUrl: @js(route('dashboard.proposal-drafts.save', $event)),
+        initialSavedTime: @js($initialSavedTime),
         initialLocationType: @js($currentLocationType),
         initialScore: @js($readiness['score']),
         initialMissingCount: @js($readiness['missing_count']),
@@ -72,14 +64,14 @@
                         <p>{{ $task->remarks ?: ($revisionCycle?->opened_by_task_id === $task->id ? $revisionCycle->overall_remarks : null) }}</p>
                         <ul class="space-y-1">
                             @foreach($revisionCycle?->items->where('workflow_task_id', $task->id) ?? [] as $item)
-                                @php([$section, $heading] = $targetSection($item->target_key))
+                                @php([$section, $heading] = \App\Support\ProposalRevisionTargets::editorSection($item->target_key))
                                 <li>
                                     <a class="text-link" href="?section={{ $section }}#{{ $heading }}" @click.prevent="jumpTo({ section_index: {{ $section }}, target_id: @js($heading), message: @js($item->target_label) })">{{ $item->target_label }}</a>
                                     @if($item->item_note)<span> · {{ $item->item_note }}</span>@endif
                                 </li>
                             @endforeach
                             @if(! $revisionCycle && ($target = data_get($task->metadata, 'revision.target')))
-                                @php([$section, $heading] = $targetSection($target['key'] ?? null))
+                                @php([$section, $heading] = \App\Support\ProposalRevisionTargets::editorSection($target['key'] ?? null))
                                 <li><a class="text-link" href="?section={{ $section }}#{{ $heading }}" @click.prevent="jumpTo({ section_index: {{ $section }}, target_id: @js($heading), message: @js($target['label']) })">{{ $target['label'] }}</a></li>
                             @endif
                         </ul>
@@ -96,7 +88,7 @@
             <p>Proposal <strong x-text="missingCount ? 'Needs attention' : 'Ready'">{{ $readiness['missing_count'] ? 'Needs attention' : 'Ready' }}</strong></p>
             <p><strong x-text="score + '%'">{{ $readiness['score'] }}%</strong> complete, <span x-text="missingCount + (missingCount === 1 ? ' item missing' : ' items missing')">{{ $readiness['missing_count'] }} {{ Str::plural('item', $readiness['missing_count']) }} missing</span></p>
             <div class="packet-meter" role="progressbar" aria-label="Packet completion" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="score"><span style="width: {{ $readiness['score'] }}%" :style="`width: ${score}%`"></span></div>
-            <p role="status" aria-live="polite" :class="{ 'is-failed': saveFailed }"><span x-text="status">Saved just now</span>
+            <p role="status" aria-live="polite" :class="{ 'is-failed': saveFailed }"><span x-text="status">{{ $initialSavedTime ? 'Last saved '.$initialSavedTime : 'Not saved yet' }}</span>
                 <button x-show="saveFailed" x-cloak @click="retrySave()" type="button" class="text-link">Retry</button></p>
         </div>
 

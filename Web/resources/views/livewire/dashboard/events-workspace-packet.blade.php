@@ -33,13 +33,20 @@
         </span>
     @else
         <div class="ppa-status-group">
-            <span class="ppa-status-item {{ $event->venue_confirmation_document_path ? 'ppa-status-item--ok' : 'ppa-status-item--warn' }}">
-                @if($event->venue_confirmation_document_path)
+            @php($venueStatus = $venueStatuses[$event->id])
+            <span class="ppa-status-item {{ match ($venueStatus['state']) {
+                'ok' => 'ppa-status-item--ok',
+                'pending' => 'ppa-status-item--muted',
+                default => 'ppa-status-item--warn',
+            } }}">
+                @if($venueStatus['state'] === 'ok')
                     <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                @elseif($venueStatus['state'] === 'pending')
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 7v5l3 2"/></svg>
                 @else
                     <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01"/></svg>
                 @endif
-                Venue
+                {{ $venueStatus['label'] }}
             </span>
             @if($event->proposal_document_path)
                 <a href="{{ route('dashboard.events.proposal-document', $event->id) }}" class="ppa-status-item ppa-status-item--ok hover:underline">

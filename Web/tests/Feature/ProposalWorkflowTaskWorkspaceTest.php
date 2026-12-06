@@ -9,6 +9,7 @@ use App\Models\CanonicalPpaPacket;
 use App\Models\College;
 use App\Models\Department;
 use App\Models\Event;
+use App\Models\EventPermitVersion;
 use App\Models\Organization;
 use App\Models\OrganizationOfficer;
 use App\Models\OrganizationOfficerRoster;
@@ -227,12 +228,14 @@ class ProposalWorkflowTaskWorkspaceTest extends TestCase
     {
         [$event, $run] = $this->createEventAndRun();
         $task = $this->createTask($run, $this->step1, $this->approver, ProposalWorkflowTask::STATUS_AVAILABLE);
-        $this->createTask($run, $this->step2, $this->osaAdmin, ProposalWorkflowTask::STATUS_BLOCKED);
+        $osaTask = $this->createTask($run, $this->step2, $this->osaAdmin, ProposalWorkflowTask::STATUS_BLOCKED);
 
         $response = $this->actingAs($this->approver)
             ->get(route('dashboard.workflow-tasks.show', $task));
 
         $response->assertOk();
+
+        $response->assertDontSee(route('dashboard.workflow-tasks.show', $osaTask), false);
 
         // 1. Header & Identity
         $response->assertSee('Faculty Adviser Endorsement');
@@ -540,6 +543,75 @@ class ProposalWorkflowTaskWorkspaceTest extends TestCase
     /**
      * @return array{0: Event, 1: ProposalWorkflowRun}
      */
+    public function test_osa_can_open_every_step_and_sees_an_explanation_when_no_replacement_exists(): void
+    {
+        [$event, $run] = $this->createEventAndRun();
+        $adviserTask = $this->createTask($run, $this->step1, $this->approver, ProposalWorkflowTask::STATUS_AVAILABLE);
+        $osaTask = $this->createTask($run, $this->step2, $this->osaAdmin, ProposalWorkflowTask::STATUS_BLOCKED);
+
+        $checklist = $this->actingAs($this->osaAdmin)
+            ->get(route('dashboard.events.checklist', $event))
+            ->assertOk();
+
+        $workspace = $this->get(route('dashboard.workflow-tasks.show', $osaTask))
+            ->assertOk()
+            ->assertSee('Approval steps')
+            ->assertSee('No other eligible account.')
+            ->assertSee('Appoint one in Admin Access')
+            ->assertSee(route('dashboard.admin-access'), false)
+            ->assertDontSee('action="'.route('dashboard.workflow-tasks.reassign', $osaTask).'"', false);
+
+        foreach ([$adviserTask, $osaTask] as $step) {
+            $link = 'href="'.route('dashboard.workflow-tasks.show', $step).'"';
+            $checklist->assertSee($link, false);
+            $workspace->assertSee($link, false);
+        }
+
+        $this->actingAs($this->approver)
+            ->get(route('dashboard.events.checklist', $event))
+            ->assertOk()
+            ->assertDontSee(route('dashboard.workflow-tasks.show', $osaTask), false);
+    }
+
+    public function test_reviewed_tab_links_only_the_reviewers_terminal_tasks_and_approved_permits(): void
+    {
+        [$approvedEvent, $approvedRun] = $this->createEventAndRun();
+        $approvedEvent->update(['status' => Event::STATUS_APPROVED]);
+        $approved = $this->createTask($approvedRun, $this->step1, $this->approver, ProposalWorkflowTask::STATUS_APPROVED);
+        $approved->update(['decided_by' => $this->approver->id, 'decided_at' => now()->subDay()]);
+        EventPermitVersion::factory()->for($approvedEvent)->create();
+
+        $pendingEvent = Event::factory()->create(['status' => Event::STATUS_UNDER_REVIEW, 'organization_id' => $this->organization->id]);
+        $pendingRun = ProposalWorkflowRun::factory()->for($pendingEvent)->create();
+        $pending = $this->createTask($pendingRun, $this->step1, $this->approver, ProposalWorkflowTask::STATUS_APPROVED);
+        $pending->update(['decided_by' => $this->approver->id, 'decided_at' => now()]);
+        EventPermitVersion::factory()->for($pendingEvent)->create();
+
+        $otherTask = $this->createTask($approvedRun, $this->step2, $this->osaAdmin, ProposalWorkflowTask::STATUS_APPROVED);
+        $otherTask->update(['decided_by' => $this->osaAdmin->id]);
+        $otherTask->assignmentHistory()->create([
+            'former_assignee_id' => $this->approver->id,
+            'new_assignee_id' => $this->osaAdmin->id,
+            'actor_id' => $this->osaAdmin->id,
+            'reason' => 'Reassigned before any decision.',
+            'reassigned_at' => now()->subDay(),
+        ]);
+        $openTask = $this->createTask($pendingRun, $this->step2, $this->approver, ProposalWorkflowTask::STATUS_AVAILABLE);
+
+        $this->actingAs($this->approver)
+            ->get(route('dashboard.workflow-tasks.index', ['tab' => 'reviewed']))
+            ->assertOk()
+            ->assertSeeInOrder([route('dashboard.workflow-tasks.show', $pending), route('dashboard.workflow-tasks.show', $approved)], false)
+            ->assertSee(route('dashboard.events.proposal-preview', $approvedEvent), false)
+            ->assertSee(route('dashboard.events.permit-certificate', $approvedEvent), false)
+            ->assertDontSee(route('dashboard.events.permit-certificate', $pendingEvent), false)
+            ->assertDontSee(route('dashboard.workflow-tasks.show', $otherTask), false)
+            ->assertDontSee(route('dashboard.workflow-tasks.show', $openTask), false);
+
+        $this->get(route('dashboard.events.permit-certificate', $approvedEvent))->assertOk();
+        $this->get(route('dashboard.events.proposal-preview', $approvedEvent))->assertOk();
+    }
+
     private function createEventAndRun(): array
     {
         $venue = Venue::create([

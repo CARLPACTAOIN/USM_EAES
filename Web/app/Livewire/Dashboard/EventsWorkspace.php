@@ -2,8 +2,10 @@
 
 namespace App\Livewire\Dashboard;
 
+use App\Models\Event;
 use App\Models\User;
 use App\Services\DashboardEventWorkspaceService;
+use App\Services\EventProposalSubmissionGuard;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
@@ -142,7 +144,7 @@ class EventsWorkspace extends Component
     #[On('participant-scopes-updated')]
     public function refreshWorkspace(): void {}
 
-    public function render(DashboardEventWorkspaceService $workspaceService)
+    public function render(DashboardEventWorkspaceService $workspaceService, EventProposalSubmissionGuard $submissionGuard)
     {
         $user = auth()->user();
         $counts = $workspaceService->countsFor($user);
@@ -153,12 +155,17 @@ class EventsWorkspace extends Component
             search: $this->search,
             perPage: $this->perPage
         );
+        $events->getCollection()->loadMissing(['canonicalPpaPacket.attachments', 'workflowRun.tasks']);
+        $venueStatuses = $events->getCollection()
+            ->mapWithKeys(fn (Event $event): array => [$event->id => $submissionGuard->venueStatus($event)]);
+
         $activeEvent = $this->activeEventId
             ? $workspaceService->eventForWorkspace($user, $this->workspace, $this->activeEventId)
             : null;
 
         return view('livewire.dashboard.events-workspace', [
             'events' => $events,
+            'venueStatuses' => $venueStatuses,
             'user' => $user,
             'canCreateProposals' => $user->can('create-proposals'),
             'workspace' => $this->workspace,

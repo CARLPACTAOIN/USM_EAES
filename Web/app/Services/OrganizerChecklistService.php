@@ -4,15 +4,21 @@ namespace App\Services;
 
 use App\Models\ApprovalTrail;
 use App\Models\Event;
+use App\Models\ProposalRevisionCycle;
+use App\Models\ProposalRevisionItem;
 use App\Models\ProposalWorkflowTask;
 use App\Models\User;
+use App\Support\ProposalRevisionTargets;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
 class OrganizerChecklistService
 {
-    public function __construct(private readonly ProposalWorkflowService $workflows) {}
+    public function __construct(
+        private readonly ProposalWorkflowService $workflows,
+        private readonly ProposalWorkflowTaskService $workflowTasks,
+    ) {}
 
     /**
      * @return array{
@@ -23,10 +29,12 @@ class OrganizerChecklistService
      *     taskSummaries: Collection<string, array<string, mixed>>,
      *     actionableTasks: Collection<int, ProposalWorkflowTask>,
      *     returnedTasks: Collection<int, ProposalWorkflowTask>,
+     *     revisionTargets: Collection<string, Collection<int, array>>,
      *     latestDecision: ApprovalTrail|null,
      *     nextExpectedAction: array<string, mixed>,
      *     focusedTask: ProposalWorkflowTask|null,
      *     organizerScope: mixed,
+     *     canAdministerTasks: bool,
      *     canEditPacket: bool,
      *     submitLabel: string,
      *     packetEditUrl: string
@@ -52,6 +60,20 @@ class OrganizerChecklistService
         $returnedTasks = $tasks
             ->where('status', ProposalWorkflowTask::STATUS_REVISION_REQUESTED)
             ->values();
+        $revisionItems = $event->workflowRun?->revisionCycles->firstWhere('status', ProposalRevisionCycle::STATUS_OPEN)?->items;
+        $revisionTargets = $returnedTasks->mapWithKeys(function (ProposalWorkflowTask $task) use ($revisionItems): array {
+            $targets = $revisionItems?->where('workflow_task_id', $task->id)->map(
+                fn (ProposalRevisionItem $item): array => [
+                    'key' => $item->target_key,
+                    'label' => $item->target_label,
+                    'anchor' => $item->target_anchor,
+                ]
+            );
+
+            return [$task->id => $targets?->isNotEmpty() ? $targets : collect([data_get($task->metadata, 'revision.target')])->filter()];
+        });
+        $firstTargetKey = data_get($returnedTasks->first()?->metadata, 'revision.target.key')
+            ?? data_get($revisionTargets->flatten(1)->first(), 'key');
         $actionableTasks = $tasks
             ->where('status', ProposalWorkflowTask::STATUS_AVAILABLE)
             ->values();
@@ -70,15 +92,19 @@ class OrganizerChecklistService
             ]),
             'actionableTasks' => $actionableTasks,
             'returnedTasks' => $returnedTasks,
+            'revisionTargets' => $revisionTargets,
             'latestDecision' => $latestDecision,
             'nextExpectedAction' => $this->nextExpectedAction($tasks, $actionableTasks, $returnedTasks),
             'focusedTask' => $focusedTask,
             'organizerScope' => $event->organizerParticipationScope,
+            'canAdministerTasks' => $this->workflowTasks->userCanAdministerTask($user),
             'canEditPacket' => $user->can('create-proposals')
                 && ! $user->hasRole('Super Admin (OSA)')
                 && in_array($event->status, [Event::STATUS_DRAFT, Event::STATUS_REVISION_REQUESTED], true),
             'submitLabel' => $this->workflows->submissionNeedsPresident($event, $user) ? 'Submit to President' : 'Submit proposal',
-            'packetEditUrl' => route('dashboard.proposal-drafts.edit', $event),
+            'packetEditUrl' => $event->status === Event::STATUS_REVISION_REQUESTED && $firstTargetKey
+                ? ProposalRevisionTargets::editorUrl($event, $firstTargetKey)
+                : route('dashboard.proposal-drafts.edit', $event),
         ];
     }
 

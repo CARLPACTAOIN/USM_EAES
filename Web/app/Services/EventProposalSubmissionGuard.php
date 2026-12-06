@@ -6,6 +6,7 @@ use App\Models\CanonicalPpaAttachment;
 use App\Models\CanonicalPpaPacket;
 use App\Models\Event;
 use App\Models\EventParticipationScope;
+use App\Models\ProposalWorkflowTask;
 use App\Support\EvaluationQuestions;
 use App\Support\EventEvaluationForm;
 use DomainException;
@@ -14,6 +15,40 @@ use Illuminate\Support\Facades\Storage;
 class EventProposalSubmissionGuard
 {
     public function __construct(private readonly EventSessionScheduleService $schedules) {}
+
+    /** @return array{state: 'ok'|'pending'|'missing', label: string} */
+    public function venueStatus(Event $event): array
+    {
+        $packet = $event->canonicalPpaPacket;
+        $locationType = $packet?->location_type ?? $event->location_type;
+
+        if ($locationType === 'online') {
+            return ['state' => 'ok', 'label' => 'Venue'];
+        }
+
+        if ($locationType === 'off-campus') {
+            $hasEvidence = $packet
+                ? $this->hasStoredAttachment($packet, CanonicalPpaAttachment::TYPE_VENUE_CONFIRMATION, $packet->venue_confirmation_document_path)
+                : filled($event->venue_confirmation_document_path) && Storage::exists($event->venue_confirmation_document_path);
+
+            return ['state' => $hasEvidence ? 'ok' : 'missing', 'label' => 'Venue'];
+        }
+
+        if (! ($packet ? $packet->venue_id : $event->venue_id)) {
+            return ['state' => 'missing', 'label' => 'Venue'];
+        }
+
+        $custodian = $event->workflowRun?->tasks->firstWhere('assigned_role', 'venue_custodian');
+
+        if ($custodian && in_array($custodian->status, ProposalWorkflowTask::ACTIVE_STATUSES, true)) {
+            return ['state' => 'pending', 'label' => 'Custodian review'];
+        }
+
+        return [
+            'state' => ! $custodian || in_array($custodian->status, [ProposalWorkflowTask::STATUS_APPROVED, ProposalWorkflowTask::STATUS_NOT_REQUIRED], true) ? 'ok' : 'missing',
+            'label' => 'Venue',
+        ];
+    }
 
     /** @return list<string> */
     public function missingRequirements(Event $event): array

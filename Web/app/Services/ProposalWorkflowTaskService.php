@@ -49,6 +49,8 @@ class ProposalWorkflowTaskService
         ProposalWorkflowTask::STATUS_NOT_REQUIRED,
     ];
 
+    private const INSTITUTIONAL_APPROVER_ROLES = ['dept_chair', 'college_dean', 'chief_security', 'venue_custodian'];
+
     private const OFFICER_ROLES = ['proponent', 'organization_head', 'adviser'];
 
     private const SATISFIED_PREREQUISITE_STATUSES = [
@@ -86,6 +88,44 @@ class ProposalWorkflowTaskService
         return new Paginator($items, $tasks->count(), $perPage, $page, [
             'path' => Paginator::resolveCurrentPath(),
         ]);
+    }
+
+    /** @return LengthAwarePaginator<int, ProposalWorkflowTask> */
+    public function reviewedFor(User $user, int $perPage = 15): LengthAwarePaginator
+    {
+        $tasks = ProposalWorkflowTask::query()
+            ->with(['workflowRun.event.canonicalPpaPacket', 'workflowRun.event.currentPermitVersion'])
+            ->whereIn('status', self::TERMINAL_STATUSES)
+            ->where(fn (Builder $query) => $query->where('decided_by', $user->id)->orWhere('assigned_user_id', $user->id))
+            ->whereHas('workflowRun.event', fn (Builder $query) => $query->where('status', '!=', Event::STATUS_DRAFT))
+            ->orderByRaw('coalesce(decided_at, completed_at, updated_at) desc')
+            ->orderBy('id')
+            ->get()
+            ->filter(fn (ProposalWorkflowTask $task): bool => $this->userCanViewCompletedTask($user, $task))
+            ->values();
+
+        $page = Paginator::resolveCurrentPage();
+
+        return new Paginator($tasks->forPage($page, $perPage)->values(), $tasks->count(), $perPage, $page, [
+            'path' => Paginator::resolveCurrentPath(),
+            'query' => ['tab' => 'reviewed'],
+        ]);
+    }
+
+    /** @return Collection<int, ProposalWorkflowTask> */
+    public function needsReassignmentFor(User $user): Collection
+    {
+        if (! $this->userCanAdministerTask($user)) {
+            return new Collection;
+        }
+
+        return ProposalWorkflowTask::query()
+            ->with('workflowRun.event')
+            ->where('status', ProposalWorkflowTask::STATUS_PAUSED)
+            ->whereHas('workflowRun', fn (Builder $query) => $query->where('status', '!=', ProposalWorkflowRun::STATUS_REJECTED))
+            ->latest('updated_at')
+            ->get()
+            ->filter(fn (ProposalWorkflowTask $task): bool => $task->needsReassignment());
     }
 
     public function taskForUserOrFail(User $user, ProposalWorkflowTask $task): ProposalWorkflowTask
@@ -154,7 +194,7 @@ class ProposalWorkflowTaskService
                 throw ValidationException::withMessages(['new_assignee_id' => 'The selected replacement is already assigned to this task.']);
             }
 
-            $this->pauseLockedCustodianIfIneligible($lockedTask);
+            $this->pauseLockedApproverIfIneligible($lockedTask);
             $formerAssigneeId = $lockedTask->assigned_user_id;
             $formerAssignee = $formerAssigneeId ? User::find($formerAssigneeId) : null;
             $metadata = $lockedTask->metadata ?? [];
@@ -193,10 +233,15 @@ class ProposalWorkflowTaskService
                 ],
             ]);
 
-            $restoreStatus = $lockedTask->status === ProposalWorkflowTask::STATUS_PAUSED && data_get($metadata, 'custodian_eligibility.paused')
-                ? data_get($metadata, 'custodian_eligibility.previous_status', ProposalWorkflowTask::STATUS_BLOCKED)
+            $needsReassignment = $lockedTask->needsReassignment();
+            $restoreStatus = $needsReassignment
+                ? data_get($metadata, 'eligibility.previous_status', data_get($metadata, 'custodian_eligibility.previous_status', ProposalWorkflowTask::STATUS_BLOCKED))
                 : $lockedTask->status;
-            if (data_get($metadata, 'custodian_eligibility.paused')
+            if ($needsReassignment && $run->status === ProposalWorkflowRun::STATUS_REVISION_REQUESTED) {
+                $restoreStatus = ProposalWorkflowTask::STATUS_PAUSED;
+            }
+            if ($needsReassignment
+                && $restoreStatus !== ProposalWorkflowTask::STATUS_PAUSED
                 && ($restoreStatus === ProposalWorkflowTask::STATUS_BLOCKED || data_get($run->metadata, 'submitter_based_endorsement'))) {
                 $prerequisiteTasks = ProposalWorkflowTask::query()->where('workflow_run_id', $lockedTask->workflow_run_id);
                 if (data_get($metadata, 'legacy_venue_amendment_gate')) {
@@ -216,7 +261,10 @@ class ProposalWorkflowTaskService
                     $lockedTask->available_at = null;
                 }
             }
-            data_set($metadata, 'custodian_eligibility.paused', false);
+            if ($needsReassignment) {
+                unset($metadata['custodian_eligibility']);
+                data_set($metadata, 'eligibility.paused', false);
+            }
             $lockedTask->update([
                 'assigned_user_id' => $replacement->id,
                 'metadata' => $metadata,
@@ -391,11 +439,14 @@ class ProposalWorkflowTaskService
             return false;
         }
 
+        if ($statuses === self::TERMINAL_STATUSES && $task->decided_by === $user->id) {
+            return true;
+        }
+
         $roleKey = (string) $task->assigned_role;
         $officerTask = in_array($roleKey, self::OFFICER_ROLES, true);
         if ($officerTask && $statuses === self::TERMINAL_STATUSES) {
-            return $task->decided_by === $user->id
-                || $task->approvalTrails()->where('actor_id', $user->id)->exists();
+            return $task->approvalTrails()->where('actor_id', $user->id)->exists();
         }
 
         if ($task->assigned_user_id !== $user->id) {
@@ -461,7 +512,7 @@ class ProposalWorkflowTaskService
         }
 
         $tasks = ProposalWorkflowTask::query()
-            ->where('assigned_user_id', $user->id)
+            ->where(fn (Builder $query) => $query->where('assigned_user_id', $user->id)->orWhere('decided_by', $user->id))
             ->whereHas('workflowRun', function (Builder $query) use ($event): void {
                 $query->where('event_id', $event->id)
                     ->orWhereHas('participationScope', fn (Builder $scopeQuery) => $scopeQuery->where('event_id', $event->id));
@@ -603,42 +654,60 @@ class ProposalWorkflowTaskService
             return;
         }
 
+        $this->pauseIneligibleApprover($task);
+    }
+
+    private function pauseIneligibleApprover(ProposalWorkflowTask $task): void
+    {
         DB::transaction(function () use ($task): void {
             Event::query()->lockForUpdate()->findOrFail($task->workflowRun->event_id);
             $run = ProposalWorkflowRun::query()->lockForUpdate()->findOrFail($task->workflow_run_id);
             $locked = $run->tasks()->lockForUpdate()->findOrFail($task->id);
+            $locked->setRelation('workflowRun', $run);
             if ($run->status !== ProposalWorkflowRun::STATUS_REJECTED) {
-                $this->pauseLockedCustodianIfIneligible($locked);
+                $this->pauseLockedApproverIfIneligible($locked);
             }
             $task->setRawAttributes($locked->getAttributes(), true);
             $task->setRelation('workflowRun', $run);
         });
     }
 
-    private function pauseLockedCustodianIfIneligible(ProposalWorkflowTask $task): void
+    private function pauseLockedApproverIfIneligible(ProposalWorkflowTask $task): void
     {
-        if ($task->assigned_role !== 'venue_custodian'
-            || ! in_array($task->status, [ProposalWorkflowTask::STATUS_AVAILABLE, ProposalWorkflowTask::STATUS_BLOCKED, ProposalWorkflowTask::STATUS_IN_PROGRESS], true)
-            || $this->usersWithVenueCustodianAssignment(data_get($task->metadata, 'assignment.scope', []))->contains('id', $task->assigned_user_id)) {
+        if (! in_array($task->assigned_role, self::INSTITUTIONAL_APPROVER_ROLES, true)
+            || ! in_array($task->status, self::ACTIVE_STATUSES, true)
+            || $task->needsReassignment()
+            || $this->eligibleReplacements($task)->contains('id', $task->assigned_user_id)) {
             return;
         }
 
         $metadata = $task->metadata ?? [];
-        data_set($metadata, 'custodian_eligibility.paused', true);
-        data_set($metadata, 'custodian_eligibility.previous_status', $task->status);
+        data_set($metadata, 'eligibility.paused', true);
+        data_set($metadata, 'eligibility.previous_status', $task->status);
         $task->update(['status' => ProposalWorkflowTask::STATUS_PAUSED, 'metadata' => $metadata]);
+
+        $this->notifications->notifyWorkflowTaskPaused($task);
+    }
+
+    public function pauseIneligibleApproverTasks(string $userId): void
+    {
+        $this->pauseTasksForRoles(self::INSTITUTIONAL_APPROVER_ROLES, $userId);
     }
 
     public function pauseIneligibleCustodianTasks(?string $userId = null): void
     {
-        ProposalWorkflowTask::query()->where('assigned_role', 'venue_custodian')
-            ->whereIn('status', [ProposalWorkflowTask::STATUS_AVAILABLE, ProposalWorkflowTask::STATUS_BLOCKED, ProposalWorkflowTask::STATUS_IN_PROGRESS])
-            ->when($userId, fn (Builder $q) => $q->where('assigned_user_id', $userId))
-            ->chunkById(100, function ($tasks): void {
-                foreach ($tasks as $task) {
-                    $this->pauseIneligibleCustodian($task);
-                }
-            });
+        $this->pauseTasksForRoles(['venue_custodian'], $userId);
+    }
+
+    /** @param array<int, string> $roles */
+    private function pauseTasksForRoles(array $roles, ?string $userId): void
+    {
+        ProposalWorkflowTask::query()
+            ->with('workflowRun')
+            ->when($userId, fn (Builder $query) => $query->where('assigned_user_id', $userId))
+            ->whereIn('assigned_role', $roles)
+            ->whereIn('status', self::ACTIVE_STATUSES)
+            ->eachById(fn (ProposalWorkflowTask $task) => $this->pauseIneligibleApprover($task), 100);
     }
 
     /**

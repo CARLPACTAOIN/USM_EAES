@@ -55,6 +55,56 @@ class VenueConfirmationTest extends TestCase
         Storage::fake('local');
     }
 
+    public function test_event_proposals_shows_venue_requirements_for_each_location_type(): void
+    {
+        [, $organization] = $this->hierarchy();
+        $osa = $this->admin('Super Admin (OSA)');
+        $venue = Venue::factory()->create();
+        $path = 'venue-confirmations/external-evidence.pdf';
+        Storage::put($path, 'confirmation');
+
+        $cases = [
+            'managed approved' => ['on-campus', $venue->id, null, ProposalWorkflowTask::STATUS_APPROVED, 'ok', 'Venue'],
+            'managed pending' => ['on-campus', $venue->id, null, ProposalWorkflowTask::STATUS_AVAILABLE, 'muted', 'Custodian review'],
+            'managed not required' => ['on-campus', $venue->id, null, ProposalWorkflowTask::STATUS_NOT_REQUIRED, 'ok', 'Venue'],
+            'no managed venue' => ['on-campus', null, null, null, 'warn', 'Venue'],
+            'online' => ['online', null, null, null, 'ok', 'Venue'],
+            'off-campus with evidence' => ['off-campus', null, $path, null, 'ok', 'Venue'],
+            'off-campus without evidence' => ['off-campus', null, null, null, 'warn', 'Venue'],
+        ];
+
+        foreach ($cases as $title => [$location, $venueId, $evidence, $custodianStatus, $style, $label]) {
+            $event = Event::factory()->for($organization)->create([
+                'title' => $title,
+                'status' => Event::STATUS_UNDER_REVIEW,
+                'location_type' => $location,
+                'venue_id' => $venueId,
+                'venue_confirmation_document_path' => $evidence,
+            ]);
+            $event->canonicalPpaPacket()->create([
+                'location_type' => $location,
+                'venue_id' => $venueId,
+                'venue_confirmation_document_path' => $evidence,
+            ]);
+
+            if ($custodianStatus) {
+                $run = ProposalWorkflowRun::factory()->for($event)->create();
+                ProposalWorkflowTask::factory()->for($run, 'workflowRun')->create([
+                    'assigned_role' => 'venue_custodian',
+                    'status' => $custodianStatus,
+                ]);
+            }
+
+            $response = $this->actingAs($osa)->get(route('dashboard.events', ['q' => $title]))
+                ->assertOk()
+                ->assertSee($title);
+            $document = new \DOMDocument;
+            @$document->loadHTML($response->getContent());
+            $labels = (new \DOMXPath($document))->query('//span[contains(@class, "ppa-status-item--'.$style.'") and normalize-space(.) = "'.$label.'"]');
+            $this->assertSame(1, $labels->length, $title);
+        }
+    }
+
     public function test_only_osa_can_manage_and_retire_venues(): void
     {
         [$college, $organization] = $this->hierarchy();

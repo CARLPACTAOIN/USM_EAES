@@ -17,4 +17,5 @@ Never use `/dev/login/{role}` or `/dev/login/psits-admin`: they can create colle
 | Ma. Elena Santos, Dean | scenario.dean@usm.edu.ph | 3, authority at 6 | Appointed Dean of CFCST in Task 6.2 (should be CEIT; correction in Task 10.2) |
 | Ernesto Reyes, Chief Security | scenario.security@usm.edu.ph | 3, authority at 6 | Created by Claude; appointed Chief Security (Task 6.2) |
 | Teresita Ramos, Venue Custodian | scenario.custodian@usm.edu.ph | 7 | Custodian 2026-2027, linked to USM Gymnasium (Task 7.2); renamed from "Scenario Custodian" |
+| Victor Dela Pena, acting Department Chair | scenario.acting.chair@usm.edu.ph | 11 | Created by Claude 2026-12-06 (Faculty, no appointment yet); allowlisted in `LOGIN_EMAILS` |
 | Isabel Garcia, LSG Admin | scenario.lsg@usm.edu.ph | 13 | Planned |

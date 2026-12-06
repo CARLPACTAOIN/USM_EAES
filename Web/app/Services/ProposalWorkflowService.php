@@ -210,6 +210,7 @@ class ProposalWorkflowService
                 }
                 $assignment = $this->assignmentResolver->resolve($event, $task->processStep, $resolverActor);
                 $metadata = $task->metadata ?? [];
+                unset($metadata['eligibility'], $metadata['custodian_eligibility']);
                 $metadata['assignment'] = $assignment['metadata']['assignment'];
                 $task->update([
                     'assigned_user_id' => $assignment['assigned_user_id'],
@@ -227,7 +228,7 @@ class ProposalWorkflowService
                 $updates = ['status' => ProposalWorkflowTask::STATUS_NOT_REQUIRED, 'decision' => ProposalWorkflowTask::DECISION_NOT_REQUIRED, 'completed_at' => $availableAt];
                 if ($task->assigned_role === 'venue_custodian') {
                     $metadata = $task->metadata ?? [];
-                    unset($metadata['assignment']);
+                    unset($metadata['assignment'], $metadata['eligibility'], $metadata['custodian_eligibility']);
                     $metadata['system_not_required'] = true;
                     $updates += ['assigned_user_id' => null, 'metadata' => $metadata];
                 }
@@ -244,7 +245,12 @@ class ProposalWorkflowService
                 $task->update(['status' => ProposalWorkflowTask::STATUS_BLOCKED, 'decision' => null, 'remarks' => null, 'decided_by' => null, 'decided_at' => null, 'completed_at' => null, 'available_at' => null, 'metadata' => $metadata]);
                 $reactivated->push($task);
             }
-            if ($task->status === ProposalWorkflowTask::STATUS_PAUSED) {
+            if ($task->needsReassignment()) {
+                $metadata = $task->metadata ?? [];
+                data_set($metadata, 'eligibility.paused', true);
+                data_set($metadata, 'eligibility.previous_status', ProposalWorkflowTask::STATUS_BLOCKED);
+                $task->update(['metadata' => $metadata, 'available_at' => null]);
+            } elseif ($task->status === ProposalWorkflowTask::STATUS_PAUSED) {
                 $task->update(['status' => ProposalWorkflowTask::STATUS_BLOCKED, 'available_at' => null]);
             }
         }

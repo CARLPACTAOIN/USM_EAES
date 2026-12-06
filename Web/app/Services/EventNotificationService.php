@@ -358,6 +358,30 @@ class EventNotificationService
         return $sent;
     }
 
+    public function notifyWorkflowTaskPaused(ProposalWorkflowTask $task): void
+    {
+        $event = $task->workflowRun->event;
+
+        foreach ($this->osaRecipients() as $user) {
+            if ($user->can('approve-proposals')) {
+                $this->notifyUser($user, 'workflow_task_paused:'.$task->id, [
+                    'kind' => 'workflow_task_paused',
+                    'event_id' => $event->id,
+                    'event_title' => $event->title,
+                    'workflow_task_id' => $task->id,
+                    'workflow_run_id' => $task->workflow_run_id,
+                    'step_title' => $task->title,
+                    'title' => "Approver no longer eligible: {$task->title} for {$event->title}",
+                    'body' => 'Reassign this workflow task to an eligible approver.',
+                    'action_label' => 'Open Workflow Task',
+                    'action_url' => route('dashboard.workflow-tasks.show', $task),
+                    'severity' => 'warning',
+                    'needs_action' => true,
+                ]);
+            }
+        }
+    }
+
     public function notifyWorkflowTaskUnblocked(ProposalWorkflowTask $task): int
     {
         $task->loadMissing(['workflowRun.event.organization', 'assignedUser']);

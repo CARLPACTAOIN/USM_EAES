@@ -42,7 +42,7 @@
             <div>
                 <h1>{{ $task->title }}</h1>
                 <p>{{ $event->title }} by {{ $event->organization?->name ?? 'No organizer' }}@if($event->organization?->acronym) ({{ $event->organization->acronym }})@endif</p>
-                <p><span class="badge {{ $taskStatusClass($task->status) }}">{{ $taskStatusLabel($task->status) }}</span> Workflow Task #{{ $task->display_order }} of {{ $task->workflowRun->tasks->count() }}</p>
+                <p><span class="badge {{ $taskStatusClass($task->status) }}">{{ $task->needsReassignment() ? 'Paused: needs reassignment' : $taskStatusLabel($task->status) }}</span> Workflow Task #{{ $task->display_order }} of {{ $task->workflowRun->tasks->count() }}</p>
             </div>
             <div class="page-header-actions">
                 @if($packet)
@@ -480,7 +480,7 @@
                             <div class="flex items-center justify-between">
                                 <p class="font-semibold">Decision Completed</p>
                                 <span class="badge {{ $taskStatusClass($task->status) }}">
-                                    {{ $taskStatusLabel($task->status) }}
+                                    {{ $task->needsReassignment() ? 'Paused: needs reassignment' : $taskStatusLabel($task->status) }}
                                 </span>
                             </div>
                             <dl class="mt-3 space-y-2 text-xs">
@@ -516,14 +516,18 @@
                 </section>
 
                 <section aria-labelledby="workflow-process-rail-heading">
-                    <h2 id="workflow-process-rail-heading">Workflow Process Rail</h2>
+                    <h2 id="workflow-process-rail-heading">{{ $canAdministerTasks ? 'Approval steps' : 'Workflow Process Rail' }}</h2>
                     <ol class="route" role="list">
                         @foreach($task->workflowRun->tasks as $checkTask)
                             <li @class(['is-done' => in_array($checkTask->status, [\App\Models\ProposalWorkflowTask::STATUS_APPROVED, \App\Models\ProposalWorkflowTask::STATUS_NOT_REQUIRED], true), 'is-current' => $checkTask->id === $task->id]) @if($checkTask->id === $task->id) aria-current="step" @endif>
-                                <strong>{{ $checkTask->title }}</strong>
+                                @if($canAdministerTasks)
+                                    <a class="text-link font-semibold" href="{{ route('dashboard.workflow-tasks.show', $checkTask) }}">{{ $checkTask->title }}</a>
+                                @else
+                                    <strong>{{ $checkTask->title }}</strong>
+                                @endif
                                 @if($checkTask->id === $task->id)<span>Current Workspace</span>@endif
                                 <span>{{ $checkTask->assignedUser?->name ?? 'Unassigned' }} ({{ str($checkTask->assigned_role ?: 'approver')->replace('_', ' ')->title() }})</span>
-                                <span class="badge {{ $taskStatusClass($checkTask->status) }}">{{ $taskStatusLabel($checkTask->status) }}</span>
+                                <span class="badge {{ $taskStatusClass($checkTask->status) }}">{{ $checkTask->needsReassignment() ? 'Paused: needs reassignment' : $taskStatusLabel($checkTask->status) }}</span>
                             </li>
                         @endforeach
                     </ol>
@@ -560,28 +564,32 @@
                 @if($canReassign)
                     <section class="card p-5" aria-labelledby="reassign-task-heading">
                         <h2 id="reassign-task-heading" class="font-semibold text-(--color-text-primary)">Reassign Task</h2>
-                        <p class="text-xs text-(--color-text-tertiary)">OSA administrative reassignment with mandatory audit trail reason.</p>
-                        <form method="POST" action="{{ route('dashboard.workflow-tasks.reassign', $task) }}" class="mt-4 space-y-4">
-                            @csrf
-                            <div>
-                                <label class="form-label" for="new-assignee">Replacement Approver <span class="text-rose-600">*</span></label>
-                                <select id="new-assignee" name="new_assignee_id" class="form-input @error('new_assignee_id') form-input-error @enderror" required>
-                                    <option value="">Select replacement</option>
-                                    @foreach($eligibleReplacements as $replacement)
-                                        <option value="{{ $replacement->id }}" @selected(old('new_assignee_id') === $replacement->id)>
-                                            {{ $replacement->name }} ({{ $replacement->email }})
-                                        </option>
-                                    @endforeach
-                                </select>
-                                @error('new_assignee_id') <p class="form-error">{{ $message }}</p> @enderror
-                            </div>
-                            <div>
-                                <label class="form-label" for="reason">Reason for Reassignment <span class="text-rose-600">*</span></label>
-                                <textarea id="reason" name="reason" class="form-input @error('reason') form-input-error @enderror" rows="3" maxlength="1000" placeholder="Provide institutional rationale for reassigning this step." required>{{ old('reason') }}</textarea>
-                                @error('reason') <p class="form-error">{{ $message }}</p> @enderror
-                            </div>
-                            <button type="submit" class="btn btn-primary w-full">Reassign Task</button>
-                        </form>
+                        @if($eligibleReplacements->isEmpty())
+                            <p class="mt-2 text-sm">No other eligible account. <a class="text-link" href="{{ route('dashboard.admin-access') }}">Appoint one in Admin Access</a> first.</p>
+                        @else
+                            <p class="text-xs text-(--color-text-tertiary)">OSA administrative reassignment with mandatory audit trail reason.</p>
+                            <form method="POST" action="{{ route('dashboard.workflow-tasks.reassign', $task) }}" class="mt-4 space-y-4">
+                                @csrf
+                                <div>
+                                    <label class="form-label" for="new-assignee">Replacement Approver <span class="text-rose-600">*</span></label>
+                                    <select id="new-assignee" name="new_assignee_id" class="form-input @error('new_assignee_id') form-input-error @enderror" required>
+                                        <option value="">Select replacement</option>
+                                        @foreach($eligibleReplacements as $replacement)
+                                            <option value="{{ $replacement->id }}" @selected(old('new_assignee_id') === $replacement->id)>
+                                                {{ $replacement->name }} ({{ $replacement->email }})
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                    @error('new_assignee_id') <p class="form-error">{{ $message }}</p> @enderror
+                                </div>
+                                <div>
+                                    <label class="form-label" for="reason">Reason for Reassignment <span class="text-rose-600">*</span></label>
+                                    <textarea id="reason" name="reason" class="form-input @error('reason') form-input-error @enderror" rows="3" maxlength="1000" placeholder="Provide institutional rationale for reassigning this step." required>{{ old('reason') }}</textarea>
+                                    @error('reason') <p class="form-error">{{ $message }}</p> @enderror
+                                </div>
+                                <button type="submit" class="btn btn-primary w-full">Reassign Task</button>
+                            </form>
+                        @endif
                     </section>
                 @endif
             </aside>

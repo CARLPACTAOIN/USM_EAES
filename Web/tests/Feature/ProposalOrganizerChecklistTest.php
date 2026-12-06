@@ -195,6 +195,8 @@ class ProposalOrganizerChecklistTest extends TestCase
         $this->task($run, 'security_review', 'Security Clearance', 4, ProposalWorkflowTask::STATUS_IN_PROGRESS);
         $this->task($run, 'osa_approval', 'OSA Approval', 5, ProposalWorkflowTask::STATUS_BLOCKED);
 
+        $budgetEditUrl = route('dashboard.proposal-drafts.edit', ['event' => $event, 'section' => 4]).'#budget-heading';
+
         $this->actingAs($this->organizer)
             ->get(route('dashboard.events.checklist', $event))
             ->assertOk()
@@ -218,9 +220,10 @@ class ProposalOrganizerChecklistTest extends TestCase
             ])
             ->assertSee('Clarify the budget source.')
             ->assertSee('Review target: Budget and funding')
-            ->assertSee('#packet-section-budget', false)
-            ->assertSee('Edit proposal')
-            ->assertSee(route('dashboard.proposal-drafts.edit', $event), false)
+            ->assertSee('href="'.route('dashboard.events.proposal-preview', $event).'#packet-section-budget"', false)
+            ->assertSee('href="'.$budgetEditUrl.'">Review target: Budget and funding', false)
+            ->assertSee('href="'.$budgetEditUrl.'">Edit proposal', false)
+            ->assertSee('aria-label="View Budget and funding in proposal preview"', false)
             ->assertDontSee('modal=proposal-edit', false);
     }
 

@@ -297,7 +297,7 @@ Evidence: **Run** = observed in execution. **Code** = read in source, not reprod
 - **Recommendation:** redesign the certificate layout (UI/UX pass): institutional header with the USM logo, clear permit identity block (event, organizer, dates, venue, version, verification reference), schedule, and the approval metadata blocks, printable on one page.
 
 ## F-039 Approvers have no history of the proposals they reviewed
-- **Status:** Open.
+- **Status:** Fixed 2026-12-06 (Codex, uncommitted): Workflow Tasks has a Reviewed tab (decided tasks with decision, date, event status, task, preview, and permit certificate links). Claude reran the plan's 268 targeted tests, including the new pause tests (pass), pint and build pass. Chrome: Ernesto's Reviewed tab lists Events A and B; all six links open (200).
 - **Module / role:** Workflow Tasks / institutional approvers (Security, Custodian, Chair, Dean, Adviser). **Severity:** Medium. **Evidence:** Run (owner, Task 12.1 E: Ernesto and Teresita could not find Event B after approval), Code (the Workflow Tasks inbox lists only open tasks; `userCanAccessEventTaskContext` already lets an assigned approver open the event's documents and certificate at any status, so this is a navigation gap, not a permission block)
 - **Expected / actual:** an approver can look back at the proposals they decided and their permits; the Office of Security, a Permit Copy Owner (PRD Feature 2.5), can open its permit copies / once decided, the proposal disappears from their view.
 - **Recommendation:** add a "Reviewed" or history view to Workflow Tasks (decided tasks with decision, date, event status, and links to the task page, previews, and permit certificate).
@@ -308,12 +308,36 @@ Evidence: **Run** = observed in execution. **Code** = read in source, not reprod
 - **Expected / actual:** a returned proposal opens in the same editor it was drafted in, shows the remarks, and can be corrected and resubmitted (PRD Feature 2.4) / the old popup opens and the loop stops.
 
 ## F-041 Editor says "Saved just now" when nothing was saved
-- **Status:** Open.
+- **Status:** Fixed 2026-12-06 (Codex, uncommitted): the editor starts with "Last saved {time}" from the packet's `updated_at` (or "Not saved yet"); "Saved just now" only after a save. Claude reran the plan's 268 targeted tests, including the new pause tests (pass), pint and build pass. Covered by `OrganizerProposalDraftTest` and Codex's headless check on a SQLite fixture; not shown in `eaes` (no editable draft there).
 - **Module / role:** proposal draft editor / organizer. **Severity:** Low. **Evidence:** Run (Claude, Chrome: opening Event A in revision mode showed "Saved just now"; database packet `updated_at` unchanged)
 - **Recommendation:** show the last real save time from the server ("Last saved 2:10 PM") until the first autosave in this visit.
 
 ## F-042 Revision links do not lead to the section that needs correction
-- **Status:** Open.
+- **Status:** Fixed 2026-12-06 (Codex, uncommitted): `ProposalRevisionTargets` maps targets to editor sections; for returned proposals, Edit proposal and Review target links open the editor at the first returned section (`?section=N#field`), with a separate View link to the preview. Claude reran the plan's 268 targeted tests, including the new pause tests (pass), pint and build pass. Covered by `ProposalOrganizerChecklistTest` (Budget opens `section=4`); owner confirms at the next return.
 - **Module / role:** checklist, revision editor / Secretary, President. **Severity:** Low. **Evidence:** Run (owner, Task 11.2 C and E: checklist "Edit proposal" opens the editor at Basics; the checklist's "Review target: Budget and funding" link opens the proposal preview at `#packet-section-budget` instead of the editor)
 - **Expected / actual:** both lead into the editor at the returned section (Budget) / the editor's first section, or the read-only preview.
 - **Recommendation:** for revision_requested proposals, link review targets and "Edit proposal" to the editor with the first returned section selected (`?section=4` plus the field anchor); keep the preview link as a separate "View" action.
+
+## F-043 OSA has no way to open another approver's task to reassign it
+- **Status:** Fixed 2026-12-06 (Codex, uncommitted): for OSA, checklist step titles and an Approval steps list on the task page link every task; Workflow Tasks has a Needs reassignment section; an empty replacement list shows "No other eligible account. Appoint one in Admin Access first." Claude reran the plan's 268 targeted tests, including the new pause tests (pass), pint and build pass. Chrome: OSA sees links to all 7 Event A steps on the checklist and the Chair task page (empty-list message not visible: the task is completed).
+- **Module / role:** Workflow Tasks / OSA. **Severity:** Medium. **Evidence:** Run (owner, Task 11.3 A), Code (`ProposalWorkflowTaskService::inboxFor` lists only tasks assigned to the user; the checklist links only the viewer's own task)
+- **Steps:** as OSA, try to reach Event A's Department Chair task from Workflow Tasks.
+- **Expected / actual:** OSA can open any active task of a run to reassign it (PRD Feature 2.3, Submitter-Based Organization Endorsement: "OSA keeps its administrative view so it can reassign") / only OSA's own task is listed; other tasks open only by typed URL. On OSA's own task the replacement list is empty with no explanation, because the controller drops the current assignee and Maribel is the only OSA.
+- **Impact:** controlled reassignment is unreachable in practice.
+- **Recommendation:** link every task in the run's process rail to its task page for OSA; when no other eligible account exists, show "No other eligible account" instead of an empty list.
+
+## F-044 Replacing a Chair or Dean strands their open tasks with no alert
+- **Status:** Fixed 2026-12-06 (Codex, uncommitted): revoking, replacing, or expiring a Chair, Dean, Chief Security, or Custodian appointment pauses that holder's open tasks ("Paused: needs reassignment") and notifies each OSA once with a task link; reassignment restores the previous status (old custodian key still read). Claude restored the optional argument used by the 15-minute custodian schedule. Claude reran the plan's 268 targeted tests, including the new pause tests (pass), pint and build pass. New `ProposalWorkflowEligibilityPauseTest`; owner confirms at the next appointment change.
+- **Module / role:** Admin Access, Workflow Tasks / OSA. **Severity:** Medium. **Evidence:** Run (owner, Task 11.3 B-C; no OSA notification in the database), Code (`AdminAssignmentService` pauses only custodian tasks on revocation)
+- **Steps:** with a Chair task available, appoint a new Chair for the same department.
+- **Expected / actual:** OSA is told the task's assignee is no longer eligible and the task is marked as needing reassignment (PRD Feature 2.5 applies this to custodians; Decision Integrity requires the exact role to decide) / the task stays with Ramon, who can no longer see it; nothing tells OSA.
+- **Impact:** the proposal stalls silently until someone notices; with F-043, OSA also has no link to the task.
+- **Recommendation:** on revocation or replacement of any institutional appointment, flag open tasks of that holder (as custodian tasks are paused) and notify OSA with a link to reassign.
+
+## F-045 Event Proposals marks Venue as incomplete when no evidence is needed
+- **Status:** Fixed 2026-12-06 (Codex, uncommitted): `EventProposalSubmissionGuard::venueStatus` drives the Venue indicator (online ok; off-campus needs evidence; managed on-campus follows the Custodian task). Claude reran the plan's 268 targeted tests, including the new pause tests (pass), pint and build pass. Chrome: all three events show a Venue check.
+- **Module / role:** Event Proposals list / organizer, OSA. **Severity:** Low. **Evidence:** Run (owner, after Task 11.4), Code (`events-workspace-packet.blade.php:36` checks only `venue_confirmation_document_path`; `EventProposalSubmissionGuard` requires the document only for off-campus venues)
+- **Steps:** open Event Proposals and look at the PPA Packet column for Event B (managed on-campus, approved) or the online throwaway.
+- **Expected / actual:** a check when the venue is satisfied for its type (managed venue: Custodian step; online: nothing needed; off-campus: evidence uploaded) / "!" for any event without an uploaded document. Event A shows a check only because of a leftover upload (F-033).
+- **Impact:** a finished, approved proposal looks incomplete.
+- **Recommendation:** reuse the submission guard's venue rule for this indicator; for managed venues, reflect the Custodian task state.

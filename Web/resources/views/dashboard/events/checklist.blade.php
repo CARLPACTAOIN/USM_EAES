@@ -32,6 +32,11 @@
         $targetPreviewUrl = function (array $target) use ($event): string {
             return route('dashboard.events.proposal-preview', $event).'#'.($target['anchor'] ?? 'packet-content');
         };
+        $targetEditorUrl = function (array $target) use ($event, $canEditPacket): ?string {
+            return $canEditPacket && $event->status === \App\Models\Event::STATUS_REVISION_REQUESTED && filled($target['key'] ?? null)
+                ? \App\Support\ProposalRevisionTargets::editorUrl($event, $target['key'])
+                : null;
+        };
         $openGates = $tasks
             ->filter(fn ($task) => ! in_array($task->status, $satisfiedStatuses, true))
             ->values();
@@ -72,7 +77,13 @@
                                     <article>
                                         <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                                             <div class="min-w-0">
-                                                <h3>{{ $task->display_order }}. {{ $task->title }}</h3>
+                                                <h3>
+                                                    @if($canAdministerTasks)
+                                                        <a class="text-link" href="{{ route('dashboard.workflow-tasks.show', $task) }}">{{ $task->display_order }}. {{ $task->title }}</a>
+                                                    @else
+                                                        {{ $task->display_order }}. {{ $task->title }}
+                                                    @endif
+                                                </h3>
                                                 @if($task->status === \App\Models\ProposalWorkflowTask::STATUS_NOT_REQUIRED && ($reason = \App\Models\ProposalProcessStep::notRequiredLabel(data_get($task->metadata, 'reason'))))
                                                     <p class="mt-1 text-xs text-(--color-text-secondary)">{{ $reason }}</p>
                                                 @else
@@ -81,7 +92,7 @@
                                                 @endif
                                             </div>
                                             <span class="badge {{ $taskStatusClass($task->status) }}">
-                                                {{ $taskStatusLabel($task->status) }}
+                                                {{ $task->needsReassignment() ? 'Paused: needs reassignment' : $taskStatusLabel($task->status) }}
                                             </span>
                                         </div>
 
@@ -101,10 +112,15 @@
                                             <div class="mt-3 rail-remark">
                                                 <p class="font-semibold">Decision remarks</p>
                                                 <p class="mt-1">{{ $task->remarks }}</p>
-                                                @if(data_get($task->metadata, 'revision.target.label'))
-                                                    @php($target = data_get($task->metadata, 'revision.target'))
-                                                    <a class="mt-2 inline-flex font-semibold underline decoration-rose-300 underline-offset-2" href="{{ $targetPreviewUrl($target) }}" target="_blank" rel="noopener">Review target: {{ $target['label'] }}</a>
-                                                @endif
+                                                @foreach($revisionTargets->get($task->id, []) as $target)
+                                                    @php($editorUrl = $targetEditorUrl($target))
+                                                    <div class="mt-2 flex flex-wrap gap-2">
+                                                        <a class="text-link font-semibold" href="{{ $editorUrl ?? $targetPreviewUrl($target) }}">Review target: {{ $target['label'] }}</a>
+                                                        @if($editorUrl)
+                                                            <a class="text-link" href="{{ $targetPreviewUrl($target) }}" target="_blank" rel="noopener" aria-label="View {{ $target['label'] }} in proposal preview">View</a>
+                                                        @endif
+                                                    </div>
+                                                @endforeach
                                             </div>
                                         @endif
                                     </article>
@@ -127,7 +143,7 @@
                                     <a class="rounded-md border border-(--color-border) p-3 text-left transition hover:border-sky-300 focus:outline-none focus:ring-2 focus:ring-sky-500" href="#workflow-task-{{ $task->id }}">
                                         <div class="flex items-start justify-between gap-3">
                                             <span class="text-sm font-semibold text-(--color-text-primary)">{{ $task->title }}</span>
-                                            <span class="badge {{ $taskStatusClass($task->status) }}">{{ $taskStatusLabel($task->status) }}</span>
+                                            <span class="badge {{ $taskStatusClass($task->status) }}">{{ $task->needsReassignment() ? 'Paused: needs reassignment' : $taskStatusLabel($task->status) }}</span>
                                         </div>
                                         <p class="mt-2 text-xs text-(--color-text-secondary)">{{ data_get($summary, 'assignee.name') }} · {{ data_get($summary, 'assignee.role') }}</p>
                                         @if(data_get($summary, 'elapsed_label'))
@@ -168,7 +184,7 @@
                             @else
                                 <ul class="mt-2 space-y-1 text-sm text-slate-700">
                                     @foreach($openGates as $gate)
-                                        <li>{{ $gate->title }} — {{ $taskStatusLabel($gate->status) }}</li>
+                                        <li>{{ $gate->title }} — {{ $gate->needsReassignment() ? 'Paused: needs reassignment' : $taskStatusLabel($gate->status) }}</li>
                                     @endforeach
                                 </ul>
                             @endif
@@ -222,7 +238,7 @@
                                     @endif
                                     @if(data_get($trail->metadata, 'revision_target.label'))
                                         @php($target = data_get($trail->metadata, 'revision_target'))
-                                        <a class="mt-2 inline-flex text-xs font-semibold text-(--color-text-secondary) underline decoration-rose-300 underline-offset-2" href="{{ $targetPreviewUrl($target) }}" target="_blank" rel="noopener">Target: {{ $target['label'] }}</a>
+                                        <a class="mt-2 inline-flex text-xs font-semibold text-(--color-text-secondary) underline decoration-rose-300 underline-offset-2" href="{{ $targetEditorUrl($target) ?? $targetPreviewUrl($target) }}">Target: {{ $target['label'] }}</a>
                                     @endif
                                 </article>
                             @empty

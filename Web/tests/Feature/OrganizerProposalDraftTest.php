@@ -154,7 +154,8 @@ class OrganizerProposalDraftTest extends TestCase
             ->get(route('dashboard.proposal-drafts.edit', $event))
             ->assertOk()
             ->assertSee('Proposal draft')
-            ->assertSee('Saved just now');
+            ->assertSee('Last saved '.$event->canonicalPpaPacket->updated_at->format('g:i A'))
+            ->assertDontSee('Saved just now');
 
         $this->actingAs($this->organizerAdmin)
             ->get(route('dashboard.events'))

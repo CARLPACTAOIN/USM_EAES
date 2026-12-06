@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\CanonicalPpaAttachment;
 use App\Models\CanonicalPpaPacket;
+use App\Models\Event;
 use App\Models\ProposalWorkflowTask;
 use DateTimeInterface;
 use Illuminate\Support\Carbon;
@@ -13,6 +14,28 @@ class ProposalRevisionTargets
     public const TYPE_PACKET_SECTION = 'packet_section';
 
     public const TYPE_ATTACHMENT_REQUIREMENT = 'attachment_requirement';
+
+    /** @return array{int, string} */
+    public static function editorSection(?string $key): array
+    {
+        return match ($key) {
+            'proponent' => [1, 'basics-heading'],
+            'schedule' => [2, 'schedule-heading'],
+            'venue', 'venue_confirmation' => [2, 'venue-heading'],
+            'objectives' => [3, 'program-purpose-heading'],
+            'activities' => [3, 'program-approach-heading'],
+            'beneficiaries' => [3, 'program-reach-heading'],
+            'budget' => [4, 'budget-heading'],
+            default => [5, 'files-heading'],
+        };
+    }
+
+    public static function editorUrl(Event $event, string $key): string
+    {
+        [$section, $heading] = self::editorSection($key);
+
+        return route('dashboard.proposal-drafts.edit', ['event' => $event, 'section' => $section]).'#'.$heading;
+    }
 
     /**
      * @return array<string, array<int, array{type: string, key: string, label: string, description: string, anchor: string}>>

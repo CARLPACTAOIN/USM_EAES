@@ -21,9 +21,9 @@ Alpine.data('sidebar', () => ({
     close() { this.open = false; }
 }));
 
-Alpine.data('proposalDraftAutosave', ({ saveUrl }) => ({
+Alpine.data('proposalDraftAutosave', ({ saveUrl, initialSavedTime = null }) => ({
     saveUrl,
-    status: 'Saved just now',
+    status: initialSavedTime ? 'Last saved ' + initialSavedTime : 'Not saved yet',
     async save(input) {
         this.status = 'Saving…';
 
@@ -83,6 +83,7 @@ function budgetCents(value) {
 Alpine.data('ppaPacketWorkspace', ({
     eventId,
     saveUrl,
+    initialSavedTime = null,
     initialLocationType = 'on-campus',
     initialScore = 0,
     initialMissingCount = 0,
@@ -101,7 +102,7 @@ Alpine.data('ppaPacketWorkspace', ({
     eventId,
     saveUrl,
     activeSection: 1,
-    status: 'Saved just now',
+    status: initialSavedTime ? 'Last saved ' + initialSavedTime : 'Not saved yet',
     saveFailed: false,
     failedPayload: null,
     saveInFlight: false,
@@ -183,6 +184,8 @@ Alpine.data('ppaPacketWorkspace', ({
             url.searchParams.delete('fix');
             window.history.replaceState({}, '', url);
             this.$nextTick(() => this.jumpTo(fixIssue));
+        } else if (!submissionFailed && paramSection && hashSection?.endsWith('-heading')) {
+            this.jumpTo({ target_id: hashSection, message: '' });
         }
     },
 

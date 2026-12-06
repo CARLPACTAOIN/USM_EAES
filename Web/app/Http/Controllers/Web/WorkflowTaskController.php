@@ -23,8 +23,12 @@ class WorkflowTaskController extends Controller
 
     public function index(Request $request): View
     {
+        $reviewed = $request->query('tab') === 'reviewed';
+
         return view('dashboard.workflow-tasks.index', [
-            'tasks' => $this->tasks->inboxFor($request->user()),
+            'reviewed' => $reviewed,
+            'tasks' => $reviewed ? $this->tasks->reviewedFor($request->user()) : $this->tasks->inboxFor($request->user()),
+            'pausedTasks' => $reviewed ? collect() : $this->tasks->needsReassignmentFor($request->user()),
         ]);
     }
 
@@ -32,7 +36,8 @@ class WorkflowTaskController extends Controller
     {
         $task = $this->tasks->taskForUserOrFail($request->user(), $task);
 
-        $canReassign = $this->tasks->userCanAdministerTask($request->user())
+        $canAdministerTasks = $this->tasks->userCanAdministerTask($request->user(), $task);
+        $canReassign = $canAdministerTasks
             && $task->workflowRun->status !== ProposalWorkflowRun::STATUS_REJECTED
             && in_array($task->status, ProposalWorkflowTask::ACTIVE_STATUSES, true);
 
@@ -42,6 +47,7 @@ class WorkflowTaskController extends Controller
             'revisionTargetGroups' => $this->revisionTargets->optionsForTask($task),
             'canDecide' => $task->status === ProposalWorkflowTask::STATUS_AVAILABLE
                 && $this->tasks->userCanViewTask($request->user(), $task),
+            'canAdministerTasks' => $canAdministerTasks,
             'canReassign' => $canReassign,
             'eligibleReplacements' => $canReassign
                 ? $this->tasks->eligibleReplacements($task)->reject(fn (User $user): bool => $user->id === $task->assigned_user_id)
