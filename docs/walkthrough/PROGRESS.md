@@ -1,6 +1,6 @@
 # Progress
 
-**Next:** The approved post-walkthrough plan is complete and committed. All findings except F-053 (UI pass) and the open remainders of F-073 and F-083 are closed. Full suite: 741 passed. Local DB backup before the officer-term migration: `tmp/db-backups/eaes-2026-12-10-before-officer-terms.dump`. **Waiting on:** owner review of `F-017-LIMITATION-DRAFT.md`; next initiative (post-walkthrough UI pass) on owner's call.
+**Next:** The approved post-walkthrough plan is complete and committed. Still open: F-058 (permit preview during a venue change, never planned), F-053 (UI pass), and the remainders of F-073 and F-083. Full suite: 741 passed. Local DB backup before the officer-term migration: `tmp/db-backups/eaes-2026-12-10-before-officer-terms.dump`. **Waiting on:** owner review of `F-017-LIMITATION-DRAFT.md`; next initiative (post-walkthrough UI pass) on owner's call.
 
 | Date | Task | Result |
 | --- | --- | --- |
