@@ -34,6 +34,11 @@
                 'note' => 'Society or university-wide org',
                 'done' => filled($organizationId),
             ],
+            ...($yearToConfirm ? [[
+                'label' => 'Organization confirmed for '.$yearToConfirm->label,
+                'note' => 'Check your year level and organization, then save',
+                'done' => false,
+            ]] : []),
             [
                 'label' => 'Student ID saved',
                 'note' => 'Official USM ID number',

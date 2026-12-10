@@ -1,7 +1,15 @@
 <x-layouts.app :title="'Student portal — Eventia'">
     <x-page-header :title="'Welcome, '.$user->name" description="Your event attendance and the feedback you can still give." />
 
-    @unless($profileComplete)
+    @if($yearToConfirm && $user->organization_id && $user->student_id_number)
+        <section class="callout" aria-labelledby="confirm-organization">
+            <div>
+                <h2 id="confirm-organization">Confirm your organization for {{ $yearToConfirm->label }}</h2>
+                <p>A new School Year has started. Check your year level and organization, then save your profile so scanners can record your attendance.</p>
+            </div>
+            <a href="{{ route('portal.profile') }}" class="btn">Confirm organization</a>
+        </section>
+    @elseif(! $profileComplete)
         <section class="callout" aria-labelledby="complete-profile">
             <div>
                 <h2 id="complete-profile">Complete your profile</h2>
@@ -9,7 +17,7 @@
             </div>
             <a href="{{ route('portal.profile') }}" class="btn">Complete profile</a>
         </section>
-    @endunless
+    @endif
 
     <section aria-labelledby="pending-evaluations">
         <div class="section-head">

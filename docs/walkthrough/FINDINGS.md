@@ -464,22 +464,22 @@ Evidence: **Run** = observed in execution. **Code** = read in source, not reprod
 ## F-066 Old app builds lose every scan without telling the scanner, and the server gives the wrong reason
 - **Module / role:** Scanner app, sync API. **Severity:** High. **Evidence:** Run (Task 15.1 attempt 1: build older than `62805b4` sent scans without `time_anchor_id`; all 5 rejected `legacy_capture_after_cutover`; the app showed them as saved; response message "every new scan was outside the allowed event window")
 - **Recommendation:** the API should refuse outdated clients at activation (minimum app version) instead of accepting the session; the sync message must match the rejection reason; the app must show rejected scans.
-- **Status:** Fixed in code 2026-12-10 (see PROGRESS); phone verification pending.
+- **Status:** Fixed 2026-12-10. Phone: new build activated and synced with time anchors; the rejected-scan list was not exercised on the phone (widget tests cover it).
 
 ## F-067 A code left in the camera frame is captured again every few seconds
 - **Module / role:** Scanner app / scanner. **Severity:** Medium. **Evidence:** Run (owner: Janelle again after 10 s not marked duplicate; WT-QR-99999 captured 6 times in 45 s, Janelle 3 times, Paolo twice; `AppConfig.requireQrExitFrame` is off)
 - **Impact:** server resolution collapses them (one record each, one pending link), so attendance is correct, but raw scans, the pending-sync count (15), and Unlinked scans evidence are inflated, and the scanner never sees "already scanned".
 - **Recommendation:** per-student "already timed in for this session" feedback from the local roster, and require the code to leave the frame.
-- **Status:** Fixed in code 2026-12-10 (see PROGRESS); phone verification pending.
+- **Status:** Fixed and verified on the phone 2026-12-10.
 
 ## F-068 Scanner header shows the event a day early
 - **Module / role:** Scanner app. **Severity:** Medium. **Evidence:** Run (owner screenshot: "Dec 8, 2026 10:40 PM - Dec 9" for an event on Dec 9 22:40 to Dec 10 02:00)
 - **Likely cause:** `start_date` is serialized as UTC midnight (2026-12-08T16:00Z) and combined with the local start time. Not traced.
-- **Status:** Fixed in code 2026-12-10 (see PROGRESS); phone verification pending.
+- **Status:** Fixed and verified on the phone 2026-12-10.
 
 ## F-069 Manual entry is covered by the keyboard
 - **Module / role:** Scanner app. **Severity:** Low. **Evidence:** Run (owner, attempt 1: overflow when the keyboard opens)
-- **Status:** Fixed in code 2026-12-10 (see PROGRESS); phone verification pending.
+- **Status:** Fixed and verified on the phone 2026-12-10.
 
 ## F-070 Students have no QR in the portal, so testing needs printed IDs
 - **Module / role:** Student portal. **Severity:** Observation. **Evidence:** Run (owner had no codes for scenario students; Claude generated test QR images)
@@ -588,3 +588,9 @@ Evidence: **Run** = observed in execution. **Code** = read in source, not reprod
 ## F-091 Evaluation API and portal validated answers before checking the window
 - **Module / role:** Evaluation / student. **Severity:** Low. **Evidence:** Run (Stage 18 close check: an empty API submission after the window closed returned 422 field errors instead of `closed`)
 - **Status:** Fixed 2026-12-10 (follow-up to the approved F-076 fix): eligibility is checked before the answers on both the API and the portal. Live: API now returns 403 `closed`; evaluation suites (186 tests) pass.
+
+## F-092 After rollover, no student has a membership in the new School Year, and nothing asks them to renew
+- **Module / role:** Student onboarding, scanner roster / student, organizer. **Severity:** High. **Evidence:** Run (phone session setup: all seven PSITS memberships are 2026-2027; 2027-2028 has none), Code (`StudentProfileService::update` creates the active-year membership only when the profile is saved; `PortalController::index` treats the profile as complete from profile fields alone; scanner rosters hydrate active-year memberships only)
+- **Impact:** every event in the new year has an empty scanner roster until each student happens to re-save their profile; Gawad membership ratios read zero.
+- **PRD:** 1.2 (School-Year-specific memberships) and 1.3 (the active School Year sets onboarding defaults and memberships). **Recommendation:** treat a profile without an active-year membership as incomplete, and prompt the student to confirm their organization for the new year (prefilled). Decision needed only if the owner prefers automatic carry-over.
+- **Status:** Fixed 2026-12-10 (owner approved the confirmation prompt): the portal home shows "Confirm your organization for {year}" and the profile checklist adds "Organization confirmed for {year}" until the student saves their profile, which creates the active-year membership. No automatic carry-over. 128 portal tests and 79 related tests pass.

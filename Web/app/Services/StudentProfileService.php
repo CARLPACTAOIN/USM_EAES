@@ -32,6 +32,26 @@ class StudentProfileService
     /**
      * @param  array{college_id: string, department_id: string, program_id: string, organization_id: string, year_level: string, student_id_number: string, qr_code_value: string}  $data
      */
+    /**
+     * Whether the student still has to confirm an organization for the active School Year
+     * (PRD 1.2, 1.3: memberships are School-Year-specific). Returns that year, or null.
+     */
+    public function schoolYearAwaitingConfirmation(User $user): ?SchoolYear
+    {
+        $activeSchoolYear = SchoolYear::query()->where('status', SchoolYear::STATUS_ACTIVE)->first();
+
+        if (! $activeSchoolYear) {
+            return null;
+        }
+
+        $confirmed = $user->organizationMemberships()
+            ->where('school_year_id', $activeSchoolYear->id)
+            ->where('status', OrganizationMembership::STATUS_ACTIVE)
+            ->exists();
+
+        return $confirmed ? null : $activeSchoolYear;
+    }
+
     public function update(User $user, array $data): User
     {
         $program = Program::findOrFail($data['program_id']);

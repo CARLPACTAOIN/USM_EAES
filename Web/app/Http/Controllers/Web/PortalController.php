@@ -27,9 +27,10 @@ class PortalController extends Controller
     /**
      * Student portal home page.
      */
-    public function index(Request $request)
+    public function index(Request $request, StudentProfileService $profiles)
     {
         $user = $request->user();
+        $yearToConfirm = $profiles->schoolYearAwaitingConfirmation($user);
 
         // Profile completion check
         $profileComplete = $user->student_id_number
@@ -38,7 +39,8 @@ class PortalController extends Controller
             && $user->college_id
             && $user->department_id
             && $user->program_id
-            && $user->organization_id;
+            && $user->organization_id
+            && ! $yearToConfirm;
 
         $pendingEvalEvents = $this->evaluationCollections($user)['pendingEvalEvents'];
 
@@ -50,7 +52,7 @@ class PortalController extends Controller
             ->get();
 
         return view('portal.index', compact(
-            'user', 'profileComplete', 'pendingEvalEvents', 'recentAttendance'
+            'user', 'profileComplete', 'yearToConfirm', 'pendingEvalEvents', 'recentAttendance'
         ));
     }
 
@@ -68,8 +70,9 @@ class PortalController extends Controller
     /**
      * Show profile form.
      */
-    public function profile(Request $request)
+    public function profile(Request $request, StudentProfileService $profiles)
     {
+        $yearToConfirm = $profiles->schoolYearAwaitingConfirmation($request->user());
         $user = $request->user()->load(['organization', 'college', 'department', 'program.department']);
         $colleges = College::orderBy('name')->get();
 
@@ -128,7 +131,7 @@ class PortalController extends Controller
 
         $yearLevelOptions = YearLevels::options();
 
-        return view('portal.profile', compact('user', 'colleges', 'departmentsByCollege', 'programsByDepartment', 'orgsByProgram', 'yearLevelOptions'));
+        return view('portal.profile', compact('user', 'colleges', 'departmentsByCollege', 'programsByDepartment', 'orgsByProgram', 'yearLevelOptions', 'yearToConfirm'));
     }
 
     /**

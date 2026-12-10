@@ -1077,6 +1077,44 @@ class WebPortalTest extends TestCase
             ->assertSessionHasErrors('organization_id');
     }
 
+    public function test_student_without_active_school_year_membership_is_asked_to_confirm_organization(): void
+    {
+        $h = $this->createHierarchy();
+        $student = $this->createStudent($h['org']);
+        $student->update(['student_id_number' => '2023-00160', 'qr_code_value' => 'QR-CONFIRM-SY']);
+        $label = $h['schoolYear']->label;
+
+        $this->actingAs($student)->get(route('portal'))
+            ->assertOk()
+            ->assertSee('Confirm your organization for '.$label)
+            ->assertDontSee('Complete your profile');
+
+        $this->actingAs($student)->get(route('portal.profile'))
+            ->assertOk()
+            ->assertSee('Organization confirmed for '.$label);
+
+        $this->actingAs($student)
+            ->post(route('portal.profile.update'), [
+                'college_id' => $h['college']->id,
+                'department_id' => $h['department']->id,
+                'program_id' => $h['program']->id,
+                'organization_id' => $h['org']->id,
+                'year_level' => '4th_year',
+                'student_id_number' => '2023-00160',
+                'qr_code_value' => 'QR-CONFIRM-SY',
+            ])
+            ->assertRedirect(route('portal.profile'));
+
+        $this->actingAs($student)->get(route('portal'))
+            ->assertOk()
+            ->assertDontSee('Confirm your organization for')
+            ->assertDontSee('Complete your profile');
+
+        $this->actingAs($student)->get(route('portal.profile'))
+            ->assertOk()
+            ->assertDontSee('Organization confirmed for');
+    }
+
     public function test_profile_registration_reties_legacy_primary_membership_to_active_school_year(): void
     {
         $h = $this->createHierarchy();
