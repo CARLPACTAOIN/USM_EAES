@@ -210,24 +210,26 @@
                         </section>
                     @endif
 
-                    <section class="card p-5" aria-labelledby="packet-actions-heading">
-                        <h2 id="packet-actions-heading" class="font-semibold text-(--color-text-primary)">Your next step</h2>
-                        <div class="packet-actions">
-                            @if($canEditPacket)
-                                <a class="btn btn-secondary" href="{{ $packetEditUrl }}">Edit proposal</a>
-                            @endif
+                    @if($canEditPacket || $returnedTasks->isNotEmpty())
+                        <section class="card p-5" aria-labelledby="packet-actions-heading">
+                            <h2 id="packet-actions-heading" class="font-semibold text-(--color-text-primary)">Your next step</h2>
+                            <div class="packet-actions">
+                                @if($canEditPacket)
+                                    <a class="btn btn-secondary" href="{{ $packetEditUrl }}">Edit proposal</a>
+                                @endif
 
-                            @if($canEditPacket && $event->status === \App\Models\Event::STATUS_DRAFT)
-                                <form method="POST" action="{{ route('dashboard.events.submit', $event) }}">
-                                    @csrf
-                                    <button type="submit" class="btn btn-primary">{{ $submitLabel }}</button>
-                                </form>
+                                @if($canEditPacket && $event->status === \App\Models\Event::STATUS_DRAFT)
+                                    <form method="POST" action="{{ route('dashboard.events.submit', $event) }}">
+                                        @csrf
+                                        <button type="submit" class="btn btn-primary">{{ $submitLabel }}</button>
+                                    </form>
+                                @endif
+                            </div>
+                            @if($returnedTasks->isNotEmpty())
+                                <p class="mt-3 text-xs text-(--color-text-tertiary)">Edit the proposal first. Resubmitting sends it back to the reviewers who need to check your changes.</p>
                             @endif
-                        </div>
-                        @if($returnedTasks->isNotEmpty())
-                            <p class="mt-3 text-xs text-(--color-text-tertiary)">Edit the proposal first. Resubmitting sends it back to the reviewers who need to check your changes.</p>
-                        @endif
-                    </section>
+                        </section>
+                    @endif
 
                     <section class="card p-5" aria-labelledby="approval-trail-heading">
                         <h2 id="approval-trail-heading" class="font-semibold text-(--color-text-primary)">Decision history</h2>

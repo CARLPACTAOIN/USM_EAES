@@ -192,7 +192,7 @@ class DepartmentMasterDataTest extends TestCase
             'password' => null,
         ]);
 
-        $user->assignRole('Super Admin (OSA)');
+        $this->grantOsaAuthority($user);
 
         return $user;
     }

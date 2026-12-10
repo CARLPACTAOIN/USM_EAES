@@ -325,7 +325,7 @@ class AdminAccessController extends Controller
             return back()->withErrors($exception->errors(), 'osa');
         }
 
-        if ($assignment->user_id === $request->user()->id && ! $request->user()->fresh()->hasRole(AdminAssignmentService::OSA_ROLE)) {
+        if ($assignment->user_id === $request->user()->id && ! $request->user()->fresh()->hasEffectiveOsaAuthority()) {
             return app(AuthController::class)->logout($request);
         }
 
@@ -502,7 +502,7 @@ class AdminAccessController extends Controller
 
     private function authorizeOsa(Request $request): void
     {
-        if (! $request->user()?->hasRole('Super Admin (OSA)')) {
+        if (! $request->user()?->hasEffectiveOsaAuthority()) {
             abort(403);
         }
     }

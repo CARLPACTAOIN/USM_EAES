@@ -40,7 +40,7 @@ class ScannerAssignmentService
             ]);
         }
 
-        if (! $assignedBy->hasRole('Super Admin (OSA)') && ! $assignedBy->can('assign-scanners-own')) {
+        if (! $assignedBy->hasEffectiveOsaAuthority() && ! $assignedBy->can('assign-scanners-own')) {
             throw ValidationException::withMessages([
                 'assigned_by' => 'User does not have permission to assign scanners.',
             ]);

@@ -956,7 +956,7 @@ class WebPortalTest extends TestCase
                 'program_id' => $h['program']->id,
                 'organization_id' => $h['org']->id,
                 'year_level' => '3rd_year',
-                'student_id_number' => '2023-00100',
+                'student_id_number' => '23-00100',
                 'qr_code_value' => 'QR-UNIQUE-001',
             ])
             ->assertRedirect(route('portal.profile'))
@@ -968,7 +968,7 @@ class WebPortalTest extends TestCase
         $this->assertEquals($h['program']->id, $student->program_id);
         $this->assertEquals('BSIS', $student->program_code);
         $this->assertEquals('3rd_year', $student->year_level);
-        $this->assertEquals('2023-00100', $student->student_id_number);
+        $this->assertEquals('23-00100', $student->student_id_number);
         $this->assertEquals('QR-UNIQUE-001', $student->qr_code_value);
 
         $membership = OrganizationMembership::query()
@@ -986,6 +986,31 @@ class WebPortalTest extends TestCase
         $this->assertSame($h['program']->id, $membership->program_id);
         $this->assertSame('3rd_year', $membership->year_level);
         $this->assertSame(OrganizationMembership::STATUS_ACTIVE, $membership->status);
+    }
+
+    public function test_profile_registration_rejects_a_student_id_that_manual_scanning_cannot_use(): void
+    {
+        $h = $this->createHierarchy();
+        $student = $this->createStudent($h['org']);
+        $originalId = $student->student_id_number;
+
+        foreach (['3-90002', 'hello', '23-9000', '23-900022'] as $studentId) {
+            $this->actingAs($student)
+                ->post(route('portal.profile.update'), [
+                    'college_id' => $h['college']->id,
+                    'department_id' => $h['department']->id,
+                    'program_id' => $h['program']->id,
+                    'organization_id' => $h['org']->id,
+                    'year_level' => '3rd_year',
+                    'student_id_number' => $studentId,
+                    'qr_code_value' => 'QR-UNIQUE-001',
+                ])
+                ->assertSessionHasErrors([
+                    'student_id_number' => 'Enter a valid student ID number, example: 23-72634.',
+                ]);
+
+            $this->assertSame($originalId, $student->fresh()->student_id_number);
+        }
     }
 
     public function test_profile_registration_rejects_invalid_academic_path_combinations(): void
@@ -1042,7 +1067,7 @@ class WebPortalTest extends TestCase
             'program_id' => $h['program']->id,
             'organization_id' => $h['org']->id,
             'year_level' => '3rd_year',
-            'student_id_number' => '2023-00150',
+            'student_id_number' => '23-00150',
             'qr_code_value' => 'QR-UNIQUE-PATH',
         ];
 
@@ -1081,7 +1106,7 @@ class WebPortalTest extends TestCase
     {
         $h = $this->createHierarchy();
         $student = $this->createStudent($h['org']);
-        $student->update(['student_id_number' => '2023-00160', 'qr_code_value' => 'QR-CONFIRM-SY']);
+        $student->update(['student_id_number' => '23-00160', 'qr_code_value' => 'QR-CONFIRM-SY']);
         $label = $h['schoolYear']->label;
 
         $this->actingAs($student)->get(route('portal'))
@@ -1100,7 +1125,7 @@ class WebPortalTest extends TestCase
                 'program_id' => $h['program']->id,
                 'organization_id' => $h['org']->id,
                 'year_level' => '4th_year',
-                'student_id_number' => '2023-00160',
+                'student_id_number' => '23-00160',
                 'qr_code_value' => 'QR-CONFIRM-SY',
             ])
             ->assertRedirect(route('portal.profile'));
@@ -1140,7 +1165,7 @@ class WebPortalTest extends TestCase
                 'program_id' => $h['program']->id,
                 'organization_id' => $h['org']->id,
                 'year_level' => '3rd_year',
-                'student_id_number' => '2023-00152',
+                'student_id_number' => '23-00152',
                 'qr_code_value' => 'QR-UNIQUE-LEGACY-SY',
             ])
             ->assertRedirect(route('portal.profile'));
@@ -1171,7 +1196,7 @@ class WebPortalTest extends TestCase
                 'program_id' => $h['program']->id,
                 'organization_id' => $h['org']->id,
                 'year_level' => '3rd_year',
-                'student_id_number' => '2023-00151',
+                'student_id_number' => '23-00151',
                 'qr_code_value' => 'QR-UNIQUE-NO-SY',
             ])
             ->assertSessionHasErrors('school_year');
@@ -1194,7 +1219,7 @@ class WebPortalTest extends TestCase
             'department_id' => $h['department']->id,
             'program_id' => $h['program']->id,
             'organization_id' => $h['org']->id,
-            'student_id_number' => '2023-00101',
+            'student_id_number' => '23-00101',
             'qr_code_value' => 'QR-UNIQUE-YEAR',
         ];
 
@@ -1222,7 +1247,7 @@ class WebPortalTest extends TestCase
                 'program_id' => $h['program']->id,
                 'organization_id' => $h['org']->id,
                 'year_level' => '3rd_year',
-                'student_id_number' => '2023-00200',
+                'student_id_number' => '23-00200',
                 'qr_code_value' => 'QR-TAKEN',
             ])
             ->assertSessionHasErrors('qr_code_value');
@@ -1232,7 +1257,7 @@ class WebPortalTest extends TestCase
     {
         $h = $this->createHierarchy();
         $existing = $this->createStudent($h['org']);
-        $existing->update(['student_id_number' => 'ID-TAKEN']);
+        $existing->update(['student_id_number' => '23-00201']);
 
         $student = $this->createStudent($h['org']);
 
@@ -1243,7 +1268,7 @@ class WebPortalTest extends TestCase
                 'program_id' => $h['program']->id,
                 'organization_id' => $h['org']->id,
                 'year_level' => '3rd_year',
-                'student_id_number' => 'ID-TAKEN',
+                'student_id_number' => '23-00201',
                 'qr_code_value' => 'QR-UNIQUE-002',
             ])
             ->assertSessionHasErrors('student_id_number');
@@ -1290,7 +1315,7 @@ class WebPortalTest extends TestCase
             ->assertSeeInOrder(['Recent attendance', 'Complete', 'On time'])
             ->assertSee('Late Workshop')
             ->assertSee('Partial')
-            ->assertSee('Late cutoff');
+            ->assertDontSee('Late cutoff');
     }
 
     // ─── Evaluation Tests ──────────────────────────────────

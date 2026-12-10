@@ -41,7 +41,7 @@ class UpdateStudentProfileRequest extends FormRequest
             'student_id_number' => [
                 'required',
                 'string',
-                'max:20',
+                'regex:/^\d{2}-\d{5}$/D',
                 Rule::unique('users', 'student_id_number')->ignore($user?->id),
             ],
             'qr_code_value' => [
@@ -118,6 +118,7 @@ class UpdateStudentProfileRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'student_id_number.regex' => 'Enter a valid student ID number, example: 23-72634.',
             'student_id_number.unique' => 'This Student ID number is already registered to another account.',
             'qr_code_value.unique' => 'This QR code value is already registered to another account.',
         ];
@@ -125,8 +126,10 @@ class UpdateStudentProfileRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        $studentId = $this->input('student_id_number');
+
         $this->merge([
-            'student_id_number' => trim((string) $this->input('student_id_number')),
+            'student_id_number' => is_string($studentId) ? trim($studentId) : $studentId,
             'qr_code_value' => trim((string) $this->input('qr_code_value')),
         ]);
     }

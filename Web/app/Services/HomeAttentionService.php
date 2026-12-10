@@ -37,7 +37,7 @@ class HomeAttentionService
     public function itemsFor(User $user): Collection
     {
         $adminScope = $this->adminScopes->forUser($user);
-        $isOsa = $user->hasRole(AdminAssignmentService::OSA_ROLE);
+        $isOsa = $user->hasEffectiveOsaAuthority();
 
         $items = collect();
 

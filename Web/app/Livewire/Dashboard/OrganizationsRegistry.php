@@ -5,7 +5,6 @@ namespace App\Livewire\Dashboard;
 use App\Models\Organization;
 use App\Models\OrganizationOfficerRoster;
 use App\Models\SchoolYear;
-use App\Services\AdminAssignmentService;
 use App\Services\OfficerRosters\OfficerRosterAuthorization;
 use App\Services\OrganizationManagementService;
 use Illuminate\Database\Eloquent\Builder;
@@ -121,6 +120,6 @@ class OrganizationsRegistry extends Component
 
     private function authorizeOsa(): void
     {
-        abort_unless(auth()->user()?->hasRole(AdminAssignmentService::OSA_ROLE), 403);
+        abort_unless(auth()->user()?->hasEffectiveOsaAuthority(), 403);
     }
 }

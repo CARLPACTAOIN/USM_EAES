@@ -30,7 +30,7 @@ class EventAccessGuard
 
     public function canOpenWorkspace(Event $event, User $user): bool
     {
-        if ($event->isFromClosedSchoolYear() && ! $user->hasRole('Super Admin (OSA)')) {
+        if ($event->isFromClosedSchoolYear() && ! $user->hasEffectiveOsaAuthority()) {
             return EventReportAccess::canViewHistory($event, $user);
         }
 

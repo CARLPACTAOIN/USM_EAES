@@ -78,7 +78,8 @@ class OfficerAuthorityProjectionService
                     'school_year_id' => $roster->school_year_id,
                     'academic_year' => $roster->schoolYear->label,
                     'term_start' => $officer->effective_start ?? $roster->schoolYear->starts_on,
-                    'term_end' => $officer->effective_end ?? $roster->schoolYear->ends_on,
+                    // The School Year lifecycle governs an open-ended officer term, including rollover.
+                    'term_end' => $officer->effective_end,
                     'position_title' => $officer->position_title,
                     'status' => AdminAssignment::STATUS_ACTIVE,
                     'is_primary_admin' => $officer->position_key === OrganizationOfficer::POSITION_PRESIDENT,

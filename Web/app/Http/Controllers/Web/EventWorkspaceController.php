@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Event;
 use App\Services\DashboardEventWorkspaceService;
 use App\Services\EventAccessGuard;
+use App\Services\EventPermitService;
 use App\Services\OrganizerChecklistService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
@@ -18,6 +19,7 @@ class EventWorkspaceController extends Controller
         EventAccessGuard $access,
         DashboardEventWorkspaceService $workspace,
         OrganizerChecklistService $checklists,
+        EventPermitService $permits,
     ): View {
         $user = $request->user();
         abort_unless($access->canOpenWorkspace($event, $user), 403);
@@ -69,6 +71,7 @@ class EventWorkspaceController extends Controller
             'participating' => $participating !== null,
             'isOsa' => $isOsa,
             'readOnly' => $readOnly,
+            'canAmendVenue' => ! $readOnly && $organized !== null && $permits->canStartVenueAmendment($event, $user),
             'primaryLabel' => $primaryLabel,
             'primaryUrl' => $primaryUrl,
             'participantPpaUrl' => $participantPpaUrl,

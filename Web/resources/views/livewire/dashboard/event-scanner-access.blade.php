@@ -11,6 +11,10 @@
                 </div>
             </div>
 
+            @if($event->pending_venue_amendment_reason)
+                <p class="text-sm text-(--color-warning)">Scanning stays locked until OSA approves the replacement permit.</p>
+            @endif
+
             @if($notice)
                 <div class="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-800" role="status">
                     {{ $notice }}
@@ -144,12 +148,16 @@
                                 </div>
                             </div>
                             <div class="text-left sm:text-right">
-                                <span class="badge badge-{{ str_replace('_', '-', $assignment->status) }}">{{ match ($assignment->closure_kind) {
+                                @if($event->pending_venue_amendment_reason && $assignment->status === 'active')
+                                    <span class="badge badge-pending">Scanning locked</span>
+                                @else
+                                    <span class="badge badge-{{ str_replace('_', '-', $assignment->status) }}">{{ match ($assignment->closure_kind) {
                                         'routine' => 'Closed for new scans',
                                         'security' => 'Security revoked',
                                         'legacy_unresolved' => 'Review required',
                                         default => ucfirst($assignment->status),
                                     } }}</span>
+                                @endif
                                 <div class="mt-2 text-xs text-(--color-text-tertiary)">
                                     {{ $assignment->active_sessions_count }} {{ Str::plural('active session', $assignment->active_sessions_count) }}
                                 </div>
@@ -164,7 +172,7 @@
                                     </div>
                                 @endif
                                 @if($assignment->status === 'active' && $canAssignScanners)
-                                    <button type="button" class="btn btn-sm mt-3" wire:click="closeAssignment('{{ $assignment->id }}')" wire:loading.attr="disabled" wire:target="closeAssignment">
+                                    <button type="button" class="btn btn-sm mt-3" x-on:click="eventiaConfirm({ title: 'Close this assignment for new scans?', message: 'This ends new captures for this assignment. Eligible scans captured before closure can still upload.', action: 'Close for new scans' }).then((ok) => ok && $wire.closeAssignment('{{ $assignment->id }}'))" wire:loading.attr="disabled" wire:target="closeAssignment">
                                         Close for new scans
                                     </button>
                                 @endif
@@ -230,8 +238,8 @@
                                     @if($session->processing_scans_count)
                                         <span>{{ $session->processing_scans_count }} awaiting server processing</span>
                                     @endif
-                                    @if($session->unlinked_scans_count)
-                                        <span>{{ $session->unlinked_scans_count }} awaiting QR link</span>
+                                    @if($session->unlinked_codes_count)
+                                        <span>{{ $session->unlinked_codes_count }} awaiting QR link</span>
                                     @endif
                                 </div>
                             </div>
@@ -244,7 +252,7 @@
                                     {{ $receiptSessionId === $session->id ? 'Hide receipts' : 'Review confirmed receipts' }}
                                 </button>
                                 @if($session->status === 'active' && $canAssignScanners)
-                                    <button type="button" class="btn btn-sm mt-3" wire:click="closeSession('{{ $session->id }}')" wire:loading.attr="disabled" wire:target="closeSession">Close for new scans</button>
+                                    <button type="button" class="btn btn-sm mt-3" x-on:click="eventiaConfirm({ title: 'Close this session for new scans?', message: 'This ends new captures for this session. Eligible scans captured before closure can still upload.', action: 'Close for new scans' }).then((ok) => ok && $wire.closeSession('{{ $session->id }}'))" wire:loading.attr="disabled" wire:target="closeSession">Close for new scans</button>
                                 @endif
                                 @if($session->closure_kind === 'legacy_unresolved' && $canAssignScanners)
                                     <div class="mt-3 space-y-2 text-left">
@@ -275,6 +283,7 @@
                                             <thead>
                                                 <tr class="border-b border-(--color-border)">
                                                     <th scope="col" class="p-2">Scan key</th>
+                                                    <th scope="col" class="p-2">Student</th>
                                                     <th scope="col" class="p-2">Type</th>
                                                     <th scope="col" class="p-2">Captured</th>
                                                     <th scope="col" class="p-2">Received</th>
@@ -284,6 +293,7 @@
                                                 @foreach($receipts as $receipt)
                                                     <tr class="border-b border-(--color-border)" wire:key="receipt-{{ $receipt->id }}">
                                                         <td class="max-w-48 break-all p-2 tabular-nums">{{ $receipt->dedup_key }}</td>
+                                                        <td class="p-2">{{ $receipt->student?->name ?? 'Unlinked' }}</td>
                                                         <td class="whitespace-nowrap p-2">{{ $receipt->scan_type === 'time_in' ? 'Time-In' : 'Time-Out' }}</td>
                                                         <td class="whitespace-nowrap p-2">{{ $receipt->scanned_at->format('M j, g:i:s A') }}</td>
                                                         <td class="whitespace-nowrap p-2">{{ $receipt->server_received_at?->format('M j, g:i:s A') ?? 'Unknown' }}</td>

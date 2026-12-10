@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Services\AdminAssignmentService;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -74,6 +75,12 @@ class User extends Authenticatable
     public function adminAssignments(): HasMany
     {
         return $this->hasMany(AdminAssignment::class);
+    }
+
+    public function hasEffectiveOsaAuthority(): bool
+    {
+        return $this->hasRole(AdminAssignmentService::OSA_ROLE)
+            && $this->adminAssignments()->effectiveOsa()->exists();
     }
 
     public function activeAdminAssignments(): HasMany

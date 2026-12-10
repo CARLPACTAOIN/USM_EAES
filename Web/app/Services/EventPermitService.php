@@ -211,11 +211,30 @@ class EventPermitService
                 'permit_version' => $versionNumber,
             ]);
             $this->audit($lockedEvent, $actor, 'permit-version-created', ['permit_version' => $versionNumber]);
-            $this->notifications->notifyPermitWorkflow($lockedEvent, $isAmendment ? 'venue-amendment-approved' : 'permit-version-created');
-            $this->notifications->notifyFinalPermitApproved($lockedEvent, $versionNumber);
+            $this->notifications->notifyFinalPermitApproved($lockedEvent, $versionNumber, $isAmendment);
 
             return $lockedEvent->fresh(['venue', 'permitVersions']);
         });
+    }
+
+    public function canStartVenueAmendment(Event $event, User $actor): bool
+    {
+        if ($event->status !== Event::STATUS_APPROVED || $event->lifecycle_phase !== 'scheduled') {
+            return false;
+        }
+
+        $firstEventDate = $event->eventDays->min('date') ?: $event->start_date;
+        if (! $firstEventDate || now()->startOfDay()->greaterThanOrEqualTo($firstEventDate->copy()->startOfDay())) {
+            return false;
+        }
+
+        try {
+            $this->authorizeOrganizer($event, $actor);
+        } catch (DomainException) {
+            return false;
+        }
+
+        return true;
     }
 
     public function beginVenueAmendment(Event $event, User $actor, string $reason): Event

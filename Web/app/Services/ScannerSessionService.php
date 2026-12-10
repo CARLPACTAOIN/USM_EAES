@@ -211,7 +211,7 @@ class ScannerSessionService
             if ($kind === ScannerSession::CLOSURE_ROUTINE) {
                 DB::table('scanner_sessions')->where('id', $locked->id)->update(['routine_closed_at' => $closedAt->format('Y-m-d H:i:s.v')]);
             }
-            $this->audit($locked->event, $user, 'scanner-session-revoked', [
+            $this->audit($locked->event, $user, $kind === ScannerSession::CLOSURE_ROUTINE ? 'scanner-session-closed' : 'scanner-session-revoked', [
                 'scanner_session_id' => $locked->id,
                 'closure_kind' => $kind,
                 'reason' => $reason,

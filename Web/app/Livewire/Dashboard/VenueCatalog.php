@@ -38,6 +38,9 @@ class VenueCatalog extends Component
 
     public ?string $notice = null;
 
+    #[Locked]
+    public int $formVersion = 0;
+
     public function mount(): void
     {
         abort_unless(auth()->user()?->can('manage-venues'), 403);
@@ -124,7 +127,8 @@ class VenueCatalog extends Component
     public function render(): View
     {
         $venues = Venue::query()
-            ->with('college')
+            ->with(['college', 'custodianAssignments' => fn ($query) => $query->currentlyEffective()
+                ->where('role_name', 'Venue Custodian')->with('user:id,name')])
             ->when($this->status !== 'all', fn ($query) => $query->where('is_active', $this->status === 'active'))
             ->when(trim($this->search) !== '', function ($query): void {
                 $term = '%'.trim($this->search).'%';
@@ -153,5 +157,6 @@ class VenueCatalog extends Component
     {
         $this->reset(['venueId', 'name', 'campusLocation', 'collegeId', 'managingOffice', 'inquiryInstructions', 'custodianAssignmentIds']);
         $this->resetErrorBag();
+        $this->formVersion++;
     }
 }

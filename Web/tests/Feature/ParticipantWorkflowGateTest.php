@@ -536,8 +536,7 @@ class ParticipantWorkflowGateTest extends TestCase
         ]);
 
         if ($roleName === 'Super Admin (OSA)') {
-            $user->assignRole('Super Admin (OSA)');
-            app(AdminAssignmentService::class)->appointOsa($user, $user);
+            $this->grantOsaAuthority($user);
 
             return $user;
         }

@@ -100,7 +100,7 @@ class GoogleAuthControllerTest extends TestCase
         $user = User::factory()->create(['email' => 'adviser@usm.edu.ph']);
         $user->assignRole('Faculty');
         $osa = User::factory()->create();
-        $osa->assignRole('Super Admin (OSA)');
+        $this->grantOsaAuthority($osa);
         $year = SchoolYear::factory()->active($osa)->create();
         $organization = Organization::create([
             'name' => 'Designated organization',

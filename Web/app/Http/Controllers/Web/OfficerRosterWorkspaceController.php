@@ -8,7 +8,6 @@ use App\Models\Organization;
 use App\Models\OrganizationOfficer;
 use App\Models\OrganizationOfficerRoster;
 use App\Models\SchoolYear;
-use App\Services\AdminAssignmentService;
 use App\Services\OfficerRosters\OfficerRosterAuthorization;
 use App\Services\OfficerRosterService;
 use Illuminate\Contracts\View\View;
@@ -27,7 +26,7 @@ class OfficerRosterWorkspaceController extends Controller
     {
         $schoolYear = $this->requestedSchoolYear($request);
         $yearOptions = $this->yearOptions();
-        $isOsa = $request->user()->hasRole(AdminAssignmentService::OSA_ROLE);
+        $isOsa = $request->user()->hasEffectiveOsaAuthority();
         $organizations = $this->authorization->accessibleOrganizations($request->user(), $schoolYear)
             ->orderBy('name')->get();
         abort_unless($isOsa || $organizations->isNotEmpty(), 403);

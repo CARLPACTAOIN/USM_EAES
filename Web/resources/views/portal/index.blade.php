@@ -48,8 +48,7 @@
                     </span>
                     @php
                         [$punctualityLabel, $punctualityTone] = match ($record->society_status) {
-                            'late' => ['Late', 'badge-pending'],
-                            'late_cutoff' => ['Late cutoff', 'badge-rejected'],
+                            'late', 'late_cutoff' => ['Late', 'badge-pending'],
                             'absent' => ['Absent', 'badge-rejected'],
                             default => ['On time', 'badge-approved'],
                         };

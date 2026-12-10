@@ -46,6 +46,11 @@ class DemoScenarioLoginTest extends TestCase
         Storage::fake('local');
         $this->seed(DemoScenarioSeeder::class);
 
+        config(['app.env' => 'local', 'services.eaes.dev_login_enabled' => true]);
+        $this->get(route('dev.login.as', DemoScenarioSeeder::LOGIN_EMAILS['Super Admin (OSA)']))
+            ->assertRedirectToRoute('dashboard');
+        $this->get(route('dashboard.admin-users'))->assertOk();
+
         $task = ProposalWorkflowTask::where('assigned_role', 'organization_head')
             ->where('status', ProposalWorkflowTask::STATUS_AVAILABLE)->sole();
         $this->assertSame(DemoScenarioSeeder::LOGIN_EMAILS['Society Admin / President'], $task->assignedUser->email);

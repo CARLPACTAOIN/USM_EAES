@@ -36,7 +36,7 @@ class GovernancePhaseThreeFourTest extends TestCase
 
     public function test_osa_manages_departments_and_department_owned_programs_in_the_workspace(): void
     {
-        $osa = User::factory()->create()->assignRole('Super Admin (OSA)');
+        $osa = $this->grantOsaAuthority(User::factory()->create());
         $college = College::factory()->create();
         $otherDepartment = Department::factory()->for($college)->create();
         Program::factory()->for($otherDepartment)->create(['code' => 'BSIS']);
@@ -77,7 +77,7 @@ class GovernancePhaseThreeFourTest extends TestCase
 
     public function test_organization_coverage_errors_render_inside_the_create_and_edit_dialogs(): void
     {
-        $osa = User::factory()->create()->assignRole('Super Admin (OSA)');
+        $osa = $this->grantOsaAuthority(User::factory()->create());
         $college = College::factory()->create();
         $department = Department::factory()->for($college)->create();
         $otherDepartment = Department::factory()->for($college)->create();
@@ -101,7 +101,7 @@ class GovernancePhaseThreeFourTest extends TestCase
 
     public function test_osa_appoints_replaces_and_revokes_audited_year_bound_primary_appointees(): void
     {
-        $osa = User::factory()->create()->assignRole('Super Admin (OSA)');
+        $osa = $this->grantOsaAuthority(User::factory()->create());
         $faculty = $this->faculty();
         $replacement = $this->faculty();
         $year = SchoolYear::factory()->create();
@@ -121,7 +121,7 @@ class GovernancePhaseThreeFourTest extends TestCase
         $this->delete(route('dashboard.school-years.workspace.destroy', $year))->assertSessionHasErrors('school_year');
         $this->assertModelExists($year);
         $this->post($url, $payload)->assertSessionHasNoErrors();
-        $this->assertDatabaseCount('admin_assignments', 1);
+        $this->assertSame(1, AdminAssignment::where('source_type', AdminAssignment::SOURCE_OSA_DESIGNATION)->count());
 
         $this->post($url, [...$payload, 'appointment_year' => $otherYear->id])->assertSessionHasNoErrors();
         $this->post($url, [...$payload, 'appointment_email' => $replacement->email])->assertSessionHasNoErrors();
@@ -144,7 +144,7 @@ class GovernancePhaseThreeFourTest extends TestCase
 
     public function test_workflow_resolves_exact_chair_dean_and_security_appointments(): void
     {
-        $osa = User::factory()->create()->assignRole('Super Admin (OSA)');
+        $osa = $this->grantOsaAuthority(User::factory()->create());
         $year = SchoolYear::factory()->create();
         $college = College::factory()->create();
         $department = Department::factory()->for($college)->create();
@@ -186,14 +186,14 @@ class GovernancePhaseThreeFourTest extends TestCase
             }
         }
 
-        $osa = User::factory()->create()->assignRole('Super Admin (OSA)');
+        $osa = $this->grantOsaAuthority(User::factory()->create());
         app(AdminAssignmentService::class)->appointInstitutional($actor, 'Chief Security', $event->schoolYear, null, $osa);
         $this->assertSame($actor->id, $resolver->resolve($event, $this->requiredStep('chief_security'), $osa)['assigned_user_id']);
     }
 
     public function test_participant_osa_requires_an_effective_assignment(): void
     {
-        $osa = User::factory()->create()->assignRole('Super Admin (OSA)');
+        $osa = User::factory()->create()->assignRole(AdminAssignmentService::OSA_ROLE);
         $event = Event::factory()->for($this->organization())->for(SchoolYear::factory())->create();
         $participantOrganization = $this->organization();
         // Participant PPAs open with President Endorsement; give the org a verified President so OSA is the unresolved step.
@@ -221,7 +221,7 @@ class GovernancePhaseThreeFourTest extends TestCase
 
         $this->assertSame(EventParticipationScope::PPA_DRAFT, $scope->fresh()->ppa_status);
         $this->assertDatabaseCount('proposal_workflow_runs', 0);
-        app(AdminAssignmentService::class)->appointOsa($osa, $osa);
+        $this->grantOsaAuthority($osa);
         $participantService->submitPacket($scope->fresh(), $actor);
         $this->assertSame(EventParticipationScope::PPA_SUBMITTED, $scope->fresh()->ppa_status);
         $this->assertDatabaseHas('proposal_workflow_tasks', ['assigned_role' => 'osa', 'assigned_user_id' => $osa->id]);

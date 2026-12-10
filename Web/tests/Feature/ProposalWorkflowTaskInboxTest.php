@@ -202,7 +202,7 @@ class ProposalWorkflowTaskInboxTest extends TestCase
         $user = User::factory()->create([
             'email' => $emailPrefix.'@usm.edu.ph',
         ]);
-        $user->assignRole('Super Admin (OSA)');
+        $this->grantOsaAuthority($user);
 
         return $user;
     }

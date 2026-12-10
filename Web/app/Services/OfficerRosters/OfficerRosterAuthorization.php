@@ -17,7 +17,7 @@ class OfficerRosterAuthorization
 {
     public function canPrepareRoster(User $user, Organization $organization, ?SchoolYear $schoolYear = null): bool
     {
-        return $user->hasRole(AdminAssignmentService::OSA_ROLE)
+        return $user->hasEffectiveOsaAuthority()
             || $this->isOutgoingPresidentOrSecretary($user, $organization)
             || ($this->isEligibleAdviser($user, $organization, $schoolYear) && ! $this->outgoingOfficersAvailable($organization));
     }
@@ -92,7 +92,7 @@ class OfficerRosterAuthorization
 
     public function canVerifyRoster(User $user, OrganizationOfficerRoster $roster): bool
     {
-        return $user->hasRole(AdminAssignmentService::OSA_ROLE)
+        return $user->hasEffectiveOsaAuthority()
             || (! $this->isRosterLocked($roster) && $this->isEligibleAdviser($user, $roster->organization, $roster->schoolYear));
     }
 
@@ -105,7 +105,7 @@ class OfficerRosterAuthorization
     {
         $schoolYear ??= SchoolYear::active();
 
-        return $user->hasRole(AdminAssignmentService::OSA_ROLE)
+        return $user->hasEffectiveOsaAuthority()
             || $this->isEligibleAdviser($user, $organization, $schoolYear)
             || $this->outgoingOfficers($organization)
                 ->where('user_id', $user->id)
@@ -123,7 +123,7 @@ class OfficerRosterAuthorization
     {
         $query = Organization::query();
 
-        if ($user->hasRole(AdminAssignmentService::OSA_ROLE)) {
+        if ($user->hasEffectiveOsaAuthority()) {
             return $query;
         }
 
@@ -177,6 +177,8 @@ class OfficerRosterAuthorization
 
         return OrganizationOfficer::query()
             ->where('status', OrganizationOfficer::STATUS_ACTIVE)
+            ->where(fn (Builder $term) => $term->whereNull('effective_start')->orWhereDate('effective_start', '<=', today()))
+            ->where(fn (Builder $term) => $term->whereNull('effective_end')->orWhereDate('effective_end', '>=', today()))
             ->whereIn('position_key', [OrganizationOfficer::POSITION_PRESIDENT, OrganizationOfficer::POSITION_SECRETARY])
             ->whereHas('roster', function (Builder $query) use ($organization, $activeYear): void {
                 $query->when($organization, fn (Builder $query) => $query->where('organization_id', $organization->id))

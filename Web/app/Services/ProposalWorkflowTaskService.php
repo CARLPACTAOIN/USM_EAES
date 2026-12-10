@@ -192,7 +192,7 @@ class ProposalWorkflowTaskService
 
     public function reassign(ProposalWorkflowTask $task, User $replacement, User $actor, string $reason): WorkflowTaskAssignmentHistory
     {
-        if (! $actor->hasRole('Super Admin (OSA)') || ! $actor->can('approve-proposals')) {
+        if (! $actor->hasEffectiveOsaAuthority() || ! $actor->can('approve-proposals')) {
             abort(403, 'Only OSA can reassign approval tasks.');
         }
 
@@ -328,7 +328,7 @@ class ProposalWorkflowTaskService
             $lockedTask->setRelation('workflowRun', $run);
 
             abort_if(in_array($lockedTask->assigned_role, self::OFFICER_ROLES, true)
-                && ! $actor->hasRole('Super Admin (OSA)') && $event->isFromClosedSchoolYear(), 403);
+                && ! $actor->hasEffectiveOsaAuthority() && $event->isFromClosedSchoolYear(), 403);
 
             $normalizedRevisionTargets = $this->normalizeRevisionTargets($lockedTask, $decision, $revisionTargets);
             $normalizedRevisionTarget = $normalizedRevisionTargets[0] ?? null;
@@ -519,7 +519,7 @@ class ProposalWorkflowTaskService
 
     public function userCanAdministerTask(User $user, ?ProposalWorkflowTask $task = null): bool
     {
-        return $user->hasRole('Super Admin (OSA)')
+        return $user->hasEffectiveOsaAuthority()
             && $user->can('approve-proposals');
     }
 
@@ -630,7 +630,7 @@ class ProposalWorkflowTaskService
         $roleName = $this->roleNameForTask($task);
 
         if ($roleName === 'Super Admin (OSA)') {
-            return $user->hasRole('Super Admin (OSA)');
+            return $user->hasEffectiveOsaAuthority();
         }
 
         if ($roleName === 'Chief Security') {

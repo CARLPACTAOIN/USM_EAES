@@ -430,7 +430,7 @@ class SchoolYearAwareScannerAssignmentTest extends TestCase
             'name' => 'OSA Officer',
             'email' => 'osa-'.uniqid().'@usm.edu.ph',
         ]);
-        $user->assignRole('Super Admin (OSA)');
+        $this->grantOsaAuthority($user);
 
         return $user;
     }

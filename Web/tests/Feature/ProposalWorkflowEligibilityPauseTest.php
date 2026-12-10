@@ -27,8 +27,8 @@ class ProposalWorkflowEligibilityPauseTest extends TestCase
     {
         $this->seed(RolePermissionSeeder::class);
 
-        $osa = User::factory()->create()->assignRole('Super Admin (OSA)');
-        $otherOsa = User::factory()->create()->assignRole('Super Admin (OSA)');
+        $osa = $this->grantOsaAuthority(User::factory()->create());
+        $otherOsa = $this->grantOsaAuthority(User::factory()->create());
         $formerApprover = User::factory()->create()->assignRole('Faculty');
         $replacement = User::factory()->create()->assignRole('Faculty');
         $year = SchoolYear::factory()->active($osa)->create([

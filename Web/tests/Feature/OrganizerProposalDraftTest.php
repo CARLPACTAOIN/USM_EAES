@@ -148,7 +148,7 @@ class OrganizerProposalDraftTest extends TestCase
         ]);
         $otherAdmin = $this->createOrganizerAdmin($otherOrganizer, 'other');
         $osa = User::factory()->create();
-        $osa->assignRole('Super Admin (OSA)');
+        $this->grantOsaAuthority($osa);
 
         $this->actingAs($this->organizerAdmin)
             ->get(route('dashboard.proposal-drafts.edit', $event))

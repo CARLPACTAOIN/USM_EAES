@@ -116,15 +116,29 @@ class OfficerTransitionClosureTest extends TestCase
     public function test_verifying_the_incoming_roster_during_transition_hands_authority_to_incoming_officers(): void
     {
         $osa = $this->createOsa();
+        $this->travelTo(now()->setDate(2027, 7, 1));
         $organization = $this->createOrganization('HND');
         $activeYear = $this->createActiveTransitionYear($osa);
         $incomingYear = SchoolYear::factory()->create([
             'label' => '2027-2028',
-            'starts_on' => '2027-07-01',
+            'starts_on' => '2027-07-02',
             'ends_on' => '2028-06-30',
             'status' => SchoolYear::STATUS_DRAFT,
         ]);
         [, $outgoingPresident, , $outgoingPresidentOfficer, $outgoingSecretaryOfficer] = $this->createVerifiedRosterWithProjectedAuthority($organization, $activeYear, $osa, 'Outgoing');
+
+        $outgoingAssignment = $this->assignmentFor($outgoingPresidentOfficer);
+        $this->assertNull($outgoingAssignment->term_end);
+
+        // Upgrade an existing projection whose end date was copied from the School Year.
+        $outgoingAssignment->update(['term_end' => $activeYear->ends_on]);
+        $this->assertTrue(app(AdminScopeService::class)->availableAssignmentsFor($outgoingPresident->fresh())->isEmpty());
+
+        $migration = require database_path('migrations/2026_12_10_141115_remove_school_year_end_from_open_officer_terms.php');
+        $migration->up();
+
+        $this->assertNull($outgoingAssignment->fresh()->term_end);
+        $this->assertTrue(app(AdminScopeService::class)->availableAssignmentsFor($outgoingPresident->fresh())->isNotEmpty());
 
         // PRD 1.3 / F-086: adviser verification of the incoming roster ends outgoing authority.
         [, $incomingPresident, , $incomingPresidentOfficer] = $this->createVerifiedRosterWithProjectedAuthority($organization, $incomingYear, $osa, 'Incoming');
@@ -278,7 +292,7 @@ class OfficerTransitionClosureTest extends TestCase
             'user_type' => 'faculty_or_staff',
         ]);
 
-        $user->assignRole('Super Admin (OSA)');
+        $this->grantOsaAuthority($user);
 
         return $user;
     }
@@ -384,7 +398,7 @@ class OfficerTransitionClosureTest extends TestCase
             'position_key' => OrganizationOfficer::POSITION_PRESIDENT,
             'position_title' => 'President',
             'status' => OrganizationOfficer::STATUS_ACTIVE,
-            'effective_start' => $schoolYear->starts_on,
+            'effective_start' => today(),
         ]);
         $secretaryOfficer = OrganizationOfficer::create([
             'officer_roster_id' => $roster->id,
@@ -392,7 +406,7 @@ class OfficerTransitionClosureTest extends TestCase
             'position_key' => OrganizationOfficer::POSITION_SECRETARY,
             'position_title' => 'Secretary',
             'status' => OrganizationOfficer::STATUS_ACTIVE,
-            'effective_start' => $schoolYear->starts_on,
+            'effective_start' => today(),
         ]);
         OrganizationOfficer::create([
             'officer_roster_id' => $roster->id,
@@ -400,7 +414,7 @@ class OfficerTransitionClosureTest extends TestCase
             'position_key' => OrganizationOfficer::POSITION_ADVISER,
             'position_title' => 'Adviser',
             'status' => OrganizationOfficer::STATUS_ACTIVE,
-            'effective_start' => $schoolYear->starts_on,
+            'effective_start' => today(),
         ]);
 
         return [$roster, $president, $secretary, $presidentOfficer, $secretaryOfficer];

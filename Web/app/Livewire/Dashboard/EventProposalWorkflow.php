@@ -127,11 +127,11 @@ class EventProposalWorkflow extends Component
         $this->redirectRoute('dashboard.events.checklist', ['event' => $this->eventId]);
     }
 
-    public function render(ProposalSubmissionOverview $overview)
+    public function render(ProposalSubmissionOverview $overview, EventPermitService $permits)
     {
         $event = $this->eventForDisplay();
         $user = auth()->user();
-        abort_if($event->isFromClosedSchoolYear() && ! $user->hasRole('Super Admin (OSA)'), 403);
+        abort_if($event->isFromClosedSchoolYear() && ! $user->hasEffectiveOsaAuthority(), 403);
         $needsSubmission = ! $this->isParticipatingWorkspace
             && in_array($event->status, [Event::STATUS_DRAFT, Event::STATUS_REVISION_REQUESTED], true)
             && ! $event->workflowRun;
@@ -139,7 +139,7 @@ class EventProposalWorkflow extends Component
         return view('livewire.dashboard.event-proposal-workflow', [
             'event' => $event,
             'submission' => $needsSubmission ? $overview->for($event, $user) : null,
-            'canAmendVenue' => ! $this->isParticipatingWorkspace && $this->canAmendVenue($event) && $overview->isOrganizer($event, $user),
+            'canAmendVenue' => ! $this->isParticipatingWorkspace && $permits->canStartVenueAmendment($event, $user),
             'primaryParticipantScope' => $this->primaryParticipantScopeId
                 ? EventParticipationScope::find($this->primaryParticipantScopeId)
                 : null,
@@ -155,17 +155,6 @@ class EventProposalWorkflow extends Component
     private function eventForDisplay(): Event
     {
         return Event::with(['canonicalPpaPacket.attachments', 'organization', 'eventDays', 'venue', 'permitVersions', 'workflowRun.tasks.assignedUser'])->findOrFail($this->eventId);
-    }
-
-    /** Mirrors the conditions EventPermitService enforces, so the control only appears when it can work. */
-    private function canAmendVenue(Event $event): bool
-    {
-        $firstDay = $event->eventDays->min('date') ?: $event->start_date;
-
-        return $event->status === Event::STATUS_APPROVED
-            && $event->lifecycle_phase === 'scheduled'
-            && $firstDay
-            && now()->startOfDay()->lessThan($firstDay->copy()->startOfDay());
     }
 
     private function authorizeEventAccess(Event $event): void

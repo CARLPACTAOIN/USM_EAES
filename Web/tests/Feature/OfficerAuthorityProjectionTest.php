@@ -392,7 +392,7 @@ class OfficerAuthorityProjectionTest extends TestCase
         [$organization, $schoolYear, $roster, , , $adviser, $presidentOfficer, $secretaryOfficer] = $this->submittedRoster();
         $overrideTarget = User::factory()->create(['user_type' => 'student']);
         $osa = User::factory()->create(['user_type' => 'faculty_or_staff']);
-        $osa->assignRole('Super Admin (OSA)');
+        $this->grantOsaAuthority($osa);
 
         $this->actingAs($osa)
             ->post(route('dashboard.osa-authority-overrides.store'), [
@@ -446,7 +446,7 @@ class OfficerAuthorityProjectionTest extends TestCase
     {
         [$organization, $schoolYear, $roster, , , $adviser] = $this->submittedRoster();
         $osa = User::factory()->create(['user_type' => 'faculty_or_staff']);
-        $osa->assignRole('Super Admin (OSA)');
+        $this->grantOsaAuthority($osa);
 
         $this->actingAs($osa)
             ->post(route('dashboard.osa-authority-overrides.store'), [

@@ -519,7 +519,7 @@
                 <section aria-labelledby="workflow-process-rail-heading">
                     <h2 id="workflow-process-rail-heading">Approval steps</h2>
                     <ol class="route" role="list">
-                        @foreach($task->workflowRun->tasks as $checkTask)
+                        @forelse($task->workflowRun->tasks as $checkTask)
                             <li @class(['is-done' => in_array($checkTask->status, [\App\Models\ProposalWorkflowTask::STATUS_APPROVED, \App\Models\ProposalWorkflowTask::STATUS_NOT_REQUIRED], true), 'is-current' => $checkTask->id === $task->id]) @if($checkTask->id === $task->id) aria-current="step" @endif>
                                 @if($canAdministerTasks)
                                     <a class="text-link font-semibold" href="{{ route('dashboard.workflow-tasks.show', $checkTask) }}">{{ $checkTask->title }}</a>
@@ -530,7 +530,9 @@
                                 <span>{{ $checkTask->assignedUser?->name ?? 'Unassigned' }} ({{ str($checkTask->assigned_role ?: 'approver')->replace('_', ' ')->title() }})</span>
                                 <span class="badge {{ $taskStatusClass($checkTask->status) }}">{{ $checkTask->needsReassignment() ? 'Paused: needs reassignment' : $taskStatusLabel($checkTask->status) }}</span>
                             </li>
-                        @endforeach
+                        @empty
+                            <li>No approval steps are available to display.</li>
+                        @endforelse
                     </ol>
                 </section>
 

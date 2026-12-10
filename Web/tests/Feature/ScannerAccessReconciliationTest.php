@@ -52,29 +52,34 @@ class ScannerAccessReconciliationTest extends TestCase
             ->assertSee('No upload received');
 
         $scan = $this->scan($activation, $scanner, 'east-gate-receipt');
-        $rejected = [...$scan, 'dedup_key' => 'invalid-time', 'time_anchor_id' => (string) Str::uuid()];
+        $studentOutsideScope = User::factory()->create(['qr_code_value' => 'OUTSIDE-SCOPE-QR']);
+        $studentOutsideScope->assignRole('Student');
+        $rejected = [...$scan, 'dedup_key' => 'rejected-scan', 'qr_code_value' => $studentOutsideScope->qr_code_value];
         $unknown = [...$scan, 'dedup_key' => 'unknown-qr-receipt', 'qr_code_value' => 'UNKNOWN-QR'];
-        $this->upload($activation, $event, [$scan, $rejected, $unknown])->assertOk()
+        $duplicateUnknownCode = [...$unknown, 'dedup_key' => 'second-unknown-qr-receipt'];
+        $this->upload($activation, $event, [$scan, $rejected, $unknown, $duplicateUnknownCode])->assertOk()
             ->assertJsonPath('scan_results.0.status', 'accepted')
-            ->assertJsonPath('scan_results.1.status', 'rejected')
-            ->assertJsonPath('scan_results.2.status', 'accepted');
+            ->assertJsonPath('scan_results.1.reason', 'out_of_scope')
+            ->assertJsonPath('scan_results.2.status', 'accepted')
+            ->assertJsonPath('scan_results.3.status', 'accepted');
 
         Livewire::actingAs($admin)->test(EventScannerAccess::class, ['eventId' => $event->id])
-            ->assertSee('2 scans received')
+            ->assertSee('3 scans received')
             ->assertSee('1 awaiting server processing')
             ->assertSee('1 awaiting QR link')
             ->assertSee('Upload has rejections')
             ->assertSee('check the rejection reasons in the scanner app')
+            ->assertDontSee('retry eligible scans')
             ->call('showSessionReceipts', $activation->json('scanner_session.id'))
-            ->assertSee('east-gate-receipt')
+            ->assertSeeInOrder(['east-gate-receipt', $scanner->name, 'Time-In'])
             ->assertSee('unknown-qr-receipt')
-            ->assertDontSee('invalid-time')
+            ->assertDontSee('rejected-scan')
             ->assertDontSee('UNKNOWN-QR');
 
         $this->upload($activation, $event, [$scan])->assertOk()->assertJsonPath('scan_results.0.status', 'already_stored');
 
         Livewire::actingAs($admin)->test(EventScannerAccess::class, ['eventId' => $event->id])
-            ->assertSee('2 scans received')
+            ->assertSee('3 scans received')
             ->assertSee('Upload received')
             ->assertDontSee('Upload has rejections');
     }
@@ -116,7 +121,12 @@ class ScannerAccessReconciliationTest extends TestCase
 
         $this->travelTo(now()->addMinute());
         Livewire::actingAs($admin)->test(EventScannerAccess::class, ['eventId' => $event->id])
+            ->assertSee('Close this assignment for new scans?')
+            ->assertSee('Close this session for new scans?')
             ->call('closeAssignment', $lostAssignment->id)->assertSee('Upload only');
+        $closure = AuditLog::where('action', 'scanner-session-closed')->sole();
+        $this->assertSame($lostSession, $closure->details['scanner_session_id']);
+        $this->assertDatabaseMissing('audit_logs', ['target_id' => $event->id, 'action' => 'scanner-session-revoked']);
 
         $confirmed = $this->scan($lost, $lostScanner, 'confirmed-before-closure');
         $afterClosure = [
@@ -249,7 +259,10 @@ class ScannerAccessReconciliationTest extends TestCase
 
         [$organizerScanner, $organizerAssignment] = $this->assignScanner($scope, $admin, 'Organizer Gate');
         $organizerActivation = $this->activate($organizerScanner, $organizerAssignment);
-        $event->update(['status' => Event::STATUS_REVISION_REQUESTED]);
+        $event->update([
+            'status' => Event::STATUS_REVISION_REQUESTED,
+            'pending_venue_amendment_reason' => 'The original venue is unavailable.',
+        ]);
         $this->travelTo(now()->addMinute());
         $this->upload($organizerActivation, $event, [$this->scan($organizerActivation, $organizerScanner, 'blocked-by-event-lock')])
             ->assertStatus(423)->assertJsonPath('reason', 'proposal_locked');
@@ -258,6 +271,8 @@ class ScannerAccessReconciliationTest extends TestCase
             ->assertOk()
             ->assertSee('Event locked')
             ->assertSee('Organizer Gate')
+            ->assertSee('Scanning locked')
+            ->assertSee('Scanning stays locked until OSA approves the replacement permit.')
             ->assertSee('datetime="2026-11-25T09:01:00+08:00"', false)
             ->assertDontSee('Participant Gate');
         Livewire::actingAs($admin)->test(EventScannerAccess::class, ['eventId' => $event->id])

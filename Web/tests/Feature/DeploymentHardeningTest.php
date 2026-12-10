@@ -70,6 +70,10 @@ class DeploymentHardeningTest extends TestCase
 
         $this->get('/dev/login/psits-admin')
             ->assertRedirect(route('dashboard'));
+
+        $this->get('/dev/login/Super%20Admin%20%28OSA%29')
+            ->assertRedirect(route('dashboard'));
+        $this->get(route('dashboard.admin-users'))->assertOk();
     }
 
     public function test_deployment_check_passes_for_demo_profile(): void
@@ -163,7 +167,7 @@ class DeploymentHardeningTest extends TestCase
         $this->assertDatabaseHas('users', ['email' => 'society.demo@usm.edu.ph']);
         $this->assertDatabaseHas('users', ['email' => 'student.demo@usm.edu.ph']);
 
-        $this->assertTrue(User::where('email', 'osa.demo@usm.edu.ph')->first()->hasRole('Super Admin (OSA)'));
+        $this->assertTrue(User::where('email', 'osa.demo@usm.edu.ph')->sole()->hasEffectiveOsaAuthority());
         $this->assertTrue(User::where('email', 'society.demo@usm.edu.ph')->first()->hasRole('Society Admin'));
         $this->assertTrue(User::where('email', 'student.demo@usm.edu.ph')->first()->hasRole('Student'));
     }

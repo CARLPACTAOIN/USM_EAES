@@ -18,7 +18,7 @@ class SchoolYearModalTest extends TestCase
     {
         $this->seed(RolePermissionSeeder::class);
         $osa = User::factory()->create();
-        $osa->assignRole('Super Admin (OSA)');
+        $this->grantOsaAuthority($osa);
         $first = SchoolYear::factory()->create([
             'label' => '2025-2026',
             'starts_on' => '2025-07-01',

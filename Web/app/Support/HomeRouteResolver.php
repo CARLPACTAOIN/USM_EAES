@@ -24,6 +24,10 @@ class HomeRouteResolver
 
     public function canAccessWorkflowTasks(User $user): bool
     {
+        if ($user->hasRole(AdminAssignmentService::OSA_ROLE)) {
+            return $user->hasEffectiveOsaAuthority();
+        }
+
         return $this->hasDashboardRole($user) || $this->hasWorkflowRoleOrAppointment($user);
     }
 

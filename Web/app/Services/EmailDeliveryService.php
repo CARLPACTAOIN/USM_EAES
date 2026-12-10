@@ -406,10 +406,15 @@ class EmailDeliveryService
             ->where('attempts', $delivery->attempts);
 
         try {
+            $body = $delivery->body;
+            if ($delivery->category === EmailDelivery::STUDENT && $delivery->expires_at) {
+                $body .= ' Closes '.$delivery->expires_at->format('M j, Y g:i A \U\T\CP').'.';
+            }
+
             $this->send($recipient, new EventiaNotificationMail(
                 $delivery->subject,
                 $delivery->event_title,
-                $delivery->body,
+                $body,
                 $delivery->action_label,
                 $delivery->action_url,
                 $delivery->category === EmailDelivery::STUDENT

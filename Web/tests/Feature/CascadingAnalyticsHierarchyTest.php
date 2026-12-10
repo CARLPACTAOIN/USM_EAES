@@ -410,7 +410,7 @@ class CascadingAnalyticsHierarchyTest extends TestCase
             'password' => bcrypt('password123'),
             'user_type' => 'faculty_or_staff_pending',
         ]);
-        $user->assignRole('Super Admin (OSA)');
+        $this->grantOsaAuthority($user);
 
         return $user;
     }

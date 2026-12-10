@@ -66,6 +66,7 @@ Evidence: **Run** = observed in execution. **Code** = read in source, not reprod
 - **Recommendation:** OSA-appointed adviser record; separate preparer from verifier.
 
 ## F-008 Testing several identities locally is constrained
+- **Status:** Closed 2026-12-10 without code (owner approved). Settled in practice: scanner stages used a real allowed-domain account plus API-token simulation.
 - **Module / role:** authentication / tester. **Severity:** Medium. **Evidence:** Code
 - **Steps:** try to sign in as a new fictional person on web or mobile.
 - **Expected / actual:** a test sign-in / web offers Google plus an allowlisted dev login; the app calls only Google, although the API has a password endpoint.
@@ -74,6 +75,7 @@ Evidence: **Run** = observed in execution. **Code** = read in source, not reprod
 - **Recommendation:** decide before stage 15.
 
 ## F-009 Dev login role route writes institutional data on GET
+- **Status:** Closed 2026-12-10 without code (owner approved). Local only: every `/dev/login/*` route returns 404 unless `APP_ENV=local` and `EAES_ENABLE_DEV_LOGIN=true` (default false in `.env.example`).
 - **Module / role:** developer tooling. **Severity:** Medium, local only. **Evidence:** Code; Run (2026-12-02 13:37 local: `/dev/login/psits-admin` created user "Admin of PSITS" and a self-approved primary Society Admin assignment for PSITS, which blocked Task 5.1)
 - **Steps:** open `/dev/login/{role}`.
 - **Expected / actual:** sign in / also creates missing institutional data and assignments, including an OSA.
@@ -82,6 +84,7 @@ Evidence: **Run** = observed in execution. **Code** = read in source, not reprod
 - **Recommendation:** look up existing accounts only.
 
 ## F-010 Term dates are enforced only for Custodians and OSA overrides
+- **Status:** Fixed 2026-12-10 (Codex, uncommitted; owner approved). `scopeCurrentlyEffective` applies term_start/term_end to every assignment; null means open. Migration `2026_12_10_141115_remove_school_year_end_from_open_officer_terms` clears the year-end term_end on active, still-open verified-officer projections so PRD 1.3 transition continuity holds; officer authority now ends at roster handoff.
 - **Module / role:** authority / all admins. **Severity:** High. **Evidence:** Code
 - **Steps:** give an ordinary assignment a past `term_end`.
 - **Expected / actual:** authority ends / `AdminAssignment::scopeCurrentlyEffective` ignores the date.
@@ -99,6 +102,7 @@ Evidence: **Run** = observed in execution. **Code** = read in source, not reprod
 - **Recommendation:** default from the active School Year.
 
 ## F-012 `composer dev` does not start the scheduler
+- **Status:** Fixed 2026-12-10 (Claude, uncommitted). `composer dev` now also runs `php artisan schedule:work`.
 - **Module / role:** operations / developer. **Severity:** Low. **Evidence:** Code
 - **Steps:** run `composer dev` and wait for a scheduled lifecycle change.
 - **Expected / actual:** phases advance / scheduled updates and reminders never run; phases change only when some request triggers an update.
@@ -116,6 +120,7 @@ Evidence: **Run** = observed in execution. **Code** = read in source, not reprod
 - **Recommendation:** validate label and overlap, warn when dates do not include today, confirm before activation, allow editing drafts.
 
 ## F-014 OSA authority checks the role without a current assignment
+- **Status:** Fixed 2026-12-10 (Codex, uncommitted; owner approved). OSA access needs the role plus a currently effective OSA assignment (`AdminAssignment::effectiveOsa`). First-OSA setup, demo seeding, and dev login checked; local `scenario.osa` has one effective assignment.
 - **Module / role:** authority / OSA. **Severity:** High. **Evidence:** Code
 - **Steps:** leave an OSA role in place while its assignment is not current (direct SQL, or lapse without a sync).
 - **Expected / actual:** access denied / `AdminScopeService::forUser` and `lacksAuthorityAssignment` accept the role alone.
@@ -142,6 +147,7 @@ Evidence: **Run** = observed in execution. **Code** = read in source, not reprod
 - **Recommendation:** fix together with F-005.
 
 ## F-017 Student identity and membership are self-declared but marked verified
+- **Status:** Closed 2026-12-10 without code (owner approved): manuscript limitation drafted in `F-017-LIMITATION-DRAFT.md`, pending owner review.
 - **Module / role:** onboarding / Student. **Severity:** High. **Evidence:** Code
 - **Steps:** save any unused student ID and QR value with a matching program and organization.
 - **Expected / actual:** check against an institutional record / accepted and stored as an active membership with `verified_at`.
@@ -150,6 +156,7 @@ Evidence: **Run** = observed in execution. **Code** = read in source, not reprod
 - **Recommendation:** match a registrar list, or record membership as pending until confirmed.
 
 ## F-018 Web and scanner disagree on the student ID format
+- **Status:** Fixed 2026-12-10 (Codex, uncommitted; owner approved). `UpdateStudentProfileRequest` requires `^\d{2}-\d{5}$`, same as the scanner, with the error "Enter a valid student ID number, example: 23-72634." The portal is the only web or API writer of student IDs. Existing stored IDs are not rechecked.
 - **Module / role:** onboarding, scanner / Student. **Severity:** Medium. **Evidence:** Code; Run (Task 4.1: `3-90002` was saved)
 - **Steps:** save a profile with the ID `hello` or `3-90002`.
 - **Expected / actual:** one format on both platforms / web accepts any text up to 20 characters; Flutter `student_id_validator.dart` requires `^\d{2}-\d{5}$`.
@@ -393,6 +400,7 @@ Evidence: **Run** = observed in execution. **Code** = read in source, not reprod
 - **Safe fix:** publish a successor participant Template Version; the existing CEIT LSG run (approved 2026-12-07 01:37) keeps its bound version, per Feature 2.1.
 
 ## F-053 Participant PPA editor looks poor
+- **Status:** Deferred 2026-12-10 (owner approved) to the post-walkthrough UI pass.
 - **Module / role:** Participant PPA editor / participant admin. **Severity:** Low. **Evidence:** Run (owner, Task 13.2 C1: "Yes, pero pangit": opens with remarks at Budget, but looks bad)
 - **Expected / actual:** visual quality matching the organizer page editor / owner finds it unattractive. Owner (2026-12-07): mainly the error message; the whole UI is improved in one pass after the walkthrough is finished.
 - **Recommendation:** UI/UX pass with the owner's specifics, when F-052 changes the participant flow.
@@ -419,6 +427,7 @@ Evidence: **Run** = observed in execution. **Code** = read in source, not reprod
 - **Recommendation:** readiness should require a replacement venue during an amendment and resubmission should refuse with "Choose the new venue" before resolving approvers, with no OSA alert.
 
 ## F-057 Scanner card shows "Active" while scanning is locked for a venue change
+- **Status:** Fixed 2026-12-10 (Codex, uncommitted). Active scanner assignments show "Scanning locked" while a venue change is pending.
 - **Module / role:** Scanner assignments / organizer. **Severity:** Low. **Evidence:** Run (Task 14.1 D)
 - **Expected / actual:** the event page shows that scanning is locked until the replacement permit is approved / Nico's card still reads "Active, 0 active sessions" with no lock note. The checklist banner says "Scanning stays locked", but the scanner section does not.
 
@@ -434,18 +443,22 @@ Evidence: **Run** = observed in execution. **Code** = read in source, not reprod
 - **Recommendation:** label fields, resolve IDs to names, and hide derived fields.
 
 ## F-060 One approval sends several notifications to each organizer, and blocked approvers are told it was resubmitted
+- **Status:** Fixed 2026-12-10 (Codex, uncommitted). One specific final-approval notice per organizer; blocked approvers are notified only when their step opens. PRD 2.4 coverage kept.
 - **Module / role:** Notifications / organizers, approvers. **Severity:** Low. **Evidence:** Run (Task 14.1 F, I)
 - **Actual:** OSA's final decision sent each organizer "Approval task approved", "Proposal approval advanced", "Venue Amendment Approved", and "Digital permit approved"; Janelle received 10 notifications for this one amendment. On resubmission Teresita and Maribel were told "Returned approval task resubmitted" while their steps were still blocked behind Security.
 
 ## F-061 The venue change is only reachable from the Approval record page
+- **Status:** Fixed 2026-12-10 (Codex, uncommitted). Eligible organizers get a link from the approved event page to the existing venue-change form.
 - **Module / role:** Venue amendment / organizer. **Severity:** Low. **Evidence:** Run (Task 14.1 B), Code (`show.blade.php` renders the workflow component only for invitations)
 - **Expected / actual:** an action on the approved event's page / a collapsed "Change the approved venue" disclosure on the Approval record page; the event page shows nothing about it.
 
 ## F-062 Empty sections: "Approval steps" on the task page and "Your next step" on an approved record
+- **Status:** Fixed 2026-12-10 (Codex, uncommitted). Empty approval rail shows a state line; "Your next step" is hidden when there is no action. Original empty rail not reproduced (Ernesto's task now lists seven steps), so the cause stays untraced.
 - **Module / role:** Approval task, checklist. **Severity:** Low. **Evidence:** Run (screenshots Task 14.1 A and G). Cause not traced.
 - **Actual:** Ernesto's task page shows the "Approval steps" heading with nothing below it; Event A's Approval record, when fully approved, shows "Your next step" with nothing below it.
 
 ## F-063 Add venue keeps the college and custodian after creating, and venue cards do not show the custodian
+- **Status:** Fixed 2026-12-10 (Codex, uncommitted). Add venue resets college and custodian after saving; venue list shows custodian names.
 - **Module / role:** Venues / OSA. **Severity:** Low. **Evidence:** Run (Task 14.1 A)
 - **Actual:** after "Venue created.", name, location and office clear but Owning college (CEIT) and the custodian stay selected, so the next venue inherits them. The venue cards list office, ownership and status but no custodian, so OSA cannot see which venues lack one.
 
@@ -482,6 +495,7 @@ Evidence: **Run** = observed in execution. **Code** = read in source, not reprod
 - **Status:** Fixed and verified on the phone 2026-12-10.
 
 ## F-070 Students have no QR in the portal, so testing needs printed IDs
+- **Status:** Closed 2026-12-10, by design (owner approved).
 - **Module / role:** Student portal. **Severity:** Observation. **Evidence:** Run (owner had no codes for scenario students; Claude generated test QR images)
 - **Note:** by design students register the QR printed on their ID. Not a defect; recorded so later stages reuse the generated codes (scratchpad `qr-codes/`, values `WT-QR-9000x`).
 
@@ -501,6 +515,7 @@ Evidence: **Run** = observed in execution. **Code** = read in source, not reprod
 - **Recommendation:** show the boundary message in the form. Related: the list has no status filter, so resolved and flagged links disappear with no history view, and rows do not show scan count or time (WT-QR-99999 had 6 scans).
 
 ## F-074 Scanner Access counts and wording mislead
+- **Status:** Fixed 2026-12-10 (Codex, uncommitted). Counts distinct unlinked QR codes; rejection wording points to reasons instead of retry; receipts show linked student names; routine close asks for confirmation and logs `scanner-session-closed`.
 - **Module / role:** Scanner Access / organizer. **Severity:** Low. **Evidence:** Run (Task 17.2)
 - **Actual:** "6 awaiting QR link" counts raw scans, not unlinked codes (one). "Upload has rejections ... retry eligible scans" for a terminal out_of_scope rejection. Confirmed receipts list scan keys and types but no student. A routine "Close for new scans" is logged as `scanner-session-revoked`, the same action name as a security revocation, and it acts on one click with no confirmation.
 
@@ -521,6 +536,7 @@ Evidence: **Run** = observed in execution. **Code** = read in source, not reprod
 - **Recommendation:** show "Only attendees can evaluate this event" on the page instead of the form.
 
 ## F-078 Student-facing wording in evaluation and attendance
+- **Status:** Fixed 2026-12-10 (Codex, uncommitted). The portal badge reads "Late" for late cutoff. Anonymity notice closed by owner decision.
 - **Module / role:** Student portal. **Severity:** Low. **Evidence:** Run (Task 18.1)
 - **Actual:** the portal's recent-attendance badge reads "Late cutoff" (the policy name) in red instead of "Late". The form does not tell students that organizers see their name beside written answers and comments (analytics Written answers tab lists "Paolo Aquino"; exports leave the text out by design). No PRD rule on anonymity. Owner decided 2026-12-10: no notice needed; named answers stay as designed.
 
@@ -550,6 +566,7 @@ Evidence: **Run** = observed in execution. **Code** = read in source, not reprod
 - **Actual:** the overview counts only completed events (by design), yet the PSITS card shows "1 event" with 0% attendance, no score, "0 Active" of 5, with no note that a running event is not counted yet. After choosing a College, the College list shows only that College (switch needs "All colleges" first). PSITS's Adviser gets 403 on the PSITS event analytics and exports. **Question for owner:** should advisers see their organization's reports?
 
 ## F-084 Evaluation-open email omits the deadline
+- **Status:** Fixed 2026-12-10 (Codex, uncommitted). Evaluation-open email states the closing date, time, and UTC offset.
 - **Module / role:** Evaluation email / student. **Severity:** Low. **Evidence:** Run (Task 18.4: "Your event evaluation is open" names the event and links to the form but not the close time, Dec 11 01:10)
 - **Recommendation:** add "Closes {date time}" to the message. Note: the link uses the configured APP_URL (`localhost:8000` here); production must set APP_URL to the public host.
 
@@ -594,3 +611,8 @@ Evidence: **Run** = observed in execution. **Code** = read in source, not reprod
 - **Impact:** every event in the new year has an empty scanner roster until each student happens to re-save their profile; Gawad membership ratios read zero.
 - **PRD:** 1.2 (School-Year-specific memberships) and 1.3 (the active School Year sets onboarding defaults and memberships). **Recommendation:** treat a profile without an active-year membership as incomplete, and prompt the student to confirm their organization for the new year (prefilled). Decision needed only if the owner prefers automatic carry-over.
 - **Status:** Fixed 2026-12-10 (owner approved the confirmation prompt): the portal home shows "Confirm your organization for {year}" and the profile checklist adds "Organization confirmed for {year}" until the student saves their profile, which creates the active-year membership. No automatic carry-over. 128 portal tests and 79 related tests pass.
+
+## F-093 Officials cannot take over a closed-year task after rollover (failing test)
+- **Module / role:** Approval workflow / OSA, incoming officials. **Severity:** Medium. **Evidence:** Test (`ProposalWorkflowAssignmentResolutionTest::test_current_officials_can_take_over_tasks_after_school_year_rollover` fails with an HttpException at committed HEAD `26868a2`, before the 2026-12-10 fixes; reproduced in a clean worktree)
+- **Actual:** after rollover, OSA reassigns a pending task to the incoming official, and `decide` is refused, apparently by the closed-year decision guard.
+- **Recommendation:** decide whether reassigned tasks from a closed year may be decided (PRD 1.3 transition), then fix the guard or the test. Not yet traced.

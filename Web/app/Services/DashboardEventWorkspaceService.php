@@ -51,7 +51,7 @@ class DashboardEventWorkspaceService
 
         $events = $query->latest()->paginate($this->normalizePerPage($perPage));
 
-        if (! $schoolYearId || $user->hasRole('Super Admin (OSA)')) {
+        if (! $schoolYearId || $user->hasEffectiveOsaAuthority()) {
             $this->ensureOrganizerScopesForDashboard($events->getCollection());
         }
         $this->annotateEventsForDashboard($events->getCollection(), $user, $workspace);
@@ -131,7 +131,7 @@ class DashboardEventWorkspaceService
             && $event->organization_id === $currentAdminScope->organizationId;
         $canEditProposal = $isEventOrganizerAdmin && in_array($event->status, ['draft', 'revision_requested'], true);
         $canViewScopeRegister = ! $isParticipatingWorkspace && ($hasEventBoundary || $managedScannerScopes->isNotEmpty());
-        $canUseAttendanceRules = ! $user->hasRole('Super Admin (OSA)')
+        $canUseAttendanceRules = ! $user->hasEffectiveOsaAuthority()
             && ($isParticipatingWorkspace
                 ? $managedScannerScopes->isNotEmpty()
                 : $isEventOrganizerAdmin && ($hasEventBoundary || $managedScannerScopes->isNotEmpty()));
@@ -140,7 +140,7 @@ class DashboardEventWorkspaceService
         $attendanceRulesMissing = ! $event->attendance_policy_locked && $event->event_late_cutoff_min === null && in_array($event->status, ['draft', 'revision_requested', 'submitted', 'approved'], true);
         $needsRulesAttention = $canUseAttendanceRules && $attendanceRulesMissing
             && (! $isParticipatingWorkspace || $managedScannerScopes->contains(fn (EventParticipationScope $scope): bool => $scope->late_cutoff_min === null));
-        $isOsa = $user->hasRole('Super Admin (OSA)');
+        $isOsa = $user->hasEffectiveOsaAuthority();
         $canAcknowledge = ! $isOsa && $primaryParticipantScope?->current_admin_owns_scope && ! $primaryParticipantScope->invitation_acknowledged_at;
         $canUseScanners = ! $isOsa && $user->can('assign-scanners-own') && ($hasScannerHistory || $hasAssignableScannerScope);
         $canViewResults = ! $isParticipatingWorkspace && in_array($event->status, ['approved', 'completed'], true);
@@ -265,7 +265,7 @@ class DashboardEventWorkspaceService
     {
         $activeYear = SchoolYear::active();
 
-        if (! $activeYear || $user->hasRole('Super Admin (OSA)')) {
+        if (! $activeYear || $user->hasEffectiveOsaAuthority()) {
             return collect();
         }
 
@@ -283,7 +283,7 @@ class DashboardEventWorkspaceService
 
     public function statusFiltersFor(User $user): array
     {
-        return $user->hasRole('Super Admin (OSA)')
+        return $user->hasEffectiveOsaAuthority()
             ? [Event::STATUS_SUBMITTED, Event::STATUS_UNDER_REVIEW, Event::STATUS_REVISION_REQUESTED, Event::STATUS_APPROVED, Event::STATUS_REJECTED, Event::STATUS_COMPLETED]
             : [Event::STATUS_DRAFT, Event::STATUS_SUBMITTED, Event::STATUS_UNDER_REVIEW, Event::STATUS_REVISION_REQUESTED, Event::STATUS_APPROVED, Event::STATUS_REJECTED, Event::STATUS_COMPLETED];
     }
@@ -322,7 +322,7 @@ class DashboardEventWorkspaceService
 
     private function applyListScope($query, User $user, string $workspace, ?string $schoolYearId): void
     {
-        $isOsa = $user->hasRole('Super Admin (OSA)');
+        $isOsa = $user->hasEffectiveOsaAuthority();
         $activeYear = $isOsa ? null : SchoolYear::active();
 
         if (! $isOsa && $schoolYearId && $workspace === 'organized') {

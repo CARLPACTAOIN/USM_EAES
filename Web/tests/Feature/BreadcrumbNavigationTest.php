@@ -57,7 +57,7 @@ class BreadcrumbNavigationTest extends TestCase
     public function test_notifications_breadcrumb_shows_only_where_notifications_is_not_a_nav_item(): void
     {
         $admin = User::factory()->create();
-        $admin->assignRole('Super Admin (OSA)');
+        $this->grantOsaAuthority($admin);
         $approver = User::factory()->create();
         $approver->assignRole('Faculty');
 

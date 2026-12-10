@@ -435,7 +435,7 @@ class CorrectedAudienceAttendanceProcessingTest extends TestCase
             'name' => 'OSA Officer',
             'email' => 'osa-'.uniqid().'@usm.edu.ph',
         ]);
-        $osa->assignRole('Super Admin (OSA)');
+        $this->grantOsaAuthority($osa);
 
         $activeSchoolYear = SchoolYear::factory()->active($osa)->create([
             'label' => '2026-2027',

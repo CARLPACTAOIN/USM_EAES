@@ -27,14 +27,14 @@ class AppointmentPersonSearchTest extends TestCase
 
     public function test_osa_search_excludes_current_osa_assignments_and_keeps_revoked_assignees(): void
     {
-        $osa = User::factory()->create()->assignRole(AdminAssignmentService::OSA_ROLE);
+        $osa = $this->grantOsaAuthority(User::factory()->create());
         $service = app(AdminAssignmentService::class);
         $current = User::factory()->create(['name' => 'Picker A Current']);
         $previous = User::factory()->create(['name' => 'Picker B Previous', 'user_type' => 'faculty_or_staff_pending']);
         $student = User::factory()->create([
             'name' => 'Picker C Student',
             'user_type' => 'student',
-            'student_id_number' => '2026-0042',
+            'student_id_number' => '26-00042',
             'program_code' => 'BSIT',
             'year_level' => '2nd_year',
         ]);
@@ -45,7 +45,7 @@ class AppointmentPersonSearchTest extends TestCase
             ->assertOk()
             ->assertExactJson([
                 ['id' => $previous->id, 'name' => $previous->name, 'email' => $previous->email, 'detail' => null],
-                ['id' => $student->id, 'name' => $student->name, 'email' => $student->email, 'detail' => '2026-0042 · BSIT 2nd year'],
+                ['id' => $student->id, 'name' => $student->name, 'email' => $student->email, 'detail' => '26-00042 · BSIT 2nd year'],
             ]);
 
         foreach ([$student->email, $student->student_id_number] as $query) {
@@ -56,7 +56,7 @@ class AppointmentPersonSearchTest extends TestCase
 
     public function test_institutional_search_mirrors_the_selected_roles_person_rules(): void
     {
-        $osa = User::factory()->create(['name' => 'Picker C OSA Faculty'])->assignRole(AdminAssignmentService::OSA_ROLE, 'Faculty');
+        $osa = $this->grantOsaAuthority(User::factory()->create(['name' => 'Picker C OSA Faculty']))->assignRole('Faculty');
         $college = College::factory()->create();
         $department = Department::factory()->for($college)->create();
         $faculty = User::factory()->for($department)->for($college)->create([
@@ -85,7 +85,7 @@ class AppointmentPersonSearchTest extends TestCase
 
     public function test_searches_require_osa_and_at_least_two_characters_after_trimming(): void
     {
-        $osa = User::factory()->create()->assignRole(AdminAssignmentService::OSA_ROLE);
+        $osa = $this->grantOsaAuthority(User::factory()->create());
         $faculty = User::factory()->create(['name' => 'Picker Faculty'])->assignRole('Faculty');
         $student = User::factory()->create()->assignRole('Student');
 
@@ -102,7 +102,7 @@ class AppointmentPersonSearchTest extends TestCase
 
     public function test_osa_appointment_by_id_creates_the_audited_assignment_and_rejects_a_duplicate(): void
     {
-        $osa = User::factory()->create()->assignRole(AdminAssignmentService::OSA_ROLE);
+        $osa = $this->grantOsaAuthority(User::factory()->create());
         $staff = User::factory()->create();
         $url = route('dashboard.admin-users.osa.appoint');
 
@@ -120,12 +120,12 @@ class AppointmentPersonSearchTest extends TestCase
         $this->assertSame($staff->id, $audit->details['user_id']);
 
         $this->post($url, ['osa_user_id' => $staff->id])->assertSessionHasErrors('osa', errorBag: 'osa');
-        $this->assertDatabaseCount('admin_assignments', 1);
+        $this->assertSame(1, $staff->adminAssignments()->count());
     }
 
     public function test_institutional_appointment_by_id_replaces_an_email_appointment_and_audits_the_change(): void
     {
-        $osa = User::factory()->create()->assignRole(AdminAssignmentService::OSA_ROLE);
+        $osa = $this->grantOsaAuthority(User::factory()->create());
         $faculty = User::factory()->create()->assignRole('Faculty');
         $replacement = User::factory()->create()->assignRole('Faculty');
         $year = SchoolYear::factory()->create();
@@ -151,12 +151,12 @@ class AppointmentPersonSearchTest extends TestCase
 
         $this->post($url, $scope + ['appointment_user_id' => $replacement->id, 'appointment_email' => $faculty->email])
             ->assertSessionHasNoErrors();
-        $this->assertDatabaseCount('admin_assignments', 2);
+        $this->assertSame(2, AdminAssignment::where('source_type', AdminAssignment::SOURCE_OSA_DESIGNATION)->count());
     }
 
     public function test_institutional_appointment_rejects_ineligible_ids_at_submission(): void
     {
-        $osa = User::factory()->create()->assignRole(AdminAssignmentService::OSA_ROLE, 'Faculty');
+        $osa = $this->grantOsaAuthority(User::factory()->create())->assignRole('Faculty');
         $student = User::factory()->create()->assignRole('Student');
         $year = SchoolYear::factory()->create();
         $url = route('dashboard.institutional-appointments.store');
@@ -169,13 +169,13 @@ class AppointmentPersonSearchTest extends TestCase
             ])->assertSessionHasErrors('appointment_user_id', errorBag: 'appointment');
         }
 
-        $this->assertDatabaseCount('admin_assignments', 0);
+        $this->assertSame(0, AdminAssignment::where('source_type', AdminAssignment::SOURCE_OSA_DESIGNATION)->count());
         $this->assertDatabaseCount('audit_logs', 0);
     }
 
     public function test_missing_people_are_reported_under_the_submitted_field(): void
     {
-        $osa = User::factory()->create()->assignRole(AdminAssignmentService::OSA_ROLE);
+        $osa = $this->grantOsaAuthority(User::factory()->create());
         $year = SchoolYear::factory()->create();
         $appointment = ['appointment_year' => $year->id, 'appointment_role' => 'Chief Security'];
 

@@ -41,6 +41,7 @@ use Database\Seeders\RolePermissionSeeder;
 use DomainException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -161,6 +162,31 @@ class VenueConfirmationTest extends TestCase
         $this->actingAs($organizer)->post(route('dashboard.events.submit', $event))
             ->assertSessionHas('error', fn (string $message): bool => str_contains($message, 'active on-campus venue'));
         $this->assertSame(Event::STATUS_DRAFT, $event->fresh()->status);
+    }
+
+    public function test_add_venue_clears_ownership_fields_and_displays_the_assigned_custodian(): void
+    {
+        $osa = $this->admin('Super Admin (OSA)');
+        [$college] = $this->hierarchy();
+        $custodian = User::factory()->create(['name' => 'Test Venue Custodian']);
+        $assignment = app(AdminAssignmentService::class)->createAssignment($custodian, 'Venue Custodian', null, null, '2026-2027', null, null, 'Custodian', $osa, false);
+
+        Livewire::actingAs($osa)->test(VenueCatalog::class)
+            ->set('name', 'New Hall')
+            ->set('campusLocation', 'Main Campus')
+            ->set('managingOffice', 'Facilities')
+            ->set('collegeId', $college->id)
+            ->set('custodianAssignmentIds', [$assignment->id])
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertSet('collegeId', '')
+            ->assertSet('custodianAssignmentIds', [])
+            ->assertSee('venue-form-new-1')
+            ->assertSee('Custodian: Test Venue Custodian');
+
+        $venue = Venue::where('name', 'New Hall')->sole();
+        $this->assertSame($college->id, $venue->college_id);
+        $this->assertSame($assignment->id, $venue->custodianAssignments()->sole()->id);
     }
 
     public function test_valid_confirmation_creates_immutable_permit_version(): void
@@ -502,6 +528,13 @@ class VenueConfirmationTest extends TestCase
         $run = $event->fresh()->workflowRun()->firstOrFail();
         $approved = $this->approveAvailableWorkflowTasks($event->fresh());
         $oldPermit = $approved->permitVersions()->where('version_number', 1)->firstOrFail();
+        $amendmentLink = route('dashboard.events.checklist', $approved).'#change-approved-venue';
+        $this->actingAs($organizer)->get(route('dashboard.events.show', $approved))
+            ->assertOk()->assertSee($amendmentLink, false);
+        $this->get(route('dashboard.events.checklist', $approved))->assertOk()
+            ->assertSee('id="change-approved-venue"', false)->assertDontSee('Your next step');
+        $this->actingAs($osa)->get(route('dashboard.events.show', $approved))
+            ->assertOk()->assertDontSee($amendmentLink, false);
         $initialTrailIds = ApprovalTrail::where('workflow_run_id', $run->id)
             ->orderBy('created_at')
             ->pluck('id')
@@ -534,6 +567,8 @@ class VenueConfirmationTest extends TestCase
         ]);
 
         app(EventPermitService::class)->beginVenueAmendment($approved->fresh(), $organizer, 'Campus hall unavailable.');
+        $this->actingAs($organizer)->get(route('dashboard.events.show', $approved))->assertOk()
+            ->assertDontSee($amendmentLink, false);
 
         $cycle = $run->revisionCycles()->sole();
         $this->assertSame(ScannerSession::STATUS_REVOKED, $session->fresh()->status);
@@ -551,6 +586,7 @@ class VenueConfirmationTest extends TestCase
         $this->assertSame(ProposalWorkflowTask::STATUS_REVISION_REQUESTED, $this->workflowTask($run, 'osa_review_and_approval')->status);
 
         $mobileToken = $organizer->createToken('scanner-phone', ['scanner-assignments'])->plainTextToken;
+        Auth::forgetGuards();
         $this->withToken($mobileToken)
             ->postJson("/api/v1/scanner/assignments/{$assignment->id}/activate", [
                 'app_version' => '1.1.0',
@@ -570,13 +606,26 @@ class VenueConfirmationTest extends TestCase
         );
         app(EventPermitService::class)->submit($updated->fresh(), $organizer);
 
-        $this->assertSame(ProposalWorkflowTask::STATUS_AVAILABLE, $this->workflowTask($run, 'security_clearance')->status);
-        $this->assertSame(ProposalWorkflowTask::STATUS_BLOCKED, $this->workflowTask($run, 'osa_review_and_approval')->status);
+        $securityTask = $this->workflowTask($run, 'security_clearance');
+        $this->assertSame(ProposalWorkflowTask::STATUS_AVAILABLE, $securityTask->status);
+        $taskPage = $this->actingAs($securityTask->assignedUser)->get(route('dashboard.workflow-tasks.show', $securityTask));
+        $taskPage->assertOk()->assertSeeInOrder(['Approval steps</h2>', 'Current workspace', 'Assignment summary</h2>'], false);
+        $taskPage->viewData('task')->workflowRun->tasks->splice(0);
+        $this->assertStringContainsString('No approval steps are available to display.', $taskPage->original->render());
+        $osaTask = $this->workflowTask($run, 'osa_review_and_approval');
+        $this->assertSame(ProposalWorkflowTask::STATUS_BLOCKED, $osaTask->status);
+        $this->assertFalse($osa->notifications()->get()->contains(fn ($notice) => data_get($notice->data, 'kind') === 'workflow_task_resubmitted'
+            && data_get($notice->data, 'workflow_task_id') === $osaTask->id));
         $this->assertSame(ProposalWorkflowTask::STATUS_APPROVED, $this->workflowTask($run, 'adviser_endorsement')->status);
         $this->assertSame(ProposalRevisionCycle::STATUS_SUBMITTED, $cycle->fresh()->status);
         $this->assertTrue($cycle->changes()->where('field_key', 'venue_id')->exists());
 
         $replacement = $this->approveAvailableWorkflowTasks($updated->fresh());
+        $this->assertTrue($osa->notifications()->get()->contains(fn ($notice) => data_get($notice->data, 'kind') === 'workflow_task_unblocked'
+            && data_get($notice->data, 'workflow_task_id') === $osaTask->id));
+        $finalNotices = $organizer->notifications()->get()->pluck('data')->filter(fn (array $data): bool => in_array($data['kind'], ['final_permit_approved', 'permit-version-created', 'venue-amendment-approved'], true)
+            || (data_get($data, 'workflow_task_id') === $osaTask->id && in_array($data['kind'], ['workflow_task_approved', 'workflow_advanced'], true)));
+        $this->assertEqualsCanonicalizing(['Digital permit approved', 'Venue Amendment Approved'], $finalNotices->pluck('title')->all());
 
         $this->assertSame($run->id, $replacement->workflowRun()->firstOrFail()->id);
         $this->assertSame(2, $replacement->permit_version);
@@ -587,6 +636,7 @@ class VenueConfirmationTest extends TestCase
             'venue_id' => $newVenue->id,
             'superseded_at' => null,
         ]);
+        Auth::forgetGuards();
         $this->withToken($mobileToken)
             ->postJson("/api/v1/scanner/assignments/{$assignment->id}/activate", ['app_version' => '1.1.0', 'device_id' => 'scanner-device-2'])
             ->assertOk();

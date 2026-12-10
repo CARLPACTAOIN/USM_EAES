@@ -27,7 +27,7 @@ class EventReportAccess
 
     public static function canViewHistory(Event $event, User $user): bool
     {
-        if ($user->hasRole('Super Admin (OSA)') || ! $event->organization_id
+        if ($user->hasEffectiveOsaAuthority() || ! $event->organization_id
             || $event->status === Event::STATUS_DRAFT || ! $event->isFromClosedSchoolYear()) {
             return false;
         }
@@ -55,7 +55,7 @@ class EventReportAccess
     {
         $event->loadMissing('organization');
 
-        if ($user->hasRole('Super Admin (OSA)') || ! $event->organization || $event->status === Event::STATUS_DRAFT) {
+        if ($user->hasEffectiveOsaAuthority() || ! $event->organization || $event->status === Event::STATUS_DRAFT) {
             return false;
         }
 

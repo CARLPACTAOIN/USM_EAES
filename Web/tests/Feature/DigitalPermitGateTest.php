@@ -386,7 +386,7 @@ class DigitalPermitGateTest extends TestCase
     private function osaUser(): User
     {
         $user = User::factory()->create(['email' => 'osa.digital.permit.'.uniqid().'@usm.edu.ph']);
-        $user->assignRole('Super Admin (OSA)');
+        $this->grantOsaAuthority($user);
 
         return $user;
     }

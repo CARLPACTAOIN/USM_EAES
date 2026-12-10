@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\AdminAssignmentService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -80,28 +81,13 @@ class AdminAssignment extends Model
 
         return $query
             ->where('status', self::STATUS_ACTIVE)
-            ->where(function (Builder $query) use ($today): void {
-                $query->where('role_name', '!=', 'Venue Custodian')
-                    ->orWhere(function (Builder $custodian) use ($today): void {
-                        $custodian->where(fn (Builder $q) => $q->whereNull('term_start')->orWhereDate('term_start', '<=', $today))
-                            ->where(fn (Builder $q) => $q->whereNull('term_end')->orWhereDate('term_end', '>=', $today));
-                    });
-            })
-            ->where(function (Builder $query) use ($today): void {
-                $query->where('source_type', '!=', self::SOURCE_OSA_OVERRIDE)
-                    ->orWhereNull('source_type')
-                    ->orWhere(function (Builder $overrideQuery) use ($today): void {
-                        $overrideQuery
-                            ->where(function (Builder $query) use ($today): void {
-                                $query->whereNull('term_start')
-                                    ->orWhereDate('term_start', '<=', $today);
-                            })
-                            ->where(function (Builder $query) use ($today): void {
-                                $query->whereNull('term_end')
-                                    ->orWhereDate('term_end', '>=', $today);
-                            });
-                    });
-            });
+            ->where(fn (Builder $term) => $term->whereNull('term_start')->orWhereDate('term_start', '<=', $today))
+            ->where(fn (Builder $term) => $term->whereNull('term_end')->orWhereDate('term_end', '>=', $today));
+    }
+
+    public function scopeEffectiveOsa(Builder $query): Builder
+    {
+        return $query->currentlyEffective()->where('role_name', AdminAssignmentService::OSA_ROLE);
     }
 
     public function user(): BelongsTo

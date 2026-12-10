@@ -501,7 +501,7 @@ class OfficerRosterTest extends TestCase
         $index = route('dashboard.officer-roster-workspace.index');
         $peer = $this->createPeerOrganization('PEER');
         $osa = User::factory()->create();
-        $osa->assignRole('Super Admin (OSA)');
+        $this->grantOsaAuthority($osa);
 
         $this->actingAs($osa)->get($index)->assertOk()->assertSee($peer->name)
             ->assertSee('<h1>Officer rosters</h1>', false)
@@ -603,7 +603,7 @@ class OfficerRosterTest extends TestCase
         $this->get($workspace)->assertOk()->assertSee($adviser->name);
 
         $osa = User::factory()->create();
-        $osa->assignRole('Super Admin (OSA)');
+        $this->grantOsaAuthority($osa);
         app(AdminAssignmentService::class)->createAssignment(
             $adviser, 'Society Admin', $peer, $peer->college, $schoolYear->label, null, null, null, $osa,
         );
@@ -690,7 +690,7 @@ class OfficerRosterTest extends TestCase
             'program_id' => $program->id,
             'organization_id' => $otherOrg->id,
             'year_level' => '3rd_year',
-            'student_id_number' => '2024-00999',
+            'student_id_number' => '24-00999',
             'qr_code_value' => 'QR-OFFICER-999',
         ];
 
@@ -855,7 +855,7 @@ class OfficerRosterTest extends TestCase
             'email' => 'osa.roster.governance@usm.edu.ph',
             'user_type' => 'faculty_or_staff',
         ]);
-        $osa->assignRole('Super Admin (OSA)');
+        $this->grantOsaAuthority($osa);
 
         $this->actingAs($osa)
             ->getJson(route('dashboard.officer-rosters.show', ['organization' => $org->id]))

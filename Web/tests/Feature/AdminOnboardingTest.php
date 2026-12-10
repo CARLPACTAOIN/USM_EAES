@@ -35,6 +35,33 @@ class AdminOnboardingTest extends TestCase
         $this->seed(RolePermissionSeeder::class);
     }
 
+    public function test_ordinary_assignment_dates_control_authority_and_allow_open_bounds(): void
+    {
+        $user = User::factory()->create();
+        $user->assignRole('Society Admin');
+        $assignment = $user->adminAssignments()->create([
+            'role_name' => 'Society Admin',
+            'academic_year' => AdminAssignment::YEAR_UNASSIGNED,
+            'status' => AdminAssignment::STATUS_ACTIVE,
+        ]);
+
+        $this->actingAs($user)->get(route('dashboard'))->assertOk();
+        $assignment->update(['term_end' => today()]);
+        $this->get(route('dashboard'))->assertOk();
+
+        $assignment->update(['term_end' => today()->subDay()]);
+        $this->get(route('dashboard'))->assertRedirect(route('authority-context.index'));
+        app(AdminAssignmentService::class)->syncUserProjection($user);
+        $this->assertFalse($user->hasRole('Society Admin'));
+
+        $assignment->update(['term_start' => today()->addDay(), 'term_end' => null]);
+        app(AdminAssignmentService::class)->syncUserProjection($user);
+        $this->get(route('dashboard'))->assertRedirect(route('authority-context.index'));
+
+        $this->travel(1)->day();
+        $this->get(route('dashboard'))->assertOk();
+    }
+
     public function test_student_cannot_access_admin_application_routes(): void
     {
         $student = $this->createStudent();
@@ -1451,7 +1478,7 @@ class AdminOnboardingTest extends TestCase
             'email' => 'osa@usm.edu.ph',
             'password' => null,
         ]);
-        $user->assignRole('Super Admin (OSA)');
+        $this->grantOsaAuthority($user);
 
         return $user;
     }

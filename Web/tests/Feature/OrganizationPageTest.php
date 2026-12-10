@@ -9,7 +9,6 @@ use App\Models\OrganizationOfficer;
 use App\Models\OrganizationOfficerRoster;
 use App\Models\SchoolYear;
 use App\Models\User;
-use App\Services\AdminAssignmentService;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -24,7 +23,7 @@ class OrganizationPageTest extends TestCase
     {
         parent::setUp();
         $this->seed(RolePermissionSeeder::class);
-        $this->osa = $this->userWithRole(AdminAssignmentService::OSA_ROLE);
+        $this->osa = $this->grantOsaAuthority(User::factory()->create());
     }
 
     public function test_osa_opens_any_organization_from_the_registry_without_an_active_school_year(): void

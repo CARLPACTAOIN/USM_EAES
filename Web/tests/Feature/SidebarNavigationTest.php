@@ -234,7 +234,7 @@ class SidebarNavigationTest extends TestCase
     private function osa(): User
     {
         $osa = User::factory()->create();
-        $osa->assignRole('Super Admin (OSA)');
+        $this->grantOsaAuthority($osa);
 
         return $osa;
     }

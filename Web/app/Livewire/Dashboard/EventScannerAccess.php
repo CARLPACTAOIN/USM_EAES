@@ -322,9 +322,10 @@ class EventScannerAccess extends Component
         $eventAllowsSync = in_array($event->status, [Event::STATUS_APPROVED, Event::STATUS_COMPLETED], true);
         $receiptSession = $event->scannerSessions->firstWhere('id', $this->receiptSessionId);
         $receipts = $receiptSession?->confirmedReceipts()
+            ->with('student:id,name')
             ->latest('server_received_at')
             ->orderByDesc('id')
-            ->simplePaginate(10, ['id', 'dedup_key', 'scan_type', 'scanned_at', 'server_received_at'], 'scanner-receipts');
+            ->simplePaginate(10, ['id', 'student_id', 'dedup_key', 'scan_type', 'scanned_at', 'server_received_at'], 'scanner-receipts');
 
         return view('livewire.dashboard.event-scanner-access', [
             'event' => $event,
@@ -387,7 +388,8 @@ class EventScannerAccess extends Component
             ->withCount([
                 'confirmedReceipts as received_scans_count',
                 'confirmedReceipts as processing_scans_count' => fn (Builder $query) => $query->whereNotNull('student_id')->whereNull('processed_at'),
-                'confirmedReceipts as unlinked_scans_count' => fn (Builder $query) => $query->whereNull('student_id'),
+                'confirmedReceipts as unlinked_codes_count' => fn (Builder $query) => $query->whereNull('student_id')
+                    ->select([])->selectRaw('count(distinct raw_scans.qr_code_value)'),
             ])
             ->latest('activated_at')
             ->get()
@@ -408,7 +410,7 @@ class EventScannerAccess extends Component
         $routineUpload = $deadline !== null && $session->allowsRoutineUpload();
         $scopeId = $session->event_participation_scope_id ?? $session->assignment?->event_participation_scope_id;
         $hasRejections = $session->last_upload_rejected_count > 0;
-        $rejectionGuidance = 'Ask the operator to check the rejection reasons in the scanner app and retry eligible scans.';
+        $rejectionGuidance = 'Ask the operator to check the rejection reasons in the scanner app.';
 
         return match (true) {
             $session->device_loss_audit_log_id !== null => [

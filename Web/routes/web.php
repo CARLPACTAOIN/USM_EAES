@@ -353,7 +353,26 @@ Route::get('/dev/login/{role}', function (string $role) {
 
     if ($role === 'Student') {
         $user->syncRoles('Student');
-    } elseif (! $user->adminAssignments()->where('role_name', $role)->where('status', AdminAssignment::STATUS_ACTIVE)->exists()) {
+    } elseif ($role === AdminAssignmentService::OSA_ROLE && ! $user->hasEffectiveOsaAuthority()) {
+        $assignments = app(AdminAssignmentService::class);
+
+        if ($assignments->activeOsaAssignments()->where('user_id', $user->id)->exists()) {
+            $assignments->syncUserProjection($user);
+        } else {
+            $assignments->createAssignment(
+                user: $user,
+                roleName: $role,
+                organization: null,
+                college: null,
+                academicYear: AdminAssignment::YEAR_UNASSIGNED,
+                termStart: null,
+                termEnd: null,
+                positionTitle: 'Dev Login',
+                approvedBy: $user,
+                isPrimaryAdmin: false,
+            );
+        }
+    } elseif ($role !== AdminAssignmentService::OSA_ROLE && ! $user->adminAssignments()->where('role_name', $role)->where('status', AdminAssignment::STATUS_ACTIVE)->exists()) {
         app(AdminAssignmentService::class)->createAssignment(
             user: $user,
             roleName: $role,
@@ -368,6 +387,7 @@ Route::get('/dev/login/{role}', function (string $role) {
         );
     }
 
+    $user->unsetRelation('roles');
     Auth::login($user);
 
     if ($user->hasAnyRole(['Super Admin (OSA)', 'USG Admin', 'LSG Admin', 'Society Admin', 'Academic Unit Admin', 'Office Event Admin', 'HR Admin'])) {

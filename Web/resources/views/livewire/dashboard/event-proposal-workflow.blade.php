@@ -35,7 +35,8 @@
         @endif
 
         @if($canAmendVenue)
-            <details class="proposal-disclosure" wire:ignore.self>
+            <details id="change-approved-venue" class="proposal-disclosure" wire:ignore.self
+                     x-data x-init="if (window.location.hash === '#change-approved-venue') $el.open = true">
                 <summary>Change the approved venue</summary>
                 <form wire:submit="startVenueAmendment">
                     <p>This replaces your current permit. Scanning locks and active scanner sessions end now, then the proposal returns to you so you can choose a new venue. Scanning unlocks after OSA approves the new permit.</p>

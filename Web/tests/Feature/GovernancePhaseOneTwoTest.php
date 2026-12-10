@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\SchoolYear;
 use App\Models\User;
 use App\Services\AdminAssignmentService;
+use App\Services\AdminScopeService;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -34,6 +35,7 @@ class GovernancePhaseOneTwoTest extends TestCase
         $this->assertSame('bootstrap', $assignment->source_type);
         $this->assertNull($assignment->school_year_id);
         $this->assertTrue($existing->fresh()->hasRole(AdminAssignmentService::OSA_ROLE));
+        $this->actingAs($existing->fresh())->get(route('dashboard.admin-users'))->assertOk();
         $this->assertSame('bootstrap', AuditLog::where('target_id', $assignment->id)->sole()->details['source_type']);
 
         $this->artisan('eaes:create-first-osa', ['email' => 'second@usm.edu.ph', 'name' => 'Second OSA'])
@@ -41,6 +43,45 @@ class GovernancePhaseOneTwoTest extends TestCase
             ->assertFailed();
 
         $this->assertDatabaseMissing('users', ['email' => 'second@usm.edu.ph']);
+    }
+
+    public function test_osa_requires_an_effective_assignment_even_when_the_role_remains(): void
+    {
+        $osa = User::factory()->create();
+        $osa->assignRole(AdminAssignmentService::OSA_ROLE);
+        $scopes = app(AdminScopeService::class);
+
+        $this->assertNull($scopes->forUser($osa));
+        $this->assertTrue($scopes->lacksAuthorityAssignment($osa));
+        $this->actingAs($osa)->get(route('dashboard.admin-users'))->assertForbidden();
+        $this->get(route('dashboard.officer-roster-workspace.index'))->assertForbidden();
+
+        $assignment = $osa->adminAssignments()->create([
+            'role_name' => AdminAssignmentService::OSA_ROLE,
+            'academic_year' => AdminAssignment::YEAR_UNASSIGNED,
+            'status' => AdminAssignment::STATUS_ACTIVE,
+        ]);
+
+        $this->assertSame($assignment->id, $scopes->forUser($osa)?->assignment?->id);
+        $this->assertFalse($scopes->lacksAuthorityAssignment($osa));
+        $this->get(route('dashboard.admin-users'))->assertOk();
+
+        $assignment->update(['term_end' => today()->subDay()]);
+        $this->assertNull($scopes->forUser($osa));
+        $this->get(route('dashboard.admin-users'))->assertForbidden();
+
+        $assignment->update(['term_end' => null, 'term_start' => today()->addDay()]);
+        $this->assertTrue($scopes->lacksAuthorityAssignment($osa));
+        $this->get(route('dashboard.admin-users'))->assertForbidden();
+    }
+
+    public function test_osa_api_scope_requires_effective_authority(): void
+    {
+        $osa = User::factory()->create()->assignRole(AdminAssignmentService::OSA_ROLE);
+
+        $this->withToken($osa->createToken('test')->plainTextToken)
+            ->getJson('/api/v1/events')
+            ->assertForbidden();
     }
 
     public function test_osa_appointment_and_revocation_update_roles_and_audit(): void

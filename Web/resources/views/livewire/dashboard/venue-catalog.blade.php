@@ -31,6 +31,7 @@
                                 </td>
                                 <td>
                                     <p>{{ $venue->managing_office }}</p>
+                                    <p class="text-xs text-(--color-text-secondary)">Custodian: {{ $venue->custodianAssignments->pluck('user.name')->filter()->unique()->join(', ') ?: 'Unassigned' }}</p>
                                     <p class="text-xs text-(--color-text-tertiary)">{{ Str::limit($venue->inquiry_instructions, 70) ?: 'No inquiry instructions' }}</p>
                                 </td>
                                 <td>{{ $venue->college?->code ?? 'University-wide' }}</td>
@@ -63,7 +64,7 @@
                 </table>
             </div>
         </section>
-        <section class="card p-5"><h2 class="text-lg font-semibold">{{ $venueId ? 'Edit venue' : 'Add venue' }}</h2><form wire:submit="save" class="mt-4 space-y-4">
+        <section class="card p-5"><h2 class="text-lg font-semibold">{{ $venueId ? 'Edit venue' : 'Add venue' }}</h2><form wire:key="venue-form-{{ $venueId ?? 'new' }}-{{ $formVersion }}" wire:submit="save" class="mt-4 space-y-4">
             <x-error-summary title="Venue was not saved." />
             <div><label class="form-label" for="venue-name">Venue name</label><input id="venue-name" class="form-input @error('name') form-input-error @enderror" wire:model="name" required>@error('name')<p class="form-error">{{ $message }}</p>@enderror</div>
             <div><label class="form-label" for="campus-location">Campus location</label><input id="campus-location" class="form-input @error('campusLocation') form-input-error @enderror" wire:model="campusLocation" required>@error('campusLocation')<p class="form-error">{{ $message }}</p>@enderror</div>

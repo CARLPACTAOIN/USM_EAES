@@ -7,7 +7,6 @@ use App\Models\Organization;
 use App\Models\OrganizationOfficer;
 use App\Models\OrganizationOfficerRoster;
 use App\Models\SchoolYear;
-use App\Services\AdminAssignmentService;
 use App\Services\AdminScopeService;
 use App\Services\OfficerRosters\OfficerRosterAuthorization;
 use App\Support\Navigation\Breadcrumbs;
@@ -24,7 +23,7 @@ class OrganizationController extends Controller
     ): View {
         $user = $request->user();
         $schoolYear = SchoolYear::active();
-        $isOsa = $user->hasRole(AdminAssignmentService::OSA_ROLE);
+        $isOsa = $user->hasEffectiveOsaAuthority();
 
         abort_unless($isOsa || $authorization->accessibleOrganizations($user, $schoolYear)
             ->whereKey($organization->id)->exists(), 403);

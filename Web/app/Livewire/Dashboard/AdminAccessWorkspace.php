@@ -457,7 +457,7 @@ class AdminAccessWorkspace extends Component
 
     private function authorizeOsa(): void
     {
-        abort_unless(auth()->user()?->hasRole(AdminAssignmentService::OSA_ROLE), 403);
+        abort_unless(auth()->user()?->hasEffectiveOsaAuthority(), 403);
     }
 
     private function resetFeedback(): void

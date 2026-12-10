@@ -20,17 +20,19 @@ class AdminScopeService
 
     public function forUser(User $user): ?AdminScope
     {
-        if ($user->hasRole('Super Admin (OSA)')) {
-            return new AdminScope(
-                assignment: null,
-                roleName: 'Super Admin (OSA)',
+        if ($user->hasRole(AdminAssignmentService::OSA_ROLE)) {
+            $assignment = $user->adminAssignments()->effectiveOsa()->latest('approved_at')->first();
+
+            return $assignment ? new AdminScope(
+                assignment: $assignment,
+                roleName: AdminAssignmentService::OSA_ROLE,
                 organizationId: null,
                 collegeId: null,
                 departmentId: null,
                 schoolYearId: null,
                 organization: null,
                 college: null,
-            );
+            ) : null;
         }
 
         $assignments = $this->availableAssignmentsFor($user);
@@ -76,8 +78,12 @@ class AdminScopeService
             ->with(['organization', 'college', 'department', 'schoolYear'])
             ->currentlyEffective()
             ->whereIn('role_name', AdminAssignmentService::ADMIN_ROLES)
+            ->when(! $user->hasRole(AdminAssignmentService::OSA_ROLE), fn ($query) => $query
+                ->where('role_name', '!=', AdminAssignmentService::OSA_ROLE))
             ->where(function ($query): void {
+                // OSA authority is university-wide, including legacy assignments linked to a year.
                 $query->whereNull('school_year_id')
+                    ->orWhere('role_name', AdminAssignmentService::OSA_ROLE)
                     ->orWhereHas('schoolYear', fn ($schoolYearQuery) => $schoolYearQuery
                         ->where('status', SchoolYear::STATUS_ACTIVE));
 
@@ -100,7 +106,7 @@ class AdminScopeService
 
     public function requiresSelection(User $user): bool
     {
-        if ($user->hasRole('Super Admin (OSA)')) {
+        if ($user->hasRole(AdminAssignmentService::OSA_ROLE)) {
             return false;
         }
 
@@ -117,8 +123,8 @@ class AdminScopeService
 
     public function lacksAuthorityAssignment(User $user): bool
     {
-        if ($user->hasRole('Super Admin (OSA)')) {
-            return false;
+        if ($user->hasRole(AdminAssignmentService::OSA_ROLE)) {
+            return ! $user->hasEffectiveOsaAuthority();
         }
 
         if (! $user->hasAnyRole(AdminAssignmentService::ADMIN_ROLES)) {

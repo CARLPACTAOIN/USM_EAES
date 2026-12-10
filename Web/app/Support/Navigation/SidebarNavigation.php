@@ -49,7 +49,7 @@ class SidebarNavigation
             return [];
         }
 
-        $isOsa = $user->hasRole('Super Admin (OSA)');
+        $isOsa = $user->hasEffectiveOsaAuthority();
         $isAdmin = $user->hasAnyRole(self::ADMIN_ROLES);
         $isStudent = $user->hasRole('Student');
         $organizationId = $currentAdminScope?->organizationId;

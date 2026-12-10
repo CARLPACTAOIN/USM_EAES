@@ -928,7 +928,7 @@ class ProposalWorkflowAssignmentResolutionTest extends TestCase
         $president->assignRole('Society Admin');
         $secretary->assignRole('Society Admin');
         $adviser->assignRole('Faculty');
-        $osa->assignRole('Super Admin (OSA)');
+        $this->grantOsaAuthority($osa);
         $security?->assignRole('Chief Security');
 
         $roster = OrganizationOfficerRoster::create([
@@ -961,7 +961,6 @@ class ProposalWorkflowAssignmentResolutionTest extends TestCase
         }
 
         $this->adminAssignment($dean, 'College Dean', 'Dean, College of Science and Mathematics', college: $college);
-        app(AdminAssignmentService::class)->appointOsa($osa, $osa);
 
         if ($security) {
             $this->adminAssignment($security, 'Chief Security', 'Chief Security Officer');

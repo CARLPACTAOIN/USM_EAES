@@ -271,7 +271,12 @@ class EmailDeliveryTest extends TestCase
         $this->artisan('eaes:update-event-lifecycles')->assertSuccessful();
         $this->assertSame(EventLifecycleService::PHASE_EVALUATION_OPEN, $event->fresh()->lifecycle_phase);
         $this->assertSame([$eligible->id], EmailDelivery::pluck('user_id')->all());
-        Mail::assertSent(EventiaNotificationMail::class, $eligible->email);
+        Mail::assertSent(EventiaNotificationMail::class, function (EventiaNotificationMail $mail) use ($eligible): bool {
+            $mail->assertSeeInHtml('Closes Dec 1, 2026 4:00 PM UTC+08:00');
+            $mail->assertSeeInText('Closes Dec 1, 2026 4:00 PM UTC+08:00');
+
+            return $mail->hasTo($eligible->email);
+        });
 
         $this->attend($event, $day, $late);
         $this->artisan('eaes:dispatch-emails')->expectsOutput('Enqueued 1 evaluation email(s).')->assertSuccessful();

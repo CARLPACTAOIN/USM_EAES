@@ -147,6 +147,9 @@
                         </ul>
                     @endif
                     <a class="text-link" href="{{ route('dashboard.events.checklist', $event) }}">Approval record</a>
+                    @if($canAmendVenue)
+                        <p><a class="text-link" href="{{ route('dashboard.events.checklist', $event) }}#change-approved-venue">Change the approved venue</a></p>
+                    @endif
                 </section>
                 @endunless
             </div>

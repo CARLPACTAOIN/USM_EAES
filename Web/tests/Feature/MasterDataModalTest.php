@@ -18,7 +18,7 @@ class MasterDataModalTest extends TestCase
     public function test_departments_share_one_edit_dialog_and_a_failed_edit_reopens_it_with_its_input(): void
     {
         $this->seed(RolePermissionSeeder::class);
-        $osa = User::factory()->create()->assignRole('Super Admin (OSA)');
+        $osa = $this->grantOsaAuthority(User::factory()->create());
         $college = College::factory()->create();
         $otherCollege = College::factory()->create();
         $departments = Department::factory()->count(3)->sequence(

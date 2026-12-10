@@ -185,14 +185,17 @@ class DemoScenarioSeeder extends Seeder
         $dean = $this->account('College Dean', 'Ma. Elena Santos', 'Faculty', $academic);
         $security = $this->account('Chief Security', 'Ernesto Reyes', 'Chief Security');
         $custodian = $this->account('Venue Custodian', 'Teresita Ramos');
-        $president = $this->student('Society Admin / President', 'Janelle Dizon', 'PRES', $society, $program, $year);
-        $secretary = $this->student('Society Admin / Secretary and LSG Admin', 'Paolo Aquino', 'SEC', $society, $program, $year);
-        $student = $this->student('Student', 'Mikaela Bautista', 'STU', $society, $program, $year);
-        $scanner = $this->student('Scanner / Student', 'Nico Tolentino', 'SCAN', $society, $program, $year);
+        $president = $this->student('Society Admin / President', 'Janelle Dizon', 'PRES', '26-90200', $society, $program, $year);
+        $secretary = $this->student('Society Admin / Secretary and LSG Admin', 'Paolo Aquino', 'SEC', '26-90201', $society, $program, $year);
+        $student = $this->student('Student', 'Mikaela Bautista', 'STU', '26-90202', $society, $program, $year);
+        $scanner = $this->student('Scanner / Student', 'Nico Tolentino', 'SCAN', '26-90203', $society, $program, $year);
         $scanner->assignRole('Scanner');
         $this->account('Incomplete-profile Student', 'Carmela Flores', 'Student');
 
-        $this->assignment($osa, 'Super Admin (OSA)', $year, $osa);
+        app(AdminAssignmentService::class)->createAssignment(
+            $osa, AdminAssignmentService::OSA_ROLE, null, null, AdminAssignment::YEAR_UNASSIGNED,
+            null, null, AdminAssignmentService::OSA_ROLE, $osa, isPrimaryAdmin: false,
+        );
         $this->assignment($this->account('USG Admin', 'Gabriel Navarro'), 'USG Admin', $year, $osa, $usg);
         $this->assignment($this->account('LSG Admin', 'Isabel Garcia'), 'LSG Admin', $year, $osa, $lsg);
         $this->assignment($this->account('Academic Unit Admin', 'Janine Cruz'), 'Academic Unit Admin', $year, $osa, $academic);
@@ -213,15 +216,16 @@ class DemoScenarioSeeder extends Seeder
         }
 
         $rosters = app(OfficerRosterService::class);
-        $roster = $rosters->submit($society, $year, [
+        // The President already held office during the historical camp.
+        $roster = Carbon::withTestNow(now()->subDays(13), fn () => $rosters->submit($society, $year, [
             'attestation_text' => 'The elected officers were confirmed during the general assembly at USM Kabacan.',
             'officers' => [
                 ['user_id' => $president->id, 'position_key' => 'president'],
                 ['user_id' => $secretary->id, 'position_key' => 'secretary'],
                 ['user_id' => $adviser->id, 'position_key' => 'adviser'],
             ],
-        ], $osa);
-        $rosters->verifyRoster($roster, $adviser, 'Election results and current enrollment verified.');
+        ], $osa));
+        Carbon::withTestNow(now()->subDays(13), fn () => $rosters->verifyRoster($roster, $adviser, 'Election results and current enrollment verified.'));
         $rosters->createChangeRequest($society, [
             'old_officer_id' => $roster->officers()->where('position_key', 'secretary')->sole()->id,
             'request_type' => OfficerChangeRequest::TYPE_REPLACEMENT,
@@ -353,11 +357,11 @@ class DemoScenarioSeeder extends Seeder
         return $user;
     }
 
-    private function student(string $email, string $name, string $number, Organization $organization, Program $program, SchoolYear $year, string $level = '2nd_year'): User
+    private function student(string $email, string $name, string $number, string $studentId, Organization $organization, Program $program, SchoolYear $year, string $level = '2nd_year'): User
     {
         $student = $this->account($email, $name, 'Student', $organization);
         $student->update([
-            'student_id_number' => 'DEMO-CT-'.$number,
+            'student_id_number' => $studentId,
             'qr_code_value' => 'DEMO-CT-'.$number,
             'program_id' => $program->id,
             'program_code' => $program->code,
@@ -383,7 +387,7 @@ class DemoScenarioSeeder extends Seeder
         return app(AdminAssignmentService::class)->createAssignment(
             $user, $role, $organization, $organization?->resolvedCollege(), $year->label,
             $year->starts_on->toDateString(), $year->ends_on->toDateString(), $role, $osa,
-            isPrimaryAdmin: ! in_array($role, ['Super Admin (OSA)', 'Academic Unit Admin', 'LSG Admin'], true),
+            isPrimaryAdmin: ! in_array($role, ['Academic Unit Admin', 'LSG Admin'], true),
             department: $organization?->department,
         );
     }
@@ -615,6 +619,7 @@ class DemoScenarioSeeder extends Seeder
             sprintf('s.scenario.civic%03d@usm.edu.ph', $number),
             $faker->randomElement($givenNames).' '.$faker->randomElement($familyNames),
             (string) $number,
+            sprintf('26-%05d', 90300 + $number),
             $society,
             $program,
             $year,
@@ -624,6 +629,7 @@ class DemoScenarioSeeder extends Seeder
             "s.scenario.guest{$number}@usm.edu.ph",
             $faker->randomElement($givenNames).' '.$faker->randomElement($familyNames),
             'GUEST-'.$number,
+            sprintf('26-%05d', 90400 + $number),
             $visitors,
             $program,
             $year,

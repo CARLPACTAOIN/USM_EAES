@@ -74,7 +74,7 @@ class AdminAssignmentService
         return DB::transaction(function () use ($user, $actor): AdminAssignment {
             $this->lockOsaRole();
 
-            if (! $actor->fresh()?->hasRole(self::OSA_ROLE)) {
+            if (! $actor->fresh()?->hasEffectiveOsaAuthority()) {
                 throw ValidationException::withMessages(['osa' => 'Only OSA staff can appoint OSA staff.']);
             }
 
@@ -121,7 +121,7 @@ class AdminAssignmentService
         return DB::transaction(function () use ($user, $roleName, $schoolYear, $scope, $actor, $scopeColumn): AdminAssignment {
             $schoolYear = SchoolYear::query()->lockForUpdate()->findOrFail($schoolYear->id);
 
-            if (! $actor->fresh()?->hasRole(self::OSA_ROLE)) {
+            if (! $actor->fresh()?->hasEffectiveOsaAuthority()) {
                 throw ValidationException::withMessages(['appointment_role' => 'Only OSA staff can appoint institutional approvers.']);
             }
 
@@ -203,7 +203,7 @@ class AdminAssignmentService
             $assignment->refresh();
 
             abort_unless($assignment->source_type === AdminAssignment::SOURCE_OSA_DESIGNATION, 404);
-            abort_unless($actor->fresh()?->hasRole(self::OSA_ROLE), 403);
+            abort_unless($actor->fresh()?->hasEffectiveOsaAuthority(), 403);
 
             if ($assignment->status === AdminAssignment::STATUS_ACTIVE) {
                 $this->revokeAssignment($assignment, $actor, $reason);
@@ -304,7 +304,7 @@ class AdminAssignmentService
                 $this->lockOsaRole();
                 $assignment->refresh();
 
-                if ($assignment->status !== AdminAssignment::STATUS_ACTIVE || ! $revokedBy->fresh()?->hasRole(self::OSA_ROLE)) {
+                if ($assignment->status !== AdminAssignment::STATUS_ACTIVE || ! $revokedBy->fresh()?->hasEffectiveOsaAuthority()) {
                     throw ValidationException::withMessages(['osa' => 'Only OSA staff can revoke active OSA assignments.']);
                 }
 
@@ -369,7 +369,15 @@ class AdminAssignmentService
     public function syncUserProjection(User $user): void
     {
         $activeAssignments = $user->adminAssignments()
-            ->currentlyEffective()
+            ->where(fn (Builder $query) => $query->currentlyEffective()
+                // Keep the permission projection ready for ordinary assignments scheduled to start later.
+                ->orWhere(fn (Builder $scheduled) => $scheduled
+                    ->where('status', AdminAssignment::STATUS_ACTIVE)
+                    ->whereDate('term_start', '>', today())
+                    ->where(fn (Builder $term) => $term->whereNull('term_end')->orWhereColumn('term_end', '>=', 'term_start'))
+                    ->whereNotIn('role_name', [self::OSA_ROLE, 'Venue Custodian'])
+                    ->where(fn (Builder $source) => $source->whereNull('source_type')
+                        ->orWhere('source_type', '!=', AdminAssignment::SOURCE_OSA_OVERRIDE))))
             ->orderByDesc('is_primary_admin')
             ->orderByDesc('approved_at')
             ->get();
@@ -395,7 +403,7 @@ class AdminAssignmentService
 
     public function activeOsaAssignments(): Builder
     {
-        return AdminAssignment::where('role_name', self::OSA_ROLE)->currentlyEffective();
+        return AdminAssignment::query()->effectiveOsa();
     }
 
     private function assertAdminRole(string $roleName): void

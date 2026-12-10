@@ -184,7 +184,7 @@ class EventWorkspacePageTest extends TestCase
     public function test_osa_can_review_submitted_proposals_and_cannot_open_drafts(): void
     {
         $event = Event::factory()->for($this->organizer)->create(['status' => Event::STATUS_SUBMITTED]);
-        $this->actingAs(User::factory()->create()->assignRole('Super Admin (OSA)'));
+        $this->actingAs($this->grantOsaAuthority(User::factory()->create()));
 
         $this->workspace($event)->assertOk()
             ->assertSeeLivewire('dashboard.event-participant-scopes')

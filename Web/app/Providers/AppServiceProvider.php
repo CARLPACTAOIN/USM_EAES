@@ -14,7 +14,6 @@ use App\Models\SchoolYear;
 use App\Models\User;
 use App\Observers\EventAnalyticsAudienceInvalidationObserver;
 use App\Observers\EventAnalyticsCacheInvalidationObserver;
-use App\Services\AdminAssignmentService;
 use App\Services\AdminScopeService;
 use App\Services\EventNotificationService;
 use App\Services\OfficerRosters\OfficerRosterAuthorization;
@@ -104,7 +103,7 @@ class AppServiceProvider extends ServiceProvider
                 $currentAdminScope = $adminScopes->forUser(auth()->user());
                 $authorityContexts = $adminScopes->availableAssignmentsFor(auth()->user());
                 $user = auth()->user();
-                if (! $user->hasRole(AdminAssignmentService::OSA_ROLE)
+                if (! $user->hasEffectiveOsaAuthority()
                     && Schema::hasTable('organization_officer_rosters') && Schema::hasTable('school_years')) {
                     $rosterOrganizationIds = app(OfficerRosterAuthorization::class)
                         ->accessibleOrganizations($user, SchoolYear::active())->pluck('id')->all();

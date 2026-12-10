@@ -347,7 +347,7 @@ class DemoDataSeeder extends Seeder
         $orgsMap = [];
 
         $osaAdmin = $this->upsertUser('osa.demo@usm.edu.ph', 'Demo OSA Admin', null, null, null);
-        $this->ensureAdminAssignment($assignmentService, $osaAdmin, 'Super Admin (OSA)', null, null, $academicYear, $osaAdmin);
+        $this->ensureAdminAssignment($assignmentService, $osaAdmin, AdminAssignmentService::OSA_ROLE, null, null, AdminAssignment::YEAR_UNASSIGNED, $osaAdmin, false);
         $demoVenue = Venue::firstOrCreate(
             ['name' => 'University Gymnasium', 'campus_location' => 'Main Campus'],
             [
@@ -447,7 +447,7 @@ class DemoDataSeeder extends Seeder
         $this->ensureAdminAssignment($assignmentService, $societyDemoAdmin, 'Society Admin', $psitsOrg, $ceitCollege, $academicYear, $osaAdmin, false);
 
         $studentDemo = $this->upsertUser('student.demo@usm.edu.ph', 'Demo Student', $psitsOrg, $ceitCollege, $bsisProgram, [
-            'student_id_number' => '2026-DEMO-001',
+            'student_id_number' => '26-90001',
             'qr_code_value' => 'EAES-DEMO-STUDENT-QR',
         ]);
         $studentDemo->assignRole('Student');
@@ -791,11 +791,13 @@ class DemoDataSeeder extends Seeder
         User $approvedBy,
         bool $isPrimaryAdmin = true
     ): void {
-        if ($user->adminAssignments()
-            ->where('role_name', $roleName)
-            ->where('status', AdminAssignment::STATUS_ACTIVE)
-            ->where('academic_year', $academicYear)
-            ->exists()) {
+        if ($roleName === AdminAssignmentService::OSA_ROLE
+            ? $service->activeOsaAssignments()->where('user_id', $user->id)->exists()
+            : $user->adminAssignments()
+                ->where('role_name', $roleName)
+                ->where('status', AdminAssignment::STATUS_ACTIVE)
+                ->where('academic_year', $academicYear)
+                ->exists()) {
             $service->syncUserProjection($user);
 
             return;
@@ -807,8 +809,8 @@ class DemoDataSeeder extends Seeder
             organization: $organization,
             college: $college,
             academicYear: $academicYear,
-            termStart: now()->toDateString(),
-            termEnd: now()->addYear()->toDateString(),
+            termStart: $roleName === AdminAssignmentService::OSA_ROLE ? null : now()->toDateString(),
+            termEnd: $roleName === AdminAssignmentService::OSA_ROLE ? null : now()->addYear()->toDateString(),
             positionTitle: $roleName,
             approvedBy: $approvedBy,
             isPrimaryAdmin: $isPrimaryAdmin

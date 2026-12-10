@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\AdminAssignment;
 use App\Models\Event;
 use App\Models\EventParticipationScope;
+use App\Models\ProposalWorkflowRun;
 use App\Models\ProposalWorkflowTask;
 use App\Models\User;
 use App\Notifications\EventWorkflowNotification;
@@ -217,7 +218,7 @@ class EventNotificationService
     {
         $task->loadMissing('workflowRun.event.organization');
         $event = $task->workflowRun?->event;
-        if (! $event) {
+        if (! $event || $this->hasFinalPermitNotice($task, $event)) {
             return 0;
         }
 
@@ -248,7 +249,7 @@ class EventNotificationService
     {
         $task->loadMissing('workflowRun.event.organization');
         $event = $task->workflowRun?->event;
-        if (! $event) {
+        if (! $event || $this->hasFinalPermitNotice($task, $event)) {
             return 0;
         }
 
@@ -275,6 +276,16 @@ class EventNotificationService
                 'remarks' => $task->remarks,
             ]
         );
+    }
+
+    private function hasFinalPermitNotice(ProposalWorkflowTask $task, Event $event): bool
+    {
+        return $event->status === Event::STATUS_APPROVED
+            && $event->permit_version > 0
+            && $task->workflowRun->event_participation_scope_id === null
+            && $task->workflowRun->status === ProposalWorkflowRun::STATUS_APPROVED
+            && $task->assigned_role === 'osa'
+            && (bool) $task->processStep?->is_gate;
     }
 
     public function notifyWorkflowTaskRejected(ProposalWorkflowTask $task): int
@@ -413,7 +424,7 @@ class EventNotificationService
         return $sent ? 1 : 0;
     }
 
-    public function notifyFinalPermitApproved(Event $event, int $versionNumber): int
+    public function notifyFinalPermitApproved(Event $event, int $versionNumber, bool $isAmendment = false): int
     {
         $scope = $this->participationScopesForNotification($event);
         $organizers = $this->organizerRecipients($scope);
@@ -425,7 +436,7 @@ class EventNotificationService
             'final_permit_approved',
             $scope,
             [
-                'title' => 'Digital permit approved',
+                'title' => $isAmendment ? 'Venue Amendment Approved' : 'Digital permit approved',
                 'body' => "Digital permit version {$versionNumber} approved for {$event->title}.",
                 'action_label' => 'View digital permit',
                 'action_url' => route('dashboard.events.permit-preview', $event),
@@ -493,6 +504,10 @@ class EventNotificationService
 
     public function notifyWorkflowTaskResubmitted(ProposalWorkflowTask $task): int
     {
+        if ($task->status !== ProposalWorkflowTask::STATUS_AVAILABLE) {
+            return 0;
+        }
+
         $task->loadMissing(['workflowRun.event.organization', 'assignedUser']);
 
         if (! $task->assignedUser) {

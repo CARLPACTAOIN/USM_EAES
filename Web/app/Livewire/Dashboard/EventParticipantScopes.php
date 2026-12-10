@@ -369,7 +369,7 @@ class EventParticipantScopes extends Component
     private function scopeActionState(Collection $eventScopes): array
     {
         $user = auth()->user();
-        $isOsa = (bool) $user?->hasRole('Super Admin (OSA)');
+        $isOsa = (bool) $user?->hasEffectiveOsaAuthority();
         $participationScopes = app(ParticipationScopeService::class);
 
         return $eventScopes
@@ -425,7 +425,7 @@ class EventParticipantScopes extends Component
 
     private function authorizeOsaScopeAction(EventParticipationScope $scope): void
     {
-        abort_unless(auth()->user()?->hasRole('Super Admin (OSA)'), 403);
+        abort_unless(auth()->user()?->hasEffectiveOsaAuthority(), 403);
         abort_unless($scope->event_id === $this->eventId, 404);
     }
 
@@ -436,7 +436,7 @@ class EventParticipantScopes extends Component
 
         return (bool) ($user
             && ! $this->isParticipatingWorkspace
-            && ! $user->hasRole('Super Admin (OSA)')
+            && ! $user->hasEffectiveOsaAuthority()
             && $user->can('create-proposals')
             && $adminScope?->canAccessEvent($event));
     }

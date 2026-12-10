@@ -425,6 +425,11 @@ class ProposalWorkflowNotificationTest extends TestCase
         ]);
 
         $notificationService = app(EventNotificationService::class);
+        $task->update(['status' => ProposalWorkflowTask::STATUS_BLOCKED]);
+        $this->assertSame(0, $notificationService->notifyWorkflowTaskResubmitted($task));
+        $this->assertSame(0, $this->approver1->notifications()->count());
+
+        $task->update(['status' => ProposalWorkflowTask::STATUS_AVAILABLE, 'available_at' => now()]);
         $sentCount = $notificationService->notifyWorkflowTaskResubmitted($task);
 
         $this->assertSame(1, $sentCount);

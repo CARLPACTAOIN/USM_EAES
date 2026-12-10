@@ -48,7 +48,7 @@ class ProposalProcessTemplateManagementTest extends TestCase
         $this->osa = User::factory()->create([
             'email' => 'osa.templates@usm.edu.ph',
         ]);
-        $this->osa->assignRole('Super Admin (OSA)');
+        $this->grantOsaAuthority($this->osa);
     }
 
     public function test_osa_can_create_and_edit_a_template_draft_with_steps_prerequisites_and_rules(): void
