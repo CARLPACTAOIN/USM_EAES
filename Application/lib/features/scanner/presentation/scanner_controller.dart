@@ -178,7 +178,7 @@ class ScannerController extends ChangeNotifier {
       return 'Device offline. Sync will resume when network returns.';
     }
     if (failedCount > 0) {
-      return 'Some scans failed to sync.';
+      return 'Scans need attention. See Scan Logs.';
     }
     if (pendingCount == 0 && failedCount == 0) {
       return 'All scans are synced.';
@@ -441,10 +441,12 @@ class ScannerController extends ChangeNotifier {
     required String eventId,
     required String? eventParticipationScopeId,
     required String? eventDayId,
+    required String? eventDaySessionId,
     required String value,
     required ScanType type,
   }) {
-    return '$eventId|${eventParticipationScopeId ?? ''}|${eventDayId ?? ''}|$value|${type.apiValue}';
+    return '$eventId|${eventParticipationScopeId ?? ''}|${eventDayId ?? ''}|'
+        '${eventDaySessionId ?? ''}|$value|${type.apiValue}';
   }
 
   Future<ScanCaptureResult> recordQr(
@@ -508,7 +510,6 @@ class ScannerController extends ChangeNotifier {
       }
       return await _recordScanValue(
         activeSession: activeSession,
-        lookupValue: value,
         storedQrValue: manual ? student?.qrCodeValue ?? value : value,
         manual: manual,
         student: student,
@@ -527,7 +528,6 @@ class ScannerController extends ChangeNotifier {
 
   Future<ScanCaptureResult> _recordScanValue({
     required ScannerSession activeSession,
-    required String lookupValue,
     required String storedQrValue,
     required bool manual,
     required RosterStudent? student,
@@ -542,7 +542,8 @@ class ScannerController extends ChangeNotifier {
       eventId: activeSession.eventId,
       eventParticipationScopeId: activeSession.eventParticipationScopeId,
       eventDayId: matchedSchedule?.dayId,
-      value: lookupValue,
+      eventDaySessionId: matchedSchedule?.sessionId,
+      value: storedQrValue,
       type: captureType,
     );
 
@@ -597,8 +598,9 @@ class ScannerController extends ChangeNotifier {
             unresolved: true,
             isDuplicate: false,
             kind: ScanResultKind.unresolved,
-            title: 'Saved as unresolved scan.',
+            title: 'Unresolved scan saved on this device.',
             detail: 'It will be checked during sync.',
+            dedupKey: dedupKey,
           )
         : ScanCaptureResult(
             success: true,
@@ -606,7 +608,8 @@ class ScannerController extends ChangeNotifier {
             isDuplicate: false,
             kind: ScanResultKind.success,
             title: student.name,
-            detail: '${student.name} captured as ${captureType.label}.',
+            detail: '${captureType.label} saved on this device. Pending sync.',
+            dedupKey: dedupKey,
           );
 
     statusMessage = result.detail;
@@ -802,6 +805,7 @@ class ScannerController extends ChangeNotifier {
 
       var confirmedTotal = 0;
       var unresolvedTotal = 0;
+      var rejectedTotal = 0;
       for (
         var offset = 0;
         offset < queued.length;
@@ -865,6 +869,7 @@ class ScannerController extends ChangeNotifier {
         for (final key in unconfirmed) {
           final reason = rejectionReasons[key] ?? 'unconfirmed';
           (failures[reason] ??= []).add(key);
+          if (rejectionReasons.containsKey(key)) rejectedTotal++;
         }
         for (final entry in failures.entries) {
           await _localDatabase.markFailed(
@@ -874,13 +879,29 @@ class ScannerController extends ChangeNotifier {
           unsettledKeys.removeWhere(entry.value.contains);
         }
 
+        final rejection = rejectionReasons[lastScanResult?.dedupKey];
+        if (rejection != null &&
+            unconfirmed.contains(lastScanResult?.dedupKey)) {
+          lastScanResult = ScanCaptureResult(
+            success: false,
+            unresolved: false,
+            isDuplicate: false,
+            kind: ScanResultKind.error,
+            title: 'Scan rejected',
+            detail:
+                scanRejectionMessage(rejection) ??
+                rejection.replaceAll('_', ' '),
+          );
+        }
+
         await _refreshCounts(activeSession.eventId);
         confirmedTotal += confirmedKeys.length;
         unresolvedTotal += (response['unresolved_count'] as num?)?.toInt() ?? 0;
         unresolvedLastSync = unresolvedTotal;
         statusMessage =
             'Uploaded $confirmedTotal scans. '
-            '$unresolvedLastSync require server-side lookup.';
+            '$unresolvedLastSync require server-side lookup.'
+            '${rejectedTotal == 0 ? '' : ' $rejectedTotal rejected. See Scan Logs.'}';
 
         await _localDatabase.upsertEventSummary(
           EventSummary(
@@ -1417,6 +1438,7 @@ class ScanCaptureResult {
     required this.kind,
     required this.title,
     required this.detail,
+    this.dedupKey,
   });
 
   final bool success;
@@ -1425,4 +1447,5 @@ class ScanCaptureResult {
   final ScanResultKind kind;
   final String title;
   final String detail;
+  final String? dedupKey;
 }

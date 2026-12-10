@@ -1,6 +1,24 @@
 import 'scan_sync_status.dart';
 import 'scan_type.dart';
 
+String? scanRejectionMessage(String reason) => switch (reason) {
+  'invalid_time_anchor' => 'Capture time evidence is invalid for this session.',
+  'legacy_capture_after_cutover' =>
+    'New captures require trusted time evidence.',
+  'device_mismatch' => 'Scan belongs to another device.',
+  'outside_scanner_session' => 'Capture was outside this scanner session.',
+  'out_of_scope' => 'The attendee is outside this scanner scope.',
+  'time_in_window_not_open' => 'The early check-in window has not opened.',
+  'time_out_window_not_open' => 'Time-out opens when the event starts.',
+  'time_in_window_closed' => 'Time-in is closed for this event.',
+  'time_out_window_closed' => 'Time-out is closed for this event.',
+  'session_time_in_window_closed' => 'Time-in is outside the session window.',
+  'session_time_out_window_closed' => 'Time-out is outside the session window.',
+  'session_window_closed' => 'Capture was outside the active session window.',
+  'not_stored' => 'The server did not store this scan.',
+  _ => null,
+};
+
 class OfflineScan {
   const OfflineScan({
     this.localId,

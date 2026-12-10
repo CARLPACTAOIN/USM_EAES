@@ -299,7 +299,7 @@ class OfficerAuthorityProjectionTest extends TestCase
 
         $this->get(route('authority-context.index'))
             ->assertOk()
-            ->assertSee('No active administrative authority is assigned to this account.');
+            ->assertSee('No active administrative role is assigned to this account.');
     }
 
     public function test_api_lists_use_selected_exact_authority_context_not_broad_role_scope(): void

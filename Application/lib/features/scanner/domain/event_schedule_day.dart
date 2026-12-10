@@ -30,7 +30,7 @@ class EventScheduleDay {
     return {
       'id': id,
       'day_number': dayNumber,
-      'date': date?.toIso8601String(),
+      'date': date?.toIso8601String().split('T').first,
       'start_time': startTime,
       'end_time': endTime,
       'sessions': sessions.map((session) => session.toJson()).toList(),
@@ -60,7 +60,17 @@ class EventScheduleDay {
 
   static DateTime? _parseDate(Object? value) {
     if (value == null) return null;
-    return DateTime.tryParse(value.toString());
+    final parsed = DateTime.tryParse(value.toString());
+    if (parsed == null) return null;
+    // Older Laravel payloads serialized Manila midnight as 16:00 UTC.
+    final calendarDate =
+        parsed.isUtc &&
+            parsed.hour == 16 &&
+            parsed.minute == 0 &&
+            parsed.second == 0
+        ? parsed.add(const Duration(hours: 8))
+        : parsed;
+    return DateTime(calendarDate.year, calendarDate.month, calendarDate.day);
   }
 
   static String? _stringOrNull(Object? value) {

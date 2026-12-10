@@ -7,6 +7,7 @@ use App\Models\Organization;
 use App\Models\OrganizationOfficerRoster;
 use App\Models\SchoolYear;
 use App\Models\User;
+use App\Notifications\EventWorkflowNotification;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -99,6 +100,20 @@ class OfficerRosterApplicationManager
             $roster->submitted_at = now();
             $roster->save();
             $this->audit($roster, $actor, 'submit-officer-roster');
+
+            // Tell the designated Adviser a roster is waiting for verification (walkthrough F-085).
+            $this->authorization->designatedAdviser($organization, $schoolYear)?->notify(new EventWorkflowNotification([
+                'notification_key' => 'officer-roster-submitted:'.$roster->id.':'.$roster->submitted_at->timestamp,
+                'kind' => 'officer-roster-submitted',
+                'title' => 'Officer roster ready for verification',
+                'body' => ($organization->acronym ?: $organization->name).' submitted its '.$schoolYear->label.' officer roster.',
+                'action_label' => 'Review roster',
+                'action_url' => route('dashboard.officer-roster-workspace.show', $schoolYear->status === SchoolYear::STATUS_ACTIVE
+                    ? [$organization]
+                    : [$organization, 'school_year' => $schoolYear->id]),
+                'severity' => 'info',
+                'needs_action' => true,
+            ]));
 
             return $roster->load('officers.user');
         });

@@ -68,7 +68,7 @@ class WorkflowTaskController extends Controller
 
         return redirect()
             ->route('dashboard.workflow-tasks.show', $task)
-            ->with('success', 'Workflow task reassigned with assignment history recorded.');
+            ->with('success', 'Approval task reassigned with assignment history recorded.');
     }
 
     public function decide(DecideWorkflowTaskRequest $request, ProposalWorkflowTask $task): RedirectResponse
@@ -86,7 +86,7 @@ class WorkflowTaskController extends Controller
 
         return redirect()
             ->route('dashboard.workflow-tasks.show', $task)
-            ->with('success', 'Workflow task decision recorded in the Approval Trail.');
+            ->with('success', 'Approval task decision recorded in the approval trail.');
     }
 
     /**

@@ -1,4 +1,4 @@
-<x-layouts.app :title="'Performance Intelligence — Eventia'">
+<x-layouts.app :title="'Analytics — Eventia'">
     @livewire('dashboard.analytics-overview-filters', [
         'selectedSchoolYear' => request('school_year', request('school_year_id', '')),
         'selectedSemester' => request('semester', ''),

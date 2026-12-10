@@ -129,18 +129,27 @@ class SchoolYearLifecycleService
                 ->where('id', '!=', $schoolYear->id)
                 ->get();
 
+            $closedSchoolYears = [];
             foreach ($previousActiveYears as $previousActiveYear) {
+                $transitionWasOpen = $previousActiveYear->isTransitionOpen();
                 $previousActiveYear->forceFill([
                     'status' => SchoolYear::STATUS_CLOSED,
                     'closed_by' => $actor->id,
                     'closed_at' => $now,
-                    'transition_closed_by' => $previousActiveYear->isTransitionOpen()
+                    'transition_closed_by' => $transitionWasOpen
                         ? $actor->id
                         : $previousActiveYear->transition_closed_by,
-                    'transition_closed_at' => $previousActiveYear->isTransitionOpen()
+                    'transition_closed_at' => $transitionWasOpen
                         ? $now
                         : $previousActiveYear->transition_closed_at,
                 ])->save();
+
+                $closedSchoolYears[] = [
+                    'id' => $previousActiveYear->id,
+                    'label' => $previousActiveYear->label,
+                    'transition_was_open' => $transitionWasOpen,
+                    'transition_closed_at' => $previousActiveYear->transition_closed_at?->toIso8601String(),
+                ];
             }
 
             $schoolYear->update([
@@ -151,7 +160,7 @@ class SchoolYearLifecycleService
                 'closed_at' => null,
             ]);
 
-            $this->audit($schoolYear, $actor, 'activate-school-year');
+            $this->audit($schoolYear, $actor, 'activate-school-year', ['closed_school_years' => $closedSchoolYears]);
 
             return $schoolYear->fresh($this->relationships());
         }, attempts: 5);

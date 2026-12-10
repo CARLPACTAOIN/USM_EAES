@@ -25,7 +25,8 @@ class OfficerRosterWorkspaceController extends Controller
 
     public function index(Request $request): View
     {
-        $schoolYear = SchoolYear::active();
+        $schoolYear = $this->requestedSchoolYear($request);
+        $yearOptions = $this->yearOptions();
         $isOsa = $request->user()->hasRole(AdminAssignmentService::OSA_ROLE);
         $organizations = $this->authorization->accessibleOrganizations($request->user(), $schoolYear)
             ->orderBy('name')->get();
@@ -35,7 +36,7 @@ class OfficerRosterWorkspaceController extends Controller
             ->get()->keyBy('organization_id') ?? collect();
         $locked = $this->authorization->rosterLocks($schoolYear)->pluck('organization_id')->flip();
 
-        return view('dashboard.officer-rosters.index', compact('schoolYear', 'isOsa', 'organizations', 'rosters', 'locked'));
+        return view('dashboard.officer-rosters.index', compact('schoolYear', 'isOsa', 'organizations', 'rosters', 'locked', 'yearOptions'));
     }
 
     public function show(Request $request, Organization $organization): View
@@ -60,7 +61,7 @@ class OfficerRosterWorkspaceController extends Controller
 
         return view('dashboard.officer-rosters.show', compact(
             'organization', 'schoolYear', 'roster', 'adviser', 'locked', 'canPrepare', 'canDecide', 'canRequestChange', 'members', 'history',
-        ));
+        ) + ['yearOptions' => $this->yearOptions()]);
     }
 
     public function downloadRosterEvidence(Request $request, Organization $organization): StreamedResponse
@@ -83,11 +84,32 @@ class OfficerRosterWorkspaceController extends Controller
 
     private function authorizeOrganization(Request $request, Organization $organization): SchoolYear
     {
-        $schoolYear = SchoolYear::active();
+        $schoolYear = $this->requestedSchoolYear($request);
         abort_unless($schoolYear, 404, 'No active School Year found.');
         abort_unless($this->authorization->accessibleOrganizations($request->user(), $schoolYear)->whereKey($organization->id)->exists(), 403);
 
         return $schoolYear;
+    }
+
+    /**
+     * The active School Year, or the incoming one while a transition is open (PRD 1.3, walkthrough F-085).
+     */
+    private function requestedSchoolYear(Request $request): ?SchoolYear
+    {
+        $incoming = SchoolYear::incomingDuringTransition();
+
+        return $incoming && $request->query('school_year') === $incoming->id ? $incoming : SchoolYear::active();
+    }
+
+    /** @return list<array{year: SchoolYear, label: string}> */
+    private function yearOptions(): array
+    {
+        $incoming = SchoolYear::incomingDuringTransition();
+        $active = SchoolYear::active();
+
+        return $incoming && $active
+            ? [['year' => $active, 'label' => $active->label.' (current)'], ['year' => $incoming, 'label' => $incoming->label.' (incoming)']]
+            : [];
     }
 
     private function downloadEvidence(?string $path, ?string $name): StreamedResponse

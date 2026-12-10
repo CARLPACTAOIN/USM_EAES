@@ -16,7 +16,7 @@
             <form wire:submit.prevent="$refresh">
                 <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
                     <div class="md:col-span-2">
-                        <label for="pending-qr-search" class="sr-only">Search pending QR links</label>
+                        <label for="pending-qr-search" class="sr-only">Search unlinked scans</label>
                         <input id="pending-qr-search"
                                type="search"
                                wire:model.live.debounce.400ms="search"
@@ -33,7 +33,7 @@
                     </div>
                     <div class="flex items-center gap-2">
                         @if($search !== '' || $source !== '')
-                            <button type="button" wire:click="clearFilters" wire:loading.attr="disabled" class="btn btn-secondary btn-sm">Clear</button>
+                            <button type="button" wire:click="clearFilters" wire:loading.attr="disabled" class="btn btn-secondary btn-sm">Clear filters</button>
                         @endif
                         <button type="submit" wire:loading.attr="disabled" class="btn btn-primary btn-sm">
                             <span wire:loading.remove wire:target="search,source,clearFilters">Filter</span>
@@ -56,7 +56,7 @@
             <table class="data-table">
                 <thead>
                     <tr>
-                        <th>QR Code Value</th>
+                        <th>QR code value</th>
                         <th>Source</th>
                         <th>Event</th>
                         <th>Organization</th>
@@ -79,7 +79,7 @@
                                 @if($link->rawScan?->manual_entry)
                                     <span class="badge badge-pending">Manual ID</span>
                                 @else
-                                    <span class="badge badge-approved">QR Scan</span>
+                                    <span class="badge badge-approved">QR scan</span>
                                 @endif
                             </td>
                             <td class="text-sm text-(--color-text-secondary)">{{ $link->event?->title ?? 'Unknown' }}</td>
@@ -109,15 +109,33 @@
                                      class="mt-3 p-3 rounded-lg text-left" style="background-color: var(--color-surface-raised); border: 1px solid var(--color-border);">
                                     <form wire:submit.prevent="resolveLink('{{ $link->id }}')">
                                         <div class="mb-2">
-                                            <label for="resolve-student-{{ $link->id }}" class="form-label text-xs">Student UUID</label>
-                                            <input id="resolve-student-{{ $link->id }}"
-                                                   type="text"
-                                                   wire:model="resolveStudentIds.{{ $link->id }}"
-                                                   class="form-input text-sm font-data @error('resolveStudentIds.' . $link->id) form-input-error @enderror"
-                                                   placeholder="Paste the student account UUID"
-                                                   required>
+                                            <label for="resolve-student-{{ $link->id }}" class="form-label text-xs">Student</label>
+                                            <div class="flex gap-2">
+                                                <input id="resolve-student-{{ $link->id }}"
+                                                       type="search"
+                                                       autocomplete="off"
+                                                       wire:model.live.debounce.300ms="studentSearch.{{ $link->id }}"
+                                                       @if(filled($resolveStudentIds[$link->id] ?? null)) readonly @endif
+                                                       class="form-input text-sm @error('resolveStudentIds.' . $link->id) form-input-error @enderror"
+                                                       placeholder="Search name, student ID, or email"
+                                                       aria-describedby="resolve-student-help-{{ $link->id }}"
+                                                       @error('resolveStudentIds.' . $link->id) aria-invalid="true" @enderror>
+                                                @if(filled($resolveStudentIds[$link->id] ?? null))
+                                                    <button type="button" class="btn btn-sm btn-secondary" wire:click="clearStudent('{{ $link->id }}')">Change</button>
+                                                @endif
+                                            </div>
+                                            @php($studentOptions = $this->studentOptions($link->id))
+                                            @if($studentOptions !== [])
+                                                <ul class="mt-1 rounded border text-sm" style="border-color: var(--color-border);" aria-label="Matching students">
+                                                    @foreach($studentOptions as $option)
+                                                        <li><button type="button" class="w-full px-2 py-1.5 text-left hover:bg-(--color-surface-muted)" wire:click="selectStudent('{{ $link->id }}', '{{ $option['id'] }}')">{{ $option['label'] }}</button></li>
+                                                    @endforeach
+                                                </ul>
+                                            @elseif(mb_strlen(trim($studentSearch[$link->id] ?? '')) >= 2 && blank($resolveStudentIds[$link->id] ?? null))
+                                                <p class="form-helper">No matching student in this event's audience.</p>
+                                            @endif
                                             @error('resolveStudentIds.' . $link->id) <p class="form-error" role="alert">{{ $message }}</p> @enderror
-                                            <p class="form-helper">Use the canonical student account that owns this QR value.</p>
+                                            <p id="resolve-student-help-{{ $link->id }}" class="form-helper">Only students in this event's audience are listed.</p>
                                         </div>
                                         <div class="mb-3">
                                             <label for="resolve-notes-{{ $link->id }}" class="form-label text-xs">Notes</label>
@@ -134,7 +152,7 @@
                                                     wire:loading.attr="disabled"
                                                     wire:target="resolveLink('{{ $link->id }}')"
                                                     class="btn btn-sm btn-primary">
-                                                <span wire:loading.remove wire:target="resolveLink('{{ $link->id }}')">Confirm Resolve</span>
+                                                <span wire:loading.remove wire:target="resolveLink('{{ $link->id }}')">Confirm resolve</span>
                                                 <span wire:loading wire:target="resolveLink('{{ $link->id }}')">Resolving...</span>
                                             </button>
                                             <button type="button" @click="showResolve = false" class="btn btn-sm btn-secondary">Cancel</button>
@@ -161,7 +179,7 @@
                                                     wire:loading.attr="disabled"
                                                     wire:target="flagLink('{{ $link->id }}')"
                                                     class="btn btn-sm btn-destructive">
-                                                <span wire:loading.remove wire:target="flagLink('{{ $link->id }}')">Confirm Flag</span>
+                                                <span wire:loading.remove wire:target="flagLink('{{ $link->id }}')">Confirm flag</span>
                                                 <span wire:loading wire:target="flagLink('{{ $link->id }}')">Flagging...</span>
                                             </button>
                                             <button type="button" @click="showFlag = false" class="btn btn-sm btn-secondary">Cancel</button>
@@ -175,8 +193,12 @@
                             <td colspan="6">
                                 <div class="empty-state py-8">
                                     <svg class="empty-state-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                                    <p class="empty-state-title">No pending QR links</p>
-                                    <p class="empty-state-description">All scanned QR codes have been resolved or flagged.</p>
+                                    <p class="empty-state-title">No unlinked scans</p>
+                                    @if($search !== '' || $source !== '')
+                                        <p class="empty-state-description">No scans match the current filters.</p>
+                                    @else
+                                        <p class="empty-state-description">Scans appear here when Eventia cannot link them to a student.</p>
+                                    @endif
                                 </div>
                             </td>
                         </tr>

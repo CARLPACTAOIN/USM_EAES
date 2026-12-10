@@ -38,6 +38,19 @@ class EvaluationWindow
         return $closedAt->addHours((int) config('services.eaes.evaluation_window_hours', 24));
     }
 
+    /** Evaluation opens when the final configured session ends (PRD 5.3, walkthrough F-076). */
+    public static function opensAt(Event $event): ?Carbon
+    {
+        return self::closesAt($event)?->subHours((int) config('services.eaes.evaluation_window_hours', 24));
+    }
+
+    public static function hasOpened(Event $event, ?Carbon $now = null): bool
+    {
+        $opensAt = self::opensAt($event);
+
+        return $opensAt !== null && ($now ?? now())->gte($opensAt);
+    }
+
     public static function isClosed(Event $event, ?Carbon $now = null): bool
     {
         $closedAt = self::closesAt($event);
@@ -49,6 +62,6 @@ class EvaluationWindow
     {
         $closedAt = self::closesAt($event);
 
-        return $closedAt !== null && ($now ?? now())->lte($closedAt);
+        return $closedAt !== null && self::hasOpened($event, $now) && ($now ?? now())->lte($closedAt);
     }
 }

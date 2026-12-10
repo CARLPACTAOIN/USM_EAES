@@ -178,7 +178,7 @@ class ParticipantPpaPacketService
         $this->assertParticipantScope($scope);
 
         if (! $scope->ppa_required) {
-            throw new DomainException('This participant scope does not require a PPA.');
+            throw new DomainException('This participating organization does not need a PPA.');
         }
 
         if (! in_array($scope->ppa_status, [EventParticipationScope::PPA_DRAFT, EventParticipationScope::PPA_REVISION_REQUESTED], true)) {
@@ -391,7 +391,7 @@ class ParticipantPpaPacketService
     private function assertParticipantScope(EventParticipationScope $scope): void
     {
         if ($scope->participation_role !== EventParticipationScope::ROLE_PARTICIPANT) {
-            throw new DomainException('Participant packets can only be created for invited participant scopes.');
+            throw new DomainException('Only invited organizations can create participant PPAs.');
         }
     }
 }

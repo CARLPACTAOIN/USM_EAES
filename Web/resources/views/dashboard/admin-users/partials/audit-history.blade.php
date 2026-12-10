@@ -2,8 +2,8 @@
 <div x-show="activeTab === 'audit'" x-cloak x-transition>
     <div class="admin-access-section-header">
         <div>
-            <h2 class="font-semibold text-(--color-text-primary)">Audit History</h2>
-            <p class="text-xs text-(--color-text-secondary) mt-0.5">Immutable Admin Access governance actions</p>
+            <h2 class="font-semibold text-(--color-text-primary)">Audit history</h2>
+            <p class="text-xs text-(--color-text-secondary) mt-0.5">Recorded changes to access and appointments</p>
         </div>
     </div>
 
@@ -135,7 +135,7 @@
         @empty
             <div class="empty-state py-8">
                 <p class="empty-state-title">No audit history found</p>
-                <p class="empty-state-description">Admin Access actions will appear here after OSA creates, updates, revokes, or expires governance records.</p>
+                <p class="empty-state-description">Changes to access and appointments will appear here after OSA creates, updates, revokes, or expires governance records.</p>
             </div>
         @endforelse
     </div>

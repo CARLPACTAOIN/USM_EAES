@@ -3,11 +3,13 @@
 namespace Tests\Feature;
 
 use App\Livewire\Dashboard\AdminAccessWorkspace;
+use App\Livewire\Dashboard\OrganizationsRegistry;
 use App\Models\AdminAssignment;
 use App\Models\AuditLog;
 use App\Models\College;
 use App\Models\Department;
 use App\Models\Organization;
+use App\Models\OrganizationOfficerRoster;
 use App\Models\OsaAuthorityOverride;
 use App\Models\Program;
 use App\Models\SchoolYear;
@@ -68,7 +70,7 @@ class AdminOnboardingTest extends TestCase
                 'program_ids' => [$program->id],
                 'status' => 'active',
             ])
-            ->assertRedirect(route('dashboard.admin-users').'?tab=organizations')
+            ->assertRedirect(route('dashboard.organizations.index'))
             ->assertSessionHasNoErrors();
 
         $organization = Organization::where('acronym', 'PSITS')->firstOrFail();
@@ -93,7 +95,9 @@ class AdminOnboardingTest extends TestCase
             'academic_year' => '2026-2027',
             'term_start' => today()->subDay()->toDateString(),
             'term_end' => today()->addYear()->toDateString(),
-        ])->assertSessionHasNoErrors();
+        ])
+            ->assertRedirect(route('dashboard.admin-users', ['tab' => 'approvers']))
+            ->assertSessionHasNoErrors();
 
         $this->assertTrue($custodian->fresh()->hasRole('Venue Custodian'));
         $this->assertDatabaseHas('admin_assignments', [
@@ -102,6 +106,15 @@ class AdminOnboardingTest extends TestCase
             'organization_id' => null,
             'is_primary_admin' => false,
         ]);
+
+        $this->get(route('dashboard.admin-users'))
+            ->assertOk()
+            ->assertDontSee($custodian->email);
+
+        $this->get(route('dashboard.admin-users', ['tab' => 'approvers']))
+            ->assertOk()
+            ->assertSee($custodian->email)
+            ->assertSee('Assign venue custodian');
     }
 
     public function test_osa_can_assign_society_admin_without_changing_student_profile(): void
@@ -143,7 +156,7 @@ class AdminOnboardingTest extends TestCase
                 'term_end' => '2027-06-30',
                 'position_title' => 'President',
             ])
-            ->assertRedirect(route('dashboard.admin-users').'?tab=assignments')
+            ->assertRedirect(route('dashboard.admin-users', ['tab' => 'organization-admins']))
             ->assertSessionHasNoErrors();
 
         $student->refresh();
@@ -331,6 +344,73 @@ class AdminOnboardingTest extends TestCase
         $this->assertFalse($target->fresh()->hasRole('Society Admin'));
     }
 
+    public function test_person_search_returns_picker_fields_for_osa_only(): void
+    {
+        $student = $this->createStudent('picker.student@usm.edu.ph');
+        $student->update(['name' => 'Picker Student', 'student_id_number' => '2026-0042', 'program_code' => 'BSIT', 'year_level' => '2nd_year']);
+        $staff = $this->createStudent('picker.staff@usm.edu.ph');
+        $staff->update(['name' => 'Picker Staff']);
+        $osa = $this->createOsa();
+
+        $this->actingAs($osa)
+            ->getJson(route('dashboard.admin-users.search', ['q' => 'p']))
+            ->assertOk()
+            ->assertExactJson([]);
+
+        $this->actingAs($osa)
+            ->getJson(route('dashboard.admin-users.search', ['q' => 'Picker']))
+            ->assertOk()
+            ->assertJsonCount(2)
+            ->assertJsonPath('0.name', 'Picker Staff')
+            ->assertJsonPath('0.detail', null)
+            ->assertJsonPath('1.id', $student->id)
+            ->assertJsonPath('1.email', 'picker.student@usm.edu.ph')
+            ->assertJsonPath('1.student_id_number', '2026-0042')
+            ->assertJsonPath('1.detail', '2026-0042 · BSIT 2nd year');
+
+        $this->actingAs($osa)
+            ->getJson(route('dashboard.admin-users.search', ['q' => '2026-0042']))
+            ->assertJsonCount(1)
+            ->assertJsonPath('0.id', $student->id);
+
+        $this->actingAs($student)
+            ->getJson(route('dashboard.admin-users.search', ['q' => 'Picker']))
+            ->assertForbidden();
+    }
+
+    public function test_institutional_scope_selects_are_searchable_and_departments_grouped_by_college(): void
+    {
+        [$college] = $this->createCollegeAndProgram();
+
+        $html = $this->actingAs($this->createOsa())
+            ->get(route('dashboard.admin-users'))
+            ->assertOk()
+            ->getContent();
+
+        foreach (['appointment-organization', 'appointment-department', 'appointment-college', 'admin-college', 'admin-org'] as $id) {
+            $this->assertMatchesRegularExpression('/<select[^>]*id="'.$id.'"[^>]*data-searchable/s', $html, $id);
+        }
+
+        $this->assertStringContainsString('<optgroup label="'.e($college->name).'">', $html);
+    }
+
+    public function test_assign_admin_modal_restores_the_picked_person_after_a_validation_error(): void
+    {
+        $this->actingAs($this->createOsa())
+            ->withSession(['_old_input' => [
+                'email' => 'kept.person@usm.edu.ph',
+                'name' => 'Kept Person',
+                'person_query' => 'kept',
+            ]])
+            ->get(route('dashboard.admin-users', ['tab' => 'organization-admins']))
+            ->assertOk()
+            ->assertSee('id="assign-admin-person"', false)
+            ->assertSee('role="combobox"', false)
+            ->assertSee('name="person_query"', false)
+            ->assertSee('Kept Person')
+            ->assertSee('kept.person@usm.edu.ph');
+    }
+
     public function test_osa_can_assign_admin_from_typed_person_search_email(): void
     {
         [$college] = $this->createCollegeAndProgram();
@@ -350,7 +430,7 @@ class AdminOnboardingTest extends TestCase
                 'college_id' => $college->id,
                 'academic_year' => '2026-2027',
             ])
-            ->assertRedirect(route('dashboard.admin-users').'?tab=assignments')
+            ->assertRedirect(route('dashboard.admin-users', ['tab' => 'organization-admins']))
             ->assertSessionHasNoErrors();
 
         $user = User::where('email', 'typed.search@usm.edu.ph')->firstOrFail();
@@ -585,7 +665,7 @@ class AdminOnboardingTest extends TestCase
             ->assertForbidden();
 
         $this->actingAs($societyAdmin)
-            ->get(route('dashboard.admin-users', ['tab' => 'audit']))
+            ->get(route('dashboard.admin-users', ['tab' => 'audit-history']))
             ->assertForbidden();
 
         $this->actingAs($societyAdmin)
@@ -607,24 +687,61 @@ class AdminOnboardingTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_osa_admin_access_page_renders_assignment_and_organization_controls(): void
+    public function test_non_osa_cannot_view_the_organizations_registry(): void
+    {
+        $this->actingAs($this->createStudent('registry.student@usm.edu.ph'))
+            ->get(route('dashboard.organizations.index'))
+            ->assertForbidden();
+    }
+
+    public function test_legacy_workspace_tabs_redirect_and_preserve_filters(): void
+    {
+        $this->actingAs($this->createOsa());
+
+        $filters = ['org_search' => 'PSITS', 'org_type' => 'society', 'org_status' => 'active', 'orgsPage' => '2'];
+        $this->get(route('dashboard.admin-users', ['tab' => 'organizations'] + $filters))
+            ->assertRedirect(route('dashboard.organizations.index', $filters));
+
+        $this->get(route('dashboard.admin-users', ['tab' => 'assignments', 'assign_search' => 'PSITS']))
+            ->assertRedirect(route('dashboard.admin-users', ['tab' => 'organization-admins', 'assign_search' => 'PSITS']));
+
+        $this->get(route('dashboard.admin-access', ['tab' => 'audit', 'audit_action' => 'create-organization']))
+            ->assertRedirect(route('dashboard.admin-users', ['tab' => 'audit-history', 'audit_action' => 'create-organization']));
+    }
+
+    public function test_osa_access_workspace_and_organizations_registry_render_their_controls(): void
     {
         [$college] = $this->createCollegeAndProgram();
-        Organization::create(['college_id' => $college->id, 'name' => 'PSITS', 'acronym' => 'PSITS', 'type' => 'society', 'status' => 'active']);
+        $society = Organization::create(['college_id' => $college->id, 'name' => 'PSITS', 'acronym' => 'PSITS', 'type' => 'society', 'status' => 'active']);
         Organization::create(['college_id' => $college->id, 'name' => 'CEIT Local Student Government', 'acronym' => 'CEIT LSG', 'type' => 'lsg', 'status' => 'active']);
         Organization::create(['college_id' => null, 'name' => 'University Student Government', 'acronym' => 'USG', 'type' => 'usg', 'status' => 'active']);
 
-        $response = $this->actingAs($this->createOsa())
+        $osa = $this->createOsa();
+        $schoolYear = SchoolYear::factory()->active($osa)->create();
+        OrganizationOfficerRoster::create([
+            'organization_id' => $society->id,
+            'school_year_id' => $schoolYear->id,
+            'status' => OrganizationOfficerRoster::STATUS_VERIFIED,
+            'created_by' => $osa->id,
+        ]);
+
+        $response = $this->actingAs($osa)
             ->get(route('dashboard.admin-users'))
             ->assertOk()
-            ->assertSee('Assign Admin Authority')
-            ->assertSee('Organizations')
-            ->assertSee('Admin Assignments')
-            ->assertSee('Audit History')
+            ->assertSee('Assign admin')
+            ->assertSeeInOrder(['Organization admins', 'Approvers', 'OSA staff', 'Overrides', 'Audit history'])
+            ->assertDontSee('id="create-org-modal"', false)
+            ->assertDontSee('id="edit-org-modal"', false)
+            ->assertDontSee('Pending Applications');
+
+        $this->get(route('dashboard.organizations.index'))
+            ->assertOk()
+            ->assertSee('Organizations — Eventia')
+            ->assertSee('id="create-org-modal"', false)
+            ->assertSee('Roster verified')
             ->assertSee('Search code or program name')
             ->assertSee('Select all')
-            ->assertSee('Choose the academic programs represented by this organization.')
-            ->assertDontSee('Pending Applications');
+            ->assertSee('Choose the academic programs represented by this organization.');
 
         $content = $response->getContent();
         $modalStart = strpos($content, 'id="assign-admin-modal"');
@@ -642,17 +759,14 @@ class AdminOnboardingTest extends TestCase
         $this->assertStringNotContainsString('HR Admin', $assignmentModal);
     }
 
-    public function test_livewire_admin_access_workspace_filters_organizations_without_page_redirect(): void
+    public function test_livewire_organizations_registry_filters_organizations_without_page_redirect(): void
     {
         [$college] = $this->createCollegeAndProgram();
         Organization::create(['college_id' => $college->id, 'name' => 'PSITS', 'acronym' => 'PSITS', 'type' => 'society', 'status' => 'active']);
         Organization::create(['college_id' => null, 'name' => 'University Student Government', 'acronym' => 'USG', 'type' => 'usg', 'status' => 'active']);
 
         Livewire::actingAs($this->createOsa())
-            ->test(AdminAccessWorkspace::class, [
-                'initialTab' => 'organizations',
-                'collegePrograms' => [],
-            ])
+            ->test(OrganizationsRegistry::class)
             ->assertSee('PSITS')
             ->assertSee('University Student Government')
             ->set('orgType', 'usg')
@@ -687,15 +801,18 @@ class AdminOnboardingTest extends TestCase
         );
 
         Livewire::actingAs($osa)
-            ->test(AdminAccessWorkspace::class, [
-                'initialTab' => 'assignments',
-                'collegePrograms' => [],
-            ])
+            ->test(AdminAccessWorkspace::class)
             ->assertSee('livewire.admin@usm.edu.ph')
+            // P2-06: no revoke dialog per row; the one dialog is filled when Revoke is chosen.
+            ->assertDontSee('id="revoke-assignment-modal"', false)
+            ->call('confirmRevoke', $assignment->id)
+            ->assertDispatched('open-modal', id: 'revoke-assignment-modal')
+            ->assertSee('id="revoke-assignment-modal"', false)
+            ->assertSee('will lose Society Admin access')
             ->set('revokeReasons.'.$assignment->id, 'Rotation ended.')
             ->call('revokeAssignment', $assignment->id)
             ->assertSee('Admin assignment revoked.')
-            ->assertDispatched('close-admin-revoke-modal');
+            ->assertDispatched('close-modal', id: 'revoke-assignment-modal');
 
         $this->assertSame(AdminAssignment::STATUS_REVOKED, $assignment->fresh()->status);
         $this->assertDatabaseHas('audit_logs', [
@@ -805,7 +922,7 @@ class AdminOnboardingTest extends TestCase
                 'program_ids' => [$program->id],
                 'status' => 'inactive',
             ])
-            ->assertRedirect(route('dashboard.admin-users').'?tab=organizations')
+            ->assertRedirect(route('dashboard.organizations.index'))
             ->assertSessionHasNoErrors();
 
         $updateLog = AuditLog::where('action', 'update-organization')
@@ -819,11 +936,45 @@ class AdminOnboardingTest extends TestCase
         $this->assertSame('inactive', $updateLog->details['status']);
     }
 
+    public function test_organization_edit_uses_one_dialog_and_reopens_it_after_a_failed_update(): void
+    {
+        [$college, $program] = $this->createCollegeAndProgram();
+        $osa = $this->createOsa();
+        $organization = Organization::create([
+            'name' => 'Philippine Society of Information Technology Students',
+            'acronym' => 'PSITS',
+            'type' => 'society',
+            'college_id' => $college->id,
+            'status' => 'active',
+        ]);
+
+        Livewire::actingAs($osa)
+            ->test(OrganizationsRegistry::class)
+            ->assertDontSee('id="edit-org-modal"', false)
+            ->call('editOrganization', $organization->id)
+            ->assertDispatched('open-modal', id: 'edit-org-modal')
+            ->assertSee('id="edit-org-modal"', false)
+            ->assertSee(route('dashboard.organizations.update', $organization), false);
+
+        $this->actingAs($osa)
+            ->from(route('dashboard.organizations.index'))
+            ->put(route('dashboard.organizations.update', $organization), ['name' => '', 'acronym' => 'PSITS', 'status' => 'active'])
+            ->assertSessionHasErrors('name', null, 'organization');
+
+        $this->actingAs($osa)
+            ->get(route('dashboard.organizations.index'))
+            ->assertOk()
+            ->assertSee('id="edit-org-modal"', false)
+            ->assertSee('data-modal-open-on-load', false)
+            ->assertSee('Organization was not updated.');
+    }
+
     public function test_scoped_admins_can_view_their_organization_profile(): void
     {
         [$college, $program] = $this->createCollegeAndProgram();
         $service = app(AdminAssignmentService::class);
         $osa = $this->createOsa();
+        $year = SchoolYear::factory()->active($osa)->create(['label' => '2026-2027']);
 
         $roleCases = [
             ['Society Admin', 'society', $college, 'SOC'],
@@ -850,7 +1001,7 @@ class AdminOnboardingTest extends TestCase
                 roleName: $role,
                 organization: $organization,
                 college: $orgCollege,
-                academicYear: '2026-2027',
+                academicYear: $year->label,
                 termStart: null,
                 termEnd: null,
                 positionTitle: 'Organization officer',
@@ -858,13 +1009,16 @@ class AdminOnboardingTest extends TestCase
                 isPrimaryAdmin: true
             );
 
+            $page = route('dashboard.organizations.show', $organization);
             $this->actingAs($admin)
                 ->get(route('dashboard.organization-profile'))
+                ->assertRedirect($page);
+            $this->get($page)
                 ->assertOk()
-                ->assertSee('Organization Profile')
+                ->assertSee('Profile')
                 ->assertSee($organization->name)
                 ->assertSee($organization->acronym)
-                ->assertSee('Upload Logo')
+                ->assertSee('Upload logo')
                 ->assertSee('Selected logo preview');
         }
     }
@@ -919,7 +1073,7 @@ class AdminOnboardingTest extends TestCase
             ->put(route('dashboard.organization-profile.logo.update'), [
                 'logo' => UploadedFile::fake()->image('logo.png', 400, 400),
             ])
-            ->assertRedirect(route('dashboard.organization-profile'))
+            ->assertRedirect(route('dashboard.organizations.show', $organization))
             ->assertSessionHasNoErrors();
 
         $organization->refresh();
@@ -937,7 +1091,7 @@ class AdminOnboardingTest extends TestCase
             ->put(route('dashboard.organization-profile.logo.update'), [
                 'logo' => UploadedFile::fake()->image('replacement.jpg', 500, 500),
             ])
-            ->assertRedirect(route('dashboard.organization-profile'))
+            ->assertRedirect(route('dashboard.organizations.show', $organization))
             ->assertSessionHasNoErrors();
 
         $organization->refresh();
@@ -948,7 +1102,7 @@ class AdminOnboardingTest extends TestCase
 
         $this->actingAs($admin)
             ->delete(route('dashboard.organization-profile.logo.destroy'))
-            ->assertRedirect(route('dashboard.organization-profile'))
+            ->assertRedirect(route('dashboard.organizations.show', $organization))
             ->assertSessionHasNoErrors();
 
         $organization->refresh();
@@ -982,7 +1136,7 @@ class AdminOnboardingTest extends TestCase
         $osa = $this->createOsa();
 
         $this->actingAs($osa)
-            ->get(route('dashboard.admin-users'))
+            ->get(route('dashboard.organizations.index'))
             ->assertOk()
             ->assertSee('/storage/'.$logoPath, false)
             ->assertSee('PSITS organization logo');
@@ -1071,12 +1225,12 @@ class AdminOnboardingTest extends TestCase
 
         $this->actingAs($osa)
             ->get(route('dashboard.admin-users', [
-                'tab' => 'audit',
+                'tab' => 'audit-history',
                 'audit_action' => 'create-admin-assignment',
                 'audit_search' => 'osa@usm.edu.ph',
             ]))
             ->assertOk()
-            ->assertSee('Audit History')
+            ->assertSee('Audit history')
             ->assertSee('Assignment activated')
             ->assertSee('Society Admin')
             ->assertSee('PSITS')

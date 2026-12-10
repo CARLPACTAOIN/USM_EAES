@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="417pt" height="114pt" viewBox="0 0 417 114" font-family="Arial, Helvetica, sans-serif"><defs>
+<marker id="arr" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0.8 L10,5 L0,9.2 z"/></marker>
+<marker id="open" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="7" markerHeight="7" orient="auto" markerUnits="userSpaceOnUse"><path d="M0.5,0.8 L9.5,5 L0.5,9.2" fill="none" stroke="#000" stroke-width="1.1"/></marker>
+<marker id="tri" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="9" markerHeight="9" orient="auto" markerUnits="userSpaceOnUse"><path d="M0.5,0.5 L9.5,5 L0.5,9.5 z" fill="#fff" stroke="#000"/></marker>
+<marker id="dia" viewBox="0 0 14 10" refX="13.5" refY="5" markerWidth="11" markerHeight="8" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0.5,5 L7,0.8 L13.5,5 L7,9.2 z"/></marker>
+</defs><rect width="100%" height="100%" fill="#fff"/>
+<rect x="22.0" y="4.0" width="156.5" height="24.7" rx="0" fill="#fff" stroke="#000" stroke-width="0.9" stroke-dasharray="3 2"/>
+<rect x="22.0" y="4.0" width="156.5" height="13.0" rx="0" fill="#f7f7f7" stroke="#000" stroke-width="0.9" stroke-dasharray="3 2"/>
+<text x="100.2" y="13.3" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">events</text>
+<text x="24.5" y="24.1" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">PK</text>
+<text x="42.0" y="24.1" font-size="6.90" text-anchor="start" fill="#000" text-decoration="underline">id</text>
+<text x="176.0" y="24.1" font-size="6.00" text-anchor="end" fill="#333">uuid</text>
+<rect x="22.0" y="41.7" width="156.5" height="68.2" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="22.0" y="41.7" width="156.5" height="13.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="100.2" y="51.0" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">evaluation_form_versions</text>
+<text x="24.5" y="61.8" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">PK</text>
+<text x="42.0" y="61.8" font-size="6.90" text-anchor="start" fill="#000" text-decoration="underline">id</text>
+<text x="176.0" y="61.8" font-size="6.00" text-anchor="end" fill="#333">uuid</text>
+<text x="24.5" y="70.5" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="42.0" y="70.5" font-size="6.90" text-anchor="start" fill="#000">event_id</text>
+<text x="176.0" y="70.5" font-size="6.00" text-anchor="end" fill="#333">uuid</text>
+<text x="24.5" y="79.2" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="79.2" font-size="6.90" text-anchor="start" fill="#000">title</text>
+<text x="176.0" y="79.2" font-size="6.00" text-anchor="end" fill="#333">varchar</text>
+<text x="24.5" y="87.9" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="87.9" font-size="6.90" text-anchor="start" fill="#000">questions</text>
+<text x="176.0" y="87.9" font-size="6.00" text-anchor="end" fill="#333">jsonb</text>
+<text x="24.5" y="96.6" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="42.0" y="96.6" font-size="6.90" text-anchor="start" fill="#000">created_by</text>
+<text x="176.0" y="96.6" font-size="6.00" text-anchor="end" fill="#333">→ users ?</text>
+<text x="24.5" y="105.3" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="105.3" font-size="6.90" text-anchor="start" fill="#000">locked_at</text>
+<text x="176.0" y="105.3" font-size="6.00" text-anchor="end" fill="#333">timestamp ?</text>
+<rect x="238.5" y="4.0" width="156.5" height="85.6" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="238.5" y="4.0" width="156.5" height="13.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="316.8" y="13.3" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">evaluations</text>
+<text x="241.0" y="24.1" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">PK</text>
+<text x="258.5" y="24.1" font-size="6.90" text-anchor="start" fill="#000" text-decoration="underline">id</text>
+<text x="392.5" y="24.1" font-size="6.00" text-anchor="end" fill="#333">uuid</text>
+<text x="241.0" y="32.8" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="258.5" y="32.8" font-size="6.90" text-anchor="start" fill="#000">event_id</text>
+<text x="392.5" y="32.8" font-size="6.00" text-anchor="end" fill="#333">uuid</text>
+<text x="241.0" y="41.5" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="258.5" y="41.5" font-size="6.90" text-anchor="start" fill="#000">student_id</text>
+<text x="392.5" y="41.5" font-size="6.00" text-anchor="end" fill="#333">→ users</text>
+<text x="241.0" y="50.2" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="50.2" font-size="6.90" text-anchor="start" fill="#000">section_scores</text>
+<text x="392.5" y="50.2" font-size="6.00" text-anchor="end" fill="#333">jsonb</text>
+<text x="241.0" y="58.9" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="58.9" font-size="6.90" text-anchor="start" fill="#000">open_comment</text>
+<text x="392.5" y="58.9" font-size="6.00" text-anchor="end" fill="#333">text ?</text>
+<text x="241.0" y="67.6" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="67.6" font-size="6.90" text-anchor="start" fill="#000">submitted_at</text>
+<text x="392.5" y="67.6" font-size="6.00" text-anchor="end" fill="#333">timestamp</text>
+<text x="241.0" y="76.3" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="258.5" y="76.3" font-size="6.90" text-anchor="start" fill="#000">evaluation_form_version_id</text>
+<text x="392.5" y="76.3" font-size="6.00" text-anchor="end" fill="#333">uuid ?</text>
+<text x="241.0" y="85.0" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="85.0" font-size="6.90" text-anchor="start" fill="#000">text_answers</text>
+<text x="392.5" y="85.0" font-size="6.00" text-anchor="end" fill="#333">jsonb ?</text>
+<polyline points="6.5,22.2 6.5,68.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="22.0,22.2 6.5,22.2" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="18.5,19.6 18.5,24.8" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="16.3,19.6 16.3,24.8" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="22.0,68.5 6.5,68.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="22.0,65.8 17.0,68.5 22.0,71.3" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<circle cx="15.2" cy="68.5" r="1.7" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<circle cx="6.5" cy="68.5" r="0.9" fill="#000" stroke="#000" stroke-width="0.1"/>
+<polyline points="200.0,22.2 200.0,30.8" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="178.5,22.2 200.0,22.2" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="182.0,19.6 182.0,24.8" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="184.2,19.6 184.2,24.8" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="238.5,30.8 200.0,30.8" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="238.5,28.0 233.5,30.8 238.5,33.6" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<circle cx="231.7" cy="30.8" r="1.7" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<circle cx="200.0" cy="30.8" r="0.9" fill="#000" stroke="#000" stroke-width="0.1"/>
+<polyline points="217.0,59.9 217.0,74.3" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="178.5,59.9 217.0,59.9" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="182.0,57.2 182.0,62.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<circle cx="185.3" cy="59.9" r="1.7" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<polyline points="238.5,74.3 217.0,74.3" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="238.5,71.5 233.5,74.3 238.5,77.1" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<circle cx="231.7" cy="74.3" r="1.7" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<circle cx="217.0" cy="74.3" r="0.9" fill="#000" stroke="#000" stroke-width="0.1"/>
+</svg>

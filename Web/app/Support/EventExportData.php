@@ -29,7 +29,7 @@ class EventExportData
             'participationScopes.college',
             'eventDays' => fn ($query) => $query->orderBy('day_number'),
             'attendanceRecords' => fn ($query) => $query
-                ->with(['student.organization', 'student.organizationMemberships.program', 'student.organizationMemberships.department', 'student.organizationMemberships.organization', 'eventDay', 'participationScope.organization'])
+                ->with(['student.organization', 'student.organizationMemberships.program', 'student.organizationMemberships.department', 'student.organizationMemberships.organization', 'eventDay', 'eventDaySession', 'participationScope.organization'])
                 ->orderBy('created_at'),
             'evaluations' => fn ($query) => $query
                 ->with(['student.organization', 'student.organizationMemberships.program', 'student.organizationMemberships.department', 'student.organizationMemberships.organization'])
@@ -86,8 +86,17 @@ class EventExportData
      */
     private static function summaryRows(Event $event, User $generatedBy, CarbonInterface $generatedAt): array
     {
-        $target = $event->target_demographics ?? [];
-        $budget = $event->budget_allocations ?? [];
+        // The approved PPA packet is the source of truth; legacy event JSON is only a fallback (walkthrough F-079).
+        $packet = $event->canonicalPpaPacket;
+        $target = array_filter([
+            'implementing_office' => $packet?->implementing_office,
+            'collaborating_office' => $packet?->collaborating_office,
+            'target_participants' => is_array($packet?->beneficiaries) ? implode(', ', $packet->beneficiaries) : $packet?->beneficiaries,
+        ], 'filled') + ($event->target_demographics ?? []);
+        $budget = array_filter([
+            'source_of_fund' => $packet?->source_of_fund,
+            'budget_cost' => $packet?->budget_cost,
+        ], fn ($value): bool => $value !== null && $value !== '') + ($event->budget_allocations ?? []);
 
         $schoolYearLabel = data_get($event->governance_snapshots, 'metadata.school_year_label')
             ?: $event->schoolYear?->label
@@ -115,7 +124,7 @@ class EventExportData
         return [
             ['Field', 'Value'],
             ['Event', $event->title],
-            ['School Year', $schoolYearLabel],
+            ['School year', $schoolYearLabel],
             ['Organizer', $organizerName],
             ['College', $collegeName],
             ['Department', $departmentName],
@@ -135,8 +144,8 @@ class EventExportData
             ['Budget / cost', isset($budget['budget_cost']) ? Number::currency((float) $budget['budget_cost'], 'PHP') : 'N/A'],
             ['Resolution number', $event->resolution_number ?: 'N/A'],
             ['Proposal softcopy', $event->proposal_document_original_name ?: 'Not attached'],
-            ['Late cutoff policy', $event->event_late_cutoff_min !== null ? $event->event_late_cutoff_min.' minute(s) after start' : 'Participant scope fallback'],
-            ['Participant scopes', (string) $event->participationScopes->count()],
+            ['Late cutoff policy', $event->event_late_cutoff_min !== null ? $event->event_late_cutoff_min.' minute(s) after start' : 'Participating organization cutoff'],
+            ['Participating organizations', (string) $event->participationScopes->count()],
             ['Approved runtime scopes', (string) $event->participationScopes->filter(fn ($scope) => $scope->status === 'active' && (! $scope->ppa_required || $scope->ppa_status === 'approved'))->count()],
             ['Attendance records', (string) $event->attendanceRecords->count()],
             ['Complete attendance records', (string) $event->attendanceRecords->where('completion_status', 'complete')->count()],
@@ -155,11 +164,12 @@ class EventExportData
     {
         $rows = [[
             'Day',
-            'Participant scope',
+            'Session',
+            'Participating organization',
             'Student name',
             'Student ID',
             'Program',
-            'Year Level',
+            'Year level',
             'Organization',
             'Time in',
             'Time out',
@@ -172,8 +182,9 @@ class EventExportData
 
         $records
             ->sortBy(fn (AttendanceRecord $record) => sprintf(
-                '%03d-%s',
+                '%03d-%03d-%s',
                 $record->eventDay?->day_number ?? 999,
+                $record->eventDaySession?->session_number ?? 0,
                 Str::lower($record->student?->name ?? '')
             ))
             ->each(function (AttendanceRecord $record) use (&$rows, $evaluationsByStudent, $event): void {
@@ -187,6 +198,8 @@ class EventExportData
 
                 $rows[] = [
                     $record->eventDay ? 'Day '.$record->eventDay->day_number : 'N/A',
+                    // Session-level reporting (PRD 4.3, walkthrough F-080).
+                    $record->eventDaySession?->name ?? 'Whole day',
                     $record->participationScope?->displayName() ?? 'N/A',
                     $student?->name ?? 'N/A',
                     $student?->student_id_number ?? 'N/A',

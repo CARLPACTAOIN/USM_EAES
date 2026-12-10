@@ -45,12 +45,6 @@ dialog.proposal-modal[open] {
     background: var(--color-surface);
 }
 
-.proposal-modal-title-row {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.875rem;
-}
-
 .proposal-modal-kicker {
     margin-bottom: 0.125rem;
 }
@@ -130,13 +124,6 @@ dialog.proposal-modal[open] {
     background: var(--color-accent);
 }
 
-.proposal-detail-heading {
-    margin-bottom: 0.75rem;
-    color: var(--color-text-primary);
-    font-size: 0.875rem;
-    font-weight: 700;
-}
-
 .proposal-detail-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -197,55 +184,6 @@ dialog.proposal-modal[open] {
     gap: 1rem;
 }
 
-.proposal-grid-full {
-    grid-column: 1 / -1;
-}
-
-.proposal-file-box {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 0.875rem;
-    align-items: start;
-    padding: 1rem;
-    border: 1px dashed var(--color-border-hover);
-    border-radius: var(--radius-md);
-    background: var(--color-accent-subtle);
-}
-
-.proposal-file-icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 2.25rem;
-    height: 2.25rem;
-    border-radius: var(--radius-md);
-    color: var(--color-accent);
-    background: var(--color-surface);
-}
-
-.proposal-days-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    margin-bottom: 0.75rem;
-}
-
-.proposal-subsection-title {
-    color: var(--color-text-primary);
-    font-size: 0.875rem;
-    font-weight: 700;
-    line-height: 1.3;
-}
-
-.proposal-schedule-actions {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 0.625rem;
-    flex-wrap: wrap;
-}
-
 .proposal-inline-toggle {
     display: inline-flex;
     align-items: center;
@@ -273,135 +211,12 @@ dialog.proposal-modal[open] {
     accent-color: var(--color-accent);
 }
 
-.proposal-day-row {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) auto;
-    gap: 0.75rem;
-    align-items: end;
-    padding: 0.875rem;
-    border: 1px solid var(--color-border);
-    border-left-width: 3px;
-    border-radius: var(--radius-md);
-    background: var(--color-surface-raised);
-    transition: border-color var(--duration-fast) var(--ease-out),
-                background-color var(--duration-fast) var(--ease-out),
-                box-shadow var(--duration-fast) var(--ease-out);
-}
-
-.proposal-evaluation-question-row {
-    display: grid;
-    grid-template-columns: auto minmax(0, 0.9fr) minmax(0, 1.25fr) auto;
-    gap: 0.75rem;
-    align-items: end;
-    padding: 0.875rem;
-    border: 1px solid var(--color-border);
-    border-left-width: 3px;
-    border-radius: var(--radius-md);
-    background: var(--color-surface-raised);
-    transition: border-color var(--duration-fast) var(--ease-out),
-                background-color var(--duration-fast) var(--ease-out),
-                box-shadow var(--duration-fast) var(--ease-out);
-}
-
-.proposal-day-row:focus-within,
-.proposal-evaluation-question-row:focus-within {
-    border-color: color-mix(in srgb, var(--color-accent) 32%, var(--color-border));
-    background: #ffffff;
-    box-shadow: 0 8px 18px rgba(15, 23, 42, 0.05);
-}
-
-.proposal-evaluation-question-row + .proposal-evaluation-question-row,
-.proposal-day-row + .proposal-day-row {
-    margin-top: 0.75rem;
-}
-
-.proposal-day-index {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 2rem;
-    height: 2.5rem;
-    border-radius: var(--radius-md);
-    color: var(--color-text-secondary);
-    background: var(--color-surface);
-    font-variant-numeric: normal;
-    font-size: 0.75rem;
-    font-weight: 700;
-}
-
 .proposal-mini-label {
     display: block;
     margin-bottom: 0.25rem;
     color: var(--color-text-tertiary);
     font-size: 0.75rem;
     font-weight: 500;
-}
-
-.proposal-question-preview {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.625rem;
-    margin-bottom: 0.75rem;
-}
-
-.proposal-question-preview-item {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    gap: 0.5rem;
-    min-height: 2.5rem;
-    padding: 0.625rem 0.75rem;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    color: var(--color-text-primary);
-    background: var(--color-surface-raised);
-    font-size: 0.8125rem;
-    line-height: 1.35;
-}
-
-.proposal-question-preview-index {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 1.75rem;
-    height: 1.75rem;
-    border-radius: var(--radius-md);
-    color: var(--color-accent);
-    background: var(--color-accent-light);
-    font-variant-numeric: normal;
-    font-size: 0.6875rem;
-    font-weight: 700;
-}
-
-.proposal-evaluation-editor {
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    background: var(--color-surface-raised);
-    overflow: hidden;
-}
-
-.proposal-evaluation-summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    min-height: 2.75rem;
-    padding: 0.75rem 0.875rem;
-    color: var(--color-text-primary);
-    font-size: 0.875rem;
-    font-weight: 700;
-    cursor: pointer;
-}
-
-.proposal-evaluation-summary:hover,
-.proposal-evaluation-editor[open] .proposal-evaluation-summary {
-    background: #ffffff;
-}
-
-.proposal-evaluation-editor-body {
-    padding: 0.875rem;
-    border-top: 1px solid var(--color-border);
-    background: var(--color-surface);
 }
 
 .proposal-modal-footer {
@@ -530,6 +345,11 @@ dialog.proposal-modal[open] {
         max-height: calc(100dvh - 1rem);
     }
 
+    dialog.proposal-modal.access-workspace-modal[data-modal] {
+        width: calc(100vw - 1rem);
+    }
+
+    dialog.proposal-modal.access-workspace-modal[data-modal] .proposal-modal-form,
     .proposal-modal-form {
         min-height: calc(100dvh - 1rem);
     }
@@ -551,34 +371,23 @@ dialog.proposal-modal[open] {
         grid-template-columns: 1fr;
     }
 
-    .proposal-day-index {
-        width: 100%;
-        height: 2rem;
-    }
+    
 
     .proposal-modal-footer {
         align-items: stretch;
         flex-direction: column;
     }
 
-    .proposal-days-header {
-        align-items: stretch;
-        flex-direction: column;
-    }
+    
 
-    .proposal-schedule-actions {
-        align-items: stretch;
-        flex-direction: column;
-    }
+    
 
     .proposal-inline-toggle {
         justify-content: center;
         width: 100%;
     }
 
-    .proposal-days-header .btn {
-        width: 100%;
-    }
+    
 
     .proposal-footer-actions {
         width: 100%;

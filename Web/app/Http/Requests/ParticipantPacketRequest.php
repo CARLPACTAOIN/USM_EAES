@@ -23,7 +23,7 @@ abstract class ParticipantPacketRequest extends FormRequest
 
         $scopes = app(ParticipationScopeService::class);
         if (! $scope->isParticipant()) {
-            abort_if($scopes->canManageScope($this->user(), $scope), 422, 'Participant packets can only be created for invited participant scopes.');
+            abort_if($scopes->canManageScope($this->user(), $scope), 422, 'Only invited organizations can create participant PPAs.');
 
             return false;
         }

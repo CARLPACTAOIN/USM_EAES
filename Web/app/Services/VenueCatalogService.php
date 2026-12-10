@@ -77,7 +77,7 @@ class VenueCatalogService
                 'kind' => $action,
                 'title' => str($action)->replace('-', ' ')->title()->toString(),
                 'body' => $venue->displayName(),
-                'action_label' => 'Open Venue Catalog',
+                'action_label' => 'Open venues',
                 'action_url' => route('dashboard.venues'),
                 'severity' => $action === 'venue-retired' ? 'warning' : 'info',
                 'needs_action' => false,

@@ -292,7 +292,7 @@ Evidence: **Run** = observed in execution. **Code** = read in source, not reprod
 - **Recommendation:** name the office and scope ("No active College Dean for CEIT") and add "OSA has been notified; your draft is unchanged."
 
 ## F-038 Permit certificate looks cluttered and has no USM logo
-- **Status:** Open (owner request). The USM logo file is not in the repository; the owner needs to supply an approved copy.
+- **Status:** Open (owner request). Owner supplied the logo 2026-12-07: `Web/public/images/usm-logo/image.png` (2048x2048 PNG, transparent seal; not yet committed). Owner: redesign together with the full UI pass after the walkthrough.
 - **Module / role:** permit certificate / OSA, organizer. **Severity:** Medium. **Evidence:** Run (owner, Task 12.1 B: v1 certificate "cluttered and unorganized")
 - **Recommendation:** redesign the certificate layout (UI/UX pass): institutional header with the USM logo, clear permit identity block (event, organizer, dates, venue, version, verification reference), schedule, and the approval metadata blocks, printable on one page.
 
@@ -394,7 +394,7 @@ Evidence: **Run** = observed in execution. **Code** = read in source, not reprod
 
 ## F-053 Participant PPA editor looks poor
 - **Module / role:** Participant PPA editor / participant admin. **Severity:** Low. **Evidence:** Run (owner, Task 13.2 C1: "Yes, pero pangit": opens with remarks at Budget, but looks bad)
-- **Expected / actual:** visual quality matching the organizer page editor / owner finds it unattractive. Specifics not yet given.
+- **Expected / actual:** visual quality matching the organizer page editor / owner finds it unattractive. Owner (2026-12-07): mainly the error message; the whole UI is improved in one pass after the walkthrough is finished.
 - **Recommendation:** UI/UX pass with the owner's specifics, when F-052 changes the participant flow.
 
 ## F-054 Approved participant has no permit of its own
@@ -410,3 +410,181 @@ Evidence: **Run** = observed in execution. **Code** = read in source, not reprod
 - **Expected / actual:** owner (2026-12-07): the endorsement is still required, so when the President submits, the President task is recorded as Approved automatically, with submitter, reason, and time / recorded as Not Required.
 - **PRD conflict:** Submitter-Based Organization Endorsement (Feature 2.2 clarification) says Not Required. Owner approved the override for organizer and participant proposals; record in Off-PRD / Deviations and update the PRD when implemented.
 - **Safe fix:** affects new submissions and resubmissions only; existing Approval Trail entries stay as recorded. The rule that an earlier President approval never carries over to a Secretary resubmission still applies.
+
+## F-056 After a venue change starts, readiness says 100% and resubmission fails with an approver error
+- **Status:** Fixed 2026-12-09 (Claude, uncommitted; Codex unavailable). Root cause: `beginVenueAmendment` cleared `events.venue_id` but not `canonical_ppa_packets.venue_id`, which readiness and the submission guard read first. It now clears the packet's `venue_id` and `location_details`; during an amendment the guard reports "Choose the new venue before resubmitting.", so resubmission stops before approvers are resolved and OSA gets no alert. Test: `VenueConfirmationTest::test_amendment_without_a_new_venue_is_flagged_and_refused_before_approvers_are_resolved`.
+- **Module / role:** Venue amendment / Secretary, OSA. **Severity:** Medium. **Evidence:** Run (Claude, Task 14.1 E)
+- **Steps:** start a venue change on Event A, open the editor, resubmit without choosing a venue.
+- **Expected / actual:** the editor flags the missing venue and Resubmit is held back / the amendment cleared `events.venue_id`, the editor shows "Select a campus venue" but readiness reads "100% complete, 0 items missing"; Resubmit returns "Venue Custodian could not be resolved for workflow step Venue Custodian Approval." and OSA receives a "Workflow assignment failed" alert for what is an organizer omission. Nothing changed in the data.
+- **Recommendation:** readiness should require a replacement venue during an amendment and resubmission should refuse with "Choose the new venue" before resolving approvers, with no OSA alert.
+
+## F-057 Scanner card shows "Active" while scanning is locked for a venue change
+- **Module / role:** Scanner assignments / organizer. **Severity:** Low. **Evidence:** Run (Task 14.1 D)
+- **Expected / actual:** the event page shows that scanning is locked until the replacement permit is approved / Nico's card still reads "Active, 0 active sessions" with no lock note. The checklist banner says "Scanning stays locked", but the scanner section does not.
+
+## F-058 Permit preview during a venue change looks like a valid permit
+- **Module / role:** Permit / organizer. **Severity:** Low. **Evidence:** Run (Task 14.1 D)
+- **Expected / actual:** a superseded or pending notice / the preview shows the old venue and "Permit version v1" with no notice. The certificate route correctly returns 404 and the event page hides the certificate link; Permit history marks v1 Superseded.
+- **Also:** the checklist's Decision history has no entry for the amendment start (it is in the audit log as `venue-amendment-initiated` and in the banner), so the three "Revision requested" steps appear without a matching history line.
+
+## F-059 Reviewers see raw field names and IDs in "Packet and attachment changes"
+- **Status:** Fixed 2026-12-09 (Claude, uncommitted). `App\Support\ProposalRevisionChangePresenter` labels fields, resolves venues and accounts to names, formats dates, money and lists, shows "None" for empty values, and hides derived rows; the task page section is now "What the organizer changed". Recorded data unchanged. Tests: `ProposalRevisionChangePresenterTest`, page assertion in `VenueConfirmationTest`. Playwright: Ernesto's Event A task shows Venue USM Gymnasium → CEIT Audio-Visual Room and Venue confirmation file img002.pdf → None.
+- **Module / role:** Approval task / Chief Security, Custodian, OSA. **Severity:** Medium. **Evidence:** Run (Task 14.1 G, Ernesto)
+- **Expected / actual:** "Venue: USM Gymnasium → CEIT Audio-Visual Room" / `Packet Field: venue_id  Before: {"value":"01a24570-…"}`, then `location_details` and `venue_confirmation_document_original_name` in raw JSON.
+- **Recommendation:** label fields, resolve IDs to names, and hide derived fields.
+
+## F-060 One approval sends several notifications to each organizer, and blocked approvers are told it was resubmitted
+- **Module / role:** Notifications / organizers, approvers. **Severity:** Low. **Evidence:** Run (Task 14.1 F, I)
+- **Actual:** OSA's final decision sent each organizer "Approval task approved", "Proposal approval advanced", "Venue Amendment Approved", and "Digital permit approved"; Janelle received 10 notifications for this one amendment. On resubmission Teresita and Maribel were told "Returned approval task resubmitted" while their steps were still blocked behind Security.
+
+## F-061 The venue change is only reachable from the Approval record page
+- **Module / role:** Venue amendment / organizer. **Severity:** Low. **Evidence:** Run (Task 14.1 B), Code (`show.blade.php` renders the workflow component only for invitations)
+- **Expected / actual:** an action on the approved event's page / a collapsed "Change the approved venue" disclosure on the Approval record page; the event page shows nothing about it.
+
+## F-062 Empty sections: "Approval steps" on the task page and "Your next step" on an approved record
+- **Module / role:** Approval task, checklist. **Severity:** Low. **Evidence:** Run (screenshots Task 14.1 A and G). Cause not traced.
+- **Actual:** Ernesto's task page shows the "Approval steps" heading with nothing below it; Event A's Approval record, when fully approved, shows "Your next step" with nothing below it.
+
+## F-063 Add venue keeps the college and custodian after creating, and venue cards do not show the custodian
+- **Module / role:** Venues / OSA. **Severity:** Low. **Evidence:** Run (Task 14.1 A)
+- **Actual:** after "Venue created.", name, location and office clear but Owning college (CEIT) and the custodian stay selected, so the next venue inherits them. The venue cards list office, ownership and status but no custodian, so OSA cannot see which venues lack one.
+
+## F-064 A time-in during a running session is counted for the next session
+- **Status:** Fixed 2026-12-09 (Claude, uncommitted; owner approved the rule: a running session wins, the early window applies only when none is running). `EventSessionScheduleService::resolveSessionForScan`; test `EventDaySessionTest::test_time_in_during_a_running_session_is_not_moved_to_the_next_session`. On `eaes`, 23:35 on Dec 9 now resolves to Awarding. The four Task 15.1 records keep Day 2 (resolved before the fix). Time-out matching unchanged: during a session's checkout grace it still prefers the session that just ended.
+- **Module / role:** Attendance resolution / scanner, organizer. **Severity:** High. **Evidence:** Run (Task 15.1: Janelle, Mikaela, Paolo timed in 23:35-23:36 during Awarding, Dec 9 23:20-23:59; all four records went to Day 2 "Extended session", 00:00-02:00), Code (`EventSessionScheduleService::resolveSessionForScan`)
+- **Cause:** time-in opens 60 minutes before a session and runs until its end, so two windows overlap; the tie-break prefers the nearest *upcoming* start and puts sessions already in progress last (86,400 + seconds).
+- **Impact:** at any event with back-to-back sessions, a late arrival to session 1 within an hour of session 2 is recorded for session 2 and marked absent from session 1. Not specific to the midnight extension.
+- **Recommendation:** prefer the session in progress; use the early window only when no session is running.
+
+## F-065 Attendance is processed only by a worker on the `attendance` queue, which nothing runs in development
+- **Status:** Fixed 2026-12-09 (Claude, uncommitted). Root cause: `ResolveAttendanceJob` uses the `attendance` queue, but `composer dev`, `composer demo`, README, and DEPLOYMENT_HARDENING ran `queue:work` on the default queue only. All now use `--queue=attendance,default`, with a README note. Nothing starts a worker automatically for a bare `php artisan serve`.
+- **Module / role:** Sync / deployment. **Severity:** Medium. **Evidence:** Run (14 raw scans, 0 attendance records until Claude ran `queue:work --queue=attendance,default`; a plain `queue:work` left the job waiting)
+- **Impact:** organizers see no attendance after a successful sync. Production needs a documented worker for the `attendance` queue (and the default queue for notifications). Record in TECHNICAL-NOTES and deployment docs.
+
+## F-066 Old app builds lose every scan without telling the scanner, and the server gives the wrong reason
+- **Module / role:** Scanner app, sync API. **Severity:** High. **Evidence:** Run (Task 15.1 attempt 1: build older than `62805b4` sent scans without `time_anchor_id`; all 5 rejected `legacy_capture_after_cutover`; the app showed them as saved; response message "every new scan was outside the allowed event window")
+- **Recommendation:** the API should refuse outdated clients at activation (minimum app version) instead of accepting the session; the sync message must match the rejection reason; the app must show rejected scans.
+- **Status:** Fixed in code 2026-12-10 (see PROGRESS); phone verification pending.
+
+## F-067 A code left in the camera frame is captured again every few seconds
+- **Module / role:** Scanner app / scanner. **Severity:** Medium. **Evidence:** Run (owner: Janelle again after 10 s not marked duplicate; WT-QR-99999 captured 6 times in 45 s, Janelle 3 times, Paolo twice; `AppConfig.requireQrExitFrame` is off)
+- **Impact:** server resolution collapses them (one record each, one pending link), so attendance is correct, but raw scans, the pending-sync count (15), and Unlinked scans evidence are inflated, and the scanner never sees "already scanned".
+- **Recommendation:** per-student "already timed in for this session" feedback from the local roster, and require the code to leave the frame.
+- **Status:** Fixed in code 2026-12-10 (see PROGRESS); phone verification pending.
+
+## F-068 Scanner header shows the event a day early
+- **Module / role:** Scanner app. **Severity:** Medium. **Evidence:** Run (owner screenshot: "Dec 8, 2026 10:40 PM - Dec 9" for an event on Dec 9 22:40 to Dec 10 02:00)
+- **Likely cause:** `start_date` is serialized as UTC midnight (2026-12-08T16:00Z) and combined with the local start time. Not traced.
+- **Status:** Fixed in code 2026-12-10 (see PROGRESS); phone verification pending.
+
+## F-069 Manual entry is covered by the keyboard
+- **Module / role:** Scanner app. **Severity:** Low. **Evidence:** Run (owner, attempt 1: overflow when the keyboard opens)
+- **Status:** Fixed in code 2026-12-10 (see PROGRESS); phone verification pending.
+
+## F-070 Students have no QR in the portal, so testing needs printed IDs
+- **Module / role:** Student portal. **Severity:** Observation. **Evidence:** Run (owner had no codes for scenario students; Claude generated test QR images)
+- **Note:** by design students register the QR printed on their ID. Not a defect; recorded so later stages reuse the generated codes (scratchpad `qr-codes/`, values `WT-QR-9000x`).
+
+## F-071 A time-out during a running session is counted for the previous session
+- **Status:** Fixed 2026-12-10 (Claude, uncommitted; owner approved). Time-out now prefers the running session; the checkout grace applies only when none is running. Test added to `EventDaySessionTest`. Janelle repaired: scan moved to Awarding, stray Morning record deleted, Awarding record complete.
+- **Module / role:** Attendance resolution / scanner. **Severity:** High. **Evidence:** Run (Task 17.2: Janelle's time-out at 23:50:59, during Awarding 23:20-23:59, was filed under Morning, which ended 23:20; a stray Morning record with only a time-out was created and her Awarding record has none), Code (`resolveSessionForScan` time-out branch prefers the session that ended most recently while its 60-minute checkout grace is open)
+- **Mirror of F-064.** Recommendation: a running session wins; the grace window applies only when no session is running. Then repair Janelle's records.
+
+## F-072 Resolving an unlinked scan requires pasting the student's internal account UUID
+- **Status:** Fixed 2026-12-10 (Claude, uncommitted). The field is now a student search (name, student ID, email) that lists only students the link may resolve to (`ParticipationScopeService::canResolveStudentForPendingLink`), with Change to reselect. Test `WebPortalTest::test_pending_qr_link_is_resolved_by_student_search_and_refusals_are_shown`. Not viewed in the browser: no unlinked scan is pending.
+- **Module / role:** Unlinked scans / organizer. **Severity:** High (usability). **Evidence:** Run (Task 17.1: field "Student UUID — Paste the student account UUID"; a name gives "The student id field must be a valid UUID."; no screen shows account UUIDs, so Claude took Nico's from the database)
+- **Recommendation:** a student search (name, student ID, email) limited to the organization's members.
+
+## F-073 Refused unlinked-scan resolutions fail silently
+- **Status:** Fixed 2026-12-10 for the silent refusal: the form shows "{name} is not in this event's audience for {org}, so this scan cannot be linked to them." instead of a 403. Still open: status filter or history for resolved and flagged links, and scan count and time per row.
+- **Module / role:** Unlinked scans / organizer. **Severity:** Medium. **Evidence:** Run (Task 17.1: linking to Carmela, not a PSITS member, returned HTTP 403 "Student is outside the pending link organization boundary." from the Livewire update; the page kept the previous "must be a valid UUID" error and showed nothing new)
+- **Recommendation:** show the boundary message in the form. Related: the list has no status filter, so resolved and flagged links disappear with no history view, and rows do not show scan count or time (WT-QR-99999 had 6 scans).
+
+## F-074 Scanner Access counts and wording mislead
+- **Module / role:** Scanner Access / organizer. **Severity:** Low. **Evidence:** Run (Task 17.2)
+- **Actual:** "6 awaiting QR link" counts raw scans, not unlinked codes (one). "Upload has rejections ... retry eligible scans" for a terminal out_of_scope rejection. Confirmed receipts list scan keys and types but no student. A routine "Close for new scans" is logged as `scanner-session-revoked`, the same action name as a security revocation, and it acts on one click with no confirmation.
+
+## F-075 The scanner-app evaluation API accepts evaluations from non-attendees
+- **Status:** Fixed 2026-12-10 (Claude, uncommitted; owner approved). One rule, `EvaluationEligibility::refusal`, used by the portal and `POST /api/v1/evaluations`: attendee only, one submission, open from the final session end (`EvaluationWindow::opensAt`) to the 24-hour close. Test `WebPortalTest::test_evaluation_is_limited_to_attendees_inside_the_window_on_portal_and_api`; five older tests moved into the window. 377 tests pass.
+- **Module / role:** Evaluation / student (API). **Severity:** High (data integrity). **Evidence:** Code (`Api\EvaluationController::store` checks the window and duplicates only; the portal adds `EvaluationEligibility::attendees` and returns 403 "Only attendees can submit an evaluation."), Test (throwaway feature test: a non-attendee POST `/api/v1/evaluations` returned 201; test removed afterwards, no live data written)
+- **PRD:** 5.1 ("attendees may answer"). **Recommendation:** apply the same attendee check in the API, ideally in one shared guard used by both entry points.
+
+## F-076 Evaluation opens before the event ends
+- **Status:** Fixed 2026-12-10 (Claude, uncommitted; owner approved). One rule, `EvaluationEligibility::refusal`, used by the portal and `POST /api/v1/evaluations`: attendee only, one submission, open from the final session end (`EvaluationWindow::opensAt`) to the 24-hour close. Test `WebPortalTest::test_evaluation_is_limited_to_attendees_inside_the_window_on_portal_and_api`; five older tests moved into the window. 377 tests pass.
+- **Kept:** Paolo's evaluation submitted at 00:06 during Day 2 stays; it predates the fix and removing it would delete data.
+- **Module / role:** Evaluation / student. **Severity:** Medium. **Evidence:** Run (Task 18.1: at 00:06 on Dec 10, with Day 2 running until 02:00 and lifecycle `active`, Paolo's evaluation was listed and accepted), Code (`EvaluationWindow::isOpen` checks only the close time; `EventLifecycleService` enters `evaluation_open` only after the final session ends)
+- **PRD:** 5.3 (lifecycle phases `ended` then `evaluation_open`). **Recommendation:** open the portal form and API at the final session end, matching the lifecycle.
+
+## F-077 A non-attendee can open the evaluation form by URL
+- **Status:** Fixed 2026-12-10 with F-075/F-076. Non-attendees see "You cannot evaluate this event"; early visitors see "Evaluation opens after the event" with the opening time; no form either way. Checked in the browser (Janelle and Carmela, 00:25).
+- **Module / role:** Evaluation / student. **Severity:** Low. **Evidence:** Run (Task 18.2: Carmela's list showed nothing, but `/portal/evaluations/{event}` rendered the full form with "Attendance: Pending evaluation"; submitting gave a generic 403 "Access restricted" page)
+- **Recommendation:** show "Only attendees can evaluate this event" on the page instead of the form.
+
+## F-078 Student-facing wording in evaluation and attendance
+- **Module / role:** Student portal. **Severity:** Low. **Evidence:** Run (Task 18.1)
+- **Actual:** the portal's recent-attendance badge reads "Late cutoff" (the policy name) in red instead of "Late". The form does not tell students that organizers see their name beside written answers and comments (analytics Written answers tab lists "Paolo Aquino"; exports leave the text out by design). No PRD rule on anonymity. Owner decided 2026-12-10: no notice needed; named answers stay as designed.
+
+## F-079 Exports show "N/A" for packet fields the PPA approved
+- **Status:** Fixed 2026-12-10 (Claude, uncommitted; owner approved). `EventExportData` reads implementing office, collaborating office, target participants (beneficiaries), source of fund, and budget from the canonical packet, falling back to legacy event JSON. Event A re-export shows PSITS, all bsinfosys student, Membership fee, PHP 5,000.00 (peso sign renders). Test `WebPortalTest::test_event_export_summary_reads_the_approved_ppa_packet`.
+- **Module / role:** Exports / organizer. **Severity:** Medium. **Evidence:** Run (Task 19.2: attendance and evaluation PDF and XLSX show Implementing office, Source of fund, Budget / cost as N/A; the canonical packet has PSITS, Membership fee, 5000.00), Code (`EventExportData` reads the legacy `events.target_demographics` and `budget_allocations` JSON; Event A's `target_demographics` holds only evaluation questions)
+- **Recommendation:** read these from the canonical PPA packet (or permit snapshot), like the rest of the approval flow.
+
+## F-080 Attendance reports have no session level
+- **Status:** Fixed 2026-12-10. Exports add a Session column after Day ("Whole day" when none); the analytics daily table lists each session with time, optional flag, attended, and complete counts. Event A shows Morning 0 of 5, Awarding 5 of 5, Extended session optional 0 of 5. Test `EventDaySessionTest::test_analytics_and_exports_report_attendance_per_session`; two export-index tests updated. Drilldown rows still show no session.
+- **Module / role:** Analytics, exports / organizer. **Severity:** Medium. **Evidence:** Run (Task 19.1, 19.2: Event A Day 1 has Morning and Awarding; every record is on Awarding and Morning had nobody, but the export rows say only "Day 1" and the analytics daily table shows Day 1 "5 of 5")
+- **PRD:** 4.3 ("Attendance reports present session-level completion"). **Recommendation:** a Session column in exports and a per-session row in the daily table and drilldown.
+
+## F-081 Analytics status mix omits late-cutoff and counts an optional, running session as absent
+- **Status:** Fixed 2026-12-10. Status mix adds Late cutoff (Event A Day 1: 1 late, 4 late cutoff); absences count only after a day with a required session ends, otherwise "Absences not counted: Optional day / Not ended yet". Covered by the F-080 test.
+- **Module / role:** Event analytics / organizer. **Severity:** Medium. **Evidence:** Run (Task 19.1 at 00:40: Day 1 "0 on time, 1 late, 0 absent" while 4 records are Late Cutoff; Day 2 "Extended session", not required and still running until 02:00, shows "0 of 5, 5 absent")
+- **Recommendation:** add Late cutoff to the mix so it sums to attendance; do not count absences for sessions not required or not yet ended.
+
+## F-082 Unlinked-scan resolution audit lacks reason, scope, and outcome
+- **Status:** Fixed 2026-12-10 for new records. Resolve and flag audits (dashboard page and controller) add organization, participation scope, reason (officer's note), and outcome (`linked` with raw-scan count, or `flagged`). Earlier records are unchanged. Test assertions in `WebPortalTest::test_pending_qr_link_is_resolved_by_student_search_and_refusals_are_shown`. No audit screen added.
+- **Module / role:** Audit / organizer. **Severity:** Medium. **Evidence:** Data (Task 19.4: `resolve-pending-student-link` details hold event, student, QR value only; the officer's note "Nico used a temporary card; confirmed at the AVR door." is only on the pending link; no participation scope or linked-scan count). Scanner revocation and device-loss entries carry actor, reason or outcome, time, and session.
+- **PRD:** 8 (Audit Trail Compliance: actor, scope, reason, time, outcome). **Recommendation:** add notes, scope id, and linked raw-scan count to the audit details (and to the flag action). Note: there is no screen to review audit records; the PRD only requires retention.
+
+## F-083 Analytics overview and access observations
+- **Status:** Adviser access added 2026-12-10 (Claude, uncommitted; owner approved; recorded in PRD_PROGRESS_AUDIT Off-PRD / Deviations). The designated Adviser can open the event's analytics (no Written answers tab, no named comments) and all four exports, from "View event report" on their approval page. Other faculty stay 403. Test `WebPortalTest::test_designated_adviser_gets_read_only_reports_without_written_answers`; checked live as Lourdes. Overview wording and College filter items remain open.
+- **Module / role:** Analytics overview / OSA, adviser. **Severity:** Low. **Evidence:** Run (Task 19.3, 19.5)
+- **Actual:** the overview counts only completed events (by design), yet the PSITS card shows "1 event" with 0% attendance, no score, "0 Active" of 5, with no note that a running event is not counted yet. After choosing a College, the College list shows only that College (switch needs "All colleges" first). PSITS's Adviser gets 403 on the PSITS event analytics and exports. **Question for owner:** should advisers see their organization's reports?
+
+## F-084 Evaluation-open email omits the deadline
+- **Module / role:** Evaluation email / student. **Severity:** Low. **Evidence:** Run (Task 18.4: "Your event evaluation is open" names the event and links to the form but not the close time, Dec 11 01:10)
+- **Recommendation:** add "Closes {date time}" to the message. Note: the link uses the configured APP_URL (`localhost:8000` here); production must set APP_URL to the public host.
+
+## F-085 No screen to prepare or verify the incoming officer roster during a transition
+- **Module / role:** Officer rosters / outgoing President, Adviser. **Severity:** High. **Evidence:** Run (Task 20.2: with 2026-2027 transition open and 2027-2028 created as draft, Janelle's Officer rosters page and PSITS Manage roster show only 2026-2027; Lourdes's list shows only 2026-2027 and she gets no roster notification), Code (`OfficerRosterWorkspaceController::authorizeOrganization` always uses `SchoolYear::active()`; the server allows drafting for the incoming year in `assertSchoolYearOpen`)
+- **PRD:** 1.3 (outgoing President drafts the incoming roster during the transition; Adviser verifies). **Workaround used:** draft, submit, and verify posted to the existing endpoints from Janelle's and Lourdes's sessions (logged in PROGRESS). **Recommendation:** a School Year switch (active and incoming) on the roster pages during an open transition, plus an Adviser notification on submit.
+- **Status:** Fixed 2026-12-10. Roster list and roster page show "2026-2027 (current) / 2027-2028 (incoming)" tabs and a transition note; outgoing officers can open and submit the incoming roster; saving returns to the incoming year; the designated Adviser gets "Officer roster ready for verification". Verified live as Nico (list, incoming tab) and by tests.
+
+## F-086 After the incoming roster is verified, proposal authority and dashboard authority disagree
+- **Module / role:** Governance / officers. **Severity:** High. **Evidence:** Run (Task 20.2 after verification at 01:28: `resolveOrganizationHead(PSITS)` returns Nico Tolentino, the incoming President, but Nico's login lands on "No active administrative role is assigned to this account" and /dashboard/events is 403; Janelle and Mikaela, the outgoing officers, still have PSITS dashboard scope), Code (`ProposalGovernanceService::resolveVerifiedRoster` prefers the verified incoming roster during a transition; `AdminScopeService` assignments are limited to the active School Year, so 2027-2028 assignments are unusable until activation)
+- **PRD:** 1.3 (outgoing officers remain "until incoming officers are adviser-verified"). **Impact:** a new PSITS proposal would assign its Organization Head task to Nico, who cannot open it. **Recommendation:** once the incoming roster is verified, give the incoming officers usable authority (and end the outgoing pair's), or keep proposal authority with the outgoing officers until activation. Owner decision on which reading of 1.3.
+- **Status:** Fixed 2026-12-10 (owner chose the literal reading). Verification of the incoming roster expires the outgoing President and Secretary assignments (audit `end-outgoing-officer-authority`); incoming officers get usable authority scoped to the active year until activation. Live: re-ran the projection for the PSITS 2027-2028 roster; Nico lands on Home and opens Events (200, Event A listed); Janelle lands on the student portal.
+
+## F-087 School Year and role-chooser wording
+- **Module / role:** School Years / OSA; role chooser. **Severity:** Low. **Evidence:** Run (Task 20.1, 20.2)
+- **Actual:** creating a School Year and opening a transition show no success message; the Open transition dialog does not say what a transition does. An account with no admin role (Nico) sees "No active administrative role is assigned to this account" with no link to the student portal. Works: overlapping dates refused ("These dates overlap another School Year."); audit entries for School Year creation, transition, appointment, roster draft, submit, verify, and authority grants.
+- **Correction to F-082:** OSA has a governance Audit history (Access and appointments > Audit history) covering appointments, School Years, transitions, and organizations; scanner and unlinked-scan actions are not in its filter.
+- **Status:** Fixed 2026-12-10. Correction: the layout already shows a 4-second success toast, so the "no success message" observation was a miss; the duplicate message added on the School Years page was removed. Otherwise: the Open transition dialog explains what a transition does; the no-role page links students to the portal.
+
+## F-088 After rollover, past-year events leak into the new officers' events list and analytics
+- **Module / role:** Events, Analytics / incoming President. **Severity:** Medium. **Evidence:** Run (Task 20.3, after activating 2027-2028: Nico's /dashboard/events lists Event A (2026-2027) and /analytics for it returns 200, but the event page returns 403), Code (`AdminScope::canAccessEvent` enforces the School Year; the events list and `EventTenantScope` used by analytics and exports do not)
+- **PRD:** Section 3 tenant rule (line 60): administrative queries resolve the Authority Projection "for the exact School Year". **Recommendation:** apply the School Year check in the events list, analytics, and exports the same way as the event page.
+- **Status:** Fixed 2026-12-10 with F-089: events list defaults to the active School Year; `EventTenantScope` enforces the year.
+
+## F-089 After rollover, the organization loses access to its own past events (owner decision)
+- **Module / role:** Reports / officers, Adviser. **Severity:** Medium (decision). **Evidence:** Run (Task 20.3: Nico gets 403 on Event A's page; Lourdes, still PSITS Adviser for 2027-2028, now gets 403 on Event A analytics and exports because her 2026-2027 appointment belongs to a closed year; Janelle has no dashboard. Only OSA can open Event A's records. Students still see their own history in the portal)
+- **PRD:** line 60 (exact School Year scope) and 6.1 (historical reports by School Year). The PRD does not say who in the organization may read past years. **Options:** keep strict year scope (OSA only), or give the organization's current officers and Adviser read-only access to its past-year reports (no edits, Adviser still without named comments).
+- **Decision (owner, 2026-12-10):** read-only access for the organization's current officers and Adviser. Fix approved with F-088 and F-090.
+- **Status:** Fixed 2026-12-10. School Year selector on Events lists past years as read-only; event page, analytics, and exports open read-only (deviation in PRD_PROGRESS_AUDIT).
+
+## F-090 Activation audit does not record what it closed
+- **Module / role:** School Years / OSA. **Severity:** Low. **Evidence:** Run (Task 20.3: `activate-school-year` details hold only the new year's label and dates; no entry or detail records that 2026-2027 was closed and its transition ended at 02:05)
+- **Recommendation:** include the previous year and its transition closure in the activation audit details.
+- **Status:** Fixed 2026-12-10: details carry the prior year's id and label, whether its transition was open, and the closure time.
+
+## F-091 Evaluation API and portal validated answers before checking the window
+- **Module / role:** Evaluation / student. **Severity:** Low. **Evidence:** Run (Stage 18 close check: an empty API submission after the window closed returned 422 field errors instead of `closed`)
+- **Status:** Fixed 2026-12-10 (follow-up to the approved F-076 fix): eligibility is checked before the answers on both the API and the portal. Live: API now returns 403 `closed`; evaluation suites (186 tests) pass.

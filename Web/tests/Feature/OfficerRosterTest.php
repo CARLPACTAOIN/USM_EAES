@@ -67,6 +67,48 @@ class OfficerRosterTest extends TestCase
         $this->assertSame($incomingPresident->id, $roster->officers()->first()->user_id);
     }
 
+    public function test_outgoing_president_prepares_incoming_year_roster_during_transition_and_adviser_is_notified(): void
+    {
+        [$org, $activeYear, $president, , $incomingPres, $incomingSec, $adviser] = $this->setupOrganizationWithOfficers();
+        $activeYear->update(['transition_started_at' => now()->subDay(), 'transition_ends_at' => now()->addMonth()->toDateString()]);
+        $incomingYear = SchoolYear::factory()->create([
+            'label' => '2027-2028',
+            'starts_on' => $activeYear->ends_on->copy()->addDay()->toDateString(),
+            'ends_on' => $activeYear->ends_on->copy()->addYear()->toDateString(),
+            'status' => SchoolYear::STATUS_DRAFT,
+        ]);
+        $this->designateAdviser($adviser, $org, $incomingYear);
+
+        // F-085: the roster pages offer the incoming School Year during the transition.
+        $this->actingAs($president)
+            ->get(route('dashboard.officer-roster-workspace.show', [$org, 'school_year' => $incomingYear->id]))
+            ->assertOk()
+            ->assertSee('Officer roster · 2027-2028', false)
+            ->assertSee('(incoming)')
+            ->assertSee('Transition period');
+
+        $this->actingAs($president)
+            ->post(route('dashboard.officer-rosters.submit', ['organization' => $org->id, 'schoolYear' => $incomingYear->id]), [
+                '_roster_workspace' => 1,
+                'officers' => [
+                    ['user_id' => $incomingPres->id, 'position_key' => 'president', 'position_title' => 'President'],
+                    ['user_id' => $incomingSec->id, 'position_key' => 'secretary', 'position_title' => 'Secretary'],
+                    ['user_id' => $adviser->id, 'position_key' => 'adviser', 'position_title' => 'Faculty Adviser'],
+                ],
+                'attestation_text' => 'Elected at the general assembly.',
+            ])
+            ->assertRedirect(route('dashboard.officer-roster-workspace.show', [$org, 'school_year' => $incomingYear->id]));
+
+        $notification = $adviser->fresh()->notifications()->sole();
+        $this->assertSame('officer-roster-submitted', $notification->data['kind']);
+        $this->assertStringContainsString('school_year='.$incomingYear->id, $notification->data['action_url']);
+
+        $this->actingAs($adviser)
+            ->get(route('dashboard.officer-roster-workspace.show', [$org, 'school_year' => $incomingYear->id]))
+            ->assertOk()
+            ->assertSee('Officer roster · 2027-2028', false);
+    }
+
     public function test_outgoing_secretary_can_submit_valid_roster_with_evidence_file(): void
     {
         [
@@ -461,12 +503,25 @@ class OfficerRosterTest extends TestCase
         $osa = User::factory()->create();
         $osa->assignRole('Super Admin (OSA)');
 
-        $this->actingAs($osa)->get($index)->assertOk()->assertSee($peer->name)->assertSee('None');
+        $this->actingAs($osa)->get($index)->assertOk()->assertSee($peer->name)
+            ->assertSee('<h1>Officer rosters</h1>', false)
+            ->assertSee('Check organization officer rosters and their status')
+            ->assertSee('>No roster</span>', false)
+            ->assertSee(route('dashboard.organizations.show', $peer));
+        $this->get(route('dashboard.officer-roster-workspace.index', ['status' => 'no-roster']))
+            ->assertOk()
+            ->assertSee($peer->name);
+        $this->get(route('dashboard.officer-roster-workspace.index', ['status' => 'verified']))
+            ->assertOk()
+            ->assertDontSee($peer->name)
+            ->assertSee('Clear filters');
         $this->get(route('dashboard.officer-roster-workspace.show', $peer))
             ->assertOk()
-            ->assertSee(route('dashboard.admin-users').'#institutional-appointments')
+            ->assertSee(route('dashboard.admin-users', ['tab' => 'approvers']))
             ->assertDontSee('Ask OSA to designate an Adviser');
-        $this->get(route('dashboard.admin-users'))->assertOk()->assertSee('id="institutional-appointments"', false);
+        $this->get(route('dashboard.admin-users', ['tab' => 'approvers']))
+            ->assertOk()
+            ->assertSee('data-modal-open="appointment-modal"', false);
 
         $peerAdmin = User::factory()->create();
         app(AdminAssignmentService::class)->createAssignment(
@@ -474,9 +529,9 @@ class OfficerRosterTest extends TestCase
         );
         $this->actingAs($peerAdmin)->get(route('dashboard.officer-roster-workspace.show', $peer))
             ->assertOk()
-            ->assertSee('Ask OSA to designate an Adviser for this organization and School Year.')
-            ->assertDontSee('#institutional-appointments');
-        $this->actingAs($president)->get($index)->assertOk()->assertSee('My Organizations')->assertDontSee($peer->name);
+            ->assertSee('Ask OSA to designate an Adviser for this organization and school year.')
+            ->assertDontSee(route('dashboard.admin-users', ['tab' => 'approvers']));
+        $this->actingAs($president)->get($index)->assertOk()->assertSee('Officer rosters')->assertDontSee($peer->name);
         $this->get($workspace)->assertOk()->assertSee($adviser->name)->assertSee('Prepare roster');
 
         $data = [
@@ -542,8 +597,9 @@ class OfficerRosterTest extends TestCase
         $index = route('dashboard.officer-roster-workspace.index');
         $workspace = route('dashboard.officer-roster-workspace.show', $organization);
 
-        $this->actingAs($adviser)->get(route('dashboard.workflow-tasks.index'))->assertOk()->assertSee('My Organizations');
-        $this->get($index)->assertOk()->assertSee($organization->name)->assertDontSee($peer->name);
+        $this->actingAs($adviser)->get(route('dashboard.workflow-tasks.index'))->assertOk()->assertSee('Officer rosters');
+        $this->get($index)->assertOk()->assertSee($organization->name)->assertDontSee($peer->name)
+            ->assertSee(route('dashboard.organizations.show', $organization));
         $this->get($workspace)->assertOk()->assertSee($adviser->name);
 
         $osa = User::factory()->create();
@@ -553,8 +609,11 @@ class OfficerRosterTest extends TestCase
         );
 
         $this->actingAs($adviser->fresh())->get('/')->assertRedirectToRoute('dashboard');
-        $this->get(route('dashboard'))->assertOk()->assertSee('My Organizations');
+        $this->get(route('dashboard'))->assertOk()->assertSee('Officer rosters')
+            ->assertSee(route('dashboard.organizations.show', $peer));
         $this->get($index)->assertOk()->assertSee($organization->name)->assertSee($peer->name);
+        $this->get(route('dashboard.organizations.show', $organization))->assertOk()
+            ->assertDontSee(route('dashboard.organization-profile.logo.update'));
         $this->get($workspace)->assertOk()->assertSee($adviser->name);
     }
 

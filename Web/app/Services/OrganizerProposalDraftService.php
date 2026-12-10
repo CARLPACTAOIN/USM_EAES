@@ -271,7 +271,7 @@ class OrganizerProposalDraftService
     {
         $organization = $this->authorizedOrganization($actor);
 
-        if ($event->organization_id !== $organization->id) {
+        if ($event->organization_id !== $organization->id || ! $this->adminScopes->forUser($actor)?->matchesEventSchoolYear($event)) {
             throw new AuthorizationException('This proposal draft is outside your organizer scope.');
         }
     }

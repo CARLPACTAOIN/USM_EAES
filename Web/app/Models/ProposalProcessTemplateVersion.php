@@ -54,14 +54,14 @@ class ProposalProcessTemplateVersion extends Model
                 $isRetirement = empty(array_diff($dirty, $allowedRetirementFields)) && $version->status === self::STATUS_RETIRED;
 
                 if (! $isRetirement) {
-                    throw new DomainException('Published template versions are immutable.');
+                    throw new DomainException('Published approval route versions are immutable.');
                 }
             }
         });
 
         static::deleting(function (ProposalProcessTemplateVersion $version): void {
             if ($version->status === self::STATUS_PUBLISHED) {
-                throw new DomainException('Published template versions cannot be deleted.');
+                throw new DomainException('Published approval route versions cannot be deleted.');
             }
         });
     }

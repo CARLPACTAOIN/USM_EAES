@@ -17,7 +17,7 @@
         <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div>
                 <h3 class="font-semibold text-sm text-(--color-text-primary)">Event late cutoff</h3>
-                <p class="text-xs text-(--color-text-tertiary)">When set, this value applies to every participant scope for this event.</p>
+                <p class="text-xs text-(--color-text-tertiary)">When set, this value applies to every participating organization.</p>
             </div>
             <span class="badge {{ $attendancePolicyLocked ? 'badge-rejected' : 'badge-approved' }}">
                 {{ $attendancePolicyLocked ? 'Locked' : 'Editable' }}
@@ -43,7 +43,7 @@
                                min="0"
                                max="240"
                                class="form-input text-sm @error('eventLateCutoffMin') form-input-error @enderror"
-                               placeholder="Blank = scope fallback"
+                               placeholder="Leave blank to use organization cutoffs"
                                x-model="cutoff"
                                @disabled($attendancePolicyLocked)>
                     </label>
@@ -52,7 +52,7 @@
                             wire:loading.attr="disabled"
                             wire:target="saveEventCutoff"
                             @disabled($attendancePolicyLocked)>
-                        <span wire:loading.remove wire:target="saveEventCutoff">Save Rule</span>
+                        <span wire:loading.remove wire:target="saveEventCutoff">Save rule</span>
                         <span wire:loading wire:target="saveEventCutoff">Saving...</span>
                     </button>
                 </div>
@@ -96,7 +96,7 @@
                             x-on:click="cutoff = null"
                             @disabled($attendancePolicyLocked)>
                         <span class="cutoff-preset-value">Fallback</span>
-                        <span class="cutoff-preset-label">Per scope</span>
+                        <span class="cutoff-preset-label">By organization</span>
                     </button>
                 </div>
             </form>
@@ -114,6 +114,7 @@
         @endif
     </section>
 
+    @unless($isParticipatingWorkspace)
     <section class="proposal-modal-section">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div>
@@ -193,7 +194,7 @@
                             wire:loading.attr="disabled"
                             wire:target="saveSessions"
                             @disabled($sessionEditingLocked)>
-                        <span wire:loading.remove wire:target="saveSessions">Save Sessions</span>
+                        <span wire:loading.remove wire:target="saveSessions">Save sessions</span>
                         <span wire:loading wire:target="saveSessions">Saving...</span>
                     </button>
                 </div>
@@ -217,6 +218,7 @@
             <p class="mt-3 text-xs font-semibold text-(--color-warning)">Session schedules are locked after the event starts or once scans are captured.</p>
         @endif
     </section>
+    @endunless
 
     <section class="proposal-modal-section">
         <div class="flex flex-col gap-1">
@@ -242,7 +244,7 @@
                                 @if($event->event_late_cutoff_min !== null)
                                     {{ $event->event_late_cutoff_min }} min event rule
                                 @elseif($scope->late_cutoff_min !== null)
-                                    {{ $scope->late_cutoff_min }} min scope fallback
+                                    {{ $scope->late_cutoff_min }} min organization cutoff
                                 @else
                                     Default 15 min fallback
                                 @endif
@@ -327,8 +329,8 @@
                 </div>
             @empty
                 <div class="rounded-lg border border-dashed border-(--color-border) bg-(--color-surface-muted) p-4">
-                    <p class="text-sm font-medium text-(--color-text-primary)">No participant scopes yet</p>
-                    <p class="mt-1 text-xs text-(--color-text-tertiary)">Participant fallback cutoffs appear after scopes are invited.</p>
+                    <p class="text-sm font-medium text-(--color-text-primary)">No participating organizations yet</p>
+                    <p class="mt-1 text-xs text-(--color-text-tertiary)">Fallback cutoffs appear after you invite participating organizations.</p>
                 </div>
             @endforelse
         </div>

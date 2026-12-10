@@ -1,36 +1,26 @@
 <div class="analytics-overview-workspace">
 <div x-data="{ activeTab: 'orgs' }" class="space-y-8">
 
-    {{-- ═══════════════════════════════════════════════════════════════
-         PAGE HEADER
-    ═══════════════════════════════════════════════════════════════ --}}
-    <div class="flex flex-wrap items-start justify-between gap-4">
-        <div>
-            <h1>Performance Analytics Overview</h1>
-            <p class="text-sm text-text-secondary mt-1">
-                Aggregated performance analysis, program-level breakdowns, and multi-scoped filters.
-            </p>
-        </div>
+    <x-page-header title="Analytics" description="Review event performance across the organizations and programs in your scope." />
 
-        {{-- Scope badge --}}
-        <div>
-            @if($scope->isSuperAdmin())
-                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-(--color-accent-light) text-(--color-accent-hover)">
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064"/></svg>
-                    University-Wide View
-                </span>
-            @elseif($scope->isLsgAdmin())
-                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-(--color-accent-light) text-(--color-accent-hover)">
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
-                    College-Level View ({{ $scope->college?->code ?? 'N/A' }})
-                </span>
-            @else
-                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-(--color-accent-light) text-(--color-accent-hover)">
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                    Organization View ({{ $scope->organization?->acronym ?? 'N/A' }})
-                </span>
-            @endif
-        </div>
+    {{-- Scope badge --}}
+    <div>
+        @if($scope->isSuperAdmin())
+            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-(--color-accent-light) text-(--color-accent-hover)">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064"/></svg>
+                University-Wide View
+            </span>
+        @elseif($scope->isLsgAdmin())
+            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-(--color-accent-light) text-(--color-accent-hover)">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+                College-Level View ({{ $scope->college?->code ?? 'N/A' }})
+            </span>
+        @else
+            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-(--color-accent-light) text-(--color-accent-hover)">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                Organization View ({{ $scope->organization?->acronym ?? 'N/A' }})
+            </span>
+        @endif
     </div>
 <div class="space-y-4" x-data="{ filterOpen: @js($activeFilterCount > 0) }">
     <div class="card analytics-filter-card border border-(--color-border) bg-(--color-surface-raised)">
@@ -67,9 +57,9 @@
                   :class="{ 'is-open': filterOpen }">
                 <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-4">
                     <div>
-                        <label for="analytics-school-year" class="block text-xs font-semibold text-text-secondary mb-1.5 ">School Year</label>
+                        <label for="analytics-school-year" class="block text-xs font-semibold text-text-secondary mb-1.5 ">School year</label>
                         <select id="analytics-school-year" name="school_year" wire:model.live="schoolYear" class="form-input form-select text-sm w-full">
-                            <option value="">All School Years</option>
+                            <option value="">All school years</option>
                             @foreach($schoolYears as $sy)
                                 @php
                                     $syValue = is_object($sy) ? ($sy->label ?? $sy->id) : (string) $sy;
@@ -88,7 +78,7 @@
                                 wire:model.live="collegeId"
                                 @disabled(!$canSelectCollege)
                                 class="form-input form-select text-sm w-full disabled:opacity-60 disabled:cursor-not-allowed">
-                            <option value="">All Colleges</option>
+                            <option value="">All colleges</option>
                             @foreach($filterColleges as $college)
                                 <option value="{{ $college->id }}" @selected($collegeId === (string) $college->id)>{{ $college->code }} - {{ $college->name }}</option>
                             @endforeach
@@ -102,7 +92,7 @@
                                 wire:model.live="departmentId"
                                 @disabled(!$canSelectDepartment)
                                 class="form-input form-select text-sm w-full disabled:opacity-60 disabled:cursor-not-allowed">
-                            <option value="">All Departments</option>
+                            <option value="">All departments</option>
                             @foreach($filterDepartments as $dept)
                                 <option value="{{ $dept->id }}" @selected($departmentId === (string) $dept->id)>{{ $dept->code ?? $dept->name }} - {{ $dept->name }}</option>
                             @endforeach
@@ -116,7 +106,7 @@
                                 wire:model.live="programId"
                                 @disabled(!$canSelectProgram)
                                 class="form-input form-select text-sm w-full disabled:opacity-60 disabled:cursor-not-allowed">
-                            <option value="">All Programs</option>
+                            <option value="">All programs</option>
                             @foreach($filterPrograms as $prog)
                                 <option value="{{ $prog->id }}" @selected($programId === (string) $prog->id)>{{ $prog->code }} - {{ $prog->name }}</option>
                             @endforeach
@@ -130,7 +120,7 @@
                                 wire:model.live="organizationId"
                                 @disabled(!$canSelectOrganization)
                                 class="form-input form-select text-sm w-full disabled:opacity-60 disabled:cursor-not-allowed">
-                            <option value="">All Organizations</option>
+                            <option value="">All organizations</option>
                             @foreach($filterOrganizations as $org)
                                 <option value="{{ $org->id }}" @selected($organizationId === (string) $org->id)>{{ $org->acronym }} - {{ $org->name }}</option>
                             @endforeach
@@ -138,9 +128,9 @@
                     </div>
 
                     <div>
-                        <label for="analytics-year-level" class="block text-xs font-semibold text-text-secondary mb-1.5 ">Year Level</label>
+                        <label for="analytics-year-level" class="block text-xs font-semibold text-text-secondary mb-1.5 ">Year level</label>
                         <select id="analytics-year-level" name="year_level" wire:model.live="yearLevel" class="form-input form-select text-sm w-full">
-                            <option value="">All Years</option>
+                            <option value="">All years</option>
                             @foreach($yearLevelOptions as $value => $label)
                                 <option value="{{ $value }}" @selected($yearLevel === (string) $value)>{{ $label }}</option>
                             @endforeach
@@ -150,7 +140,7 @@
                     <div>
                         <label for="analytics-semester" class="block text-xs font-semibold text-text-secondary mb-1.5 ">Semester</label>
                         <select id="analytics-semester" name="semester" wire:model="semester" class="form-input form-select text-sm w-full">
-                            <option value="">All Semesters</option>
+                            <option value="">All semesters</option>
                             <option value="1st Semester" @selected($semester === '1st Semester')>1st Semester</option>
                             <option value="2nd Semester" @selected($semester === '2nd Semester')>2nd Semester</option>
                             <option value="Summer" @selected($semester === 'Summer')>Summer</option>
@@ -158,9 +148,9 @@
                     </div>
 
                     <div>
-                        <label for="analytics-event-type" class="block text-xs font-semibold text-text-secondary mb-1.5 ">Event Type</label>
+                        <label for="analytics-event-type" class="block text-xs font-semibold text-text-secondary mb-1.5 ">Event type</label>
                         <select id="analytics-event-type" name="event_type" wire:model="eventType" class="form-input form-select text-sm w-full">
-                            <option value="">All Types</option>
+                            <option value="">All types</option>
                             <option value="program" @selected($eventType === 'program')>Program</option>
                             <option value="project" @selected($eventType === 'project')>Project</option>
                             <option value="activity" @selected($eventType === 'activity')>Activity</option>
@@ -187,7 +177,7 @@
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/>
                         </svg>
-                        <span wire:loading.remove wire:target="applyFilters,clearFilters">Apply Filters</span>
+                        <span wire:loading.remove wire:target="applyFilters,clearFilters">Apply filters</span>
                         <span wire:loading wire:target="applyFilters,clearFilters">Applying...</span>
                     </button>
                 </div>
@@ -246,7 +236,7 @@
     ═══════════════════════════════════════════════════════════════ --}}
     <x-ledger :items="[
         ['label' => 'Organizations monitored', 'value' => $summary['total_orgs']],
-        ['label' => 'Avg Attendance Rate', 'value' => $summary['avg_attendance_rate'].'%'],
+        ['label' => 'Avg attendance rate', 'value' => $summary['avg_attendance_rate'].'%'],
         ['label' => 'Avg Evaluation Score, out of 5.0', 'value' => ($summary['avg_eval_score'] > 0 ? number_format($summary['avg_eval_score'], 2) : '—')],
     ]" />
 
@@ -288,7 +278,11 @@
             <div class="empty-state py-16">
                 <svg class="empty-state-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
                 <p class="empty-state-title">No organizations matched</p>
-                <p class="empty-state-description">Try adjusting your filters or college selections to see results.</p>
+                @if($activeFilterCount > 0)
+                    <button type="button" class="btn btn-secondary btn-sm mt-2" wire:click="clearFilters">Clear filters</button>
+                @else
+                    <p class="empty-state-description">Organizations appear here when they have event analytics in your scope.</p>
+                @endif
             </div>
         </div>
 
@@ -304,7 +298,7 @@
                 <div class="card">
                     <div class="card-header">
                         <div>
-                            <h2 class="font-semibold text-text-primary">Organization Performance Leaderboard</h2>
+                            <h2 class="font-semibold text-text-primary">Organization performance leaderboard</h2>
                             <p class="text-xs text-text-secondary mt-0.5">Ranked by composite index — attendance 50% + evaluation 50%</p>
                         </div>
                         <span class="text-xs text-text-tertiary font-medium font-data">{{ $ranked->count() }} orgs</span>
@@ -318,9 +312,9 @@
                                             <th class="text-left px-5 py-3 text-xs font-semibold text-text-tertiary w-14">Rank</th>
                                             <th class="text-left px-5 py-3 text-xs font-semibold text-text-tertiary ">Organization</th>
                                             <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary ">Events</th>
-                                            <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary ">Avg Attend.</th>
-                                            <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary ">Complete Session Rate</th>
-                                            <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary ">Avg Eval</th>
+                                            <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary ">Avg attend.</th>
+                                            <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary ">Complete session rate</th>
+                                            <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary ">Avg eval</th>
                                             <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary ">Composite</th>
                                         </tr>
                                     </thead>
@@ -410,7 +404,7 @@
                 {{-- Grid toolbar --}}
                 <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
                     <div>
-                        <h2 class="font-semibold text-text-primary">Organization Profiles</h2>
+                        <h2 class="font-semibold text-text-primary">Organization profiles</h2>
                         <p class="text-xs text-text-secondary mt-0.5">Detailed metrics per organization</p>
                     </div>
                     <div class="flex items-center gap-3">
@@ -492,7 +486,7 @@
                                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                                     <div>
                                         <div class="flex justify-between items-center mb-1.5">
-                                            <span class="text-xs font-medium text-text-secondary">Avg Attendance</span>
+                                            <span class="text-xs font-medium text-text-secondary">Avg attendance</span>
                                             <span class="text-xs font-bold font-data {{ $ar >= 75 ? 'text-emerald-400' : ($ar >= 50 ? 'text-amber-400' : 'text-red-400') }}">{{ $ar }}%</span>
                                         </div>
                                         <div class="h-2 rounded-full bg-(--color-surface-raised) overflow-hidden" title="Average attendance rate: {{ $ar }}%">
@@ -503,7 +497,7 @@
                                     </div>
                                     <div>
                                         <div class="flex justify-between items-center mb-1.5">
-                                            <span class="text-xs font-medium text-text-secondary">Students with a Complete Session</span>
+                                            <span class="text-xs font-medium text-text-secondary">Students with a complete session</span>
                                             <span class="text-xs font-bold font-data {{ $m['avg_students_with_complete_session'] >= 75 ? 'text-emerald-400' : ($m['avg_students_with_complete_session'] >= 50 ? 'text-amber-400' : 'text-red-400') }}">{{ $m['avg_students_with_complete_session'] }}%</span>
                                         </div>
                                         <div class="h-2 rounded-full bg-(--color-surface-raised) overflow-hidden" title="Students with a complete session: {{ $m['avg_students_with_complete_session'] }}%">
@@ -526,7 +520,7 @@
                                     </div>
                                     <div class="text-center border-l border-(--color-border)">
                                         <p class="text-sm font-data font-semibold {{ $es >= 4 ? 'text-emerald-400' : ($es >= 3 ? 'text-amber-400' : 'text-red-400') }}">{{ $es > 0 ? number_format($es, 2) : '—' }}</p>
-                                        <p class="text-[10px] text-text-tertiary mt-0.5">Eval Score</p>
+                                        <p class="text-[10px] text-text-tertiary mt-0.5">Eval score</p>
                                     </div>
                                 </div>
 
@@ -534,7 +528,7 @@
                                 <div class="grid grid-cols-3 gap-2 border border-(--color-border) p-3 rounded-xl text-center text-xs">
                                     <div>
                                         <p class="text-amber-400 font-semibold font-data text-base">{{ $m['total_late'] }}</p>
-                                        <p class="text-text-secondary text-[10px] mt-0.5">Late Scans</p>
+                                        <p class="text-text-secondary text-[10px] mt-0.5">Late scans</p>
                                     </div>
                                     <div class="border-l border-(--color-border)">
                                         <p class="text-red-400 font-semibold font-data text-base">{{ $m['total_absent'] }}</p>
@@ -542,7 +536,7 @@
                                     </div>
                                     <div class="border-l border-(--color-border)">
                                         <p class="text-purple-400 font-semibold font-data text-base">{{ $m['total_left_early'] }}</p>
-                                        <p class="text-text-secondary text-[10px] mt-0.5">Left Early</p>
+                                        <p class="text-text-secondary text-[10px] mt-0.5">Left early</p>
                                     </div>
                                 </div>
 
@@ -551,7 +545,7 @@
                                     @if(!$selectedProgramId && count($m['linked_programs_metrics']) > 0)
                                         <button @click="showPrograms = !showPrograms; showEvents = false"
                                                 :class="showPrograms ? 'bg-(--color-accent)/10 text-(--color-accent) border-(--color-accent)/30' : 'bg-(--color-surface-raised) text-text-secondary border-(--color-border) hover:text-text-primary'"
-                                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer">
+                                                class="min-h-11 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer">
                                             <svg class="w-3.5 h-3.5 transition-transform duration-200" :class="{ 'rotate-90': showPrograms }" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/>
                                             </svg>
@@ -562,7 +556,7 @@
                                     @if(count($m['event_breakdown']) > 0)
                                         <button @click="showEvents = !showEvents; showPrograms = false"
                                                 :class="showEvents ? 'bg-(--color-accent)/10 text-(--color-accent) border-(--color-accent)/30' : 'bg-(--color-surface-raised) text-text-secondary border-(--color-border) hover:text-text-primary'"
-                                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer">
+                                                class="min-h-11 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer">
                                             <svg class="w-3.5 h-3.5 transition-transform duration-200" :class="{ 'rotate-90': showEvents }" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/>
                                             </svg>
@@ -641,7 +635,7 @@
                 @if($organizations->count() > 6)
                 <div class="text-center mt-4" x-show="!orgSearch">
                     <button @click="showAll = !showAll"
-                            class="inline-flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-semibold border border-(--color-border) bg-(--color-surface-raised) text-text-secondary hover:text-text-primary hover:border-(--color-accent) transition-all cursor-pointer">
+                            class="min-h-11 inline-flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-semibold border border-(--color-border) bg-(--color-surface-raised) text-text-secondary hover:text-text-primary hover:border-(--color-accent) transition-all cursor-pointer">
                         <svg class="w-4 h-4 transition-transform duration-200" :class="{ 'rotate-180': showAll }" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
                         </svg>
@@ -660,7 +654,7 @@
             <div class="card">
                 <div class="card-header">
                     <div>
-                        <h2 class="font-semibold text-text-primary">Academic Programs Leaderboard</h2>
+                        <h2 class="font-semibold text-text-primary">Academic programs leaderboard</h2>
                         <p class="text-xs text-text-secondary mt-0.5">Student attendance and evaluation feedback sorted by performance composite</p>
                     </div>
                     <span class="text-xs text-text-tertiary font-medium font-data">{{ count($programComparison) }} programs</span>
@@ -676,9 +670,9 @@
                                         <th class="text-left px-5 py-3 text-xs font-semibold text-text-tertiary ">College</th>
                                         <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary ">Students</th>
                                         <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary ">Events</th>
-                                        <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary ">Avg Attend.</th>
-                                        <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary ">Complete Session Rate</th>
-                                        <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary ">Avg Eval</th>
+                                        <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary ">Avg attend.</th>
+                                        <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary ">Complete session rate</th>
+                                        <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary ">Avg eval</th>
                                         <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary ">Late/Abs/Left-E</th>
                                         <th class="text-right px-5 py-3 text-xs font-semibold text-text-tertiary ">Composite</th>
                                     </tr>
@@ -756,28 +750,14 @@
 {{-- ═══════════════════════════════════════════════════════════════
      REAL-TIME ANALYTICS MODAL
 ═══════════════════════════════════════════════════════════════ --}}
-<dialog id="analytics-modal"
-        class="proposal-modal modal-md"
-        aria-labelledby="analytics-modal-title"
-        aria-describedby="analytics-modal-description"
-        x-data="analyticsModal"
-        @open-analytics.window="openModal($event.detail)"
-        onclick="if (event.target === this) closeModal()">
-    <div class="proposal-modal-form">
-        <div class="proposal-modal-header">
-            <div class="proposal-modal-title-row">
-                <div>
-                    <p class="proposal-modal-kicker" x-text="eventTitle || 'Event Analytics'"></p>
-                    <h2 id="analytics-modal-title" class="proposal-modal-title">Real-Time Event Analytics</h2>
-                    <p id="analytics-modal-description" class="proposal-modal-subtitle">Aggregated evaluation rates and participant demographics.</p>
-                </div>
-            </div>
-            <button type="button" @click="closeModal()" class="btn-icon btn-ghost" aria-label="Close analytics modal">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-            </button>
-        </div>
-
-        <div class="proposal-modal-body">
+<div x-data="analyticsModal" x-on:open-analytics.window="openModal($event.detail)">
+    <x-modal id="analytics-modal"
+             title="Real-time event analytics"
+             size="lg"
+             close-label="Close analytics modal"
+             x-on:close="resetModal()">
+        <x-slot:kicker><span x-text="eventTitle || 'Event analytics'"></span></x-slot:kicker>
+        <x-slot:subtitle><span id="analytics-modal-description">Aggregated evaluation rates and participant demographics.</span></x-slot:subtitle>
             {{-- Loading State --}}
             <div x-show="loading" class="py-12 flex flex-col items-center justify-center gap-3">
                 <div class="w-8 h-8 rounded-full border-4 border-accent-light border-t-(--color-accent) animate-spin"></div>
@@ -791,7 +771,7 @@
                     <div class="proposal-modal-section">
                         <h3 class="font-semibold text-sm text-text-primary mb-3 flex items-center gap-2">
                             <svg class="w-4 h-4 text-(--color-accent)" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
-                            Attendance Rate
+                            Attendance rate
                         </h3>
                         <div class="flex items-baseline gap-2 mb-2">
                             <span class="text-2xl font-bold text-text-primary" x-text="(attendance.attendance_rate || 0) + '%'"></span>
@@ -835,21 +815,15 @@
                     </div>
                 </div>
             </div>
-        </div>
-
-        <div class="proposal-modal-footer">
+        <x-slot:footerStart>
             <p class="proposal-required-note">Real-time attendance & feedback metrics</p>
-            <div class="proposal-footer-actions">
-                <a x-show="analyticsUrl"
-                   :href="analyticsUrl"
-                   class="btn btn-secondary">
-                    Open full analytics
-                </a>
-                <button type="button" @click="closeModal()" class="btn btn-secondary">Close</button>
-            </div>
-        </div>
-    </div>
-</dialog>
+        </x-slot:footerStart>
+        <x-slot:footer>
+            <a x-show="analyticsUrl" x-bind:href="analyticsUrl" class="btn btn-secondary">Open full analytics</a>
+            <button type="button" data-modal-close class="btn btn-secondary">Close</button>
+        </x-slot:footer>
+    </x-modal>
+</div>
 
 {{-- Alpine.js Data --}}
 <script>
@@ -869,8 +843,7 @@
                 this.analyticsUrl = detail.url || `/dashboard/events/${this.eventId}/analytics`;
                 this.loading = true;
 
-                const modal = document.getElementById('analytics-modal');
-                if (modal?.showModal && !modal.open) modal.showModal();
+                window.dispatchEvent(new CustomEvent('open-modal', { detail: { id: 'analytics-modal' } }));
 
                 try {
                     const response = await fetch(`/dashboard/events/${this.eventId}/analytics/data`);
@@ -882,15 +855,13 @@
                 } catch (e) {
                     console.error(e);
                     window.eventiaConfirm({ title: 'Analytics did not load', message: 'Could not retrieve real-time analytics data. Please try again.', action: 'Close', cancel: '' });
-                    this.closeModal();
+                    window.dispatchEvent(new CustomEvent('close-modal', { detail: { id: 'analytics-modal' } }));
                 } finally {
                     this.loading = false;
                 }
             },
 
-            closeModal() {
-                const modal = document.getElementById('analytics-modal');
-                if (modal?.open) modal.close();
+            resetModal() {
                 this.eventId = null;
                 this.eventTitle = '';
                 this.analyticsUrl = '';

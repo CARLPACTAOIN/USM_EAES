@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="417pt" height="309pt" viewBox="0 0 417 309" font-family="Arial, Helvetica, sans-serif"><defs>
+<marker id="arr" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0.8 L10,5 L0,9.2 z"/></marker>
+<marker id="open" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="7" markerHeight="7" orient="auto" markerUnits="userSpaceOnUse"><path d="M0.5,0.8 L9.5,5 L0.5,9.2" fill="none" stroke="#000" stroke-width="1.1"/></marker>
+<marker id="tri" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="9" markerHeight="9" orient="auto" markerUnits="userSpaceOnUse"><path d="M0.5,0.5 L9.5,5 L0.5,9.5 z" fill="#fff" stroke="#000"/></marker>
+<marker id="dia" viewBox="0 0 14 10" refX="13.5" refY="5" markerWidth="11" markerHeight="8" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0.5,5 L7,0.8 L13.5,5 L7,9.2 z"/></marker>
+</defs><rect width="100%" height="100%" fill="#fff"/>
+<rect x="0.0" y="0.0" width="208.5" height="308.5" rx="0" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<rect x="0.0" y="0.0" width="208.5" height="20.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.8"/>
+<text x="104.2" y="12.7" font-size="7.60" text-anchor="middle" fill="#000" font-weight="bold">Student</text>
+<rect x="208.5" y="0.0" width="208.5" height="308.5" rx="0" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<rect x="208.5" y="0.0" width="208.5" height="20.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.8"/>
+<text x="312.8" y="12.7" font-size="7.60" text-anchor="middle" fill="#000" font-weight="bold">Eventia Student Portal</text>
+<polyline points="104.2,41.0 104.2,62.6" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="196.5,71.0 227.5,71.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="398.0,71.0 412.0,71.0 412.0,262.0 312.8,262.0 312.8,270.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="312.8,86.0 312.8,92.8 104.2,92.8 104.2,101.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="104.2,126.5 104.2,141.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="196.5,154.2 220.5,154.2" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="312.8,162.6 312.8,181.9" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="227.5,196.9 196.5,196.9" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="12.0,196.9 6.0,196.9 6.0,113.7 12.0,113.7" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="312.8,211.9 312.8,226.9" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<circle cx="104.2" cy="35.5" r="5" fill="#000" stroke="#000" stroke-width="0.8"/>
+<rect x="12.0" y="62.6" width="184.5" height="16.7" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="104.2" y="73.6" font-size="7.40" text-anchor="middle" fill="#000">Open the Student portal</text>
+<polygon points="227.5,71.0 312.8,56.0 398.0,71.0 312.8,86.0" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="312.8" y="73.6" font-size="7.40" text-anchor="middle" fill="#000">Profile and QR value complete?</text>
+<polyline points="312.8,286.7 312.8,294.2" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<circle cx="312.8" cy="298.2" r="4" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<circle cx="312.8" cy="298.2" r="2.4" fill="#000" stroke="#000" stroke-width="0.8"/>
+<rect x="220.5" y="270.0" width="184.5" height="16.7" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="312.8" y="280.9" font-size="7.40" text-anchor="middle" fill="#000">Show portal with attendance and evaluations</text>
+<rect x="12.0" y="101.0" width="184.5" height="25.5" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="104.2" y="112.0" font-size="7.40" text-anchor="middle" fill="#000">Open profile and select year level, college,</text>
+<text x="104.2" y="120.7" font-size="7.40" text-anchor="middle" fill="#000">department, program, and organization</text>
+<rect x="12.0" y="141.5" width="184.5" height="25.5" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="104.2" y="152.4" font-size="7.40" text-anchor="middle" fill="#000">Enter student ID number and register the QR value of</text>
+<text x="104.2" y="161.2" font-size="7.40" text-anchor="middle" fill="#000">the existing physical ID</text>
+<rect x="220.5" y="145.8" width="184.5" height="16.7" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="312.8" y="156.8" font-size="7.40" text-anchor="middle" fill="#000">Validate fields, hierarchy, and uniqueness</text>
+<polygon points="227.5,196.9 312.8,181.9 398.0,196.9 312.8,211.9" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="312.8" y="199.5" font-size="7.40" text-anchor="middle" fill="#000">Valid and not already registered?</text>
+<rect x="12.0" y="188.6" width="184.5" height="16.7" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="104.2" y="199.5" font-size="7.40" text-anchor="middle" fill="#000">Review validation errors</text>
+<polyline points="312.8,243.7 312.8,251.2" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<circle cx="312.8" cy="255.2" r="4" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<circle cx="312.8" cy="255.2" r="2.4" fill="#000" stroke="#000" stroke-width="0.8"/>
+<rect x="220.5" y="226.9" width="184.5" height="16.7" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="312.8" y="237.9" font-size="7.40" text-anchor="middle" fill="#000">Save profile, QR value, and organization membership</text>
+<text x="399.5" y="68.4" font-size="6.8" font-style="italic" text-anchor="start" stroke="#fff" stroke-width="2.4" paint-order="stroke">Yes</text>
+<text x="315.8" y="94.0" font-size="6.8" font-style="italic" text-anchor="start" stroke="#fff" stroke-width="2.4" paint-order="stroke">No</text>
+<text x="226.0" y="194.3" font-size="6.8" font-style="italic" text-anchor="end" stroke="#fff" stroke-width="2.4" paint-order="stroke">No</text>
+<text x="315.8" y="219.9" font-size="6.8" font-style="italic" text-anchor="start" stroke="#fff" stroke-width="2.4" paint-order="stroke">Yes</text>
+</svg>

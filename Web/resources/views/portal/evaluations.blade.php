@@ -22,12 +22,12 @@
     $missedCount = $missedEvalEvents->count();
 @endphp
 
-<x-layouts.app :title="'My Evaluations | Eventia'">
-    <x-page-header title="My Evaluations" description="Optional event evaluations appear here after your attendance is recorded. Submit feedback before the deadline." />
+<x-layouts.app :title="'My evaluations — Eventia'">
+    <x-page-header title="My evaluations" description="Optional event evaluations appear here after your attendance is recorded. Submit feedback before the deadline." />
 
     <section aria-labelledby="pending-evaluations">
         <div class="section-head">
-            <h2 id="pending-evaluations">Pending Evaluations</h2>
+            <h2 id="pending-evaluations">Pending evaluations</h2>
             <p>{{ $pendingCount }} pending</p>
         </div>
         @forelse($pendingEvalEvents as $event)
@@ -50,14 +50,14 @@
 
     <section aria-labelledby="submitted-evaluations">
         <div class="section-head">
-            <h2 id="submitted-evaluations">Submitted Evaluations</h2>
+            <h2 id="submitted-evaluations">Submitted evaluations</h2>
             <p>{{ $submittedCount }} submitted</p>
         </div>
         <ul class="record-list" role="list">
             @forelse($submittedEvaluations as $evaluation)
                 <li><div class="record">
                     <span class="record-main">
-                        <strong>{{ $evaluation->event?->title ?? 'Unknown Event' }}</strong>
+                        <strong>{{ $evaluation->event?->title ?? 'Unknown event' }}</strong>
                         <span>{{ $evaluation->event ? $eventSchedule($evaluation->event) : 'Event record unavailable' }}</span>
                     </span>
                     <span class="record-note">Submitted {{ $evaluation->submitted_at?->format('M d, Y g:i A') ?? 'recently' }}</span>
@@ -70,7 +70,7 @@
 
     @if($missedCount > 0)
         <details class="disclosure">
-            <summary>Closed Evaluation Windows <span>{{ $missedCount }} closed</span></summary>
+            <summary>Closed evaluation windows <span>{{ $missedCount }} closed</span></summary>
             <ul class="record-list" role="list">
                 @foreach($missedEvalEvents as $event)
                     @php($closesAt = \App\Support\EvaluationWindow::closesAt($event))

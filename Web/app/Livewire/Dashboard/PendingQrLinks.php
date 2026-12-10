@@ -30,6 +30,9 @@ class PendingQrLinks extends Component
 
     public array $resolveNotes = [];
 
+    /** @var array<string, string> Student search text per unlinked scan (walkthrough F-072). */
+    public array $studentSearch = [];
+
     public array $flagNotes = [];
 
     public ?string $notice = null;
@@ -70,7 +73,7 @@ class PendingQrLinks extends Component
         $this->authorizePendingLinkAccess($pendingLink, auth()->user());
 
         if ($pendingLink->status !== 'pending') {
-            $this->errorNotice = 'Only pending QR links can be resolved.';
+            $this->errorNotice = 'Only unlinked scans can be resolved.';
 
             return;
         }
@@ -99,11 +102,14 @@ class PendingQrLinks extends Component
 
         $student = User::findOrFail($payload['student_id']);
         if (! $this->canResolveStudentForPendingLink($pendingLink, $student, auth()->user())) {
-            abort(403, 'Student is outside the pending link organization boundary.');
+            // Show the refusal in the form instead of a silent 403 (walkthrough F-073).
+            $this->addError("resolveStudentIds.{$linkId}", "{$student->name} is not in this event's audience for {$this->linkOrganizationName($pendingLink)}, so this scan cannot be linked to them.");
+
+            return;
         }
 
         DB::transaction(function () use ($pendingLink, $student, $payload): void {
-            RawScan::where('event_id', $pendingLink->event_id)
+            $linkedScans = RawScan::where('event_id', $pendingLink->event_id)
                 ->when($pendingLink->event_participation_scope_id, fn ($query, $scopeId) => $query->where('event_participation_scope_id', $scopeId))
                 ->where('qr_code_value', $pendingLink->qr_code_value)
                 ->whereNull('student_id')
@@ -125,14 +131,20 @@ class PendingQrLinks extends Component
                     'event_id' => $pendingLink->event_id,
                     'qr_code_value' => $pendingLink->qr_code_value,
                     'student_id' => $student->id,
+                    // Scope, reason, and outcome for PRD 8 audit compliance (walkthrough F-082).
+                    'organization_id' => $pendingLink->organization_id,
+                    'event_participation_scope_id' => $pendingLink->event_participation_scope_id,
+                    'reason' => $payload['notes'],
+                    'outcome' => 'linked',
+                    'linked_raw_scans' => $linkedScans,
                 ],
             ]);
         });
 
         ResolveAttendanceJob::dispatch($pendingLink->event_id, [$student->id], $pendingLink->event_participation_scope_id);
 
-        unset($this->resolveStudentIds[$linkId], $this->resolveNotes[$linkId]);
-        $this->notice = 'Pending QR link resolved successfully.';
+        unset($this->resolveStudentIds[$linkId], $this->resolveNotes[$linkId], $this->studentSearch[$linkId]);
+        $this->notice = 'Unlinked scan resolved successfully.';
         $this->dispatch('pending-qr-link-resolved', id: $linkId);
     }
 
@@ -146,7 +158,7 @@ class PendingQrLinks extends Component
         $this->authorizePendingLinkAccess($pendingLink, auth()->user());
 
         if ($pendingLink->status !== 'pending') {
-            $this->errorNotice = 'Only pending QR links can be flagged.';
+            $this->errorNotice = 'Only unlinked scans can be flagged.';
 
             return;
         }
@@ -181,11 +193,15 @@ class PendingQrLinks extends Component
             'details' => [
                 'event_id' => $pendingLink->event_id,
                 'qr_code_value' => $pendingLink->qr_code_value,
+                'organization_id' => $pendingLink->organization_id,
+                'event_participation_scope_id' => $pendingLink->event_participation_scope_id,
+                'reason' => $payload['notes'],
+                'outcome' => 'flagged',
             ],
         ]);
 
         unset($this->flagNotes[$linkId]);
-        $this->notice = 'Pending QR link flagged.';
+        $this->notice = 'Unlinked scan flagged.';
         $this->dispatch('pending-qr-link-flagged', id: $linkId);
     }
 
@@ -286,6 +302,71 @@ class PendingQrLinks extends Component
                 ? 'Access denied. LSG Admin restricted to college boundary.'
                 : 'Access denied. Restricted to your organization boundary.');
         }
+    }
+
+    public function selectStudent(string $linkId, string $studentId): void
+    {
+        $student = User::find($studentId);
+        if (! $student) {
+            return;
+        }
+
+        $this->resetErrorBag("resolveStudentIds.{$linkId}");
+        $this->resolveStudentIds[$linkId] = $student->id;
+        $this->studentSearch[$linkId] = $this->studentLabel($student);
+    }
+
+    public function clearStudent(string $linkId): void
+    {
+        unset($this->resolveStudentIds[$linkId]);
+        $this->studentSearch[$linkId] = '';
+    }
+
+    /**
+     * Students the officer may link this scan to, matched by name, student ID, or email.
+     *
+     * @return list<array{id: string, label: string}>
+     */
+    public function studentOptions(string $linkId): array
+    {
+        $term = trim($this->studentSearch[$linkId] ?? '');
+        if (mb_strlen($term) < 2 || filled($this->resolveStudentIds[$linkId] ?? null)) {
+            return [];
+        }
+
+        $pendingLink = PendingStudentLink::with(['participationScope', 'organization'])->find($linkId);
+        if (! $pendingLink) {
+            return [];
+        }
+
+        $like = '%'.str_replace(['%', '_'], ['\\%', '\\_'], mb_strtolower($term)).'%';
+
+        return User::query()
+            ->where('user_type', 'student')
+            ->where(fn ($query) => $query
+                ->whereRaw('lower(name) like ?', [$like])
+                ->orWhereRaw('lower(email) like ?', [$like])
+                ->orWhereRaw('lower(coalesce(student_id_number, \'\')) like ?', [$like]))
+            ->orderBy('name')
+            ->limit(40)
+            ->get()
+            ->filter(fn (User $student): bool => $this->canResolveStudentForPendingLink($pendingLink, $student, auth()->user()))
+            ->take(8)
+            ->map(fn (User $student): array => ['id' => $student->id, 'label' => $this->studentLabel($student)])
+            ->values()
+            ->all();
+    }
+
+    private function studentLabel(User $student): string
+    {
+        return collect([$student->name, $student->student_id_number, $student->email])->filter()->implode(' · ');
+    }
+
+    private function linkOrganizationName(PendingStudentLink $pendingLink): string
+    {
+        return $pendingLink->organization?->acronym
+            ?? $pendingLink->organization?->name
+            ?? 'this organization';
     }
 
     private function canResolveStudentForPendingLink(PendingStudentLink $pendingLink, User $student, User $admin): bool

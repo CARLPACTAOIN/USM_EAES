@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="417pt" height="242pt" viewBox="0 0 417 242" font-family="Arial, Helvetica, sans-serif"><defs>
+<marker id="arr" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0.8 L10,5 L0,9.2 z"/></marker>
+<marker id="open" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="7" markerHeight="7" orient="auto" markerUnits="userSpaceOnUse"><path d="M0.5,0.8 L9.5,5 L0.5,9.2" fill="none" stroke="#000" stroke-width="1.1"/></marker>
+<marker id="tri" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="9" markerHeight="9" orient="auto" markerUnits="userSpaceOnUse"><path d="M0.5,0.5 L9.5,5 L0.5,9.5 z" fill="#fff" stroke="#000"/></marker>
+<marker id="dia" viewBox="0 0 14 10" refX="13.5" refY="5" markerWidth="11" markerHeight="8" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0.5,5 L7,0.8 L13.5,5 L7,9.2 z"/></marker>
+</defs><rect width="100%" height="100%" fill="#fff"/>
+<rect x="110.0" y="8.0" width="197.0" height="226.0" rx="0" fill="#fff" stroke="#000" stroke-width="1"/>
+<text x="208.5" y="21.9" font-size="8.20" text-anchor="middle" fill="#000" font-weight="bold">Identity and Personal Self-Service</text>
+<polyline points="61.0,127.0 123.0,50.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="61.0,127.0 123.0,90.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="61.0,127.0 123.0,130.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="61.0,127.0 123.0,170.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="61.0,127.0 123.0,210.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="356.0,127.0 294.0,50.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="356.0,127.0 294.0,130.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="356.0,127.0 294.0,170.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="356.0,127.0 294.0,210.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<ellipse cx="208.5" cy="50.0" rx="85.5" ry="16.0" fill="#fff" stroke="#000" stroke-width=".8"/>
+<text x="208.5" y="48.5" font-size="7.30" text-anchor="middle" fill="#000">UC-01: Sign In Using a USM Institutional</text>
+<text x="208.5" y="56.6" font-size="7.30" text-anchor="middle" fill="#000">Account</text>
+<ellipse cx="208.5" cy="90.0" rx="85.5" ry="16.0" fill="#fff" stroke="#000" stroke-width=".8"/>
+<text x="208.5" y="92.6" font-size="7.30" text-anchor="middle" fill="#000">UC-02: Complete Student Academic Path</text>
+<ellipse cx="208.5" cy="130.0" rx="85.5" ry="16.0" fill="#fff" stroke="#000" stroke-width=".8"/>
+<text x="208.5" y="132.6" font-size="7.30" text-anchor="middle" fill="#000">UC-03: Register or Update Physical ID QR</text>
+<ellipse cx="208.5" cy="170.0" rx="85.5" ry="16.0" fill="#fff" stroke="#000" stroke-width=".8"/>
+<text x="208.5" y="172.6" font-size="7.30" text-anchor="middle" fill="#000">UC-04: View Personal Attendance History</text>
+<ellipse cx="208.5" cy="210.0" rx="85.5" ry="16.0" fill="#fff" stroke="#000" stroke-width=".8"/>
+<text x="208.5" y="212.6" font-size="7.30" text-anchor="middle" fill="#000">UC-05: Log Out</text>
+<circle cx="50.0" cy="117.0" r="4.2" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<polyline points="50.0,121.2 50.0,133.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="43.0,125.5 57.0,125.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="50.0,133.0 44.0,141.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="50.0,133.0 56.0,141.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<text x="50.0" y="149.0" font-size="7.4" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke">Student</text>
+<circle cx="367.0" cy="117.0" r="4.2" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<polyline points="367.0,121.2 367.0,133.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="360.0,125.5 374.0,125.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="367.0,133.0 361.0,141.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="367.0,133.0 373.0,141.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<text x="367.0" y="149.0" font-size="7.4" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke">Faculty / Staff</text>
+</svg>

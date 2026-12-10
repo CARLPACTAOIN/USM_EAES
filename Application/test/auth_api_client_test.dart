@@ -78,6 +78,7 @@ void main() {
     );
     final api = AuthApiClient(
       'https://example.test/api',
+      appVersion: () async => '1.1.0',
       httpClient: MockClient((request) async {
         expect(request.method, 'POST');
         expect(
@@ -85,7 +86,10 @@ void main() {
           '/api/v1/scanner/assignments/assignment-1/activate',
         );
         expect(request.headers['Authorization'], 'Bearer mobile-token');
-        expect(jsonDecode(request.body), {'device_id': 'android:abc123'});
+        expect(jsonDecode(request.body), {
+          'device_id': 'android:abc123',
+          'app_version': '1.1.0',
+        });
 
         return http.Response(
           jsonEncode({
@@ -125,7 +129,7 @@ void main() {
     expect(session.eventDays.single.timeRangeLabel, '8:00 AM - 12:00 PM');
   });
 
-  test('surfaces active session transfer block message', () async {
+  test('surfaces the minimum version error from activation', () async {
     const assignment = ScannerAssignment(
       id: 'assignment-1',
       status: 'active',
@@ -138,8 +142,55 @@ void main() {
     );
     final api = AuthApiClient(
       'https://example.test/api',
+      appVersion: () async => '1.0.0',
       httpClient: MockClient((request) async {
         return http.Response(
+          jsonEncode({
+            'success': false,
+            'reason': 'scanner_app_upgrade_required',
+            'minimum_app_version': '1.1.0',
+            'message':
+                'Update the Eventia scanner app to version 1.1.0 or newer.',
+          }),
+          426,
+        );
+      }),
+    );
+
+    await expectLater(
+      api.activateAssignment(
+        token: 'mobile-token',
+        assignment: assignment,
+        deviceId: 'android:abc123',
+      ),
+      throwsA(
+        isA<AuthApiException>()
+            .having((error) => error.statusCode, 'statusCode', 426)
+            .having(
+              (error) => error.message,
+              'message',
+              contains('version 1.1.0 or newer'),
+            ),
+      ),
+    );
+  });
+
+  test('preserves the active session transfer block message', () async {
+    const assignment = ScannerAssignment(
+      id: 'assignment-1',
+      status: 'active',
+      activationAllowed: true,
+      sessionAvailable: true,
+      eventId: 'event-1',
+      eventTitle: 'Foundation Day',
+      eventStatus: 'approved',
+      eventPhase: 'active',
+    );
+    final api = AuthApiClient(
+      'https://example.test/api',
+      appVersion: () async => '1.1.0',
+      httpClient: MockClient(
+        (_) async => http.Response(
           jsonEncode({
             'success': false,
             'reason': 'active_session_exists',
@@ -147,10 +198,9 @@ void main() {
                 'This scanner assignment is already active on another device. Ask an admin to revoke the old scanner session before activating this device.',
           }),
           409,
-        );
-      }),
+        ),
+      ),
     );
-
     await expectLater(
       api.activateAssignment(
         token: 'mobile-token',

@@ -55,7 +55,10 @@ class AdminScopeService
                 organizationId: $assignment->organization_id,
                 collegeId: $collegeId,
                 departmentId: $assignment->department_id ?: $organization?->department_id,
-                schoolYearId: $assignment->school_year_id,
+                // Incoming officers act within the active School Year until the incoming year is activated (F-086).
+                schoolYearId: $this->incomingYearId() !== null && $assignment->school_year_id === $this->incomingYearId()
+                    ? SchoolYear::active()?->id
+                    : $assignment->school_year_id,
                 organization: $organization,
                 college: $college,
             );
@@ -77,10 +80,22 @@ class AdminScopeService
                 $query->whereNull('school_year_id')
                     ->orWhereHas('schoolYear', fn ($schoolYearQuery) => $schoolYearQuery
                         ->where('status', SchoolYear::STATUS_ACTIVE));
+
+                // Verified incoming officers hold authority during an open transition (PRD 1.3, F-086).
+                if ($incomingYearId = $this->incomingYearId()) {
+                    $query->orWhere(fn ($incoming) => $incoming
+                        ->where('school_year_id', $incomingYearId)
+                        ->where('source_type', AdminAssignment::SOURCE_VERIFIED_OFFICER));
+                }
             })
             ->orderByDesc('is_primary_admin')
             ->orderByDesc('approved_at')
             ->get();
+    }
+
+    private function incomingYearId(): ?string
+    {
+        return SchoolYear::incomingDuringTransition()?->id;
     }
 
     public function requiresSelection(User $user): bool

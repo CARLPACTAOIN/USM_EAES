@@ -1,7 +1,7 @@
 @php($allowedDomain = \Illuminate\Support\Str::lower(ltrim((string) config('services.eaes.allowed_email_domain', 'usm.edu.ph'), '@')))
 @php($gateSources = asset('images/landing/usm-gate-1100.webp').' 1100w, '.asset('images/landing/usm-gate-1680.webp').' 1680w, '.asset('images/landing/usm-gate-2048.webp').' 2048w')
 @php($gateSizes = '(min-width: 1024px) 85vw, (min-width: 640px) 100vw, 160vw')
-<x-layouts.guest title="Eventia | University of Southern Mindanao">
+<x-layouts.guest title="Sign in — Eventia">
     <x-slot:preload>
         <link rel="preload" as="image" href="{{ asset('images/landing/usm-gate-2048.webp') }}" imagesrcset="{{ $gateSources }}" imagesizes="{{ $gateSizes }}" fetchpriority="high">
         <link rel="preload" as="image" href="{{ asset('images/landing/eventia-mark.webp') }}">
@@ -65,7 +65,7 @@
                                 <path fill="#FBBC05" d="M10.53 28.59A14.5 14.5 0 0 1 9.77 24c0-1.6.27-3.14.76-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
                                 <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
                             </svg>
-                            <span>Continue with USM Google Account</span>
+                            <span>Continue with USM Google account</span>
                         </a>
                         <p id="google-login-help" class="sign-in-help">Only <strong>{{ '@'.$allowedDomain }}</strong> accounts can sign in.</p>
                     </div>

@@ -1,4 +1,4 @@
-<x-layouts.app :title="$packet->title . ' - Participant PPA - Eventia'">
+<x-layouts.app :title="$packet->title . ' · Participant PPA — Eventia'">
     @php
         $routes = [$event, $scope];
         $status = $scope->ppa_required ? $scope->ppa_status : 'not_required';
@@ -20,7 +20,7 @@
             'delegate_count' => ['Delegate count', 'number', null],
         ];
     @endphp
-    <div class="space-y-6 pb-12" x-data="ppaPacketWorkspace({
+    <div class="space-y-6 pb-12" @reveal-field="revealField($event.target)" x-data="ppaPacketWorkspace({
         explicitSave: true,
         initialScore: @js($readiness['score']),
         initialMissingCount: @js($readiness['missing_count']),
@@ -30,6 +30,12 @@
         budgetErrors: @js($errors->getMessages()),
     })" @pageshow.window="submitting = false">
         <p class="sr-only" role="status" x-text="focusedIssue"></p>
+        <div>
+        <x-breadcrumb :items="[
+            \App\Support\Navigation\Breadcrumbs::eventsParent(auth()->user(), ['workspace' => 'participating']),
+            \App\Support\Navigation\Breadcrumbs::event($event, auth()->user()),
+            ['label' => 'Participant PPA'],
+        ]" />
         <header class="page-header packet-header">
             <div>
                 <p>Participant PPA</p>
@@ -45,9 +51,9 @@
                         <button class="btn btn-secondary">Acknowledge invitation</button>
                     </form>
                 @endif
-                <a href="{{ route('dashboard.events', ['workspace' => 'participating']) }}" class="btn btn-ghost">Back to Events</a>
             </div>
         </header>
+        </div>
 
         @if(session('success'))
             <div class="event-workflow-feedback event-workflow-feedback--success" role="status">{{ session('success') }}</div>
@@ -138,6 +144,7 @@
             <form method="POST" enctype="multipart/form-data" action="{{ route('dashboard.events.participant-scopes.submit', $routes) }}"
                 novalidate @submit="submitParticipantForm($event)" class="card p-5 sm:p-6 space-y-8">
                 @csrf
+                <x-error-summary :fields="['budget_breakdown' => 'participant-budget-breakdown', 'ppa_softcopy' => 'participant-supporting-document']" />
                 <section id="participant-participation-scope" tabindex="-1" class="space-y-4" aria-labelledby="participant-details-heading">
                     <h2 id="participant-details-heading" class="text-xl font-bold">Participant details</h2>
                     <p id="participant-proponent-organization" tabindex="-1" class="text-sm">{{ $packet->proponent_organization ?: $scope->displayName() }}</p>
@@ -195,21 +202,10 @@
                             I addressed the returned tasks and corrected the packet.
                         </label>
                     @endif
-                    @if($errors->any())
-                        <div id="participant-submit-errors" role="alert" class="event-workflow-feedback event-workflow-feedback--error">
-                            @if($errors->has('submission'))
-                                <p>{{ $errors->first('submission') }}</p>
-                            @endif
-                            @if(count($errors->getMessages()) > (int) $errors->has('submission'))
-                                <p>Check the highlighted fields before continuing.</p>
-                            @endif
-                        </div>
-                    @endif
                     <div class="flex flex-wrap gap-3">
                         <button type="submit" formaction="{{ route('dashboard.events.participant-scopes.draft', $routes) }}"
                             :disabled="submitting" class="btn btn-secondary">Save draft</button>
-                        <button type="submit" :disabled="submitting" class="btn btn-primary"
-                            @if($errors->any()) aria-describedby="participant-submit-errors" @endif>
+                        <button type="submit" :disabled="submitting" class="btn btn-primary">
                             {{ $isRevision ? ($submitLabel === 'Submit to President' ? 'Resubmit to President' : 'Resubmit for review') : $submitLabel }}
                         </button>
                     </div>

@@ -46,7 +46,7 @@ class ProposalProcessStep extends Model
         return match ($reason) {
             self::SUBMITTED_BY_ORGANIZATION_HEAD => "Endorsed by President's submission",
             self::ORGANIZATION_TYPE_EXCLUDED => "Not part of this organization's route",
-            self::NO_PARTICIPANT_ORGANIZATION_ROUTE => 'No organization review applies to this participant scope',
+            self::NO_PARTICIPANT_ORGANIZATION_ROUTE => 'No organization review applies to this participating organization',
             default => null,
         };
     }
@@ -83,13 +83,13 @@ class ProposalProcessStep extends Model
     {
         static::saving(function (ProposalProcessStep $step): void {
             if ($step->templateVersion?->status === ProposalProcessTemplateVersion::STATUS_PUBLISHED) {
-                throw new DomainException('Cannot modify steps of a published template version.');
+                throw new DomainException('Cannot modify steps of a published approval route version.');
             }
         });
 
         static::deleting(function (ProposalProcessStep $step): void {
             if ($step->templateVersion?->status === ProposalProcessTemplateVersion::STATUS_PUBLISHED) {
-                throw new DomainException('Cannot delete steps of a published template version.');
+                throw new DomainException('Cannot delete steps of a published approval route version.');
             }
         });
     }

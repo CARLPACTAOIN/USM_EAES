@@ -114,8 +114,8 @@ class EventParticipantScopes extends Component
 
         if ($result['created_count'] > 0) {
             $message = $result['created_count'] === 1
-                ? 'Participant scope added.'
-                : "{$result['created_count']} participant scopes added.";
+                ? 'Participating organization added.'
+                : "{$result['created_count']} participating organizations added.";
 
             if ($result['skipped_organizer_count'] > 0) {
                 $message .= ' Organizer audience was skipped because it is already included.';
@@ -137,7 +137,7 @@ class EventParticipantScopes extends Component
 
         $this->addError('participantScopeSelection', $result['skipped_organizer_count'] > 0 && $result['skipped_existing_count'] === 0
             ? 'The organizer is already included through the organizer attendance scope and does not need a participant PPA.'
-            : 'Every selected audience already has an active participant scope for the event.');
+            : 'Every selected audience already participates in this event.');
     }
 
     #[On('event-proposal-workflow-updated')]
@@ -199,7 +199,7 @@ class EventParticipantScopes extends Component
         }
 
         if ($this->workflowReviewLocked($scope)) {
-            $this->errorNotice = 'Participant PPA review must be completed through the assigned workflow task.';
+            $this->errorNotice = 'Participant PPA review must be completed through the assigned approval task.';
 
             return;
         }
@@ -237,7 +237,7 @@ class EventParticipantScopes extends Component
         }
 
         if ($this->workflowReviewLocked($scope)) {
-            $this->errorNotice = 'Participant PPA review must be completed through the assigned workflow task.';
+            $this->errorNotice = 'Participant PPA review must be completed through the assigned approval task.';
 
             return;
         }
@@ -274,7 +274,7 @@ class EventParticipantScopes extends Component
         }
 
         if ($this->workflowReviewLocked($scope)) {
-            $this->errorNotice = 'Participant PPA review must be completed through the assigned workflow task.';
+            $this->errorNotice = 'Participant PPA review must be completed through the assigned approval task.';
 
             return;
         }

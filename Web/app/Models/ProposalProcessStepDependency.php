@@ -21,13 +21,13 @@ class ProposalProcessStepDependency extends Model
     {
         static::saving(function (ProposalProcessStepDependency $dependency): void {
             if ($dependency->step?->templateVersion?->status === ProposalProcessTemplateVersion::STATUS_PUBLISHED) {
-                throw new DomainException('Cannot modify dependencies of a published template version.');
+                throw new DomainException('Cannot modify dependencies of a published approval route version.');
             }
         });
 
         static::deleting(function (ProposalProcessStepDependency $dependency): void {
             if ($dependency->step?->templateVersion?->status === ProposalProcessTemplateVersion::STATUS_PUBLISHED) {
-                throw new DomainException('Cannot delete dependencies of a published template version.');
+                throw new DomainException('Cannot delete dependencies of a published approval route version.');
             }
         });
     }

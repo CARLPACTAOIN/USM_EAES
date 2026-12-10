@@ -2,11 +2,14 @@
         $workspace = $workspace ?? 'organized';
         $isParticipatingWorkspace = $workspace === 'participating';
         $currentStatus = $this->status;
-        $routeParams = function (array $overrides = []) use ($workspace, $currentStatus, $search): array {
+        $isOsaViewer = $user?->hasRole('Super Admin (OSA)') ?? false;
+        $showSchoolYearFilter = !$isParticipatingWorkspace && $historicalSchoolYears->isNotEmpty();
+        $routeParams = function (array $overrides = []) use ($workspace, $currentStatus, $search, $schoolYearId): array {
             return collect([
                 'workspace' => $workspace !== 'organized' ? $workspace : null,
                 'status' => $currentStatus !== '' ? $currentStatus : null,
                 'q' => $search !== '' ? $search : null,
+                'school_year' => $schoolYearId,
             ])->merge($overrides)->filter(fn ($value) => filled($value))->all();
         };
     @endphp
@@ -29,12 +32,18 @@
      }">
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
         <div>
-            <h1 class="text-2xl font-display text-(--color-text-primary)">Event Proposals</h1>
+            <h1 class="text-2xl font-display text-(--color-text-primary)">Events</h1>
             <p class="text-sm text-(--color-text-secondary) mt-1">
-                {{ $isParticipatingWorkspace ? 'Submit invited participant PPAs and manage approved scoped scanners' : 'Manage owned PPA event proposals and participant invitations' }}
+                @if($schoolYearId)
+                    Browse read-only events and reports for the selected School Year
+                @elseif($isOsaViewer)
+                    {{ $isParticipatingWorkspace ? 'Participant PPAs from organizations invited to join an event' : 'Every submitted event proposal across the university' }}
+                @else
+                    {{ $isParticipatingWorkspace ? 'Submit invited participant PPAs and manage approved scoped scanners' : 'Manage owned PPA event proposals and participant invitations' }}
+                @endif
             </p>
         </div>
-        @if($canCreateProposals)
+        @if($canCreateProposals && !$schoolYearId)
             <form method="POST" action="{{ route('dashboard.proposal-drafts.start') }}">
                 @csrf
                 <button type="submit" class="btn btn-primary shrink-0">
@@ -50,18 +59,18 @@
            wire:click.prevent="setWorkspace('organized')"
            aria-pressed="{{ !$isParticipatingWorkspace ? 'true' : 'false' }}"
            class="view-tab {{ !$isParticipatingWorkspace ? 'is-current' : '' }}">
-            Organized Events
+            {{ $isOsaViewer ? 'All events' : 'Organized events' }}
             <span class="ml-1 text-xs opacity-80">{{ $organizedEventsCount ?? 0 }}</span>
         </a>
-        <a href="{{ route('dashboard.events', $routeParams(['workspace' => 'participating'])) }}"
+        <a href="{{ route('dashboard.events', $routeParams(['workspace' => 'participating', 'school_year' => null])) }}"
            wire:click.prevent="setWorkspace('participating')"
            aria-pressed="{{ $isParticipatingWorkspace ? 'true' : 'false' }}"
            class="view-tab {{ $isParticipatingWorkspace ? 'is-current' : '' }}">
-            Participating Events
+            {{ $isOsaViewer ? 'Participant PPAs' : 'Participating events' }}
             <span class="ml-1 text-xs opacity-80">{{ $participatingEventsCount ?? 0 }}</span>
         </a>
         <span wire:loading.flex
-              wire:target="setWorkspace,setStatus,applyFilters,clearSearch,search,nextPage,previousPage,gotoPage"
+              wire:target="setWorkspace,setStatus,applyFilters,clearSearch,search,schoolYear,nextPage,previousPage,gotoPage"
               class="events-inline-loading">
             <svg class="h-3 w-3 animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true">
                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
@@ -90,13 +99,26 @@
     <form method="GET"
           action="{{ route('dashboard.events') }}"
           wire:submit.prevent="applyFilters"
-          class="events-search-inline mb-4"
+          @class(['mb-4', 'events-search-inline' => !$showSchoolYearFilter, 'flex flex-wrap items-end gap-3' => $showSchoolYearFilter])
           role="search">
         <input type="hidden" name="workspace" value="{{ $workspace }}">
         <input type="hidden" name="status" value="{{ $currentStatus }}">
 
+        @if($showSchoolYearFilter)
+            <div class="flex flex-col gap-1">
+                <label for="events-school-year" class="text-sm text-(--color-text-secondary)">School Year</label>
+                <select id="events-school-year" name="school_year" wire:model.live="schoolYear" class="form-select">
+                    <option value="">Active School Year</option>
+                    @foreach($historicalSchoolYears as $year)
+                        <option value="{{ $year->id }}" @selected($schoolYearId === $year->id)>{{ $year->label }} (read-only)</option>
+                    @endforeach
+                </select>
+            </div>
+            <noscript><button type="submit" class="btn btn-secondary">Apply filters</button></noscript>
+        @endif
+
         <label for="events-workspace-search" class="sr-only">Search events</label>
-        <div class="events-search-compact">
+        <div @class(['events-search-compact', 'max-w-64' => $showSchoolYearFilter])>
             <svg class="events-search-compact-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M21 21l-4.35-4.35m1.1-5.15a6.25 6.25 0 11-12.5 0 6.25 6.25 0 0112.5 0z"/>
             </svg>
@@ -133,7 +155,7 @@
     {{-- Events Table --}}
     <div class="card overflow-hidden events-table-card"
          wire:loading.class="opacity-60"
-         wire:target="setWorkspace,setStatus,applyFilters,clearSearch,search,nextPage,previousPage,gotoPage">
+         wire:target="setWorkspace,setStatus,applyFilters,clearSearch,search,schoolYear,nextPage,previousPage,gotoPage">
         <div class="overflow-x-auto events-table-scroll">
             <table class="data-table">
                 <thead>
@@ -141,7 +163,7 @@
                         <th>Event</th>
                         <th>Organization</th>
                         <th>Dates</th>
-                        <th>PPA Packet</th>
+                        <th>PPA</th>
                         <th>Status</th>
                         <th>Exports</th>
                         <th class="text-right">Actions</th>
@@ -150,98 +172,46 @@
                 <tbody>
                     @forelse($events as $event)
                     @php
-                        $eventScopes = $event->participationScopes;
-                        $organizerScope = $eventScopes
-                            ->firstWhere('participation_role', \App\Models\EventParticipationScope::ROLE_ORGANIZER);
-                        $revisionNote = $organizerScope?->review_remarks;
-                        $participantScopes = $eventScopes
-                            ->where('participation_role', \App\Models\EventParticipationScope::ROLE_PARTICIPANT)
-                            ->values();
-                        $primaryParticipantScope = $isParticipatingWorkspace ? $participantScopes->first() : null;
-                        $participantPpaScope = $isParticipatingWorkspace ? $participantScopes->firstWhere('current_admin_can_open_ppa', true) : null;
-                        $target = $event->target_demographics ?? [];
-                        $budget = $event->budget_allocations ?? [];
-                        $packet = $event->canonicalPpaPacket;
-                        $organizerName = $packet?->proponent_organization ?: ($event->organization_name_snapshot ?: $event->organization?->name);
-                        $startDate = $packet?->start_date ?? $event->start_date;
-                        $endDate = $packet?->end_date ?? $event->end_date;
-                        $locationType = $packet?->location_type ?? $event->location_type;
-                        $location = $packet?->location_details ?: ($event->location_details ?: $event->venue?->displayName());
-                        $formatScheduleValue = function ($value, string $format): string {
-                            if (blank($value)) {
-                                return 'N/A';
-                            }
-
-                            try {
-                                return \Carbon\Carbon::parse($value)->format($format);
-                            } catch (\Throwable) {
-                                return 'N/A';
-                            }
-                        };
-                        $materializedDays = $event->eventDays->map(fn ($day) => [
-                            'date' => $day->date?->toDateString(),
-                            'start_time' => $day->start_time,
-                            'end_time' => $day->end_time,
-                        ])->all();
-                        $eventDays = collect($target['event_days'] ?? ($materializedDays ?: data_get($packet?->schedule_summary, 'event_days', [])))
-                            ->sortBy('date')->values();
-                        $eventDaysSummary = $eventDays
-                            ->map(function ($day, $index) use ($formatScheduleValue) {
-                                $date = $formatScheduleValue($day['date'] ?? null, 'M d, Y');
-                                $start = $formatScheduleValue($day['start_time'] ?? null, 'g:i A');
-                                $end = $formatScheduleValue($day['end_time'] ?? null, 'g:i A');
-
-                                return 'D' . ($index + 1) . ": $date $start - $end";
-                            })
-                            ->implode(' | ');
-                        $eventStartTime = $formatScheduleValue($eventDays->first()['start_time'] ?? null, 'g:i A');
-                        $eventEndTime = $formatScheduleValue($eventDays->last()['end_time'] ?? null, 'g:i A');
-                        $scheduleSummary = ($startDate?->format('M d, Y') ?? 'N/A')
-                            . (($endDate && $startDate && $endDate->ne($startDate)) ? ' - ' . $endDate->format('M d, Y') : '');
-                        $eventEvaluationQuestions = \App\Support\EventEvaluationForm::proposedQuestions($event);
-                        $eventEvaluationQuestionsSummary = collect($eventEvaluationQuestions)
-                            ->map(fn ($question, $index) => ($index + 1) . '. ' . $question['label'] . ($question['description'] ? ' - ' . $question['description'] : '') . ' (' . ($question['type'] === \App\Support\EvaluationQuestions::TYPE_OPEN_ENDED ? 'open-ended' : 'Likert scale') . ($question['required'] ? '' : ', optional') . ')')
-                            ->implode(' | ');
-                        $budgetAmount = $packet?->budget_cost ?? ($budget['budget_cost'] ?? null);
-                        $budgetCost = filled($budgetAmount)
-                            ? 'PHP ' . number_format((float) $budgetAmount, 2)
-                            : 'N/A';
-                        $approvedScopes = $eventScopes
-                            ->filter(fn ($scope) => $scope->status === 'active' && (!$scope->ppa_required || in_array($scope->ppa_status, ['approved', 'not_required'], true)));
-                        $approvedScopeCount = $approvedScopes->count();
-                        $managedScannerScopes = $eventScopes->where('current_admin_can_manage_scope', true);
-                        $hasScannerHistory = $event->status !== 'draft'
-                            && $event->scannerAssignments->concat($event->scannerSessions)->contains(
-                                fn ($scanner) => $managedScannerScopes->contains('id', $scanner->event_participation_scope_id)
-                            );
-                        $hasAssignableScannerScope = in_array($event->status, ['approved', 'completed'], true)
-                            && $approvedScopes->contains('current_admin_can_manage_scope', true);
-                        $participantScopeCount = $participantScopes->count();
-                        $isEventOrganizerAdmin = !$isParticipatingWorkspace
-                            && $canCreateProposals
-                            && $currentAdminScope?->organizationId
-                            && $event->organization_id === $currentAdminScope->organizationId;
-                        $canEditProposal = $isEventOrganizerAdmin && in_array($event->status, ['draft', 'revision_requested'], true);
-                        $canUseAttendanceRules = !$user->hasRole('Super Admin (OSA)')
-                            && (
-                                $isEventOrganizerAdmin
-                                || ($isParticipatingWorkspace && $primaryParticipantScope && $primaryParticipantScope->current_admin_owns_scope)
-                            );
-
-                        // --- Exposed CTA & attention dot logic ---
-
-                        $needsRevisionAttention = $canEditProposal && $event->status === 'revision_requested';
-                        $needsRulesAttention = $canUseAttendanceRules && !$event->attendance_policy_locked && $event->event_late_cutoff_min === null && in_array($event->status, ['draft', 'revision_requested', 'submitted', 'approved'], true);
-                        $overflowNeedsAttention = $needsRevisionAttention || $needsRulesAttention;
+                        [
+                            'revisionNote' => $revisionNote,
+                            'primaryParticipantScope' => $primaryParticipantScope,
+                            'approvedScopeCount' => $approvedScopeCount,
+                            'participantScopeCount' => $participantScopeCount,
+                            'isEventOrganizerAdmin' => $isEventOrganizerAdmin,
+                            'canEditProposal' => $canEditProposal,
+                            'attendanceRulesMissing' => $attendanceRulesMissing,
+                            'needsRulesAttention' => $needsRulesAttention,
+                            'canAcknowledge' => $canAcknowledge,
+                            'canViewResults' => $canViewResults,
+                        ] = $workspaceService->actionsFor($event, $user, $isParticipatingWorkspace);
+                        [
+                            'organizerName' => $organizerName,
+                            'startDate' => $startDate,
+                            'endDate' => $endDate,
+                            'eventDays' => $eventDays,
+                            'eventDaysSummary' => $eventDaysSummary,
+                            'eventStartTime' => $eventStartTime,
+                            'eventEndTime' => $eventEndTime,
+                            'scheduleSummary' => $scheduleSummary,
+                        ] = $workspaceService->eventSummary($event);
+                        $workspaceUrl = $eventAccess->workspaceUrl($event, $user);
+                        $readOnly = $schoolYearId !== null;
                     @endphp
                     <tr wire:key="events-workspace-row-{{ $event->id }}-{{ $workspace }}"
                         data-event-search="{{ Str::lower($event->title . ' ' . ($event->organization?->name ?? '') . ' ' . ($event->organization?->acronym ?? '') . ' ' . ($event->proposal_category ?? '') . ' ' . $event->status . ' ' . $scheduleSummary) }}"
                         x-show="eventRowVisible($el.dataset.eventSearch)">
                         <td data-label="Event">
-                            <p class="font-medium text-(--color-text-primary)">{{ $event->title }}</p>
+                            @if($workspaceUrl)
+                                <a class="text-link font-medium" href="{{ $workspaceUrl }}">{{ $event->title }}</a>
+                            @else
+                                <p class="font-medium text-(--color-text-primary)">{{ $event->title }}</p>
+                            @endif
                             <p class="text-xs text-(--color-text-tertiary)">
                                 {{ ucfirst($event->proposal_category ?? 'activity') }} &middot; {{ $eventDays->count() }} day(s)
                             </p>
+                            @if($readOnly)
+                                <span class="badge">Read-only</span>
+                            @endif
                             @if($event->parentEvent)
                                 <p class="text-xs text-(--color-text-tertiary)">Parent: {{ Str::limit($event->parentEvent->title, 32) }}</p>
                             @endif
@@ -268,7 +238,7 @@
                                 @endif
                             </div>
                         </td>
-                        <td data-label="PPA Packet" class="events-table-secondary">
+                        <td data-label="PPA" class="events-table-secondary">
                             @include('livewire.dashboard.events-workspace-packet', [
                                 'event' => $event,
                                 'isParticipatingWorkspace' => $isParticipatingWorkspace,
@@ -283,6 +253,9 @@
                                 'isParticipatingWorkspace' => $isParticipatingWorkspace,
                                 'primaryParticipantScope' => $primaryParticipantScope,
                                 'user' => $user,
+                                'needsRulesAttention' => $needsRulesAttention,
+                                'showRulesPendingNotice' => $isOsaViewer && !$isParticipatingWorkspace && $attendanceRulesMissing,
+                                'rulesSetupUrl' => $workspaceUrl ? $workspaceUrl.'#attendance' : null,
                             ])
                         </td>
                         <td data-label="Exports" class="events-table-secondary">
@@ -318,7 +291,7 @@
                                         <a class="btn btn-sm btn-secondary" href="{{ route('dashboard.events.checklist', $event) }}">Track</a>
                                     @endif
 
-                                    @if(!$user->hasRole('Super Admin (OSA)') && $isParticipatingWorkspace && $primaryParticipantScope && !$primaryParticipantScope->invitation_acknowledged_at)
+                                    @if($canAcknowledge)
                                         <button type="button"
                                                 class="btn btn-sm btn-primary"
                                                 title="Acknowledge participant invitation"
@@ -328,7 +301,7 @@
                                         </button>
                                     @endif
 
-                                    @if(!$isParticipatingWorkspace && in_array($event->status, ['approved', 'completed'], true))
+                                    @if($canViewResults || $readOnly)
                                         <a href="{{ route('dashboard.events.analytics', $event) }}"
                                            wire:navigate
                                            class="btn btn-sm btn-secondary"
@@ -340,115 +313,9 @@
                                     @endif
                                 </div>
 
-                                {{-- ═══ OVERFLOW DROPDOWN (secondary actions) ═══ --}}
-                                <details class="event-action-menu" data-event-action-menu>
-                                    <summary class="btn btn-sm btn-secondary event-action-menu-toggle {{ $overflowNeedsAttention ? 'event-action-menu-toggle--attention' : '' }}"
-                                             aria-label="More actions for {{ $event->title }}"
-                                             aria-controls="event-actions-panel-{{ $event->id }}"
-                                             aria-expanded="false"
-                                             title="{{ $overflowNeedsAttention ? 'Action needed — open for details' : 'More actions' }}">
-                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M6.75 12h.008v.008H6.75V12zm5.25 0h.008v.008H12V12zm5.25 0h.008v.008h-.008V12z"/></svg>
-                                        <svg class="event-action-menu-chevron w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M6 9l6 6 6-6"/></svg>
-                                    </summary>
-                                    <div id="event-actions-panel-{{ $event->id }}" class="event-action-menu-panel">
-                                        <div class="event-action-menu-header">
-                                            <span class="event-action-menu-kicker">More actions</span>
-                                            <span class="event-action-menu-title">{{ Str::limit($event->title, 34) }}</span>
-                                        </div>
-                                        <div class="event-action-menu-list events-mobile-actions">
-                                    {{-- OSA: View details --}}
-                                    @if($user->hasRole('Super Admin (OSA)'))
-                                    <button type="button"
-                                            class="btn btn-sm btn-secondary"
-                                            aria-haspopup="dialog"
-                                            aria-controls="proposal-detail-modal"
-                                            title="View proposal details"
-                                            data-detail-trigger
-                                            data-detail-title="{{ $event->title }}"
-                                            data-detail-organizer="{{ trim(($event->organization?->acronym ? $event->organization->acronym . ' - ' : '') . ($organizerName ?: 'N/A')) }}"
-                                            data-detail-status="{{ ucwords(str_replace('_', ' ', $event->status)) }}"
-                                            data-detail-category="{{ ucfirst($event->proposal_category ?? 'activity') }}"
-                                            data-detail-parent="{{ $event->parentEvent ? trim(($event->parentEvent->organization?->acronym ? $event->parentEvent->organization->acronym . ' - ' : '') . $event->parentEvent->title) : 'None' }}"
-                                            data-detail-schedule="{{ $scheduleSummary }}"
-                                            data-detail-start-time="{{ $eventStartTime }}"
-                                            data-detail-end-time="{{ $eventEndTime }}"
-                                            data-detail-days="{{ $eventDaysSummary ?: 'No event days recorded' }}"
-                                            data-detail-location-type="{{ $locationType ? ucwords(str_replace('-', ' ', $locationType)) : 'N/A' }}"
-                                            data-detail-location-details="{{ $location ?: 'N/A' }}"
-                                            data-detail-implementing-office="{{ $packet?->implementing_office ?: ($target['implementing_office'] ?? 'N/A') }}"
-                                            data-detail-collaborating-office="{{ $packet?->collaborating_office ?: ($target['collaborating_office'] ?? 'N/A') }}"
-                                            data-detail-target-participants="{{ $packet?->beneficiaries ?: ($target['target_participants'] ?? 'N/A') }}"
-                                            data-detail-source-of-fund="{{ $packet?->source_of_fund ?: ($budget['source_of_fund'] ?? 'N/A') }}"
-                                            data-detail-budget-cost="{{ $budgetCost }}"
-                                            data-detail-resolution-number="{{ $event->resolution_number ?: 'N/A' }}"
-                                            data-detail-softcopy-url="{{ $event->proposal_document_path ? route('dashboard.events.proposal-document', $event->id) : '' }}"
-                                            data-detail-softcopy-name="{{ $event->proposal_document_original_name ?: 'Not attached' }}"
-
-
-
-                                            data-detail-evaluation-questions="{{ $eventEvaluationQuestionsSummary ?: 'No evaluation questions recorded' }}">
-                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M2.25 12s3.75-6.75 9.75-6.75S21.75 12 21.75 12 18 18.75 12 18.75 2.25 12 2.25 12z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                                        View Details
-                                    </button>
-                                    @endif
-
-                                    @if($isEventOrganizerAdmin && in_array($event->status, ['approved', 'completed', 'rejected'], true))
-                                    <a class="btn btn-sm btn-secondary" href="{{ route('dashboard.events.checklist', $event) }}">
-                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12h6m-6 4h6m-6-8h2M5 21h14V7l-4-4H5z"/></svg>
-                                        Approval record
-                                    </a>
-                                    @endif
-
-                                    {{-- Edit --}}
-                                    @if($canEditProposal)
-                                        <a class="btn btn-sm btn-secondary" href="{{ route('dashboard.proposal-drafts.edit', $event) }}">
-                                            {{ $event->status === 'revision_requested' ? 'Revise' : 'Continue draft' }}
-                                        </a>
-                                    @endif
-
-                                    {{-- Scopes --}}
-                                    @if($participantPpaScope)
-                                        <a class="btn btn-sm btn-secondary" href="{{ route('dashboard.events.participant-scopes.edit', [$event, $participantPpaScope]) }}">
-                                            {{ $participantPpaScope->acceptsParticipantPpaChanges()
-                                                ? ($participantPpaScope->ppa_status === 'revision_requested' ? 'Revise PPA' : 'Submit PPA')
-                                                : 'View Participant PPA' }}
-                                        </a>
-                                        @if($participantPpaScope->currentPermitVersion)
-                                            <a class="btn btn-sm btn-secondary" href="{{ route('dashboard.participant-scopes.permit-certificate', [$event, $participantPpaScope]) }}">Participant permit</a>
-                                        @endif
-                                    @endif
-                                    <button type="button"
-                                            class="btn btn-sm btn-secondary"
-                                            title="{{ $isParticipatingWorkspace ? 'Your participant PPA scope' : 'Manage participant scopes' }}"
-                                            wire:click="openModal('participant-scopes', '{{ $event->id }}')">
-                                        Scopes
-                                    </button>
-
-                                    {{-- Attendance Rules --}}
-                                    @if($canUseAttendanceRules)
-                                    <button type="button"
-                                            class="btn btn-sm btn-secondary"
-                                            title="Manage attendance rules{{ $needsRulesAttention ? ' — not yet configured' : '' }}"
-                                            wire:click="openModal('attendance-rules', '{{ $event->id }}')">
-                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12.75l2 2 4-5.25M5.25 4.5h13.5A1.5 1.5 0 0120.25 6v12a1.5 1.5 0 01-1.5 1.5H5.25A1.5 1.5 0 013.75 18V6a1.5 1.5 0 011.5-1.5z"/></svg>
-                                        Rules @if($needsRulesAttention)<span style="color: #e04545; font-size: 0.65rem; margin-left: 0.25rem;">● Setup needed</span>@endif
-                                    </button>
-                                    @endif
-
-                                    {{-- Scanners --}}
-                                    @if(!$user->hasRole('Super Admin (OSA)') && $user->can('assign-scanners-own') && ($hasScannerHistory || $hasAssignableScannerScope))
-                                    <button type="button"
-                                            class="btn btn-sm btn-secondary"
-                                            title="Manage scanner assignments"
-                                            wire:click="openModal('scanner-access', '{{ $event->id }}')">
-                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a4 4 0 00-3-3.87M9 20H4v-2a4 4 0 013-3.87m9-4.13a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
-                                        Scanners
-                                    </button>
-                                    @endif
-
-                                        </div>
-                                    </div>
-                                </details>
+                                @if($workspaceUrl)
+                                    <a class="btn btn-sm btn-secondary" href="{{ $workspaceUrl }}">Open</a>
+                                @endif
                             </div>
                         </td>
                     </tr>
@@ -461,12 +328,16 @@
                                     @if($search !== '')
                                         No matching proposals
                                     @else
-                                        {{ $isParticipatingWorkspace ? 'No participant invitations found' : 'No events found' }}
+                                        {{ $isParticipatingWorkspace ? ($isOsaViewer ? 'No participant PPAs found' : 'No participant invitations found') : 'No events found' }}
                                     @endif
                                 </p>
                                 <p class="empty-state-description">
                                     @if($search !== '')
                                         Try the event title, organization acronym, or proposal category.
+                                    @elseif($schoolYearId)
+                                        No events match the selected filters for this School Year.
+                                    @elseif($isOsaViewer)
+                                        {{ $isParticipatingWorkspace ? 'Participant PPAs appear here once an organization is invited to a submitted proposal.' : 'Proposals appear here once an organization submits one.' }}
                                     @else
                                         {{ $isParticipatingWorkspace ? 'Invited events appear here after the organizer submits the parent proposal.' : 'Create your first event proposal to get started.' }}
                                     @endif
@@ -497,80 +368,21 @@
         @endif
     </div>
 
-    @if($activeModal && $activeEvent)
-        @php
-            $activeModalId = match ($activeModal) {
-                'participant-scopes' => 'participant-scope-modal-'.$activeEvent->id,
-                'attendance-rules' => 'attendance-rules-modal-'.$activeEvent->id,
-                'scanner-access' => 'scanner-session-modal-'.$activeEvent->id,
-                'workflow' => 'event-workflow-modal-'.$activeEvent->id,
-            };
-        @endphp
-        <dialog id="{{ $activeModalId }}"
-                wire:key="events-workspace-modal-{{ $activeModal }}-{{ $activeEvent->id }}"
-                wire:ignore.self
-                class="proposal-modal {{ match ($activeModal) { 'workflow' => 'modal-sm', default => 'modal-md' } }}"
-                x-init="$nextTick(() => $el.showModal())"
-                x-on:close="$wire.closeModal()"
-                onclick="if (event.target === this) this.close()">
-            @if($activeModal === 'workflow')
-                <div class="proposal-modal-form">
-                    <div class="proposal-modal-header">
-                        <div>
-                            <h2 class="proposal-modal-title">Event invitation</h2>
-                            <p class="proposal-modal-subtitle">{{ $activeEvent->title }}</p>
-                        </div>
-                        <button type="button" class="btn-icon btn-ghost" aria-label="Close invitation" onclick="this.closest('dialog')?.close()">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                        </button>
-                    </div>
-                    <div class="proposal-modal-body">
-                        @livewire('dashboard.event-proposal-workflow', [
-                            'eventId' => $activeEvent->id,
-                            'isParticipatingWorkspace' => $isParticipatingWorkspace,
-                            'primaryParticipantScopeId' => $isParticipatingWorkspace
-                                ? $activeEvent->participationScopes->first()?->id
-                                : null,
-                        ], key('event-proposal-workflow-' . $activeEvent->id . '-' . $workspace))
-                    </div>
-                </div>
-            @else
-                <div class="proposal-modal-form">
-                    <div class="proposal-modal-header">
-                        <div class="proposal-modal-title-row">
-                            <div>
-                                <h2 class="proposal-modal-title">
-                                    {{ match ($activeModal) {
-                                        'participant-scopes' => 'Participant Scopes',
-                                        'attendance-rules' => 'Attendance Rules',
-                                        'scanner-access' => 'Scanner Assignments',
-                                    } }}
-                                </h2>
-                            <p class="proposal-modal-subtitle">{{ $activeEvent->title }}</p>
-                            </div>
-                        </div>
-                        <button type="button" class="btn-icon btn-ghost" aria-label="Close modal" onclick="this.closest('dialog')?.close()">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                        </button>
-                    </div>
-                    <div class="proposal-modal-body space-y-4">
-                        @if($activeModal === 'participant-scopes')
-                            @livewire('dashboard.event-participant-scopes', [
-                                'eventId' => $activeEvent->id,
-                                'isParticipatingWorkspace' => $isParticipatingWorkspace,
-                            ], key('event-participant-scopes-' . $activeEvent->id . '-' . $workspace))
-                        @elseif($activeModal === 'attendance-rules')
-                            @livewire('dashboard.event-attendance-rules', [
-                                'eventId' => $activeEvent->id,
-                                'isParticipatingWorkspace' => $isParticipatingWorkspace,
-                            ], key('event-attendance-rules-' . $activeEvent->id . '-' . $workspace))
-                        @elseif($activeModal === 'scanner-access')
-                            @livewire('dashboard.event-scanner-access', ['eventId' => $activeEvent->id], key('scanner-access-' . $activeEvent->id))
-                        @endif
-                    </div>
-                </div>
-            @endif
-        </dialog>
+    @if($activeEvent)
+        <x-modal :id="'event-workflow-modal-'.$activeEvent->id"
+                 title="Event invitation"
+                 size="sm"
+                 close-label="Close invitation"
+                 :subtitle="$activeEvent->title"
+                 wire:key="events-workspace-modal-{{ $activeEvent->id }}"
+                 x-init="$nextTick(() => $dispatch('open-modal', { id: $el.id }))"
+                 x-on:close="$wire.closeModal()">
+            @livewire('dashboard.event-proposal-workflow', [
+                'eventId' => $activeEvent->id,
+                'isParticipatingWorkspace' => true,
+                'primaryParticipantScopeId' => $activeEvent->participationScopes->first()?->id,
+            ], key('event-proposal-workflow-'.$activeEvent->id))
+        </x-modal>
     @endif
 
 </div>

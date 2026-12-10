@@ -45,10 +45,17 @@
     }
 
     $questionCount = count($categories);
-    $validationState = $existing ? 'Evaluation submitted' : ($windowOpen ? 'Pending evaluation' : 'Window closed');
+    $unavailable ??= null;
+    $validationState = $existing
+        ? 'Evaluation submitted'
+        : match ($unavailable['code'] ?? null) {
+            'not_attendee' => 'Not recorded',
+            'not_open' => 'Opens after the event',
+            default => $windowOpen ? 'Pending evaluation' : 'Window closed',
+        };
 @endphp
 
-<x-layouts.app :title="'Evaluation — ' . $event->title . ' — Eventia'">
+<x-layouts.app :title="'Evaluation · ' . $event->title . ' — Eventia'">
     <div class="portal-evaluation-page"
          x-data="{
             answered: 0,
@@ -150,11 +157,15 @@
             <div><dt>Questions</dt><dd>{{ $questionCount }} {{ Str::plural('question', $questionCount) }}</dd></div>
             <div><dt>Attendance</dt><dd>{{ $validationState }}</dd></div>
             <div class="eval-deadline is-{{ $deadlineTone }}" :class="urgencyClass">
-                <dt>Evaluation window. {{ $windowOpen ? 'Closes' : 'Closed' }} {{ $windowCloseAt?->format('M d, Y g:i A') ?? 'Unavailable' }}</dt>
+                <dt>Evaluation window. {{ ($unavailable['code'] ?? null) === 'not_open' ? 'Opens '.$windowOpenAt?->format('M d, Y g:i A').', closes' : (($windowOpen || $unavailable) ? 'Closes' : 'Closed') }} {{ $windowCloseAt?->format('M d, Y g:i A') ?? 'Unavailable' }}</dt>
+@if($unavailable)
+                <dd>{{ $unavailable['code'] === 'not_open' ? 'Not open yet' : 'Not available to you' }}</dd>
+                @else
                 <dd><span class="sr-only">Time remaining</span> <span x-text="remainingLabel">{{ $countdownFallback }}</span></dd>
                 <div class="portal-evaluation-progress" role="progressbar" aria-label="Evaluation time remaining" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $displayPercent }}" :aria-valuenow="percent">
                     <span style="width: {{ $displayPercent }}%" :style="'width: ' + percent + '%'"></span>
                 </div>
+                @endif
             </div>
         </dl>
 
@@ -177,12 +188,24 @@
                         </div>
                         <div>
                             <span class="portal-evaluation-state-badge">Complete</span>
-                            <h2>Evaluation Submitted</h2>
+                            <h2>Evaluation submitted</h2>
                             <p>
                                 You submitted your evaluation on {{ $existing->submitted_at?->format('M d, Y g:i A') ?? 'recorded submission time' }}.
                                 Thank you for your feedback.
                             </p>
-                            <a href="{{ route('portal') }}" class="btn btn-secondary">Return to Portal</a>
+                            <a href="{{ route('portal') }}" class="btn btn-secondary">Return to portal</a>
+                        </div>
+                    </section>
+                @elseif($unavailable)
+                    <section class="portal-evaluation-state portal-evaluation-state--closed">
+                        <div class="portal-evaluation-state-icon" aria-hidden="true">
+                            <svg class="w-9 h-9" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 8v4l2.5 2.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
+                        </div>
+                        <div>
+                            <span class="portal-evaluation-state-badge">{{ $unavailable['code'] === 'not_open' ? 'Not open yet' : 'Not available' }}</span>
+                            <h2>{{ $unavailable['code'] === 'not_open' ? 'Evaluation opens after the event' : 'You cannot evaluate this event' }}</h2>
+                            <p>{{ $unavailable['message'] }}</p>
+                            <a href="{{ route('portal') }}" class="btn btn-secondary">Return to portal</a>
                         </div>
                     </section>
                 @elseif(!$windowOpen)
@@ -192,14 +215,14 @@
                         </div>
                         <div>
                             <span class="portal-evaluation-state-badge">Deadline passed</span>
-                            <h2>Window Closed</h2>
+                            <h2>Window closed</h2>
                             <p>
                                 The evaluation window for this event has closed.
                                 @if($windowCloseAt)
                                     The deadline was {{ $windowCloseAt->format('M d, Y g:i A') }}.
                                 @endif
                             </p>
-                            <a href="{{ route('portal') }}" class="btn btn-secondary">Return to Portal</a>
+                            <a href="{{ route('portal') }}" class="btn btn-secondary">Return to portal</a>
                         </div>
                     </section>
                 @else
@@ -265,7 +288,7 @@
                             @endforeach
 
                             <section class="portal-evaluation-comment">
-                                <label for="open_comment" class="portal-evaluation-question-label">Additional Comments</label>
+                                <label for="open_comment" class="portal-evaluation-question-label">Additional comments</label>
                                 <p>Optional open comment for details that ratings cannot capture.</p>
                                 <textarea name="open_comment" id="open_comment" rows="4"
                                           placeholder="Share your thoughts about this event..."
@@ -292,12 +315,12 @@
                                         <div class="w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-4" style="background-color: var(--color-warning-light);">
                                             <svg class="w-6 h-6" style="color: var(--color-warning);" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z"/></svg>
                                         </div>
-                                        <h3 class="text-lg font-semibold text-(--color-text-primary) mb-2">Confirm Submission</h3>
+                                        <h3 class="text-lg font-semibold text-(--color-text-primary) mb-2">Confirm submission</h3>
                                         <p class="text-sm text-(--color-text-secondary)" x-text="confirmMessage"></p>
                                     </div>
                                     <div class="flex gap-3 mt-6 justify-center">
                                         <button type="button" @click="cancelConfirm()" class="btn btn-secondary">Cancel</button>
-                                        <button type="button" @click="doConfirm()" class="btn btn-primary">Yes, Submit</button>
+                                        <button type="button" @click="doConfirm()" class="btn btn-primary">Yes, submit</button>
                                     </div>
                                 </div>
                             </div>

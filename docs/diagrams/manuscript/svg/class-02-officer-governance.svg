@@ -1,0 +1,153 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="417pt" height="488pt" viewBox="0 0 417 488" font-family="Arial, Helvetica, sans-serif"><defs>
+<marker id="arr" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0.8 L10,5 L0,9.2 z"/></marker>
+<marker id="open" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="7" markerHeight="7" orient="auto" markerUnits="userSpaceOnUse"><path d="M0.5,0.8 L9.5,5 L0.5,9.2" fill="none" stroke="#000" stroke-width="1.1"/></marker>
+<marker id="tri" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="9" markerHeight="9" orient="auto" markerUnits="userSpaceOnUse"><path d="M0.5,0.5 L9.5,5 L0.5,9.5 z" fill="#fff" stroke="#000"/></marker>
+<marker id="dia" viewBox="0 0 14 10" refX="13.5" refY="5" markerWidth="11" markerHeight="8" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0.5,5 L7,0.8 L13.5,5 L7,9.2 z"/></marker>
+</defs><rect width="100%" height="100%" fill="#fff"/>
+<rect x="1.0" y="2.0" width="117.0" height="42.7" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="1.0" y="2.0" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="59.5" y="11.5" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">Organization</text>
+<text x="4.0" y="23.9" font-size="6.70" text-anchor="start" fill="#000">+ name: string</text>
+<text x="4.0" y="32.3" font-size="6.70" text-anchor="start" fill="#000">+ type: string</text>
+<text x="4.0" y="40.7" font-size="6.70" text-anchor="start" fill="#000">+ status: string</text>
+<rect x="150.0" y="2.0" width="117.0" height="46.7" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="150.0" y="2.0" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="208.5" y="11.5" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">SchoolYear</text>
+<text x="153.0" y="23.9" font-size="6.70" text-anchor="start" fill="#000">+ label: string</text>
+<text x="153.0" y="32.3" font-size="6.70" text-anchor="start" fill="#000">+ status: string</text>
+<polyline points="150.0,36.3 267.0,36.3" fill="none" stroke="#000" stroke-width="0.6" stroke-linejoin="round"/>
+<text x="153.0" y="44.7" font-size="6.70" text-anchor="start" fill="#000">+ isTransitionOpen(): boolean</text>
+<rect x="299.0" y="2.0" width="117.0" height="34.3" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="299.0" y="2.0" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="357.5" y="11.5" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">User</text>
+<text x="302.0" y="23.9" font-size="6.70" text-anchor="start" fill="#000">+ name: string</text>
+<text x="302.0" y="32.3" font-size="6.70" text-anchor="start" fill="#000">+ email: string</text>
+<rect x="1.0" y="75.7" width="117.0" height="105.5" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="1.0" y="75.7" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="59.5" y="85.2" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">OrganizationOfficerRoster</text>
+<text x="4.0" y="97.6" font-size="6.70" text-anchor="start" fill="#000">+ status: string</text>
+<text x="4.0" y="106.0" font-size="6.70" text-anchor="start" fill="#000">+ attestation_text: text</text>
+<text x="4.0" y="114.4" font-size="6.70" text-anchor="start" fill="#000">+ evidence_file_path: string</text>
+<text x="4.0" y="122.8" font-size="6.70" text-anchor="start" fill="#000">+ submitted_at: datetime</text>
+<text x="4.0" y="131.2" font-size="6.70" text-anchor="start" fill="#000">+ verified_at: datetime</text>
+<polyline points="1.0,135.2 118.0,135.2" fill="none" stroke="#000" stroke-width="0.6" stroke-linejoin="round"/>
+<text x="4.0" y="143.6" font-size="6.70" text-anchor="start" fill="#000">+ president()</text>
+<text x="4.0" y="152.0" font-size="6.70" text-anchor="start" fill="#000">+ secretary()</text>
+<text x="4.0" y="160.4" font-size="6.70" text-anchor="start" fill="#000">+ adviser()</text>
+<text x="4.0" y="168.8" font-size="6.70" text-anchor="start" fill="#000">+ isEditable(): boolean</text>
+<text x="4.0" y="177.2" font-size="6.70" text-anchor="start" fill="#000">+ isVerified(): boolean</text>
+<rect x="150.0" y="75.7" width="117.0" height="88.7" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="150.0" y="75.7" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="208.5" y="85.2" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">OrganizationOfficer</text>
+<text x="153.0" y="97.6" font-size="6.70" text-anchor="start" fill="#000">+ position_key: string</text>
+<text x="153.0" y="106.0" font-size="6.70" text-anchor="start" fill="#000">+ position_title: string</text>
+<text x="153.0" y="114.4" font-size="6.70" text-anchor="start" fill="#000">+ status: string</text>
+<text x="153.0" y="122.8" font-size="6.70" text-anchor="start" fill="#000">+ effective_start: datetime</text>
+<text x="153.0" y="131.2" font-size="6.70" text-anchor="start" fill="#000">+ effective_end: datetime</text>
+<polyline points="150.0,135.2 267.0,135.2" fill="none" stroke="#000" stroke-width="0.6" stroke-linejoin="round"/>
+<text x="153.0" y="143.6" font-size="6.70" text-anchor="start" fill="#000">+ isPresident(): boolean</text>
+<text x="153.0" y="152.0" font-size="6.70" text-anchor="start" fill="#000">+ isSecretary(): boolean</text>
+<text x="153.0" y="160.4" font-size="6.70" text-anchor="start" fill="#000">+ isAdviser(): boolean</text>
+<rect x="299.0" y="75.7" width="117.0" height="97.1" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="299.0" y="75.7" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="357.5" y="85.2" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">OfficerChangeRequest</text>
+<text x="302.0" y="97.6" font-size="6.70" text-anchor="start" fill="#000">+ request_type: string</text>
+<text x="302.0" y="106.0" font-size="6.70" text-anchor="start" fill="#000">+ position_key: string</text>
+<text x="302.0" y="114.4" font-size="6.70" text-anchor="start" fill="#000">+ status: string</text>
+<text x="302.0" y="122.8" font-size="6.70" text-anchor="start" fill="#000">+ reason: text</text>
+<text x="302.0" y="131.2" font-size="6.70" text-anchor="start" fill="#000">+ decided_at: datetime</text>
+<text x="302.0" y="139.6" font-size="6.70" text-anchor="start" fill="#000">+ decision_remarks: text</text>
+<polyline points="299.0,143.6 416.0,143.6" fill="none" stroke="#000" stroke-width="0.6" stroke-linejoin="round"/>
+<text x="302.0" y="152.0" font-size="6.70" text-anchor="start" fill="#000">+ isPending(): boolean</text>
+<text x="302.0" y="160.4" font-size="6.70" text-anchor="start" fill="#000">+ isApproved(): boolean</text>
+<text x="302.0" y="168.8" font-size="6.70" text-anchor="start" fill="#000">+ isRejected(): boolean</text>
+<rect x="1.0" y="208.2" width="117.0" height="84.8" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="1.0" y="208.2" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="59.5" y="216.2" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«service»</text>
+<text x="59.5" y="226.2" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">OfficerRosterService</text>
+<text x="4.0" y="238.6" font-size="6.70" text-anchor="start" fill="#000">+ saveDraft()</text>
+<text x="4.0" y="247.0" font-size="6.70" text-anchor="start" fill="#000">+ submit()</text>
+<text x="4.0" y="255.4" font-size="6.70" text-anchor="start" fill="#000">+ verifyRoster()</text>
+<text x="4.0" y="263.8" font-size="6.70" text-anchor="start" fill="#000">+ requestChanges()</text>
+<text x="4.0" y="272.2" font-size="6.70" text-anchor="start" fill="#000">+ createChangeRequest()</text>
+<text x="4.0" y="280.6" font-size="6.70" text-anchor="start" fill="#000">+ approveChangeRequest()</text>
+<text x="4.0" y="289.0" font-size="6.70" text-anchor="start" fill="#000">+ rejectChangeRequest()</text>
+<rect x="150.0" y="208.2" width="117.0" height="34.4" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="150.0" y="208.2" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="208.5" y="216.2" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«service»</text>
+<text x="208.5" y="226.2" font-size="6.95" text-anchor="middle" fill="#000" font-weight="bold">OfficerAuthorityProjectionService</text>
+<text x="153.0" y="238.6" font-size="6.70" text-anchor="start" fill="#000">+ synchronize()</text>
+<rect x="299.0" y="208.2" width="117.0" height="51.1" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="299.0" y="208.2" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="357.5" y="217.7" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">AdminAssignment</text>
+<text x="302.0" y="230.1" font-size="6.70" text-anchor="start" fill="#000">+ role_name: string</text>
+<text x="302.0" y="238.5" font-size="6.70" text-anchor="start" fill="#000">+ status: string</text>
+<text x="302.0" y="246.9" font-size="6.70" text-anchor="start" fill="#000">+ source_type: string</text>
+<text x="302.0" y="255.3" font-size="6.70" text-anchor="start" fill="#000">+ source_id: uuid</text>
+<rect x="1.0" y="320.0" width="117.0" height="22.0" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="1.0" y="320.0" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="59.5" y="328.0" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«manager»</text>
+<text x="59.5" y="338.0" font-size="7.02" text-anchor="middle" fill="#000" font-weight="bold">OfficerRosterApplicationManager</text>
+<rect x="150.0" y="320.0" width="117.0" height="22.0" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="150.0" y="320.0" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="208.5" y="328.0" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«manager»</text>
+<text x="208.5" y="338.0" font-size="7.05" text-anchor="middle" fill="#000" font-weight="bold">OfficerRosterVerificationManager</text>
+<rect x="299.0" y="320.0" width="117.0" height="22.0" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="299.0" y="320.0" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="357.5" y="328.0" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«manager»</text>
+<text x="357.5" y="338.0" font-size="7.49" text-anchor="middle" fill="#000" font-weight="bold">OfficerChangeRequestManager</text>
+<rect x="150.0" y="369.0" width="117.0" height="22.0" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="150.0" y="369.0" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="208.5" y="377.0" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«policy»</text>
+<text x="208.5" y="387.0" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">OfficerRosterAuthorization</text>
+<rect x="1.0" y="418.0" width="117.0" height="67.9" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="1.0" y="418.0" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="59.5" y="427.5" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">OsaAuthorityOverride</text>
+<text x="4.0" y="439.9" font-size="6.70" text-anchor="start" fill="#000">+ action: string</text>
+<text x="4.0" y="448.3" font-size="6.70" text-anchor="start" fill="#000">+ status: string</text>
+<text x="4.0" y="456.7" font-size="6.70" text-anchor="start" fill="#000">+ role_name: string</text>
+<text x="4.0" y="465.1" font-size="6.70" text-anchor="start" fill="#000">+ reason: text</text>
+<text x="4.0" y="473.5" font-size="6.70" text-anchor="start" fill="#000">+ starts_at: datetime</text>
+<text x="4.0" y="481.9" font-size="6.70" text-anchor="start" fill="#000">+ expires_at: datetime</text>
+<rect x="150.0" y="418.0" width="117.0" height="34.4" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="150.0" y="418.0" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="208.5" y="426.0" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«service»</text>
+<text x="208.5" y="436.0" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">OsaAuthorityOverrideService</text>
+<text x="153.0" y="448.4" font-size="6.70" text-anchor="start" fill="#000">+ execute()</text>
+<rect x="299.0" y="418.0" width="117.0" height="51.2" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="299.0" y="418.0" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="357.5" y="426.0" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«service»</text>
+<text x="357.5" y="436.0" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">AdminAssignmentService</text>
+<text x="302.0" y="448.4" font-size="6.70" text-anchor="start" fill="#000">+ createAssignment()</text>
+<text x="302.0" y="456.8" font-size="6.70" text-anchor="start" fill="#000">+ revokeAssignment()</text>
+<text x="302.0" y="465.2" font-size="6.70" text-anchor="start" fill="#000">+ syncUserProjection()</text>
+<polyline points="59.5,44.7 59.5,75.7" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<text x="62.0" y="52.2" font-size="6.20" text-anchor="start" fill="#000">1</text>
+<text x="62.0" y="72.7" font-size="6.20" text-anchor="start" fill="#000">0..*</text>
+<polyline points="173.5,48.7 173.5,62.7 94.5,62.7 94.5,75.7" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<text x="176.0" y="56.2" font-size="6.20" text-anchor="start" fill="#000">1</text>
+<text x="97.0" y="72.7" font-size="6.20" text-anchor="start" fill="#000">0..*</text>
+<polyline points="322.5,36.3 322.5,62.7 243.5,62.7 243.5,75.7" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<text x="325.0" y="43.8" font-size="6.20" text-anchor="start" fill="#000">1</text>
+<text x="246.0" y="72.7" font-size="6.20" text-anchor="start" fill="#000">0..*</text>
+<polyline points="372.5,36.3 372.5,75.7" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<text x="375.0" y="43.8" font-size="6.20" text-anchor="start" fill="#000">1</text>
+<text x="375.0" y="72.7" font-size="6.20" text-anchor="start" fill="#000">0..*</text>
+<polyline points="118.0,120.0 150.0,120.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-start="url(#dia)"/>
+<text x="126.0" y="117.2" font-size="6.20" text-anchor="start" fill="#000">1</text>
+<text x="148.5" y="117.2" font-size="6.20" text-anchor="end" fill="#000">0..*</text>
+<polyline points="267.0,115.7 299.0,115.7" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<text x="269.5" y="112.9" font-size="6.20" text-anchor="start" fill="#000">0..1</text>
+<text x="297.5" y="112.9" font-size="6.20" text-anchor="end" fill="#000">0..*</text>
+<polyline points="59.5,208.2 59.5,181.2" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="208.5,208.2 208.5,164.4" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="267.0,225.4 299.0,225.4" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="59.5,293.0 59.5,320.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="99.5,293.0 99.5,307.0 208.5,307.0 208.5,320.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="99.5,293.0 99.5,307.0 357.5,307.0 357.5,320.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="59.5,342.0 59.5,356.0 168.5,356.0 168.5,369.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="208.5,342.0 208.5,369.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="357.5,342.0 357.5,356.0 248.5,356.0 248.5,369.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="150.0,430.0 118.0,430.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="267.0,430.0 299.0,430.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+</svg>

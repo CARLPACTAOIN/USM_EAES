@@ -1,0 +1,267 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="417pt" height="364pt" viewBox="0 0 417 364" font-family="Arial, Helvetica, sans-serif"><defs>
+<marker id="arr" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0.8 L10,5 L0,9.2 z"/></marker>
+<marker id="open" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="7" markerHeight="7" orient="auto" markerUnits="userSpaceOnUse"><path d="M0.5,0.8 L9.5,5 L0.5,9.2" fill="none" stroke="#000" stroke-width="1.1"/></marker>
+<marker id="tri" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="9" markerHeight="9" orient="auto" markerUnits="userSpaceOnUse"><path d="M0.5,0.5 L9.5,5 L0.5,9.5 z" fill="#fff" stroke="#000"/></marker>
+<marker id="dia" viewBox="0 0 14 10" refX="13.5" refY="5" markerWidth="11" markerHeight="8" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0.5,5 L7,0.8 L13.5,5 L7,9.2 z"/></marker>
+</defs><rect width="100%" height="100%" fill="#fff"/>
+<rect x="22.0" y="4.0" width="156.5" height="24.7" rx="0" fill="#fff" stroke="#000" stroke-width="0.9" stroke-dasharray="3 2"/>
+<rect x="22.0" y="4.0" width="156.5" height="13.0" rx="0" fill="#f7f7f7" stroke="#000" stroke-width="0.9" stroke-dasharray="3 2"/>
+<text x="100.2" y="13.3" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">events</text>
+<text x="24.5" y="24.1" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">PK</text>
+<text x="42.0" y="24.1" font-size="6.90" text-anchor="start" fill="#000" text-decoration="underline">id</text>
+<text x="176.0" y="24.1" font-size="6.00" text-anchor="end" fill="#333">uuid</text>
+<rect x="22.0" y="41.7" width="156.5" height="111.7" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="22.0" y="41.7" width="156.5" height="13.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="100.2" y="51.0" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">proposal_workflow_runs</text>
+<text x="24.5" y="61.8" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">PK</text>
+<text x="42.0" y="61.8" font-size="6.90" text-anchor="start" fill="#000" text-decoration="underline">id</text>
+<text x="176.0" y="61.8" font-size="6.00" text-anchor="end" fill="#333">uuid</text>
+<text x="24.5" y="70.5" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="42.0" y="70.5" font-size="6.90" text-anchor="start" fill="#000">event_id</text>
+<text x="176.0" y="70.5" font-size="6.00" text-anchor="end" fill="#333">uuid</text>
+<text x="24.5" y="79.2" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="42.0" y="79.2" font-size="6.90" text-anchor="start" fill="#000">template_version_id</text>
+<text x="176.0" y="79.2" font-size="6.00" text-anchor="end" fill="#333">uuid</text>
+<text x="24.5" y="87.9" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="87.9" font-size="6.90" text-anchor="start" fill="#000">status</text>
+<text x="176.0" y="87.9" font-size="6.00" text-anchor="end" fill="#333">varchar</text>
+<text x="24.5" y="96.6" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="42.0" y="96.6" font-size="6.90" text-anchor="start" fill="#000">started_by</text>
+<text x="176.0" y="96.6" font-size="6.00" text-anchor="end" fill="#333">→ users ?</text>
+<text x="24.5" y="105.3" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="105.3" font-size="6.90" text-anchor="start" fill="#000">started_at</text>
+<text x="176.0" y="105.3" font-size="6.00" text-anchor="end" fill="#333">timestamp ?</text>
+<text x="24.5" y="114.0" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="114.0" font-size="6.90" text-anchor="start" fill="#000">submitted_at</text>
+<text x="176.0" y="114.0" font-size="6.00" text-anchor="end" fill="#333">timestamp ?</text>
+<text x="24.5" y="122.7" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="122.7" font-size="6.90" text-anchor="start" fill="#000">completed_at</text>
+<text x="176.0" y="122.7" font-size="6.00" text-anchor="end" fill="#333">timestamp ?</text>
+<text x="24.5" y="131.4" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="131.4" font-size="6.90" text-anchor="start" fill="#000">cancelled_at</text>
+<text x="176.0" y="131.4" font-size="6.00" text-anchor="end" fill="#333">timestamp ?</text>
+<text x="24.5" y="140.1" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="140.1" font-size="6.90" text-anchor="start" fill="#000">metadata</text>
+<text x="176.0" y="140.1" font-size="6.00" text-anchor="end" fill="#333">json ?</text>
+<text x="24.5" y="148.8" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK,U</text>
+<text x="42.0" y="148.8" font-size="6.90" text-anchor="start" fill="#000">event_participation_scope_id</text>
+<text x="176.0" y="148.8" font-size="6.00" text-anchor="end" fill="#333">uuid ?</text>
+<rect x="22.0" y="166.4" width="156.5" height="24.7" rx="0" fill="#fff" stroke="#000" stroke-width="0.9" stroke-dasharray="3 2"/>
+<rect x="22.0" y="166.4" width="156.5" height="13.0" rx="0" fill="#f7f7f7" stroke="#000" stroke-width="0.9" stroke-dasharray="3 2"/>
+<text x="100.2" y="175.7" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">event_participation_scopes</text>
+<text x="24.5" y="186.5" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">PK</text>
+<text x="42.0" y="186.5" font-size="6.90" text-anchor="start" fill="#000" text-decoration="underline">id</text>
+<text x="176.0" y="186.5" font-size="6.00" text-anchor="end" fill="#333">uuid</text>
+<rect x="22.0" y="204.1" width="156.5" height="137.8" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="22.0" y="204.1" width="156.5" height="13.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="100.2" y="213.4" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">approval_trails</text>
+<text x="24.5" y="224.2" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">PK</text>
+<text x="42.0" y="224.2" font-size="6.90" text-anchor="start" fill="#000" text-decoration="underline">id</text>
+<text x="176.0" y="224.2" font-size="6.00" text-anchor="end" fill="#333">uuid</text>
+<text x="24.5" y="232.9" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="42.0" y="232.9" font-size="6.90" text-anchor="start" fill="#000">proposal_id</text>
+<text x="176.0" y="232.9" font-size="6.00" text-anchor="end" fill="#333">uuid</text>
+<text x="24.5" y="241.6" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="42.0" y="241.6" font-size="6.90" text-anchor="start" fill="#000">workflow_run_id</text>
+<text x="176.0" y="241.6" font-size="6.00" text-anchor="end" fill="#333">uuid</text>
+<text x="24.5" y="250.3" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="42.0" y="250.3" font-size="6.90" text-anchor="start" fill="#000">workflow_task_id</text>
+<text x="176.0" y="250.3" font-size="6.00" text-anchor="end" fill="#333">uuid</text>
+<text x="24.5" y="259.0" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="42.0" y="259.0" font-size="6.90" text-anchor="start" fill="#000">actor_id</text>
+<text x="176.0" y="259.0" font-size="6.00" text-anchor="end" fill="#333">→ users</text>
+<text x="24.5" y="267.7" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="267.7" font-size="6.90" text-anchor="start" fill="#000">decision</text>
+<text x="176.0" y="267.7" font-size="6.00" text-anchor="end" fill="#333">varchar</text>
+<text x="24.5" y="276.4" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="276.4" font-size="6.90" text-anchor="start" fill="#000">remarks</text>
+<text x="176.0" y="276.4" font-size="6.00" text-anchor="end" fill="#333">text ?</text>
+<text x="24.5" y="285.1" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">U</text>
+<text x="42.0" y="285.1" font-size="6.90" text-anchor="start" fill="#000">reference_id</text>
+<text x="176.0" y="285.1" font-size="6.00" text-anchor="end" fill="#333">varchar</text>
+<text x="24.5" y="293.8" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="293.8" font-size="6.90" text-anchor="start" fill="#000">previous_status</text>
+<text x="176.0" y="293.8" font-size="6.00" text-anchor="end" fill="#333">varchar</text>
+<text x="24.5" y="302.5" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="302.5" font-size="6.90" text-anchor="start" fill="#000">resulting_status</text>
+<text x="176.0" y="302.5" font-size="6.00" text-anchor="end" fill="#333">varchar</text>
+<text x="24.5" y="311.2" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="311.2" font-size="6.90" text-anchor="start" fill="#000">assigned_role</text>
+<text x="176.0" y="311.2" font-size="6.00" text-anchor="end" fill="#333">varchar ?</text>
+<text x="24.5" y="319.9" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="319.9" font-size="6.90" text-anchor="start" fill="#000">assigned_scope</text>
+<text x="176.0" y="319.9" font-size="6.00" text-anchor="end" fill="#333">varchar ?</text>
+<text x="24.5" y="328.6" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="328.6" font-size="6.90" text-anchor="start" fill="#000">decided_at</text>
+<text x="176.0" y="328.6" font-size="6.00" text-anchor="end" fill="#333">timestamp</text>
+<text x="24.5" y="337.3" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="337.3" font-size="6.90" text-anchor="start" fill="#000">metadata</text>
+<text x="176.0" y="337.3" font-size="6.00" text-anchor="end" fill="#333">json ?</text>
+<rect x="238.5" y="4.0" width="156.5" height="24.7" rx="0" fill="#fff" stroke="#000" stroke-width="0.9" stroke-dasharray="3 2"/>
+<rect x="238.5" y="4.0" width="156.5" height="13.0" rx="0" fill="#f7f7f7" stroke="#000" stroke-width="0.9" stroke-dasharray="3 2"/>
+<text x="316.8" y="13.3" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">proposal_process_template_versions</text>
+<text x="241.0" y="24.1" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">PK</text>
+<text x="258.5" y="24.1" font-size="6.90" text-anchor="start" fill="#000" text-decoration="underline">id</text>
+<text x="392.5" y="24.1" font-size="6.00" text-anchor="end" fill="#333">uuid</text>
+<rect x="238.5" y="41.7" width="156.5" height="24.7" rx="0" fill="#fff" stroke="#000" stroke-width="0.9" stroke-dasharray="3 2"/>
+<rect x="238.5" y="41.7" width="156.5" height="13.0" rx="0" fill="#f7f7f7" stroke="#000" stroke-width="0.9" stroke-dasharray="3 2"/>
+<text x="316.8" y="51.0" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">proposal_process_steps</text>
+<text x="241.0" y="61.8" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">PK</text>
+<text x="258.5" y="61.8" font-size="6.90" text-anchor="start" fill="#000" text-decoration="underline">id</text>
+<text x="392.5" y="61.8" font-size="6.00" text-anchor="end" fill="#333">uuid</text>
+<rect x="238.5" y="79.4" width="156.5" height="181.3" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="238.5" y="79.4" width="156.5" height="13.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="316.8" y="88.7" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">proposal_workflow_tasks</text>
+<text x="241.0" y="99.5" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">PK</text>
+<text x="258.5" y="99.5" font-size="6.90" text-anchor="start" fill="#000" text-decoration="underline">id</text>
+<text x="392.5" y="99.5" font-size="6.00" text-anchor="end" fill="#333">uuid</text>
+<text x="241.0" y="108.2" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="258.5" y="108.2" font-size="6.90" text-anchor="start" fill="#000">workflow_run_id</text>
+<text x="392.5" y="108.2" font-size="6.00" text-anchor="end" fill="#333">uuid</text>
+<text x="241.0" y="116.9" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="258.5" y="116.9" font-size="6.90" text-anchor="start" fill="#000">process_step_id</text>
+<text x="392.5" y="116.9" font-size="6.00" text-anchor="end" fill="#333">uuid</text>
+<text x="241.0" y="125.6" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="125.6" font-size="6.90" text-anchor="start" fill="#000">status</text>
+<text x="392.5" y="125.6" font-size="6.00" text-anchor="end" fill="#333">varchar</text>
+<text x="241.0" y="134.3" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="134.3" font-size="6.90" text-anchor="start" fill="#000">display_order</text>
+<text x="392.5" y="134.3" font-size="6.00" text-anchor="end" fill="#333">integer</text>
+<text x="241.0" y="143.0" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="143.0" font-size="6.90" text-anchor="start" fill="#000">step_key</text>
+<text x="392.5" y="143.0" font-size="6.00" text-anchor="end" fill="#333">varchar</text>
+<text x="241.0" y="151.7" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="151.7" font-size="6.90" text-anchor="start" fill="#000">step_type</text>
+<text x="392.5" y="151.7" font-size="6.00" text-anchor="end" fill="#333">varchar</text>
+<text x="241.0" y="160.4" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="160.4" font-size="6.90" text-anchor="start" fill="#000">title</text>
+<text x="392.5" y="160.4" font-size="6.00" text-anchor="end" fill="#333">varchar</text>
+<text x="241.0" y="169.1" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="169.1" font-size="6.90" text-anchor="start" fill="#000">description</text>
+<text x="392.5" y="169.1" font-size="6.00" text-anchor="end" fill="#333">text ?</text>
+<text x="241.0" y="177.8" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="258.5" y="177.8" font-size="6.90" text-anchor="start" fill="#000">assigned_user_id</text>
+<text x="392.5" y="177.8" font-size="6.00" text-anchor="end" fill="#333">→ users ?</text>
+<text x="241.0" y="186.5" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="186.5" font-size="6.90" text-anchor="start" fill="#000">assigned_role</text>
+<text x="392.5" y="186.5" font-size="6.00" text-anchor="end" fill="#333">varchar ?</text>
+<text x="241.0" y="195.2" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="195.2" font-size="6.90" text-anchor="start" fill="#000">assigned_scope</text>
+<text x="392.5" y="195.2" font-size="6.00" text-anchor="end" fill="#333">varchar ?</text>
+<text x="241.0" y="203.9" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="203.9" font-size="6.90" text-anchor="start" fill="#000">available_at</text>
+<text x="392.5" y="203.9" font-size="6.00" text-anchor="end" fill="#333">timestamp ?</text>
+<text x="241.0" y="212.6" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="212.6" font-size="6.90" text-anchor="start" fill="#000">completed_at</text>
+<text x="392.5" y="212.6" font-size="6.00" text-anchor="end" fill="#333">timestamp ?</text>
+<text x="241.0" y="221.3" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="221.3" font-size="6.90" text-anchor="start" fill="#000">decision</text>
+<text x="392.5" y="221.3" font-size="6.00" text-anchor="end" fill="#333">varchar ?</text>
+<text x="241.0" y="230.0" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="230.0" font-size="6.90" text-anchor="start" fill="#000">remarks</text>
+<text x="392.5" y="230.0" font-size="6.00" text-anchor="end" fill="#333">text ?</text>
+<text x="241.0" y="238.7" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="258.5" y="238.7" font-size="6.90" text-anchor="start" fill="#000">decided_by</text>
+<text x="392.5" y="238.7" font-size="6.00" text-anchor="end" fill="#333">→ users ?</text>
+<text x="241.0" y="247.4" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="247.4" font-size="6.90" text-anchor="start" fill="#000">decided_at</text>
+<text x="392.5" y="247.4" font-size="6.00" text-anchor="end" fill="#333">timestamp ?</text>
+<text x="241.0" y="256.1" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="256.1" font-size="6.90" text-anchor="start" fill="#000">metadata</text>
+<text x="392.5" y="256.1" font-size="6.00" text-anchor="end" fill="#333">json ?</text>
+<rect x="238.5" y="273.7" width="156.5" height="85.6" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="238.5" y="273.7" width="156.5" height="13.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="316.8" y="283.0" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">workflow_task_assignment_history</text>
+<text x="241.0" y="293.8" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">PK</text>
+<text x="258.5" y="293.8" font-size="6.90" text-anchor="start" fill="#000" text-decoration="underline">id</text>
+<text x="392.5" y="293.8" font-size="6.00" text-anchor="end" fill="#333">uuid</text>
+<text x="241.0" y="302.5" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="258.5" y="302.5" font-size="6.90" text-anchor="start" fill="#000">workflow_task_id</text>
+<text x="392.5" y="302.5" font-size="6.00" text-anchor="end" fill="#333">uuid</text>
+<text x="241.0" y="311.2" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="258.5" y="311.2" font-size="6.90" text-anchor="start" fill="#000">former_assignee_id</text>
+<text x="392.5" y="311.2" font-size="6.00" text-anchor="end" fill="#333">→ users ?</text>
+<text x="241.0" y="319.9" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="258.5" y="319.9" font-size="6.90" text-anchor="start" fill="#000">new_assignee_id</text>
+<text x="392.5" y="319.9" font-size="6.00" text-anchor="end" fill="#333">→ users</text>
+<text x="241.0" y="328.6" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="258.5" y="328.6" font-size="6.90" text-anchor="start" fill="#000">actor_id</text>
+<text x="392.5" y="328.6" font-size="6.00" text-anchor="end" fill="#333">→ users ?</text>
+<text x="241.0" y="337.3" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="337.3" font-size="6.90" text-anchor="start" fill="#000">reason</text>
+<text x="392.5" y="337.3" font-size="6.00" text-anchor="end" fill="#333">text</text>
+<text x="241.0" y="346.0" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="346.0" font-size="6.90" text-anchor="start" fill="#000">reassigned_at</text>
+<text x="392.5" y="346.0" font-size="6.00" text-anchor="end" fill="#333">timestamp</text>
+<text x="241.0" y="354.7" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="354.7" font-size="6.90" text-anchor="start" fill="#000">metadata</text>
+<text x="392.5" y="354.7" font-size="6.00" text-anchor="end" fill="#333">json ?</text>
+<polyline points="6.5,22.2 6.5,230.9" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="22.0,22.2 6.5,22.2" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="18.5,19.6 18.5,24.8" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="16.3,19.6 16.3,24.8" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="22.0,68.5 6.5,68.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="22.0,65.8 17.0,68.5 22.0,71.3" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<circle cx="15.2" cy="68.5" r="1.7" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<circle cx="6.5" cy="68.5" r="0.9" fill="#000" stroke="#000" stroke-width="0.1"/>
+<polyline points="22.0,230.9 6.5,230.9" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="22.0,228.1 17.0,230.9 22.0,233.7" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<circle cx="15.2" cy="230.9" r="1.7" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<circle cx="6.5" cy="230.9" r="0.9" fill="#000" stroke="#000" stroke-width="0.1"/>
+<polyline points="3.5,59.9 3.5,239.6" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="22.0,59.9 3.5,59.9" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="18.5,57.2 18.5,62.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="16.3,57.2 16.3,62.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="22.0,239.6 3.5,239.6" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="22.0,236.8 17.0,239.6 22.0,242.4" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<circle cx="15.2" cy="239.6" r="1.7" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<circle cx="3.5" cy="239.6" r="0.9" fill="#000" stroke="#000" stroke-width="0.1"/>
+<polyline points="9.5,146.9 9.5,184.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="22.0,184.5 9.5,184.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="18.5,181.9 18.5,187.1" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<circle cx="15.2" cy="184.5" r="1.7" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<polyline points="22.0,146.9 9.5,146.9" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="18.5,144.3 18.5,149.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<circle cx="15.2" cy="146.9" r="1.7" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<circle cx="9.5" cy="146.9" r="0.9" fill="#000" stroke="#000" stroke-width="0.1"/>
+<polyline points="197.2,22.2 197.2,77.2" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="238.5,22.2 197.2,22.2" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="235.0,19.6 235.0,24.8" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="232.8,19.6 232.8,24.8" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="178.5,77.2 197.2,77.2" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="178.5,74.5 183.5,77.2 178.5,80.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<circle cx="185.3" cy="77.2" r="1.7" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<circle cx="197.2" cy="77.2" r="0.9" fill="#000" stroke="#000" stroke-width="0.1"/>
+<polyline points="208.5,59.9 208.5,106.2" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="178.5,59.9 208.5,59.9" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="182.0,57.2 182.0,62.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="184.2,57.2 184.2,62.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="238.5,106.2 208.5,106.2" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="238.5,103.5 233.5,106.2 238.5,109.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<circle cx="231.7" cy="106.2" r="1.7" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<circle cx="208.5" cy="106.2" r="0.9" fill="#000" stroke="#000" stroke-width="0.1"/>
+<polyline points="219.8,97.5 219.8,248.3" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="238.5,97.5 219.8,97.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="235.0,95.0 235.0,100.1" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="232.8,95.0 232.8,100.1" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="178.5,248.3 219.8,248.3" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="178.5,245.5 183.5,248.3 178.5,251.1" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<circle cx="185.3" cy="248.3" r="1.7" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<circle cx="219.8" cy="248.3" r="0.9" fill="#000" stroke="#000" stroke-width="0.1"/>
+<polyline points="408.2,59.9 408.2,115.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="395.0,59.9 408.2,59.9" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="398.5,57.2 398.5,62.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="400.7,57.2 400.7,62.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="395.0,115.0 408.2,115.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="395.0,112.2 400.0,115.0 395.0,117.8" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<circle cx="401.8" cy="115.0" r="1.7" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<circle cx="408.2" cy="115.0" r="0.9" fill="#000" stroke="#000" stroke-width="0.1"/>
+<polyline points="412.8,97.5 412.8,300.6" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="395.0,97.5 412.8,97.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="398.5,95.0 398.5,100.1" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="400.7,95.0 400.7,100.1" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="395.0,300.6 412.8,300.6" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="395.0,297.8 400.0,300.6 395.0,303.4" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<circle cx="401.8" cy="300.6" r="1.7" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<circle cx="412.8" cy="300.6" r="0.9" fill="#000" stroke="#000" stroke-width="0.1"/>
+</svg>

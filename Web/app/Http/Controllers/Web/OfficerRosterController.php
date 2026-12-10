@@ -251,7 +251,13 @@ class OfficerRosterController extends Controller
     private function mutationResponse(Request $request, Organization $organization, array $data): JsonResponse|RedirectResponse
     {
         if ($request->boolean('_roster_workspace') && ! $request->expectsJson()) {
-            return redirect()->route('dashboard.officer-roster-workspace.show', $organization)->with('success', $data['message']);
+            // Return to the incoming year's roster when that is what was changed (walkthrough F-085).
+            $rosterYearId = data_get($data, 'roster.school_year_id');
+            $params = $rosterYearId && $rosterYearId === SchoolYear::incomingDuringTransition()?->id
+                ? [$organization, 'school_year' => $rosterYearId]
+                : [$organization];
+
+            return redirect()->route('dashboard.officer-roster-workspace.show', $params)->with('success', $data['message']);
         }
 
         return response()->json($data);

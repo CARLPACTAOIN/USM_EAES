@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Livewire\Dashboard\EventScannerAccess;
-use App\Livewire\Dashboard\EventsWorkspace;
 use App\Models\AttendanceRecord;
 use App\Models\AuditLog;
 use App\Models\College;
@@ -203,11 +202,11 @@ class ScannerAccessReconciliationTest extends TestCase
             $this->upload($device, $event, [$this->scan($device, $student, 'after-deadline')])
                 ->assertUnauthorized()
                 ->assertJsonPath('reason', 'expired')
-                ->assertJsonPath('message', 'Scanner session expired. Contact the administrator for this Participation Scope about scans still on the device.');
+                ->assertJsonPath('message', 'Scanner session expired. Contact the administrator for this organization about scans still on the device.');
         }
         $this->assertDatabaseMissing('raw_scans', ['dedup_key' => 'after-deadline']);
         Livewire::actingAs($admin)->test(EventScannerAccess::class, ['eventId' => $event->id])
-            ->assertSee('Uploads are closed. Refer the operator to the administrator for this Participation Scope.')
+            ->assertSee('Uploads are closed. Refer the operator to the administrator for this organization.')
             ->assertSee('datetime="2026-11-28T12:00:01+08:00"', false)
             ->assertSee('1 scan received')
             ->assertDontSee('Upload received');
@@ -231,10 +230,13 @@ class ScannerAccessReconciliationTest extends TestCase
         $this->upload($activation, $event, [$this->scan($activation, $scanner, 'blocked-by-ppa-lock')])
             ->assertStatus(423)->assertJsonPath('reason', 'participant_ppa_locked');
 
-        Livewire::actingAs($participantAdmin)->test(EventsWorkspace::class, ['workspace' => 'participating'])
-            ->assertSee("openModal('scanner-access', '{$event->id}')", false)
-            ->call('openModal', 'scanner-access', $event->id)
-            ->assertSee('Attendance scope unavailable')
+        $this->actingAs($participantAdmin)->get(route('dashboard.events', ['workspace' => 'participating']))
+            ->assertOk()
+            ->assertSee(route('dashboard.events.show', $event), false);
+
+        $this->get(route('dashboard.events.show', $event))
+            ->assertOk()
+            ->assertSee('Organization unavailable')
             ->assertSee('1 scan received');
 
         Livewire::actingAs($participantAdmin)->test(EventScannerAccess::class, ['eventId' => $event->id])
@@ -252,9 +254,8 @@ class ScannerAccessReconciliationTest extends TestCase
         $this->upload($organizerActivation, $event, [$this->scan($organizerActivation, $organizerScanner, 'blocked-by-event-lock')])
             ->assertStatus(423)->assertJsonPath('reason', 'proposal_locked');
 
-        Livewire::actingAs($admin)->test(EventsWorkspace::class)
-            ->assertSee("openModal('scanner-access', '{$event->id}')", false)
-            ->call('openModal', 'scanner-access', $event->id)
+        $this->actingAs($admin)->get(route('dashboard.events.show', $event))
+            ->assertOk()
             ->assertSee('Event locked')
             ->assertSee('Organizer Gate')
             ->assertSee('datetime="2026-11-25T09:01:00+08:00"', false)
@@ -359,7 +360,7 @@ class ScannerAccessReconciliationTest extends TestCase
         $token = $scanner->createToken('mobile', ['scanner-assignments'])->plainTextToken;
 
         return $this->withToken($token)
-            ->postJson("/api/v1/scanner/assignments/{$assignment->id}/activate", ['device_id' => $assignment->id])
+            ->postJson("/api/v1/scanner/assignments/{$assignment->id}/activate", ['app_version' => '1.1.0', 'device_id' => $assignment->id])
             ->assertOk();
     }
 

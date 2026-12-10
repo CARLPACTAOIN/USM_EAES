@@ -10,9 +10,11 @@ use App\Http\Controllers\Web\DashboardController;
 use App\Http\Controllers\Web\DepartmentController;
 use App\Http\Controllers\Web\EventAnalyticsController;
 use App\Http\Controllers\Web\EventExportController;
+use App\Http\Controllers\Web\EventWorkspaceController;
 use App\Http\Controllers\Web\NotificationController;
 use App\Http\Controllers\Web\OfficerRosterController;
 use App\Http\Controllers\Web\OfficerRosterWorkspaceController;
+use App\Http\Controllers\Web\OrganizationController;
 use App\Http\Controllers\Web\OrganizationProfileController;
 use App\Http\Controllers\Web\OrganizerProposalDraftController;
 use App\Http\Controllers\Web\ParticipantPermitController;
@@ -32,6 +34,7 @@ use App\Models\SchoolYear;
 use App\Models\University;
 use App\Models\User;
 use App\Services\AdminAssignmentService;
+use App\Services\EventAccessGuard;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -63,6 +66,7 @@ Route::middleware(['auth'])->group(function () {
 
     Route::prefix('dashboard')->group(function () {
         Route::get('/officer-rosters', [OfficerRosterWorkspaceController::class, 'index'])->name('dashboard.officer-roster-workspace.index');
+        Route::get('/organizations/{organization}', [OrganizationController::class, 'show'])->name('dashboard.organizations.show');
         Route::get('/organizations/{organization}/officer-roster/manage', [OfficerRosterWorkspaceController::class, 'show'])->name('dashboard.officer-roster-workspace.show');
         Route::get('/organizations/{organization}/officer-roster/evidence', [OfficerRosterWorkspaceController::class, 'downloadRosterEvidence'])->name('dashboard.officer-roster-workspace.evidence');
         Route::get('/organizations/{organization}/officer-change-requests/{changeRequest}/evidence', [OfficerRosterWorkspaceController::class, 'downloadChangeEvidence'])->name('dashboard.officer-roster-workspace.change-evidence');
@@ -94,6 +98,10 @@ Route::middleware(['auth'])->group(function () {
     // â”€â”€â”€ Admin Dashboard â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     Route::middleware(['role:Super Admin (OSA)|USG Admin|LSG Admin|Society Admin|Academic Unit Admin|Office Event Admin|HR Admin|Faculty|Chief Security|Venue Custodian', 'authority.context'])->prefix('dashboard')->group(function () {
         Route::post('/workflow-tasks/{task}/reassign', [WorkflowTaskController::class, 'reassign'])->name('dashboard.workflow-tasks.reassign');
+        // Venue Custodians receive workflow notifications, so they may open their own (docs/ux ROADMAP P1-06).
+        Route::get('/notifications', [NotificationController::class, 'index'])->name('dashboard.notifications');
+        Route::post('/notifications/{notification}/read', [NotificationController::class, 'markRead'])->name('dashboard.notifications.read');
+        Route::post('/notifications/read-all', [NotificationController::class, 'readAll'])->name('dashboard.notifications.read-all');
         Route::get('/events/{event}/proposal-preview', [DashboardController::class, 'proposalPreview'])->name('dashboard.events.proposal-preview');
         Route::get('/events/{event}/permit-preview', [DashboardController::class, 'permitPreview'])->name('dashboard.events.permit-preview');
         Route::get('/events/{event}/proposal-document', [DashboardController::class, 'downloadProposal'])->name('dashboard.events.proposal-document');
@@ -101,16 +109,13 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/events/{event}/venue-evidence', [VenueController::class, 'downloadEvidence'])->name('dashboard.events.venue-evidence');
     });
 
-    Route::middleware(['role:Super Admin (OSA)|USG Admin|LSG Admin|Society Admin|Academic Unit Admin|Office Event Admin|HR Admin|Faculty|Chief Security', 'authority.context'])
+    Route::middleware(['role:'.EventAccessGuard::WORKSPACE_ROLES, 'authority.context'])
         ->prefix('dashboard')
         ->group(function () {
             Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
             Route::get('/organization-profile', [OrganizationProfileController::class, 'show'])->name('dashboard.organization-profile');
             Route::put('/organization-profile/logo', [OrganizationProfileController::class, 'updateLogo'])->name('dashboard.organization-profile.logo.update');
             Route::delete('/organization-profile/logo', [OrganizationProfileController::class, 'destroyLogo'])->name('dashboard.organization-profile.logo.destroy');
-            Route::get('/notifications', [NotificationController::class, 'index'])->name('dashboard.notifications');
-            Route::post('/notifications/{notification}/read', [NotificationController::class, 'markRead'])->name('dashboard.notifications.read');
-            Route::post('/notifications/read-all', [NotificationController::class, 'readAll'])->name('dashboard.notifications.read-all');
 
             // Events / PPA
             Route::get('/events', [DashboardController::class, 'events'])->name('dashboard.events');
@@ -120,6 +125,8 @@ Route::middleware(['auth'])->group(function () {
             Route::post('/events', [DashboardController::class, 'createEvent'])->name('dashboard.events.create');
             Route::post('/events/{event}/update', [DashboardController::class, 'updateEvent'])->name('dashboard.events.update');
             Route::post('/events/{event}/submit', [DashboardController::class, 'submitEvent'])->name('dashboard.events.submit');
+            Route::get('/events/{event}', EventWorkspaceController::class)
+                ->whereUuid('event')->name('dashboard.events.show');
             Route::get('/events/{event}/checklist', [DashboardController::class, 'organizerChecklist'])->name('dashboard.events.checklist');
             Route::post('/events/{event}/venue-amendment', [DashboardController::class, 'startVenueAmendment'])->name('dashboard.events.venue-amendment');
             Route::post('/events/{event}/link', [DashboardController::class, 'linkEvent'])->name('dashboard.events.link');
@@ -175,6 +182,8 @@ Route::middleware(['auth'])->group(function () {
             Route::get('/venues', [VenueController::class, 'index'])->name('dashboard.venues');
             Route::get('/admin-access', [AdminAccessController::class, 'index'])->name('dashboard.admin-access');
             Route::get('/admin-users/search', [AdminAccessController::class, 'searchUsers'])->name('dashboard.admin-users.search');
+            Route::get('/admin-users/search/osa', [AdminAccessController::class, 'searchOsaCandidates'])->name('dashboard.admin-users.osa.search');
+            Route::get('/admin-access/institutional-appointments/search', [AdminAccessController::class, 'searchInstitutionalCandidates'])->name('dashboard.institutional-appointments.search');
             Route::post('/admin-users', [AdminAccessController::class, 'store'])->name('dashboard.admin-users.create');
             Route::post('/admin-users/osa', [AdminAccessController::class, 'appointOsa'])->name('dashboard.admin-users.osa.appoint');
             Route::post('/admin-users/osa/{assignment}/revoke', [AdminAccessController::class, 'revokeOsa'])->name('dashboard.admin-users.osa.revoke');
@@ -210,6 +219,7 @@ Route::middleware(['auth'])->group(function () {
                 Route::post('/{schoolYear}/transition/open', [SchoolYearController::class, 'openTransition'])->name('transition.open');
                 Route::post('/{schoolYear}/transition/close', [SchoolYearController::class, 'closeTransition'])->name('transition.close');
             });
+            Route::get('/organizations', [AdminAccessController::class, 'organizations'])->name('dashboard.organizations.index');
             Route::post('/organizations', [AdminAccessController::class, 'storeOrganization'])->name('dashboard.organizations.store');
             Route::put('/organizations/{organization}', [AdminAccessController::class, 'updateOrganization'])->name('dashboard.organizations.update');
             Route::post('/admin-assignments/{assignment}/revoke', [AdminAccessController::class, 'revoke'])->name('dashboard.admin-assignments.revoke');

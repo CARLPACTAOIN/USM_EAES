@@ -111,8 +111,8 @@ class EventProposalSubmissionGuard
                 'section_title' => 'Basics',
                 'field' => 'canonical_packet',
                 'target_id' => 'draft-title',
-                'label' => 'canonical PPA packet',
-                'message' => 'Canonical PPA packet is required.',
+                'label' => 'proposal (PPA)',
+                'message' => 'Proposal (PPA) is required.',
             ];
 
             return $this->formatEvaluation($totalChecks, $passedChecks, $issues);
@@ -143,7 +143,7 @@ class EventProposalSubmissionGuard
                 'field' => 'event_participation_scope_id',
                 'target_id' => 'draft-title',
                 'label' => 'unscoped organizer packet',
-                'message' => 'Organizer packet must not be bound to a participant scope.',
+                'message' => 'An organizer proposal cannot be linked to a participating organization.',
             ];
         } else {
             $passedChecks++;
@@ -256,8 +256,10 @@ class EventProposalSubmissionGuard
                     'section_title' => 'Schedule and venue',
                     'field' => 'venue_id',
                     'target_id' => 'draft-venue-id',
-                    'label' => 'active on-campus venue',
-                    'message' => 'Select an active on-campus venue from the catalog.',
+                    'label' => filled($event->pending_venue_amendment_reason) ? 'the new venue' : 'active on-campus venue',
+                    'message' => filled($event->pending_venue_amendment_reason)
+                        ? 'Choose the new venue before resubmitting.'
+                        : 'Select an active on-campus venue from the catalog.',
                 ];
             } elseif (! $packet->venue()->active()->exists()) {
                 $issues[] = [
@@ -593,8 +595,8 @@ class EventProposalSubmissionGuard
 
         $checks = [
             'activity_role' => ['participant activity role', $packet->activity_role === CanonicalPpaPacket::ROLE_PARTICIPANT, 'basics'],
-            'participation_scope' => ['associated participation scope', filled($packet->event_participation_scope_id), 'basics'],
-            'invited_scope' => ['invited participant participation scope', ! $scope || $scope->isParticipant(), 'basics'],
+            'participation_scope' => ['participating organization', filled($packet->event_participation_scope_id), 'basics'],
+            'invited_scope' => ['invited participating organization', ! $scope || $scope->isParticipant(), 'basics'],
             'proponent_name' => ['proponent name', filled($packet->proponent_name), 'basics'],
             'proponent_position' => ['proponent position', filled($packet->proponent_position), 'basics'],
             'proponent_organization' => ['proponent organization', filled($packet->proponent_organization), 'basics'],

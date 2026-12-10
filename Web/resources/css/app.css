@@ -152,6 +152,13 @@ body {
 }
 
 /* ─── Status Badge Utilities ─────────────────────────────── */
+.record-badges {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.375rem;
+}
+
 .badge {
     display: inline-flex;
     align-items: center;
@@ -703,19 +710,139 @@ body {
     color: var(--color-text-secondary);
 }
 
-.admin-access-search-wrap {
+/* Modal shell (components/modal.blade.php, P2-06). Base rules live in public/css/proposal-modal.css. */
+dialog.proposal-modal.modal-md { width: min(calc(100vw - 2rem), 44rem); }
+.proposal-modal-footer > .proposal-footer-actions:only-child { margin-left: auto; }
+dialog[data-modal] .proposal-modal-body > .error-summary { margin-bottom: 0; }
+
+/* Form error summary (components/error-summary.blade.php, UX-STANDARDS §6). */
+.error-summary {
+    margin-bottom: 1rem;
+    padding: 0.875rem 1rem;
+    border: 1px solid var(--color-destructive);
+    border-left-width: 4px;
+    border-radius: 0.5rem;
+    background: var(--color-destructive-light);
+    color: var(--color-text-primary);
+    font-size: 0.875rem;
+    scroll-margin-top: 5rem;
+}
+.error-summary:focus { outline: 3px solid var(--color-destructive); outline-offset: 2px; }
+.error-summary-title { font-weight: 600; color: var(--color-destructive); }
+.error-summary-list { margin-top: 0.375rem; padding-left: 1.25rem; list-style: disc; }
+.error-summary-list li + li { margin-top: 0.25rem; }
+.error-summary-list a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    display: inline-block;
+    min-height: 1.5rem;
+}
+.error-summary-list a:hover { color: var(--color-destructive); }
+
+/* Searchable select (resources/js/searchable-select.js). The native select stays in the form, hidden. */
+.searchable-select-native {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+}
+
+.searchable-select {
     position: relative;
 }
 
-.admin-access-search-input {
+.searchable-select-input {
+    width: 100%;
+    text-overflow: ellipsis;
+    cursor: text;
+}
+
+.searchable-select-input:disabled {
+    cursor: not-allowed;
+}
+
+.searchable-select-list {
+    position: absolute;
+    z-index: 30;
+    top: calc(100% + 0.25rem);
+    left: 0;
+    right: 0;
+    min-width: 14rem;
+    max-height: 18rem;
+    overflow-y: auto;
+    padding: 0.25rem 0;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-lg);
+}
+
+.searchable-select-list [role="option"] {
+    min-height: 2.75rem;
+    display: flex;
+    align-items: center;
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
+    line-height: 1.3;
+    color: var(--color-text-primary);
+    cursor: pointer;
+}
+
+.searchable-select-list [role="option"].is-placeholder {
+    color: var(--color-text-tertiary);
+}
+
+.searchable-select-list [role="option"][aria-selected="true"] {
+    font-weight: 600;
+}
+
+.searchable-select-list [role="option"].is-active {
+    background: var(--color-surface-raised);
+    box-shadow: inset 3px 0 0 var(--color-accent);
+}
+
+.searchable-select-list [role="option"][aria-disabled="true"] {
+    color: var(--color-text-tertiary);
+    cursor: not-allowed;
+}
+
+.searchable-select-group {
+    padding: 0.625rem 1rem 0.25rem;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-text-tertiary);
+}
+
+.searchable-select-empty {
+    padding: 0.75rem 1rem;
+    font-size: 0.875rem;
+    color: var(--color-text-secondary);
+}
+
+/* Person picker (x-person-picker) */
+.person-picker-search {
+    position: relative;
+}
+
+.person-picker-input {
     padding-left: 2.5rem;
+    padding-right: 2.5rem;
     min-height: 2.75rem;
     font-size: 0.9375rem;
 }
 
-.admin-access-search-icon {
+.person-picker-icon {
     position: absolute;
-    inset-block: 0;
+    top: 0;
+    height: 2.75rem;
     left: 0.875rem;
     display: flex;
     align-items: center;
@@ -723,18 +850,95 @@ body {
     color: var(--color-text-tertiary);
 }
 
-.admin-access-user-chip {
+.person-picker-spinner {
+    position: absolute;
+    top: 0.875rem;
+    right: 0.875rem;
+    width: 1rem;
+    height: 1rem;
+    border-radius: 9999px;
+    border: 2px solid var(--color-border);
+    border-top-color: var(--color-accent);
+    animation: person-picker-spin 0.7s linear infinite;
+}
+
+@keyframes person-picker-spin {
+    to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .person-picker-spinner { animation-duration: 2s; }
+}
+
+.person-picker-results {
+    position: absolute;
+    z-index: 20;
+    top: 3rem;
+    left: 0;
+    right: 0;
+    max-height: 18rem;
+    overflow-y: auto;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-lg, 0 10px 24px rgb(0 0 0 / 0.12));
+}
+
+.person-picker-results [role="option"] {
+    display: grid;
+    gap: 0.125rem;
+    min-height: 3rem;
+    padding: 0.625rem 1rem;
+    cursor: pointer;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.person-picker-results [role="option"]:last-child {
+    border-bottom: 0;
+}
+
+.person-picker-results [role="option"].is-active {
+    background: var(--color-surface-raised);
+    box-shadow: inset 3px 0 0 var(--color-accent);
+}
+
+.person-picker-name {
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--color-text-primary);
+}
+
+.person-picker-meta {
+    font-size: 0.75rem;
+    color: var(--color-text-secondary);
+    overflow-wrap: anywhere;
+}
+
+.person-picker-status {
+    margin-top: 0.375rem;
+    font-size: 0.8125rem;
+    color: var(--color-text-tertiary);
+}
+
+.person-picker-status:empty {
+    display: none;
+}
+
+.person-picker-status.is-empty {
+    color: var(--color-text-secondary);
+}
+
+.person-picker-chip {
     display: flex;
     align-items: center;
     gap: 0.875rem;
     padding: 0.875rem 1rem;
-    margin-top: 0.875rem;
     border-radius: var(--radius-lg);
     border: 1px solid color-mix(in srgb, var(--color-accent) 30%, var(--color-border));
     background: color-mix(in srgb, var(--color-accent) 6%, var(--color-surface-raised));
 }
 
-.admin-access-user-avatar {
+.person-picker-avatar {
     width: 2.5rem;
     height: 2.5rem;
     border-radius: var(--radius-md);
@@ -744,8 +948,37 @@ body {
     font-weight: 700;
     font-size: 0.875rem;
     color: white;
-    background: var(--color-surface);
+    background: var(--color-accent);
     flex-shrink: 0;
+}
+
+.eaes-app-body .person-picker .person-picker-chip .btn,
+.person-picker .person-picker-chip .btn {
+    min-height: 2.75rem;
+}
+
+/* Person picker inside a one-row form (OSA Staff, Institutional appointments) */
+.person-picker-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.75rem;
+    padding-bottom: 1.25rem;
+}
+
+.person-picker-form-field {
+    flex: 1 1 18rem;
+    max-width: 28rem;
+    min-width: 0;
+}
+
+/* Keep the status line out of the row so the input stays aligned with its neighbours. */
+.person-picker-form .person-picker-status {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    margin-top: 0.25rem;
 }
 
 .admin-access-role-grid {
@@ -1246,3 +1479,31 @@ button.sidebar-link {
 .question-builder-choice span { font-size: 0.8125rem; color: var(--color-text-secondary); }
 .question-builder-choice:hover { border-color: var(--color-primary); }
 .question-builder-choice:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+
+.workflow-task-review .review-panel {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+@media (min-width: 1100px) {
+    .workflow-task-review .review-panel {
+        position: sticky;
+        top: 1rem;
+        align-self: start;
+        max-height: calc(100dvh - 2rem);
+        overflow: auto;
+        scrollbar-gutter: stable;
+    }
+
+    .workflow-task-review .review-panel > section.card:first-child {
+        padding: 1rem;
+    }
+
+    .workflow-task-review .decision > * + * {
+        margin-top: 0.75rem;
+    }
+
+    .workflow-task-review .choice-list label {
+        padding-block: 0.625rem;
+    }
+}

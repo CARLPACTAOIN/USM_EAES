@@ -38,7 +38,7 @@ class EventNotificationService
             [
                 'title' => 'Participant invitation needs acknowledgement',
                 'body' => "{$scope->event->title} invited {$scope->displayName()} to participate.",
-                'action_label' => 'Open Participant PPA',
+                'action_label' => 'Open participant PPA',
                 'action_url' => route('dashboard.events', ['workspace' => 'participating']),
                 'severity' => 'warning',
                 'needs_action' => true,
@@ -84,7 +84,7 @@ class EventNotificationService
             [
                 'title' => 'Invitation acknowledged',
                 'body' => "{$scope->displayName()} acknowledged the invitation for {$scope->event->title}.",
-                'action_label' => 'View scopes',
+                'action_label' => 'View participating organizations',
                 'action_url' => route('dashboard.events'),
                 'severity' => 'success',
                 'needs_action' => false,
@@ -106,7 +106,7 @@ class EventNotificationService
             [
                 'title' => 'Participant PPA submitted',
                 'body' => "{$scope->displayName()} submitted a participant PPA for {$scope->event->title}.",
-                'action_label' => 'Review scopes',
+                'action_label' => 'Review participating organizations',
                 'action_url' => route('dashboard.events'),
                 'severity' => 'info',
                 'needs_action' => true,
@@ -151,7 +151,7 @@ class EventNotificationService
             [
                 'title' => $label,
                 'body' => $label.' for '.$event->title.'.',
-                'action_label' => 'Open Event Proposals',
+                'action_label' => 'Open event proposals',
                 'action_url' => route('dashboard.events'),
                 'severity' => str_contains($kind, 'approved') ? 'success' : (str_contains($kind, 'rejected') ? 'warning' : 'info'),
                 'needs_action' => str_contains($kind, 'submitted') || str_contains($kind, 'revision-requested'),
@@ -179,9 +179,9 @@ class EventNotificationService
             'workflow_run_id' => $task->workflow_run_id,
             'step_title' => $task->title,
             'assigned_role' => $task->assigned_role,
-            'title' => 'Workflow task assigned',
+            'title' => 'Approval task assigned',
             'body' => "You were assigned to {$task->title} for {$event?->title}.",
-            'action_label' => 'Open Workflow Task',
+            'action_label' => 'Open approval task',
             'action_url' => route('dashboard.workflow-tasks.show', $task),
             'severity' => 'info',
             'needs_action' => $isAvailable,
@@ -204,8 +204,8 @@ class EventNotificationService
             $scope,
             [
                 'title' => 'Event proposal submitted',
-                'body' => "{$event->title} was submitted for institutional workflow review.",
-                'action_label' => 'Open Organizer Checklist',
+                'body' => "{$event->title} was submitted for institutional approval.",
+                'action_label' => 'Open approval record',
                 'action_url' => route('dashboard.events.checklist', $event),
                 'severity' => 'info',
                 'needs_action' => false,
@@ -232,9 +232,9 @@ class EventNotificationService
             'workflow_advanced',
             $scope,
             [
-                'title' => 'Proposal workflow advanced',
-                'body' => "{$task->title} was completed. Workflow advanced for {$event->title}.",
-                'action_label' => 'Open Organizer Checklist',
+                'title' => 'Proposal approval advanced',
+                'body' => "{$task->title} was completed. Approval advanced for {$event->title}.",
+                'action_label' => 'Open approval record',
                 'action_url' => route('dashboard.events.checklist', $event),
                 'severity' => 'info',
                 'needs_action' => false,
@@ -264,9 +264,9 @@ class EventNotificationService
             'workflow_task_approved',
             $scope,
             [
-                'title' => 'Workflow task approved',
+                'title' => 'Approval task approved',
                 'body' => "{$task->title} was approved for {$event->title}.{$remarks}",
-                'action_label' => 'Open Organizer Checklist',
+                'action_label' => 'Open approval record',
                 'action_url' => route('dashboard.events.checklist', $event),
                 'severity' => 'success',
                 'needs_action' => false,
@@ -297,9 +297,9 @@ class EventNotificationService
             'workflow_task_rejected',
             $scope,
             [
-                'title' => 'Workflow task rejected',
+                'title' => 'Approval task rejected',
                 'body' => "{$task->title} was rejected for {$event->title}.{$remarks}",
-                'action_label' => 'Open Organizer Checklist',
+                'action_label' => 'Open approval record',
                 'action_url' => $this->organizerChecklistUrl($event, $task),
                 'severity' => 'error',
                 'needs_action' => false,
@@ -326,9 +326,9 @@ class EventNotificationService
             'workflow_task_id' => $task->id,
             'workflow_run_id' => $task->workflow_run_id,
             'step_title' => $task->title,
-            'title' => 'Workflow task reassigned to you',
+            'title' => 'Approval task reassigned to you',
             'body' => "{$task->title} for {$event?->title} was reassigned to you. Reason: {$reason}",
-            'action_label' => 'Open Workflow Task',
+            'action_label' => 'Open approval task',
             'action_url' => route('dashboard.workflow-tasks.show', $task),
             'severity' => 'info',
             'needs_action' => $isAvailable,
@@ -345,9 +345,9 @@ class EventNotificationService
                 'workflow_task_id' => $task->id,
                 'workflow_run_id' => $task->workflow_run_id,
                 'step_title' => $task->title,
-                'title' => 'Workflow task reassigned',
+                'title' => 'Approval task reassigned',
                 'body' => "{$task->title} for {$event?->title} was reassigned to another reviewer. Reason: {$reason}",
-                'action_label' => 'View Workflow Tasks',
+                'action_label' => 'View approvals',
                 'action_url' => route('dashboard.workflow-tasks.index'),
                 'severity' => 'info',
                 'needs_action' => false,
@@ -373,8 +373,8 @@ class EventNotificationService
                     'workflow_run_id' => $task->workflow_run_id,
                     'step_title' => $task->title,
                     'title' => "Approver no longer eligible: {$task->title} for {$event->title}",
-                    'body' => 'Reassign this workflow task to an eligible approver.',
-                    'action_label' => 'Open Workflow Task',
+                    'body' => 'Reassign this approval task to an eligible approver.',
+                    'action_label' => 'Open approval task',
                     'action_url' => route('dashboard.workflow-tasks.show', $task),
                     'severity' => 'warning',
                     'needs_action' => true,
@@ -402,9 +402,9 @@ class EventNotificationService
             'workflow_run_id' => $task->workflow_run_id,
             'step_title' => $task->title,
             'assigned_role' => $task->assigned_role,
-            'title' => 'Workflow task ready for review',
+            'title' => 'Approval task ready for review',
             'body' => "{$task->title} for {$event?->title} is now unblocked and ready for your review.",
-            'action_label' => 'Open Workflow Task',
+            'action_label' => 'Open approval task',
             'action_url' => route('dashboard.workflow-tasks.show', $task),
             'severity' => 'info',
             'needs_action' => true,
@@ -425,9 +425,9 @@ class EventNotificationService
             'final_permit_approved',
             $scope,
             [
-                'title' => 'Digital Permit Approved',
+                'title' => 'Digital permit approved',
                 'body' => "Digital permit version {$versionNumber} approved for {$event->title}.",
-                'action_label' => 'View Digital Permit',
+                'action_label' => 'View digital permit',
                 'action_url' => route('dashboard.events.permit-preview', $event),
                 'severity' => 'success',
                 'needs_action' => false,
@@ -450,7 +450,7 @@ class EventNotificationService
             [
                 'title' => 'Proposal rejected',
                 'body' => "{$event->title} was rejected.",
-                'action_label' => 'Open Organizer Checklist',
+                'action_label' => 'Open approval record',
                 'action_url' => route('dashboard.events.checklist', $event),
                 'severity' => 'error',
                 'needs_action' => false,
@@ -475,7 +475,7 @@ class EventNotificationService
             'workflow_task_revision_requested',
             $scope,
             [
-                'title' => 'Workflow task returned for revision',
+                'title' => 'Approval task returned for revision',
                 'body' => "{$task->title} returned {$event->title} for correction.{$remarks}",
                 'action_label' => $participantScope ? 'Revise PPA' : 'Revise proposal',
                 'action_url' => $participantScope
@@ -509,9 +509,9 @@ class EventNotificationService
             'workflow_task_id' => $task->id,
             'workflow_run_id' => $task->workflow_run_id,
             'step_title' => $task->title,
-            'title' => 'Returned workflow task resubmitted',
+            'title' => 'Returned approval task resubmitted',
             'body' => "{$event->title} was corrected and resubmitted for {$task->title}.",
-            'action_label' => 'Open Workflow Task',
+            'action_label' => 'Open approval task',
             'action_url' => route('dashboard.workflow-tasks.show', $task),
             'severity' => 'info',
             'needs_action' => true,
@@ -574,7 +574,7 @@ class EventNotificationService
                         [
                             'title' => 'Participant invitation reminder',
                             'body' => "{$scope->event->title} still needs acknowledgement or participant PPA action.",
-                            'action_label' => 'Open Participant PPA',
+                            'action_label' => 'Open participant PPA',
                             'action_url' => route('dashboard.events', ['workspace' => 'participating']),
                             'severity' => 'warning',
                             'needs_action' => true,
@@ -599,6 +599,7 @@ class EventNotificationService
             && $scope->event?->status !== 'draft'
             && $adminScope
             && ! $adminScope->isSuperAdmin()
+            && $scope->event && $adminScope->matchesEventSchoolYear($scope->event)
             && $this->adminScopeOwnsParticipantScope($adminScope, $scope);
     }
 
@@ -836,6 +837,7 @@ class EventNotificationService
     {
         return [
             'label' => $label,
+            'event_id' => $scope->event_id,
             'event_title' => $scope->event?->title,
             'participant_name' => $scope->displayName(),
             'status' => $scope->ppa_status,

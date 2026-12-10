@@ -1,6 +1,10 @@
-<x-layouts.app :title="'Workflow Task - '.$task->title.' - Eventia'">
+<x-layouts.app :title="$task->title.' — Eventia'">
     @php
-        $packet = $task->workflowRun->participationScope?->canonicalPpaPacket ?? $event->canonicalPpaPacket;
+        $participationScope = $task->workflowRun->participationScope;
+        $packet = $participationScope?->canonicalPpaPacket ?? $event->canonicalPpaPacket;
+        $organizer = $event->organization?->name ?? 'No organizer';
+        $participant = $participationScope?->organization?->name ?? 'Unknown participant organization';
+        $stepRole = \App\Services\ProposalWorkflowAssignmentResolver::REVIEWER_ROLES[$task->assigned_role] ?? str($task->assigned_role ?: 'approver')->replace('_', ' ')->title();
         $decisionApproved = \App\Models\ProposalWorkflowTask::DECISION_APPROVED;
         $decisionRejected = \App\Models\ProposalWorkflowTask::DECISION_REJECTED;
         $decisionRevisionRequested = \App\Models\ProposalWorkflowTask::DECISION_REVISION_REQUESTED;
@@ -17,8 +21,8 @@
                 \App\Models\ProposalWorkflowTask::STATUS_IN_PROGRESS => 'Pending',
                 \App\Models\ProposalWorkflowTask::STATUS_APPROVED => 'Approved',
                 \App\Models\ProposalWorkflowTask::STATUS_REJECTED => 'Rejected',
-                \App\Models\ProposalWorkflowTask::STATUS_REVISION_REQUESTED => 'Revision Requested',
-                \App\Models\ProposalWorkflowTask::STATUS_NOT_REQUIRED => 'Not Required',
+                \App\Models\ProposalWorkflowTask::STATUS_REVISION_REQUESTED => 'Revision requested',
+                \App\Models\ProposalWorkflowTask::STATUS_NOT_REQUIRED => 'Not required',
                 default => filled($status) ? str($status)->replace('_', ' ')->title()->toString() : 'Unknown',
             };
         };
@@ -37,32 +41,46 @@
         $revisionCycle = $task->workflowRun->revisionCycles->first();
     @endphp
 
-    <div class="space-y-6">
+    <div class="space-y-4">
+        <div>
+        <x-breadcrumb :items="[
+            ['label' => 'Approvals', 'url' => \App\Support\Navigation\Breadcrumbs::back('dashboard.workflow-tasks.index')],
+            \App\Support\Navigation\Breadcrumbs::event($event, auth()->user()),
+            ['label' => $task->title],
+        ]" />
         <header class="page-header">
             <div>
                 <h1>{{ $task->title }}</h1>
-                <p>{{ $event->title }} by {{ $event->organization?->name ?? 'No organizer' }}@if($event->organization?->acronym) ({{ $event->organization->acronym }})@endif</p>
-                <p><span class="badge {{ $taskStatusClass($task->status) }}">{{ $task->needsReassignment() ? 'Paused: needs reassignment' : $taskStatusLabel($task->status) }}</span> Workflow Task #{{ $task->display_order }} of {{ $task->workflowRun->tasks->count() }}</p>
+                @if($participationScope)
+                    <p>{{ $participant }} participating in <x-event-workspace-title :event="$event" /> by {{ $organizer }}</p>
+                @else
+                    <p><x-event-workspace-title :event="$event" /> · {{ $organizer }}</p>
+                @endif
+                <p class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span>{{ $stepRole }}</span>
+                    <span class="badge {{ $taskStatusClass($task->status) }}">{{ $task->needsReassignment() ? 'Paused: needs reassignment' : $taskStatusLabel($task->status) }}</span>
+                    <span>{{ $task->available_at ? 'Available since '.$task->available_at->format('M d, Y g:i A') : 'Awaiting prerequisites' }}</span>
+                </p>
             </div>
             <div class="page-header-actions">
                 @if($packet)
                     <a class="btn btn-secondary" href="{{ route('dashboard.events.proposal-preview', $event) }}" target="_blank" rel="noopener">Proposal preview</a>
                     <a class="btn btn-secondary" href="{{ route('dashboard.events.permit-preview', $event) }}" target="_blank" rel="noopener">Permit preview</a>
                 @endif
+                @if($event->status === 'approved' && \App\Support\EventReportAccess::isAdviserViewer($event, auth()->user()))
+                    <a class="btn btn-secondary" href="{{ route('dashboard.events.analytics', $event) }}">View event report</a>
+                @endif
                 @if($canDecide)<a class="btn btn-primary to-decision" href="#decision-controls-heading">Go to decision</a>@endif
-                <a class="btn btn-ghost" href="{{ route('dashboard.workflow-tasks.index') }}">Back to inbox</a>
             </div>
         </header>
-        @if($errors->any())
-            <div class="alert alert-error" role="alert">Please review the highlighted workflow task fields.</div>
-        @endif
+        </div>
+        <x-error-summary :fields="['revision_target_key' => 'revision-target-0', 'revision_target' => 'revision-target-0', 'revision_targets' => 'revision-target-0']" />
 
-        <div class="review-layout">
-            <!-- Main Content Area: Proposal identity, packet sections, attachments, and trail -->
+        <div class="review-layout workflow-task-review">
             <div class="space-y-6">
                 @if($revisionCycle)
                     <section class="card p-5" aria-labelledby="revision-context-heading">
-                        <h2 id="revision-context-heading" class="font-semibold text-(--color-text-primary)">Revision cycle {{ $revisionCycle->cycle_number }} context</h2>
+                        <h2 id="revision-context-heading" class="font-semibold text-(--color-text-primary)">What changed</h2>
                         <p class="mt-2 text-sm text-(--color-text-secondary)">{{ $revisionCycle->overall_remarks }}</p>
                         <div class="mt-4 space-y-3">
                             @foreach($revisionCycle->items as $item)
@@ -73,32 +91,29 @@
                                 </article>
                             @endforeach
                         </div>
-                        @if($revisionCycle->changes->isNotEmpty())
-                            <details class="mt-4 rounded-md border border-slate-200 p-3">
-                                <summary class="cursor-pointer font-semibold text-sm">Packet and attachment changes ({{ $revisionCycle->changes->count() }})</summary>
-                                <div class="mt-3 space-y-2 text-xs text-slate-700">
-                                    @foreach($revisionCycle->changes as $change)
-                                        <article class="rounded border border-slate-200 p-2">
-                                            <p class="font-semibold">{{ str($change->change_type)->replace('_', ' ')->title() }}: {{ $change->field_key }}</p>
-                                            <p class="mt-1 break-all">Before: {{ json_encode($change->before_value) }}</p>
-                                            <p class="break-all">After: {{ json_encode($change->after_value) }}</p>
-                                        </article>
+                        @php($presentedChanges = app(\App\Support\ProposalRevisionChangePresenter::class)->present($revisionCycle->changes))
+                        @if($presentedChanges !== [])
+                            <details class="disclosure mt-4">
+                                <summary>What the organizer changed <span>({{ count($presentedChanges) }})</span></summary>
+                                <dl class="mt-3 space-y-2 text-xs text-slate-700">
+                                    @foreach($presentedChanges as $change)
+                                        <div class="rounded border border-slate-200 p-2">
+                                            <dt class="font-semibold">{{ $change['label'] }}</dt>
+                                            <dd class="mt-1 break-words">Before: {{ $change['before'] }}</dd>
+                                            <dd class="break-words">After: {{ $change['after'] }}</dd>
+                                        </div>
                                     @endforeach
-                                </div>
+                                </dl>
                             </details>
                         @endif
                     </section>
                 @endif
-                <!-- Proposal Identity & Summary -->
                 <section class="card p-5" aria-labelledby="proposal-identity-heading">
-                    <div class="flex items-center justify-between border-b border-(--color-border) pb-3">
-                        <h2 id="proposal-identity-heading" class="font-semibold text-(--color-text-primary)">Proposal Identity & Overview</h2>
-                        <span class="text-xs text-(--color-text-tertiary)">Run status: {{ str($task->workflowRun->status)->replace('_', ' ')->title() }}</span>
-                    </div>
+                    <h2 id="proposal-identity-heading" class="font-semibold text-(--color-text-primary)">Proposal summary</h2>
 
                     <dl class="mt-4 fact-grid">
                         <div>
-                            <dt class="proposal-detail-label">Proposal Title</dt>
+                            <dt class="proposal-detail-label">Proposal title</dt>
                             <dd class="proposal-detail-value">{{ $packet?->title ?? $event->title }}</dd>
                         </div>
                         <div>
@@ -106,30 +121,16 @@
                             <dd class="proposal-detail-value">{{ str($packet?->proposal_category ?? $event->proposal_category ?? 'activity')->replace('_', ' ')->title() }}</dd>
                         </div>
                         <div>
-                            <dt class="proposal-detail-label">Event Status</dt>
-                            <dd class="proposal-detail-value">{{ str($event->status)->replace('_', ' ')->title() }}</dd>
+                            <dt class="proposal-detail-label">{{ $participationScope ? 'Participating organization' : 'Organizer' }}</dt>
+                            <dd class="proposal-detail-value">{{ $participationScope ? $participant : $organizer }}</dd>
                         </div>
                         <div>
-                            <dt class="proposal-detail-label">Organizer</dt>
-                            <dd class="proposal-detail-value">{{ $event->organization?->name ?? 'N/A' }}</dd>
-                        </div>
-                        <div>
-                            <dt class="proposal-detail-label">Proponent Lead</dt>
+                            <dt class="proposal-detail-label">Proponent lead</dt>
                             <dd class="proposal-detail-value">{{ $packet?->proponent_name ?? $event->proponent_name_snapshot ?? 'N/A' }}</dd>
                         </div>
-                        @if(! $task->workflowRun->event_participation_scope_id)
-                            <div>
-                                <dt class="proposal-detail-label">Submitted by</dt>
-                                <dd class="proposal-detail-value">{{ $event->organizerParticipationScope?->submittedBy?->name ?? 'N/A' }}</dd>
-                            </div>
-                        @endif
                         <div>
-                            <dt class="proposal-detail-label">Proponent Position</dt>
-                            <dd class="proposal-detail-value">{{ $packet?->proponent_position ?? 'Officer' }}</dd>
-                        </div>
-                        <div>
-                            <dt class="proposal-detail-label">Proponent Contact</dt>
-                            <dd class="proposal-detail-value">{{ $packet?->proponent_email ?? 'N/A' }} @if($packet?->proponent_contact_number) &bull; {{ $packet->proponent_contact_number }} @endif</dd>
+                            <dt class="proposal-detail-label">Submitted by</dt>
+                            <dd class="proposal-detail-value">{{ ($participationScope ?? $event->organizerParticipationScope)?->submittedBy?->name ?? 'N/A' }}</dd>
                         </div>
                         <div>
                             <dt class="proposal-detail-label">Schedule</dt>
@@ -141,41 +142,50 @@
                             </dd>
                         </div>
                         <div>
-                            <dt class="proposal-detail-label">Venue / Platform</dt>
+                            <dt class="proposal-detail-label">Venue / platform</dt>
                             <dd class="proposal-detail-value">
                                 {{ $event->venue?->displayName() ?? $packet?->location_details ?? $event->location_details ?? 'N/A' }}
                                 <span class="ml-1 inline-block text-xs text-(--color-text-tertiary)">({{ str($packet?->location_type ?? $event->location_type ?? 'on-campus')->replace('-', ' ')->title() }})</span>
                             </dd>
                         </div>
                         <div>
-                            <dt class="proposal-detail-label">Total Budget</dt>
+                            <dt class="proposal-detail-label">Total budget</dt>
                             <dd class="proposal-detail-value">PHP {{ $packet?->budget_cost ? number_format((float) $packet->budget_cost, 2) : '0.00' }}</dd>
-                        </div>
-                        <div>
-                            <dt class="proposal-detail-label">Source of Fund</dt>
-                            <dd class="proposal-detail-value">{{ $packet?->source_of_fund ?: 'Not specified' }}</dd>
-                        </div>
-                        <div>
-                            <dt class="proposal-detail-label">Expected Delegates</dt>
-                            <dd class="proposal-detail-value">{{ $packet?->delegate_count ?? $event->expected_attendees ?? 'N/A' }} participants</dd>
                         </div>
                     </dl>
                 </section>
 
-                <!-- Relevant Canonical Packet Context Sections -->
-                <section class="card p-5" aria-labelledby="packet-context-heading">
-                    <div class="border-b border-(--color-border) pb-3">
-                        <h2 id="packet-context-heading" class="font-semibold text-(--color-text-primary)">Canonical PPA Packet Details</h2>
-                        <p class="text-xs text-(--color-text-tertiary)">Core objectives, activity methodology, and target outputs for this submission.</p>
-                    </div>
-
+                <details class="card disclosure p-5">
+                    <summary><h2>Full proposal</h2></summary>
                     <div class="mt-4 space-y-5 text-sm">
+                        <dl class="fact-grid">
+                            <div>
+                                <dt class="proposal-detail-label">Event status</dt>
+                                <dd class="proposal-detail-value">{{ str($event->status)->replace('_', ' ')->title() }}</dd>
+                            </div>
+                            <div>
+                                <dt class="proposal-detail-label">Proponent position</dt>
+                                <dd class="proposal-detail-value">{{ $packet?->proponent_position ?? 'Officer' }}</dd>
+                            </div>
+                            <div>
+                                <dt class="proposal-detail-label">Proponent contact</dt>
+                                <dd class="proposal-detail-value">{{ $packet?->proponent_email ?? 'N/A' }} @if($packet?->proponent_contact_number) &bull; {{ $packet->proponent_contact_number }} @endif</dd>
+                            </div>
+                            <div>
+                                <dt class="proposal-detail-label">Source of fund</dt>
+                                <dd class="proposal-detail-value">{{ $packet?->source_of_fund ?: 'Not specified' }}</dd>
+                            </div>
+                            <div>
+                                <dt class="proposal-detail-label">Expected delegates</dt>
+                                <dd class="proposal-detail-value">{{ $packet?->delegate_count ?? $event->expected_attendees ?? 'N/A' }} participants</dd>
+                            </div>
+                        </dl>
                         <!-- Objectives & Rationale -->
                         <div class="rounded-lg border border-(--color-border) p-4">
-                            <h3 class="font-semibold text-(--color-text-primary)">Rationale & Objectives</h3>
+                            <h3 class="font-semibold text-(--color-text-primary)">Rationale & objectives</h3>
                             <dl class="mt-3 grid gap-3">
                                 <div>
-                                    <dt class="proposal-detail-label">General Objective</dt>
+                                    <dt class="proposal-detail-label">General objective</dt>
                                     <dd class="mt-1 text-(--color-text-secondary)">{{ $packet?->general_objective ?: ($packet?->objectives ?: 'No general objective provided.') }}</dd>
                                 </div>
                                 @if($packet?->rationale)
@@ -186,7 +196,7 @@
                                 @endif
                                 @if(!empty($packet?->specific_objectives))
                                     <div>
-                                        <dt class="proposal-detail-label">Specific Objectives</dt>
+                                        <dt class="proposal-detail-label">Specific objectives</dt>
                                         <dd class="mt-1">
                                             @if(is_array($packet->specific_objectives))
                                                 <ul class="list-disc pl-5 space-y-1 text-(--color-text-secondary)">
@@ -205,17 +215,17 @@
 
                         <!-- Methodology & Program of Activities -->
                         <div class="rounded-lg border border-(--color-border) p-4">
-                            <h3 class="font-semibold text-(--color-text-primary)">Methodology & Program Activities</h3>
+                            <h3 class="font-semibold text-(--color-text-primary)">Methodology & program activities</h3>
                             <dl class="mt-3 grid gap-3">
                                 @if($packet?->methodology)
                                     <div>
-                                        <dt class="proposal-detail-label">Methodology / Mechanics</dt>
+                                        <dt class="proposal-detail-label">Methodology / mechanics</dt>
                                         <dd class="mt-1 text-(--color-text-secondary)">{{ $packet->methodology }}</dd>
                                     </div>
                                 @endif
                                 @if(!empty($packet?->major_activities))
                                     <div>
-                                        <dt class="proposal-detail-label">Major Activities</dt>
+                                        <dt class="proposal-detail-label">Major activities</dt>
                                         <dd class="mt-1">
                                             @if(is_array($packet->major_activities))
                                                 <ul class="list-disc pl-5 space-y-1 text-(--color-text-secondary)">
@@ -231,7 +241,7 @@
                                 @endif
                                 @if(!empty($packet?->program_activities))
                                     <div>
-                                        <dt class="proposal-detail-label">Program Schedule</dt>
+                                        <dt class="proposal-detail-label">Program schedule</dt>
                                         <dd class="mt-1">
                                             @if(is_array($packet->program_activities))
                                                 <ul class="list-disc pl-5 space-y-1 text-(--color-text-secondary)">
@@ -250,10 +260,10 @@
 
                         <!-- Beneficiaries & Expected Outputs -->
                         <div class="rounded-lg border border-(--color-border) p-4">
-                            <h3 class="font-semibold text-(--color-text-primary)">Beneficiaries & Expected Outputs</h3>
+                            <h3 class="font-semibold text-(--color-text-primary)">Beneficiaries & expected outputs</h3>
                             <dl class="mt-3 grid gap-3 sm:grid-cols-2">
                                 <div>
-                                    <dt class="proposal-detail-label">Expected Output</dt>
+                                    <dt class="proposal-detail-label">Expected output</dt>
                                     <dd class="mt-1 text-(--color-text-secondary)">{{ $packet?->expected_output ?: 'Standard event outcomes and documentation.' }}</dd>
                                 </div>
                                 <div>
@@ -263,14 +273,10 @@
                             </dl>
                         </div>
                     </div>
-                </section>
+                </details>
 
-                <!-- Supporting Attachments & Evidence -->
                 <section class="card p-5" aria-labelledby="supporting-attachments-heading">
-                    <div class="border-b border-(--color-border) pb-3">
-                        <h2 id="supporting-attachments-heading" class="font-semibold text-(--color-text-primary)">Supporting Attachments & Evidence</h2>
-                        <p class="text-xs text-(--color-text-tertiary)">Official files, endorsements, and venue confirmation evidence attached to this proposal packet.</p>
-                    </div>
+                    <h2 id="supporting-attachments-heading" class="font-semibold text-(--color-text-primary)">Attachments</h2>
 
                     <div class="mt-4 space-y-3">
                         @php($hasFiles = false)
@@ -280,9 +286,9 @@
                             <div class="flex items-center justify-between gap-3 rounded-md border border-(--color-border) p-3">
                                 <div>
                                     <p class="text-sm font-semibold text-(--color-text-primary)">
-                                        {{ $event->proposal_document_original_name ?: 'Official PPA Proposal Softcopy' }}
+                                        {{ $event->proposal_document_original_name ?: 'Official PPA proposal softcopy' }}
                                     </p>
-                                    <p class="text-xs text-(--color-text-tertiary)">PPA Proposal Document</p>
+                                    <p class="text-xs text-(--color-text-tertiary)">PPA proposal document</p>
                                 </div>
                                 <a class="btn btn-sm btn-secondary" href="{{ route('dashboard.events.proposal-document', $event) }}">
                                     Download
@@ -295,7 +301,7 @@
                             <div class="flex items-center justify-between gap-3 rounded-md border border-(--color-border) p-3">
                                 <div>
                                     <p class="text-sm font-semibold text-(--color-text-primary)">
-                                        {{ $event->venue_confirmation_document_original_name ?: 'Venue Confirmation Document' }}
+                                        {{ $event->venue_confirmation_document_original_name ?: 'Venue confirmation document' }}
                                     </p>
                                     <p class="text-xs text-(--color-text-tertiary)">
                                         Venue confirmation &bull; Ref: {{ $packet?->venue_confirmation_reference_number ?? $event->venue_confirmation_reference ?? 'N/A' }}
@@ -336,12 +342,8 @@
                     </div>
                 </section>
 
-                <!-- Approval Trail (Institutional Decisions) -->
-                <section class="card p-5" aria-labelledby="approval-trail-heading">
-                    <div class="border-b border-(--color-border) pb-3">
-                        <h2 id="approval-trail-heading" class="font-semibold text-(--color-text-primary)">Approval Trail</h2>
-                        <p class="text-xs text-(--color-text-tertiary)">Immutable institutional review decisions recorded for this workflow run.</p>
-                    </div>
+                <details class="card disclosure p-5">
+                    <summary><h2>Approval trail</h2><span>({{ $task->workflowRun->approvalTrails->count() }})</span></summary>
 
                     <div class="mt-4 space-y-3">
                         @forelse($task->workflowRun->approvalTrails as $trail)
@@ -376,12 +378,11 @@
                             <p class="text-sm text-(--color-text-secondary)">No approval trail decisions recorded yet.</p>
                         @endforelse
                     </div>
-                </section>
+                </details>
 
-                <!-- Reassignment History -->
                 @if($task->assignmentHistory->isNotEmpty())
-                    <section class="card p-5" aria-labelledby="assignment-history-heading">
-                        <h2 id="assignment-history-heading" class="font-semibold text-(--color-text-primary)">Assignment History</h2>
+                    <details class="card disclosure p-5">
+                        <summary><h2>Assignment history</h2><span>({{ $task->assignmentHistory->count() }})</span></summary>
                         <div class="mt-4 space-y-3">
                             @foreach($task->assignmentHistory as $history)
                                 <div class="rounded-md border border-(--color-border) p-3 text-sm">
@@ -395,38 +396,36 @@
                                 </div>
                             @endforeach
                         </div>
-                    </section>
+                    </details>
                 @endif
             </div>
 
-            <!-- Sidebar Column: Workflow Context, Decision Controls, and Reassignment -->
             <aside class="review-panel">
-                <!-- Decision Controls Card -->
                 <section class="card p-5" aria-labelledby="decision-controls-heading">
-                    <h2 id="decision-controls-heading" class="font-semibold text-(--color-text-primary)">Decision Controls</h2>
+                    <h2 id="decision-controls-heading" class="font-semibold text-(--color-text-primary)">Your decision</h2>
 
                     @if($canDecide)
                         <form method="POST" action="{{ route('dashboard.workflow-tasks.decide', $task) }}" class="decision" x-data="{ outcome: @js(old('decision', '')), targets: @js(old('revision_targets.2.target') ? 3 : (old('revision_targets.1.target') ? 2 : 1)) }">
                             @csrf
                             <div>
                                 <fieldset class="choice-list">
-                                    <legend class="form-label">Review Outcome</legend>
+                                    <legend class="form-label">Review outcome</legend>
                                     <label><input type="radio" name="decision" value="{{ $decisionApproved }}" x-model="outcome" required><span><strong>Approved</strong><small>The proposal moves to the next step.</small></span></label>
-                                    <label><input type="radio" name="decision" value="{{ $decisionRevisionRequested }}" x-model="outcome"><span><strong>Revision Requested</strong><small>Returns to the organizer with your corrections.</small></span></label>
+                                    <label><input type="radio" name="decision" value="{{ $decisionRevisionRequested }}" x-model="outcome"><span><strong>Revision requested</strong><small>Returns to the organizer with your corrections.</small></span></label>
                                     <label><input type="radio" name="decision" value="{{ $decisionRejected }}" x-model="outcome"><span><strong>Rejected</strong><small>Stops this proposal. Remarks are required.</small></span></label>
                                     @if($task->assigned_role !== 'venue_custodian' && ! ($task->assigned_role === 'organization_head' && data_get($task->workflowRun->metadata, 'submitter_based_endorsement')) && (! $task->processStep?->is_required || data_get($task->processStep?->condition_config, 'allow_not_required')))
-                                        <label><input type="radio" name="decision" value="{{ $decisionNotRequired }}" x-model="outcome"><span><strong>Not Required</strong><small>This step does not apply to the proposal.</small></span></label>
+                                        <label><input type="radio" name="decision" value="{{ $decisionNotRequired }}" x-model="outcome"><span><strong>Not required</strong><small>This step does not apply to the proposal.</small></span></label>
                                     @endif
                                 </fieldset>
                                 @error('decision') <p class="form-error">{{ $message }}</p> @enderror
                             </div>
 
                             <div x-show="outcome === @js($decisionRevisionRequested)" x-cloak>
-                                <label class="form-label">Revision Target(s)</label>
+                                <label class="form-label">Revision target(s)</label>
                                 <div class="space-y-3">
                                     @for($revisionIndex = 0; $revisionIndex < 3; $revisionIndex++)
                                         <div class="revision-target" x-show="targets > {{ $revisionIndex }}">
-                                            <select name="revision_targets[{{ $revisionIndex }}][target]" class="form-input form-select" aria-label="Correction {{ $revisionIndex + 1 }}" :disabled="outcome !== @js($decisionRevisionRequested)">
+                                            <select id="revision-target-{{ $revisionIndex }}" name="revision_targets[{{ $revisionIndex }}][target]" class="form-input form-select" aria-label="Correction {{ $revisionIndex + 1 }}" :disabled="outcome !== @js($decisionRevisionRequested)">
                                                 <option value="">Select target for revision requests</option>
                                                 @foreach($revisionTargetGroups as $groupLabel => $revisionTargets)
                                                     <optgroup label="{{ $groupLabel }}">
@@ -455,20 +454,20 @@
                                 @error('remarks') <p class="form-error">{{ $message }}</p> @enderror
                             </div>
 
-                            <button type="submit" class="btn btn-primary w-full">Record Decision</button>
+                            <button type="submit" class="btn btn-primary w-full">Record decision</button>
                         </form>
                     @elseif($task->status === $statusBlocked)
                         <div class="mt-3 rounded-md border border-slate-200 bg-slate-50/80 p-4 text-sm text-slate-700">
                             <div class="flex items-center gap-2 font-semibold text-slate-800">
                                 <span class="h-2 w-2 rounded-full bg-slate-400"></span>
-                                Decision Controls Locked
+                                Decision controls locked
                             </div>
                             <p class="mt-2 text-xs text-slate-600">
                                 This step cannot be decided until preceding prerequisite approvals have been completed.
                             </p>
                             @if($task->processStep?->prerequisiteSteps?->isNotEmpty())
                                 <div class="mt-3 border-t border-slate-200 pt-3">
-                                    <p class="text-xs font-semibold text-slate-500">Prerequisite Steps:</p>
+                                    <p class="text-xs font-semibold text-slate-500">Prerequisite steps:</p>
                                     <ul class="mt-1 list-disc pl-5 text-xs space-y-1">
                                         @foreach($task->processStep->prerequisiteSteps as $prereq)
                                             <li>{{ $prereq->title }}</li>
@@ -480,18 +479,18 @@
                     @elseif($statusCompleted)
                         <div class="mt-3 rounded-md border border-emerald-200 bg-emerald-50/70 p-4 text-sm text-emerald-900">
                             <div class="flex items-center justify-between">
-                                <p class="font-semibold">Decision Completed</p>
+                                <p class="font-semibold">Decision completed</p>
                                 <span class="badge {{ $taskStatusClass($task->status) }}">
                                     {{ $task->needsReassignment() ? 'Paused: needs reassignment' : $taskStatusLabel($task->status) }}
                                 </span>
                             </div>
                             <dl class="mt-3 space-y-2 text-xs">
                                 <div>
-                                    <dt class="font-semibold text-emerald-800">Decided By</dt>
+                                    <dt class="font-semibold text-emerald-800">Decided by</dt>
                                     <dd>{{ $task->decidedBy?->name ?? $task->assignedUser?->name ?? 'Approver' }}</dd>
                                 </div>
                                 <div>
-                                    <dt class="font-semibold text-emerald-800">Recorded At</dt>
+                                    <dt class="font-semibold text-emerald-800">Recorded at</dt>
                                     <dd>{{ $task->decided_at?->format('M d, Y g:i A') ?? $task->completed_at?->format('M d, Y g:i A') ?? 'N/A' }}</dd>
                                 </div>
                                 <div>
@@ -500,14 +499,14 @@
                                 </div>
                             </dl>
                             <p class="mt-3 text-xs text-emerald-700">
-                                This workflow task is completed and permanently recorded in the institutional Approval Trail.
+                                This approval task is complete and recorded in the approval trail.
                             </p>
                         </div>
                     @elseif($isInspecting)
                         <div class="mt-3 rounded-md border border-sky-200 bg-sky-50/70 p-4 text-sm text-sky-900">
-                            <p class="font-semibold">Administrative Inspection</p>
+                            <p class="font-semibold">Administrative inspection</p>
                             <p class="mt-1 text-xs text-sky-700">
-                                You are viewing this task under Super Admin (OSA) authority. Decision authority belongs to the assigned approver: <strong>{{ $task->assignedUser?->name ?? 'Unassigned' }}</strong>.
+                                You are viewing this task as Super Admin (OSA). Only the assigned approver can record a decision: <strong>{{ $task->assignedUser?->name ?? 'Unassigned' }}</strong>.
                             </p>
                         </div>
                     @else
@@ -518,7 +517,7 @@
                 </section>
 
                 <section aria-labelledby="workflow-process-rail-heading">
-                    <h2 id="workflow-process-rail-heading">{{ $canAdministerTasks ? 'Approval steps' : 'Workflow Process Rail' }}</h2>
+                    <h2 id="workflow-process-rail-heading">Approval steps</h2>
                     <ol class="route" role="list">
                         @foreach($task->workflowRun->tasks as $checkTask)
                             <li @class(['is-done' => in_array($checkTask->status, [\App\Models\ProposalWorkflowTask::STATUS_APPROVED, \App\Models\ProposalWorkflowTask::STATUS_NOT_REQUIRED], true), 'is-current' => $checkTask->id === $task->id]) @if($checkTask->id === $task->id) aria-current="step" @endif>
@@ -527,7 +526,7 @@
                                 @else
                                     <strong>{{ $checkTask->title }}</strong>
                                 @endif
-                                @if($checkTask->id === $task->id)<span>Current Workspace</span>@endif
+                                @if($checkTask->id === $task->id)<span>Current workspace</span>@endif
                                 <span>{{ $checkTask->assignedUser?->name ?? 'Unassigned' }} ({{ str($checkTask->assigned_role ?: 'approver')->replace('_', ' ')->title() }})</span>
                                 <span class="badge {{ $taskStatusClass($checkTask->status) }}">{{ $checkTask->needsReassignment() ? 'Paused: needs reassignment' : $taskStatusLabel($checkTask->status) }}</span>
                             </li>
@@ -537,26 +536,26 @@
 
                 <!-- Assignment Snapshot Card -->
                 <section class="card p-5" aria-labelledby="assignment-summary-heading">
-                    <h2 id="assignment-summary-heading" class="font-semibold text-(--color-text-primary)">Assignment Summary</h2>
+                    <h2 id="assignment-summary-heading" class="font-semibold text-(--color-text-primary)">Assignment summary</h2>
                     <dl class="mt-4 space-y-3 text-sm">
                         <div>
-                            <dt class="proposal-detail-label">Assigned Approver</dt>
+                            <dt class="proposal-detail-label">Assigned approver</dt>
                             <dd class="proposal-detail-value">{{ $task->assignedUser?->name ?? 'Unassigned' }}</dd>
                         </div>
                         <div>
-                            <dt class="proposal-detail-label">Assigned Email</dt>
+                            <dt class="proposal-detail-label">Assigned email</dt>
                             <dd class="proposal-detail-value">{{ $task->assignedUser?->email ?? 'N/A' }}</dd>
                         </div>
                         <div>
-                            <dt class="proposal-detail-label">Authority Role</dt>
+                            <dt class="proposal-detail-label">Role</dt>
                             <dd class="proposal-detail-value">{{ str($task->assigned_role ?: 'approver')->replace('_', ' ')->title() }}</dd>
                         </div>
                         <div>
-                            <dt class="proposal-detail-label">Governance Scope</dt>
+                            <dt class="proposal-detail-label">Governance scope</dt>
                             <dd class="proposal-detail-value">{{ str($task->assigned_scope ?: 'university')->replace('_', ' ')->title() }}</dd>
                         </div>
                         <div>
-                            <dt class="proposal-detail-label">Available Since</dt>
+                            <dt class="proposal-detail-label">Available since</dt>
                             <dd class="proposal-detail-value">{{ $task->available_at?->format('M d, Y g:i A') ?? 'Awaiting prerequisites' }}</dd>
                         </div>
                     </dl>
@@ -565,15 +564,15 @@
                 <!-- OSA Reassignment Controls -->
                 @if($canReassign)
                     <section class="card p-5" aria-labelledby="reassign-task-heading">
-                        <h2 id="reassign-task-heading" class="font-semibold text-(--color-text-primary)">Reassign Task</h2>
+                        <h2 id="reassign-task-heading" class="font-semibold text-(--color-text-primary)">Reassign</h2>
                         @if($eligibleReplacements->isEmpty())
-                            <p class="mt-2 text-sm">No other eligible account. <a class="text-link" href="{{ route('dashboard.admin-access') }}">Appoint one in Admin Access</a> first.</p>
+                            <p class="mt-2 text-sm">No other eligible account. <a class="text-link" href="{{ route('dashboard.admin-access') }}">Appoint one in Access and appointments</a> first.</p>
                         @else
                             <p class="text-xs text-(--color-text-tertiary)">OSA administrative reassignment with mandatory audit trail reason.</p>
                             <form method="POST" action="{{ route('dashboard.workflow-tasks.reassign', $task) }}" class="mt-4 space-y-4">
                                 @csrf
                                 <div>
-                                    <label class="form-label" for="new-assignee">Replacement Approver <span class="text-rose-600">*</span></label>
+                                    <label class="form-label" for="new-assignee">Replacement approver <span class="text-rose-600">*</span></label>
                                     <select id="new-assignee" name="new_assignee_id" class="form-input @error('new_assignee_id') form-input-error @enderror" required>
                                         <option value="">Select replacement</option>
                                         @foreach($eligibleReplacements as $replacement)
@@ -585,11 +584,11 @@
                                     @error('new_assignee_id') <p class="form-error">{{ $message }}</p> @enderror
                                 </div>
                                 <div>
-                                    <label class="form-label" for="reason">Reason for Reassignment <span class="text-rose-600">*</span></label>
+                                    <label class="form-label" for="reason">Reason for reassignment <span class="text-rose-600">*</span></label>
                                     <textarea id="reason" name="reason" class="form-input @error('reason') form-input-error @enderror" rows="3" maxlength="1000" placeholder="Provide institutional rationale for reassigning this step." required>{{ old('reason') }}</textarea>
                                     @error('reason') <p class="form-error">{{ $message }}</p> @enderror
                                 </div>
-                                <button type="submit" class="btn btn-primary w-full">Reassign Task</button>
+                                <button type="submit" class="btn btn-primary w-full">Reassign task</button>
                             </form>
                         @endif
                     </section>

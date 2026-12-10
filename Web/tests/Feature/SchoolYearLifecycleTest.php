@@ -56,6 +56,7 @@ class SchoolYearLifecycleTest extends TestCase
         $this->assertSame($osa->id, $schoolYear->activated_by);
         $this->assertNotNull($schoolYear->activated_at);
         $this->assertNull($schoolYear->closed_at);
+        $this->assertSame([], AuditLog::where('action', 'activate-school-year')->where('target_id', $schoolYear->id)->sole()->details['closed_school_years']);
     }
 
     public function test_activating_school_year_closes_previous_active_year_in_one_lifecycle_action(): void
@@ -65,6 +66,8 @@ class SchoolYearLifecycleTest extends TestCase
             'label' => '2025-2026',
             'starts_on' => '2025-07-01',
             'ends_on' => '2026-06-30',
+            'transition_started_at' => now()->subDay(),
+            'transition_opened_by' => $osa->id,
         ]);
         $next = SchoolYear::factory()->create([
             'label' => '2026-2027',
@@ -86,6 +89,13 @@ class SchoolYearLifecycleTest extends TestCase
         $this->assertNotNull($previous->closed_at);
         $this->assertSame(SchoolYear::STATUS_ACTIVE, $next->status);
         $this->assertSame(1, SchoolYear::where('status', SchoolYear::STATUS_ACTIVE)->count());
+        $this->assertNotNull($previous->transition_closed_at);
+        $this->assertSame([[
+            'id' => $previous->id,
+            'label' => $previous->label,
+            'transition_was_open' => true,
+            'transition_closed_at' => $previous->transition_closed_at->toIso8601String(),
+        ]], AuditLog::where('action', 'activate-school-year')->where('target_id', $next->id)->sole()->details['closed_school_years']);
     }
 
     public function test_database_prevents_two_active_school_years_if_service_is_bypassed(): void
@@ -97,6 +107,24 @@ class SchoolYearLifecycleTest extends TestCase
         $this->expectException(QueryException::class);
 
         SchoolYear::factory()->active($osa)->create(['label' => '2027-2028']);
+    }
+
+    public function test_school_year_page_confirms_actions_and_explains_the_transition(): void
+    {
+        $osa = $this->createOsa();
+        $schoolYear = SchoolYear::factory()->active($osa)->create(['label' => '2026-2027']);
+
+        // Walkthrough F-087: the workspace shows the success message and the transition dialog explains its effect.
+        $this->actingAs($osa)
+            ->followingRedirects()
+            ->post(route('dashboard.school-years.workspace.transition.open', $schoolYear), ['transition_ends_at' => now()->addMonth()->toDateString()])
+            ->assertOk()
+            ->assertSee('School Year transition opened.');
+
+        $schoolYear->update(['transition_started_at' => null]);
+        $this->actingAs($osa)
+            ->get(route('dashboard.school-years.workspace.index'))
+            ->assertSee('During a transition, outgoing Presidents and Secretaries keep officer authority');
     }
 
     public function test_osa_controls_transition_window_on_active_school_year(): void

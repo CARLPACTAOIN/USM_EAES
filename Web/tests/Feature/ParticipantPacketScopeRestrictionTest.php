@@ -21,10 +21,12 @@ use DomainException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Tests\Support\BuildsParticipantReviewers;
 use Tests\TestCase;
 
 class ParticipantPacketScopeRestrictionTest extends TestCase
 {
+    use BuildsParticipantReviewers;
     use RefreshDatabase;
 
     protected SchoolYear $schoolYear;
@@ -237,6 +239,9 @@ class ParticipantPacketScopeRestrictionTest extends TestCase
 
         // Invited participant scope
         $scope = $this->createParticipantScope($event, $partnerOrg);
+        // The society route runs President, Adviser, Chair, and Dean before OSA; give the org a department and verified officers.
+        $partnerOrg->update(['department_id' => $h['department']->id]);
+        $this->participantReviewers($partnerOrg, $this->schoolYear, $partnerAdmin);
 
         $service = app(ParticipantPpaPacketService::class);
 
@@ -292,7 +297,7 @@ class ParticipantPacketScopeRestrictionTest extends TestCase
             $service->getOrCreatePacket($organizerScope, $organizerAdmin);
             $this->fail('Expected DomainException was not thrown on getOrCreatePacket for organizer scope.');
         } catch (DomainException $e) {
-            $this->assertStringContainsString('Participant packets can only be created for invited participant scopes.', $e->getMessage());
+            $this->assertStringContainsString('Only invited organizations can create participant PPAs.', $e->getMessage());
         }
 
         // 2. Service saveDraft on organizer scope throws DomainException
@@ -300,7 +305,7 @@ class ParticipantPacketScopeRestrictionTest extends TestCase
             $service->saveDraft($organizerScope, $organizerAdmin, ['proponent_name' => 'Invalid']);
             $this->fail('Expected DomainException was not thrown on saveDraft for organizer scope.');
         } catch (DomainException $e) {
-            $this->assertStringContainsString('Participant packets can only be created for invited participant scopes.', $e->getMessage());
+            $this->assertStringContainsString('Only invited organizations can create participant PPAs.', $e->getMessage());
         }
 
         // 3. Service submitPacket on organizer scope throws DomainException
@@ -308,7 +313,7 @@ class ParticipantPacketScopeRestrictionTest extends TestCase
             $service->submitPacket($organizerScope, $organizerAdmin);
             $this->fail('Expected DomainException was not thrown on submitPacket for organizer scope.');
         } catch (DomainException $e) {
-            $this->assertStringContainsString('Participant packets can only be created for invited participant scopes.', $e->getMessage());
+            $this->assertStringContainsString('Only invited organizations can create participant PPAs.', $e->getMessage());
         }
 
         // 4. Web draft endpoint on organizer scope returns 422
@@ -345,7 +350,7 @@ class ParticipantPacketScopeRestrictionTest extends TestCase
 
         // Participant packet missing participation scope is rejected by participant submission guard
         $participantMissing = $guard->missingParticipantRequirements($packet);
-        $this->assertContains('associated participation scope', $participantMissing);
+        $this->assertContains('participating organization', $participantMissing);
     }
 
     // --- Helpers ---

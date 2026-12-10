@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:eaes_scanner/config/app_config.dart';
 import 'package:eaes_scanner/features/scanner/data/scanner_api_client.dart';
 import 'package:eaes_scanner/features/scanner/data/scanner_contracts.dart';
 import 'package:eaes_scanner/features/scanner/domain/event_schedule_day.dart';
@@ -746,33 +747,67 @@ void main() {
       expect(local.scans, hasLength(1));
     });
 
-    test('ignores duplicate QR within cooldown', () async {
-      final local = FakeLocalStore();
-      await local.upsertRoster(const [
-        RosterStudent(
-          studentId: 'student-1',
-          qrCodeValue: 'QR-1',
-          name: 'Juan Dela Cruz',
-          programCode: 'BSIS',
-        ),
-      ]);
-      var now = DateTime.utc(2026, 1, 1, 12);
-      final controller = buildController(
-        localStore: local,
-        nowFactory: () => now,
-      );
-      await controller.activateSession(session);
+    test(
+      'ignores an unresolved QR after ten seconds within the production cooldown',
+      () async {
+        final local = FakeLocalStore();
+        var now = DateTime.utc(2026, 1, 1, 12);
+        final controller = buildController(
+          localStore: local,
+          nowFactory: () => now,
+          duplicateCooldown: const Duration(
+            seconds: AppConfig.duplicateCooldownSeconds,
+          ),
+        );
+        await controller.activateSession(session);
 
-      await controller.recordQr('QR-1');
-      expect(controller.pendingCount, 1);
+        await controller.recordQr('QR-1');
+        expect(controller.pendingCount, 1);
 
-      now = now.add(const Duration(seconds: 2));
-      final duplicate = await controller.recordQr('QR-1');
-      expect(duplicate.isDuplicate, isTrue);
-      expect(duplicate.title, 'Already scanned just now.');
-      expect(controller.pendingCount, 1);
-      expect(local.scans, hasLength(1));
-    });
+        now = now.add(const Duration(seconds: 10));
+        final duplicate = await controller.recordQr('QR-1');
+        expect(duplicate.isDuplicate, isTrue);
+        expect(duplicate.title, 'Already scanned just now.');
+        expect(controller.pendingCount, 1);
+        expect(local.scans, hasLength(1));
+      },
+    );
+
+    test(
+      'replaces local capture feedback when the server rejects the scan',
+      () async {
+        final local = FakeLocalStore();
+        final controller = buildController(
+          localStore: local,
+          dedupIdFactory: () => 'rejected',
+          remoteApi: FakeRemoteApi(
+            syncResponse: {
+              'confirmed_keys': [],
+              'scan_results': [
+                {
+                  'dedup_key': 'event-1-time_in-rejected',
+                  'status': 'rejected',
+                  'reason': 'legacy_capture_after_cutover',
+                },
+              ],
+            },
+          ),
+        );
+        await controller.activateSession(session);
+        expect((await controller.recordQr('unknown')).success, isTrue);
+
+        await controller.syncPending();
+
+        expect(controller.syncedCount, 0);
+        expect(controller.failedCount, 1);
+        expect(controller.lastScanResult?.success, isFalse);
+        expect(controller.lastScanResult?.title, 'Scan rejected');
+        expect(
+          controller.lastScanResult?.detail,
+          'New captures require trusted time evidence.',
+        );
+      },
+    );
 
     test('allows same QR after cooldown expires', () async {
       final local = FakeLocalStore();

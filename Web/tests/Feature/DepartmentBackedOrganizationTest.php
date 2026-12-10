@@ -38,7 +38,7 @@ class DepartmentBackedOrganizationTest extends TestCase
                 'program_ids' => [$bsis->id, $bscs->id],
                 'status' => 'active',
             ])
-            ->assertRedirect(route('dashboard.admin-users').'?tab=organizations')
+            ->assertRedirect(route('dashboard.organizations.index'))
             ->assertSessionHasNoErrors();
 
         $organization = Organization::where('acronym', 'PSITS')->firstOrFail();

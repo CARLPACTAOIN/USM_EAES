@@ -176,7 +176,7 @@ class HistoricalScopeOutputFidelityTest extends TestCase
         $summary = collect($payload['summary_rows'])->keyBy(0)->map(fn ($row) => $row[1]);
 
         $this->assertSame('Historical Symposium 2025', $summary['Event']);
-        $this->assertSame('2025-2026', $summary['School Year']);
+        $this->assertSame('2025-2026', $summary['School year']);
         $this->assertSame('Historical CS Society', $summary['Organizer']);
         $this->assertSame('Historical College of Science', $summary['College']);
         $this->assertSame('Historical Dept of Computing', $summary['Department']);
@@ -192,13 +192,13 @@ class HistoricalScopeOutputFidelityTest extends TestCase
         $attHeaders = $payload['attendance_rows'][0];
         $attRow = $payload['attendance_rows'][1];
 
-        $this->assertSame('Program', $attHeaders[4]);
-        $this->assertSame('Year Level', $attHeaders[5]);
+        $this->assertSame('Program', $attHeaders[5]);
+        $this->assertSame('Year level', $attHeaders[6]);
         // Preserves historical locked membership program code and year level
-        $this->assertSame($progA->code, $attRow[4]);
-        $this->assertSame('2nd Year', $attRow[5]);
-        $this->assertNotSame('4th Year', $attRow[5]);
-        $this->assertNotSame($progB->code, $attRow[4]);
+        $this->assertSame($progA->code, $attRow[5]);
+        $this->assertSame('2nd Year', $attRow[6]);
+        $this->assertNotSame('4th Year', $attRow[6]);
+        $this->assertNotSame($progB->code, $attRow[5]);
 
         // C. Evaluation exports contain aggregate results only.
         $evalHeaders = $payload['evaluation_rows'][0];

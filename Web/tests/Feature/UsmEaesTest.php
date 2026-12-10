@@ -228,7 +228,8 @@ class UsmEaesTest extends TestCase
             'time_in', 'time_out', 'society_status', 'competition_status', 'left_early', 'completion_status',
         ]);
 
-        // 9. Submit an optional evaluation.
+        // 9. Submit an optional evaluation once the event has ended (evaluation opens at the final session end).
+        $this->travelTo(Carbon::today()->setTime(13, 0));
         Auth::forgetGuards();
         $studentToken = $student->createToken('Student Phone')->plainTextToken;
 
@@ -785,6 +786,7 @@ class UsmEaesTest extends TestCase
 
         $activation = $this->withHeaders(['Authorization' => 'Bearer '.$mobileToken])
             ->postJson("/api/v1/scanner/assignments/{$assignment->id}/activate", [
+                'app_version' => '1.1.0',
                 'device_id' => 'device_assignment_scanner',
             ])
             ->assertStatus(200)
@@ -932,11 +934,25 @@ class UsmEaesTest extends TestCase
             ->assertJsonPath('assignments.0.id', $assignment->id)
             ->assertJsonPath('assignments.0.activation_allowed', true);
 
+        config(['services.eaes.scanner_min_app_version' => '1.1.0']);
+        $activationUrl = "/api/v1/scanner/assignments/{$assignment->id}/activate";
+        foreach ([[], ['app_version' => '1.0.0'], ['app_version' => 'invalid']] as $versionPayload) {
+            $this->withToken($mobileToken)
+                ->postJson($activationUrl, ['device_id' => 'assigned-device-1', ...$versionPayload])
+                ->assertStatus(426)
+                ->assertJsonPath('reason', 'scanner_app_upgrade_required')
+                ->assertJsonPath('minimum_app_version', '1.1.0')
+                ->assertJsonPath('message', 'Update the Eventia scanner app to version 1.1.0 or newer to activate this assignment.');
+        }
+        $this->assertFalse($assignment->scannerSessions()->exists());
+
         $activation = $this->withHeaders(['Authorization' => 'Bearer '.$mobileToken])
-            ->postJson("/api/v1/scanner/assignments/{$assignment->id}/activate", [
+            ->postJson($activationUrl, [
                 'device_id' => 'assigned-device-1',
+                'app_version' => '1.1.0',
             ])
             ->assertStatus(200)
+            ->assertJsonPath('event.event_days.0.date', $event->start_date->toDateString())
             ->assertJsonPath('scanner_session.assignment_id', $assignment->id);
 
         $scannerToken = $activation->json('token');
@@ -990,6 +1006,7 @@ class UsmEaesTest extends TestCase
 
         $this->withHeaders(['Authorization' => 'Bearer '.$mobileToken])
             ->postJson("/api/v1/scanner/assignments/{$assignment->id}/activate", [
+                'app_version' => '1.1.0',
                 'device_id' => 'wrong-device',
             ])
             ->assertStatus(403)
@@ -1030,6 +1047,7 @@ class UsmEaesTest extends TestCase
         $mobileToken = $student->createToken('scanner-phone', ['scanner-assignments'])->plainTextToken;
         $activation = $this->withHeaders(['Authorization' => 'Bearer '.$mobileToken])
             ->postJson("/api/v1/scanner/assignments/{$assignment->id}/activate", [
+                'app_version' => '1.1.0',
                 'device_id' => 'revoked-device',
             ])
             ->assertStatus(200);
@@ -1039,6 +1057,7 @@ class UsmEaesTest extends TestCase
 
         $this->withHeaders(['Authorization' => 'Bearer '.$mobileToken])
             ->postJson("/api/v1/scanner/assignments/{$assignment->id}/activate", [
+                'app_version' => '1.1.0',
                 'device_id' => 'revoked-device',
             ])
             ->assertStatus(423)
@@ -1160,6 +1179,7 @@ class UsmEaesTest extends TestCase
 
         $firstActivation = $this->withHeaders(['Authorization' => 'Bearer '.$mobileToken])
             ->postJson("/api/v1/scanner/assignments/{$assignment->id}/activate", [
+                'app_version' => '1.1.0',
                 'device_id' => 'gate-1-device',
             ])
             ->assertStatus(200);
@@ -1183,6 +1203,7 @@ class UsmEaesTest extends TestCase
 
         $secondActivation = $this->withHeaders(['Authorization' => 'Bearer '.$mobileToken])
             ->postJson("/api/v1/scanner/assignments/{$assignment->id}/activate", [
+                'app_version' => '1.1.0',
                 'device_id' => 'gate-1-device',
             ])
             ->assertStatus(200)
@@ -1232,6 +1253,7 @@ class UsmEaesTest extends TestCase
 
         $firstActivation = $this->withHeaders(['Authorization' => 'Bearer '.$mobileToken])
             ->postJson("/api/v1/scanner/assignments/{$assignment->id}/activate", [
+                'app_version' => '1.1.0',
                 'device_id' => 'gate-1-device',
             ])
             ->assertStatus(200);
@@ -1254,6 +1276,7 @@ class UsmEaesTest extends TestCase
 
         $this->withHeaders(['Authorization' => 'Bearer '.$mobileToken])
             ->postJson("/api/v1/scanner/assignments/{$assignment->id}/activate", [
+                'app_version' => '1.1.0',
                 'device_id' => 'gate-1-replacement',
             ])
             ->assertStatus(409)
@@ -1300,6 +1323,7 @@ class UsmEaesTest extends TestCase
 
         $firstActivation = $this->withHeaders(['Authorization' => 'Bearer '.$mobileToken])
             ->postJson("/api/v1/scanner/assignments/{$assignment->id}/activate", [
+                'app_version' => '1.1.0',
                 'device_id' => 'gate-1-device',
             ])
             ->assertStatus(200);
@@ -1310,12 +1334,14 @@ class UsmEaesTest extends TestCase
         Auth::forgetGuards();
         $this->withHeaders(['Authorization' => 'Bearer '.$mobileToken])
             ->postJson("/api/v1/scanner/assignments/{$assignment->id}/activate", [
+                'app_version' => '1.1.0',
                 'device_id' => 'gate-1-device',
             ])->assertStatus(423)->assertJsonPath('reason', 'device_closed');
         Auth::forgetGuards();
 
         $secondActivation = $this->withHeaders(['Authorization' => 'Bearer '.$mobileToken])
             ->postJson("/api/v1/scanner/assignments/{$assignment->id}/activate", [
+                'app_version' => '1.1.0',
                 'device_id' => 'gate-1-replacement',
             ])
             ->assertStatus(200)
@@ -1363,6 +1389,7 @@ class UsmEaesTest extends TestCase
 
         $firstActivation = $this->withHeaders(['Authorization' => 'Bearer '.$mobileToken])
             ->postJson("/api/v1/scanner/assignments/{$firstAssignment->id}/activate", [
+                'app_version' => '1.1.0',
                 'device_id' => 'gate-1-device',
             ])
             ->assertStatus(200);
@@ -1373,6 +1400,7 @@ class UsmEaesTest extends TestCase
 
         $this->withHeaders(['Authorization' => 'Bearer '.$mobileToken])
             ->postJson("/api/v1/scanner/assignments/{$secondAssignment->id}/activate", [
+                'app_version' => '1.1.0',
                 'device_id' => 'gate-2-device',
             ])
             ->assertStatus(409)
@@ -1421,6 +1449,7 @@ class UsmEaesTest extends TestCase
 
         $firstActivation = $this->withHeaders(['Authorization' => 'Bearer '.$mobileToken])
             ->postJson("/api/v1/scanner/assignments/{$firstAssignment->id}/activate", [
+                'app_version' => '1.1.0',
                 'device_id' => 'gate-1-device',
             ])
             ->assertStatus(200);
@@ -1432,6 +1461,7 @@ class UsmEaesTest extends TestCase
 
         $secondActivation = $this->withHeaders(['Authorization' => 'Bearer '.$mobileToken])
             ->postJson("/api/v1/scanner/assignments/{$secondAssignment->id}/activate", [
+                'app_version' => '1.1.0',
                 'device_id' => 'gate-2-device',
             ])
             ->assertStatus(200)
@@ -1733,6 +1763,7 @@ class UsmEaesTest extends TestCase
         $mobileToken = $scanner->createToken('scanner-phone', ['scanner-assignments'])->plainTextToken;
         $activation = $this->withHeaders(['Authorization' => 'Bearer '.$mobileToken])
             ->postJson("/api/v1/scanner/assignments/{$assignment->id}/activate", [
+                'app_version' => '1.1.0',
                 'device_id' => 'participant-device',
             ])
             ->assertStatus(200)
@@ -1808,7 +1839,7 @@ class UsmEaesTest extends TestCase
         );
         $mobileToken = $scanner->createToken('scanner-phone', ['scanner-assignments'])->plainTextToken;
         $activation = $this->withHeaders(['Authorization' => 'Bearer '.$mobileToken])
-            ->postJson("/api/v1/scanner/assignments/{$assignment->id}/activate", ['device_id' => 'scope-device'])
+            ->postJson("/api/v1/scanner/assignments/{$assignment->id}/activate", ['app_version' => '1.1.0', 'device_id' => 'scope-device'])
             ->assertStatus(200);
         $scannerToken = $activation->json('token');
 

@@ -319,11 +319,11 @@ class ScannerSessionService
                 ]);
             }
 
-            return $this->deny(401, 'Scanner session expired. Contact the administrator for this Participation Scope about scans still on the device.', 'expired');
+            return $this->deny(401, 'Scanner session expired. Contact the administrator for this organization about scans still on the device.', 'expired');
         }
 
         if ($syncDeadline && now()->gt($syncDeadline)) {
-            return $this->deny(401, 'Scanner sync deadline expired. Contact the administrator for this Participation Scope about scans still on the device.', 'sync_grace_closed');
+            return $this->deny(401, 'Scanner sync deadline expired. Contact the administrator for this organization about scans still on the device.', 'sync_grace_closed');
         }
 
         $assignmentGuard = $this->validateAssignmentState($session, $forSync, $routineUpload);
@@ -333,7 +333,7 @@ class ScannerSessionService
 
         $scope = $this->scopeForSession($session, $event);
         if (! $scope) {
-            return $this->deny(403, 'Scanner session is missing an approved participant scope.', 'participation_scope_missing');
+            return $this->deny(403, 'This scanner session has no approved participating organization.', 'participation_scope_missing');
         }
 
         $scopeGuard = $this->participationScopes->runtimeGuard($scope);

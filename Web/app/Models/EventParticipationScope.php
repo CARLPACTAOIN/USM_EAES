@@ -238,6 +238,6 @@ class EventParticipationScope extends Model
             ?: $this->department?->code
             ?: $this->college?->code
             ?: $this->program?->code
-            ?: 'Participant scope';
+            ?: 'Participating organization';
     }
 }

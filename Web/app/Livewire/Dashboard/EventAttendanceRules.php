@@ -50,7 +50,7 @@ class EventAttendanceRules extends Component
                 $scope->id => $scope->late_cutoff_min !== null ? (string) $scope->late_cutoff_min : '',
             ])
             ->all();
-        $this->sessionRows = $this->sessionRowsForEvent($event);
+        $this->sessionRows = $this->isParticipatingWorkspace ? [] : $this->sessionRowsForEvent($event);
     }
 
     public function setEventPreset(?int $minutes): void
@@ -108,7 +108,7 @@ class EventAttendanceRules extends Component
         }
 
         if ($event->event_late_cutoff_min !== null) {
-            $this->errorNotice = 'This event already has an organizer late cutoff. Participant scope cutoffs are available only when the organizer leaves the event cutoff unset.';
+            $this->errorNotice = 'This event already has an organizer late cutoff. Participating organizations can set their own cutoffs only when the organizer leaves the event cutoff blank.';
 
             return;
         }
@@ -258,20 +258,16 @@ class EventAttendanceRules extends Component
 
     private function visibleParticipantScopes(Event $event): Collection
     {
-        $scopes = $event->participationScopes
-            ->where('participation_role', EventParticipationScope::ROLE_PARTICIPANT)
-            ->sortBy('participant_name_snapshot')
-            ->values();
+        $scopes = $event->participationScopes->where('participation_role', EventParticipationScope::ROLE_PARTICIPANT);
 
-        if (! $this->isParticipatingWorkspace) {
-            return $scopes;
+        if ($this->isParticipatingWorkspace) {
+            $participationScopes = app(ParticipationScopeService::class);
+            $user = auth()->user();
+            $scopes = $participationScopes->workspaceParticipantScopes($event, $user)
+                ->filter(fn (EventParticipationScope $scope): bool => $participationScopes->canManageScope($user, $scope));
         }
 
-        $participationScopes = app(ParticipationScopeService::class);
-
-        return $scopes
-            ->filter(fn (EventParticipationScope $scope) => $participationScopes->canManageScope(auth()->user(), $scope))
-            ->values();
+        return $scopes->sortBy('participant_name_snapshot')->values();
     }
 
     private function authorizeDisplayAccess(Event $event): void
@@ -280,6 +276,12 @@ class EventAttendanceRules extends Component
         $adminScope = $this->adminScope();
 
         abort_unless($user && $adminScope, 403);
+
+        if ($this->isParticipatingWorkspace) {
+            abort_unless($this->visibleParticipantScopes($event)->isNotEmpty(), 403);
+
+            return;
+        }
 
         if ($adminScope->isSuperAdmin()) {
             abort_if($event->status === 'draft', 403, 'Draft proposals are visible only to their organizers until submitted.');
@@ -313,7 +315,10 @@ class EventAttendanceRules extends Component
 
         abort_unless($user && ! $user->hasRole('Super Admin (OSA)'), 403);
         abort_unless($scope->event_id === $event->id, 404);
-        abort_unless(app(ParticipationScopeService::class)->canManageScope($user, $scope), 403, 'Access denied. Restricted to the participant scope owner.');
+        $canEditScope = $this->isParticipatingWorkspace
+            ? $this->visibleParticipantScopes($event)->contains($scope)
+            : app(ParticipationScopeService::class)->canManageScope($user, $scope);
+        abort_unless($canEditScope, 403, 'Access denied. Only the participating organization can access this.');
     }
 
     private function canManageEventRules(Event $event): bool
@@ -321,11 +326,12 @@ class EventAttendanceRules extends Component
         $user = auth()->user();
         $adminScope = $this->adminScope();
 
-        return (bool) ($user
+        return (bool) (! $this->isParticipatingWorkspace && $user
             && $user->can('create-proposals')
             && ! $user->hasRole('Super Admin (OSA)')
             && $adminScope?->organizationId
-            && $event->organization_id === $adminScope->organizationId);
+            && $event->organization_id === $adminScope->organizationId
+            && $adminScope->matchesEventSchoolYear($event));
     }
 
     private function editableScopeMap(Event $event, Collection $participantScopes): array

@@ -71,17 +71,7 @@ class ProposalWorkflowTaskService
      */
     public function inboxFor(User $user, int $perPage = 15): LengthAwarePaginator
     {
-        $tasks = ProposalWorkflowTask::query()
-            ->with(['workflowRun.event.organization', 'assignedUser', 'processStep'])
-            ->where('assigned_user_id', $user->id)
-            ->whereIn('status', self::ACTIVE_STATUSES)
-            ->whereHas('workflowRun', fn (Builder $query) => $query->where('status', '!=', ProposalWorkflowRun::STATUS_REJECTED))
-            ->orderByRaw('available_at is null')
-            ->latest('available_at')
-            ->orderBy('display_order')
-            ->get()
-            ->filter(fn (ProposalWorkflowTask $task): bool => $this->userCanViewTask($user, $task))
-            ->values();
+        $tasks = $this->inboxTasksFor($user, self::ACTIVE_STATUSES);
 
         $page = Paginator::resolveCurrentPage();
         $items = $tasks->forPage($page, $perPage)->values();
@@ -91,11 +81,40 @@ class ProposalWorkflowTaskService
         ]);
     }
 
+    /**
+     * Inbox tasks the user can decide now (the inbox minus blocked, in-progress, and paused tasks).
+     *
+     * @return Collection<int, ProposalWorkflowTask>
+     */
+    public function availableTasksFor(User $user): Collection
+    {
+        return $this->inboxTasksFor($user, [ProposalWorkflowTask::STATUS_AVAILABLE]);
+    }
+
+    /**
+     * @param  list<string>  $statuses
+     * @return Collection<int, ProposalWorkflowTask>
+     */
+    private function inboxTasksFor(User $user, array $statuses): Collection
+    {
+        return ProposalWorkflowTask::query()
+            ->with(['workflowRun.event.organization', 'workflowRun.participationScope.organization', 'assignedUser', 'processStep'])
+            ->where('assigned_user_id', $user->id)
+            ->whereIn('status', $statuses)
+            ->whereHas('workflowRun', fn (Builder $query) => $query->where('status', '!=', ProposalWorkflowRun::STATUS_REJECTED))
+            ->orderByRaw('available_at is null')
+            ->latest('available_at')
+            ->orderBy('display_order')
+            ->get()
+            ->filter(fn (ProposalWorkflowTask $task): bool => $this->userCanViewTask($user, $task))
+            ->values();
+    }
+
     /** @return LengthAwarePaginator<int, ProposalWorkflowTask> */
     public function reviewedFor(User $user, int $perPage = 15): LengthAwarePaginator
     {
         $tasks = ProposalWorkflowTask::query()
-            ->with(['workflowRun.event.canonicalPpaPacket', 'workflowRun.event.currentPermitVersion'])
+            ->with(['workflowRun.event.canonicalPpaPacket', 'workflowRun.event.currentPermitVersion', 'workflowRun.participationScope.organization'])
             ->whereIn('status', self::TERMINAL_STATUSES)
             ->where(fn (Builder $query) => $query->where('decided_by', $user->id)->orWhere('assigned_user_id', $user->id))
             ->whereHas('workflowRun.event', fn (Builder $query) => $query->where('status', '!=', Event::STATUS_DRAFT))
@@ -121,7 +140,7 @@ class ProposalWorkflowTaskService
         }
 
         return ProposalWorkflowTask::query()
-            ->with('workflowRun.event')
+            ->with(['workflowRun.event', 'workflowRun.participationScope.organization'])
             ->where('status', ProposalWorkflowTask::STATUS_PAUSED)
             ->whereHas('workflowRun', fn (Builder $query) => $query->where('status', '!=', ProposalWorkflowRun::STATUS_REJECTED))
             ->latest('updated_at')
@@ -174,22 +193,22 @@ class ProposalWorkflowTaskService
     public function reassign(ProposalWorkflowTask $task, User $replacement, User $actor, string $reason): WorkflowTaskAssignmentHistory
     {
         if (! $actor->hasRole('Super Admin (OSA)') || ! $actor->can('approve-proposals')) {
-            abort(403, 'Only OSA can reassign workflow tasks.');
+            abort(403, 'Only OSA can reassign approval tasks.');
         }
 
         return DB::transaction(function () use ($task, $replacement, $actor, $reason): WorkflowTaskAssignmentHistory {
             $run = ProposalWorkflowRun::query()->lockForUpdate()->findOrFail($task->workflow_run_id);
             if ($run->status === ProposalWorkflowRun::STATUS_REJECTED) {
-                throw ValidationException::withMessages(['task' => 'Rejected workflow runs are closed to reassignment.']);
+                throw ValidationException::withMessages(['task' => 'Rejected approvals are closed to reassignment.']);
             }
             $lockedTask = $run->tasks()->lockForUpdate()->findOrFail($task->id);
             $lockedTask->setRelation('workflowRun', $run);
 
             if (! in_array($lockedTask->status, self::ACTIVE_STATUSES, true)) {
-                throw ValidationException::withMessages(['task' => 'Only active workflow tasks can be reassigned.']);
+                throw ValidationException::withMessages(['task' => 'Only active approval tasks can be reassigned.']);
             }
             if (! $this->eligibleReplacements($lockedTask)->contains('id', $replacement->id)) {
-                throw ValidationException::withMessages(['new_assignee_id' => 'The selected replacement is not eligible for this workflow task.']);
+                throw ValidationException::withMessages(['new_assignee_id' => 'The selected replacement is not eligible for this approval task.']);
             }
             if ($lockedTask->assigned_user_id === $replacement->id) {
                 throw ValidationException::withMessages(['new_assignee_id' => 'The selected replacement is already assigned to this task.']);
@@ -303,10 +322,13 @@ class ProposalWorkflowTaskService
             // Submission, decisions and permit issuance lock the event before its workflow run.
             $event = Event::query()->lockForUpdate()->findOrFail($task->workflowRun->event_id);
             $run = ProposalWorkflowRun::query()->lockForUpdate()->findOrFail($task->workflow_run_id);
-            abort_if($run->status === ProposalWorkflowRun::STATUS_REJECTED, 403, 'Rejected workflow runs are closed to decisions.');
+            abort_if($run->status === ProposalWorkflowRun::STATUS_REJECTED, 403, 'Rejected approvals are closed to decisions.');
             $run->setRelation('event', $event);
             $lockedTask = $run->tasks()->with('processStep')->lockForUpdate()->findOrFail($task->id);
             $lockedTask->setRelation('workflowRun', $run);
+
+            abort_if(in_array($lockedTask->assigned_role, self::OFFICER_ROLES, true)
+                && ! $actor->hasRole('Super Admin (OSA)') && $event->isFromClosedSchoolYear(), 403);
 
             $normalizedRevisionTargets = $this->normalizeRevisionTargets($lockedTask, $decision, $revisionTargets);
             $normalizedRevisionTarget = $normalizedRevisionTargets[0] ?? null;
@@ -511,7 +533,7 @@ class ProposalWorkflowTaskService
                 || $this->userCanViewCompletedTask($user, $task));
     }
 
-    public function userCanAccessEventTaskContext(User $user, Event $event): bool
+    public function userCanAccessEventTaskContext(User $user, Event $event, bool $refreshEligibility = true): bool
     {
         if ($event->status === Event::STATUS_DRAFT) {
             return false;
@@ -529,8 +551,13 @@ class ProposalWorkflowTaskService
             })
             ->get();
 
-        return $tasks->contains(function (ProposalWorkflowTask $task) use ($user): bool {
-            return $this->userCanViewTask($user, $task) || $this->userCanViewCompletedTask($user, $task);
+        return $tasks->contains(function (ProposalWorkflowTask $task) use ($user, $refreshEligibility): bool {
+            if ($refreshEligibility) {
+                $this->pauseIneligibleCustodian($task);
+            }
+
+            return $this->userCanViewTaskWithStatuses($user, $task, self::ACTIVE_STATUSES)
+                || $this->userCanViewCompletedTask($user, $task);
         });
     }
 
@@ -554,11 +581,13 @@ class ProposalWorkflowTaskService
             'workflowRun.revisionCycles.changes',
             'workflowRun.event.canonicalPpaPacket.attachments.uploadedBy',
             'workflowRun.event.organization',
+            'workflowRun.event.organizerParticipationScope.submittedBy',
             'workflowRun.event.department',
             'workflowRun.event.venue',
             'workflowRun.event.permitVersions.approver',
             'workflowRun.participationScope.canonicalPpaPacket.attachments.uploadedBy',
             'workflowRun.participationScope.organization',
+            'workflowRun.participationScope.submittedBy',
         ];
     }
 
@@ -765,17 +794,17 @@ class ProposalWorkflowTaskService
     {
         if (! in_array($decision, self::CANONICAL_DECISIONS, true)) {
             throw ValidationException::withMessages([
-                'decision' => 'Select a valid workflow task decision.',
+                'decision' => 'Select a valid approval task decision.',
             ]);
         }
 
         if ($task->assigned_user_id !== $actor->id || ! $this->userCanViewTaskWithStatuses($actor, $task, self::ACTIVE_STATUSES)) {
-            abort(403, 'Only the resolved approver can decide this workflow task.');
+            abort(403, 'Only the resolved approver can decide this approval task.');
         }
 
         if ($task->status !== ProposalWorkflowTask::STATUS_AVAILABLE) {
             throw ValidationException::withMessages([
-                'task' => 'Only available workflow tasks can be decided.',
+                'task' => 'Only available approval tasks can be decided.',
             ]);
         }
 
@@ -883,7 +912,7 @@ class ProposalWorkflowTaskService
         $run = $task->workflowRun;
         $openCycle = ProposalRevisionCycle::query()->where('workflow_run_id', $run->id)->whereIn('status', [ProposalRevisionCycle::STATUS_OPEN, ProposalRevisionCycle::STATUS_SUBMITTED])->lockForUpdate()->first();
         if ($openCycle) {
-            throw ValidationException::withMessages(['task' => 'This workflow run already has an open revision cycle.']);
+            throw ValidationException::withMessages(['task' => 'This approval already has an open revision cycle.']);
         }
         $cycle = ProposalRevisionCycle::create([
             'workflow_run_id' => $run->id, 'cycle_number' => ((int) ProposalRevisionCycle::where('workflow_run_id', $run->id)->max('cycle_number')) + 1,

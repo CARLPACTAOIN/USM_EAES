@@ -207,13 +207,13 @@ class ProposalOrganizerChecklistTest extends TestCase
                 'Approved',
                 '2',
                 'Adviser Review',
-                'Revision Requested',
+                'Revision requested',
                 '3',
                 'Department Chair Review',
                 'Ready for review',
                 '4',
                 'Security Clearance',
-                'In Progress',
+                'In progress',
                 '5',
                 'OSA Approval',
                 'Waiting',
@@ -336,7 +336,7 @@ class ProposalOrganizerChecklistTest extends TestCase
         $this->actingAs($this->organizer)
             ->get(route('dashboard.events.checklist', $event))
             ->assertOk()
-            ->assertSeeTextInOrder(['Venue Hold', 'Paused', 'Security Review', 'Not Required'])
+            ->assertSeeTextInOrder(['Venue Hold', 'Paused', 'Security Review', 'Not required'])
             ->assertSee('Review paused');
     }
 
@@ -530,7 +530,7 @@ class ProposalOrganizerChecklistTest extends TestCase
             ->from(route('dashboard.events.checklist', $event))
             ->post(route('dashboard.events.submit', $event))
             ->assertRedirect(route('dashboard.events.checklist', $event))
-            ->assertSessionHas('error', 'Confirm that returned workflow tasks and packet corrections were addressed before resubmitting.');
+            ->assertSessionHas('error', 'Confirm that you addressed the returned approval tasks and corrected the proposal before resubmitting.');
 
         $this->assertSame(Event::STATUS_REVISION_REQUESTED, $event->fresh()->status);
         $this->assertSame(ProposalWorkflowTask::STATUS_REVISION_REQUESTED, $returnedTask->fresh()->status);
@@ -545,7 +545,7 @@ class ProposalOrganizerChecklistTest extends TestCase
                 'returned_tasks_addressed' => '1',
             ])
             ->assertRedirect(route('dashboard.events.checklist', $event))
-            ->assertSessionHas('error', 'Edit the returned proposal packet before resubmitting the workflow task.');
+            ->assertSessionHas('error', 'Edit the returned proposal before resubmitting the approval task.');
     }
 
     public function test_attachment_targeted_revision_requires_specific_attachment_update_before_resubmission(): void

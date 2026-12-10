@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="417pt" height="308pt" viewBox="0 0 417 308" font-family="Arial, Helvetica, sans-serif"><defs>
+<marker id="arr" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0.8 L10,5 L0,9.2 z"/></marker>
+<marker id="open" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="7" markerHeight="7" orient="auto" markerUnits="userSpaceOnUse"><path d="M0.5,0.8 L9.5,5 L0.5,9.2" fill="none" stroke="#000" stroke-width="1.1"/></marker>
+<marker id="tri" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="9" markerHeight="9" orient="auto" markerUnits="userSpaceOnUse"><path d="M0.5,0.5 L9.5,5 L0.5,9.5 z" fill="#fff" stroke="#000"/></marker>
+<marker id="dia" viewBox="0 0 14 10" refX="13.5" refY="5" markerWidth="11" markerHeight="8" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0.5,5 L7,0.8 L13.5,5 L7,9.2 z"/></marker>
+</defs><rect width="100%" height="100%" fill="#fff"/>
+<rect x="1.0" y="2.0" width="117.0" height="42.7" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="1.0" y="2.0" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="59.5" y="11.5" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">ProposalProcessTemplate</text>
+<text x="4.0" y="23.9" font-size="6.70" text-anchor="start" fill="#000">+ name: string</text>
+<text x="4.0" y="32.3" font-size="6.70" text-anchor="start" fill="#000">+ description: text</text>
+<text x="4.0" y="40.7" font-size="6.70" text-anchor="start" fill="#000">+ status: string</text>
+<rect x="150.0" y="2.0" width="117.0" height="59.5" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="150.0" y="2.0" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="208.5" y="11.5" font-size="6.96" text-anchor="middle" fill="#000" font-weight="bold">ProposalProcessTemplateVersion</text>
+<text x="153.0" y="23.9" font-size="6.70" text-anchor="start" fill="#000">+ version_number: integer</text>
+<text x="153.0" y="32.3" font-size="6.70" text-anchor="start" fill="#000">+ status: string</text>
+<text x="153.0" y="40.7" font-size="6.70" text-anchor="start" fill="#000">+ summary: text</text>
+<text x="153.0" y="49.1" font-size="6.70" text-anchor="start" fill="#000">+ published_at: datetime</text>
+<text x="153.0" y="57.5" font-size="6.70" text-anchor="start" fill="#000">+ retired_at: datetime</text>
+<rect x="299.0" y="2.0" width="117.0" height="84.7" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="299.0" y="2.0" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="357.5" y="11.5" font-size="6.70" text-anchor="middle" fill="#000" font-weight="bold">ProposalTemplateApplicabilityRule</text>
+<text x="302.0" y="23.9" font-size="6.70" text-anchor="start" fill="#000">+ priority: integer</text>
+<text x="302.0" y="32.3" font-size="6.70" text-anchor="start" fill="#000">+ organizer_role: string</text>
+<text x="302.0" y="40.7" font-size="6.70" text-anchor="start" fill="#000">+ organization_type: string</text>
+<text x="302.0" y="49.1" font-size="6.70" text-anchor="start" fill="#000">+ event_domain: string</text>
+<text x="302.0" y="57.5" font-size="6.70" text-anchor="start" fill="#000">+ location_type: string</text>
+<text x="302.0" y="65.9" font-size="6.70" text-anchor="start" fill="#000">+ is_default: boolean</text>
+<text x="302.0" y="74.3" font-size="6.70" text-anchor="start" fill="#000">+ effective_start: date</text>
+<text x="302.0" y="82.7" font-size="6.70" text-anchor="start" fill="#000">+ effective_end: date</text>
+<rect x="1.0" y="113.7" width="117.0" height="34.3" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="1.0" y="113.7" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="59.5" y="123.2" font-size="6.88" text-anchor="middle" fill="#000" font-weight="bold">ProposalProcessStepDependency</text>
+<text x="4.0" y="135.6" font-size="6.70" text-anchor="start" fill="#000">+ step_id: uuid</text>
+<text x="4.0" y="144.0" font-size="6.70" text-anchor="start" fill="#000">+ prerequisite_step_id: uuid</text>
+<rect x="150.0" y="113.7" width="117.0" height="105.5" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="150.0" y="113.7" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="208.5" y="123.2" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">ProposalProcessStep</text>
+<text x="153.0" y="135.6" font-size="6.70" text-anchor="start" fill="#000">+ step_key: string</text>
+<text x="153.0" y="144.0" font-size="6.70" text-anchor="start" fill="#000">+ title: string</text>
+<text x="153.0" y="152.4" font-size="6.70" text-anchor="start" fill="#000">+ step_type: string</text>
+<text x="153.0" y="160.8" font-size="6.70" text-anchor="start" fill="#000">+ phase: string</text>
+<text x="153.0" y="169.2" font-size="6.70" text-anchor="start" fill="#000">+ display_order: integer</text>
+<text x="153.0" y="177.6" font-size="6.70" text-anchor="start" fill="#000">+ is_required: boolean</text>
+<text x="153.0" y="186.0" font-size="6.70" text-anchor="start" fill="#000">+ is_gate: boolean</text>
+<text x="153.0" y="194.4" font-size="6.70" text-anchor="start" fill="#000">+ condition_config: json</text>
+<polyline points="150.0,198.4 267.0,198.4" fill="none" stroke="#000" stroke-width="0.6" stroke-linejoin="round"/>
+<text x="153.0" y="206.8" font-size="6.37" text-anchor="start" fill="#000">+ excludesOrganizationType(): boolean</text>
+<text x="153.0" y="215.2" font-size="6.62" text-anchor="start" fill="#000">+ requiresOrganizationEndorsement()</text>
+<rect x="299.0" y="113.7" width="117.0" height="76.4" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="299.0" y="113.7" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="357.5" y="121.7" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«service»</text>
+<text x="357.5" y="131.7" font-size="5.05" text-anchor="middle" fill="#000" font-weight="bold">ProposalProcessTemplateManagementService</text>
+<text x="302.0" y="144.1" font-size="6.70" text-anchor="start" fill="#000">+ create()</text>
+<text x="302.0" y="152.5" font-size="6.70" text-anchor="start" fill="#000">+ updateDraft()</text>
+<text x="302.0" y="160.9" font-size="6.70" text-anchor="start" fill="#000">+ previewRoute()</text>
+<text x="302.0" y="169.3" font-size="6.70" text-anchor="start" fill="#000">+ publish()</text>
+<text x="302.0" y="177.7" font-size="6.70" text-anchor="start" fill="#000">+ retire()</text>
+<text x="302.0" y="186.1" font-size="6.70" text-anchor="start" fill="#000">+ createDraftFrom()</text>
+<rect x="1.0" y="246.2" width="117.0" height="42.8" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="1.0" y="246.2" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="59.5" y="254.2" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«service»</text>
+<text x="59.5" y="264.2" font-size="5.99" text-anchor="middle" fill="#000" font-weight="bold">ProposalWorkflowAssignmentResolver</text>
+<text x="4.0" y="276.6" font-size="6.70" text-anchor="start" fill="#000">+ resolve()</text>
+<text x="4.0" y="285.0" font-size="6.70" text-anchor="start" fill="#000">+ normalizeRoleKey()</text>
+<rect x="150.0" y="246.2" width="117.0" height="59.6" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="150.0" y="246.2" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="208.5" y="254.2" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«service»</text>
+<text x="208.5" y="264.2" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">ProposalWorkflowService</text>
+<text x="153.0" y="276.6" font-size="6.62" text-anchor="start" fill="#000">+ resolveApplicableTemplateVersion()</text>
+<text x="153.0" y="285.0" font-size="6.70" text-anchor="start" fill="#000">+ previewOrganizerRoute()</text>
+<text x="153.0" y="293.4" font-size="6.70" text-anchor="start" fill="#000">+ bindFirstSubmission()</text>
+<text x="153.0" y="301.8" font-size="6.70" text-anchor="start" fill="#000">+ bindParticipantSubmission()</text>
+<rect x="299.0" y="246.2" width="117.0" height="42.7" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="299.0" y="246.2" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="357.5" y="255.7" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">ProposalWorkflowRun</text>
+<text x="302.0" y="268.1" font-size="6.70" text-anchor="start" fill="#000">+ status: string</text>
+<text x="302.0" y="276.5" font-size="6.70" text-anchor="start" fill="#000">+ started_at: datetime</text>
+<text x="302.0" y="284.9" font-size="6.70" text-anchor="start" fill="#000">+ completed_at: datetime</text>
+<polyline points="118.0,28.0 150.0,28.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-start="url(#dia)"/>
+<text x="126.0" y="25.2" font-size="6.20" text-anchor="start" fill="#000">1</text>
+<text x="148.5" y="25.2" font-size="6.20" text-anchor="end" fill="#000">0..*</text>
+<polyline points="267.0,28.0 299.0,28.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-start="url(#dia)"/>
+<text x="275.0" y="25.2" font-size="6.20" text-anchor="start" fill="#000">1</text>
+<text x="297.5" y="25.2" font-size="6.20" text-anchor="end" fill="#000">0..*</text>
+<polyline points="208.5,61.5 208.5,113.7" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-start="url(#dia)"/>
+<text x="211.0" y="75.5" font-size="6.20" text-anchor="start" fill="#000">1</text>
+<text x="211.0" y="110.7" font-size="6.20" text-anchor="start" fill="#000">0..*</text>
+<polyline points="150.0,131.7 118.0,131.7" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-start="url(#dia)"/>
+<text x="142.0" y="128.9" font-size="6.20" text-anchor="end" fill="#000">1</text>
+<text x="119.5" y="128.9" font-size="6.20" text-anchor="start" fill="#000">0..*</text>
+<polyline points="357.5,113.7 357.5,86.7" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="299.0,151.9 267.0,151.9" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="208.5,246.2 208.5,219.2" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="150.0,267.6 118.0,267.6" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="267.0,267.5 299.0,267.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+</svg>

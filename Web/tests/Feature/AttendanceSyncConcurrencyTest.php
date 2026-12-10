@@ -175,7 +175,9 @@ class AttendanceSyncConcurrencyTest extends TestCase
         $this->withToken($token)->postJson('/api/v1/attendance/sync', [
             'event_id' => $event->id,
             'scans' => [$this->scanPayload('new-unanchored', $student->qr_code_value, 'time_in', $day)],
-        ])->assertOk()->assertJsonPath('rejected_scans.0.reason', 'legacy_capture_after_cutover');
+        ])->assertOk()
+            ->assertJsonPath('message', 'New captures require trusted time evidence.')
+            ->assertJsonPath('rejected_scans.0.reason', 'legacy_capture_after_cutover');
     }
 
     public function test_completed_event_allows_eligible_sync_during_grace(): void

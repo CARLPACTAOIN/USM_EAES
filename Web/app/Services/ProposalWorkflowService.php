@@ -113,7 +113,7 @@ class ProposalWorkflowService
             return collect();
         }
         if ($run->status === ProposalWorkflowRun::STATUS_REJECTED) {
-            throw new DomainException('Rejected workflow runs are closed.');
+            throw new DomainException('Rejected approvals are closed.');
         }
 
         $returnedTasks = ProposalWorkflowTask::query()
@@ -132,7 +132,7 @@ class ProposalWorkflowService
         );
 
         if ($returnedTasks->isEmpty()) {
-            throw new DomainException('Returned workflow tasks must be addressed before resubmission.');
+            throw new DomainException('Returned approval tasks must be addressed before resubmission.');
         }
 
         $run->loadMissing(['event.canonicalPpaPacket', 'participationScope.canonicalPpaPacket']);
@@ -159,7 +159,7 @@ class ProposalWorkflowService
                 ->first();
 
             if (! $latestReturnedAt || ! $latestPacketCorrectionAt || $latestPacketCorrectionAt->lessThanOrEqualTo($latestReturnedAt)) {
-                throw new DomainException('Edit the returned proposal packet before resubmitting the workflow task.');
+                throw new DomainException('Edit the returned proposal before resubmitting the approval task.');
             }
 
             $reopened = $this->reopenLegacyReturnedTasks($returnedTasks, $legacyReturnedTasksAddressed, $run, $reevaluateEndorsement);
@@ -288,7 +288,7 @@ class ProposalWorkflowService
             return collect();
         }
         if ($run->status === ProposalWorkflowRun::STATUS_REJECTED) {
-            throw new DomainException('Rejected workflow runs are closed.');
+            throw new DomainException('Rejected approvals are closed.');
         }
 
         $tasks = ProposalWorkflowTask::query()
@@ -1125,12 +1125,12 @@ class ProposalWorkflowService
     {
         $task = $returnedTasks->first();
         if (! $task) {
-            throw new DomainException('Returned workflow tasks must be addressed before resubmission.');
+            throw new DomainException('Returned approval tasks must be addressed before resubmission.');
         }
 
         $changes = $this->revisionTargets->changesSinceBaseline($task, $cycle->baseline ?? []);
         if ($changes === []) {
-            throw new DomainException('Edit the returned proposal packet before resubmitting the workflow task.');
+            throw new DomainException('Edit the returned proposal before resubmitting the approval task.');
         }
 
         if (array_diff(array_keys($revisionResponses), $cycle->items->pluck('id')->all()) !== []) {
@@ -1182,7 +1182,7 @@ class ProposalWorkflowService
     private function reopenLegacyReturnedTasks(Collection $returnedTasks, bool $addressed, ProposalWorkflowRun $run, bool $waitForEndorsement): Collection
     {
         if (! $addressed) {
-            throw new DomainException('Confirm that returned workflow tasks and packet corrections were addressed before resubmitting.');
+            throw new DomainException('Confirm that you addressed the returned approval tasks and corrected the proposal before resubmitting.');
         }
         foreach ($returnedTasks as $task) {
             $target = data_get($task->metadata, 'revision.target');
@@ -1236,13 +1236,13 @@ class ProposalWorkflowService
             ->first();
 
         if ($openCycle) {
-            throw new DomainException('This workflow run already has an open revision cycle.');
+            throw new DomainException('This approval already has an open revision cycle.');
         }
 
         $confirmationTask = $returnedTasks->firstWhere('assigned_role', 'osa') ?? $returnedTasks->last();
 
         if (! $confirmationTask) {
-            throw new DomainException('Venue amendments require a venue-dependent workflow task.');
+            throw new DomainException('Venue amendments require a venue-dependent approval task.');
         }
 
         $venueTarget = [
@@ -1305,7 +1305,7 @@ class ProposalWorkflowService
                 'role_label' => $exception->roleLabel,
                 'title' => 'Workflow assignment failed',
                 'body' => "{$exception->roleLabel} could not be resolved for {$event->title}.",
-                'action_label' => 'Open Event Proposals',
+                'action_label' => 'Open event proposals',
                 'action_url' => route('dashboard.events'),
                 'severity' => 'warning',
                 'needs_action' => true,

@@ -113,6 +113,37 @@ class OfficerTransitionClosureTest extends TestCase
         );
     }
 
+    public function test_verifying_the_incoming_roster_during_transition_hands_authority_to_incoming_officers(): void
+    {
+        $osa = $this->createOsa();
+        $organization = $this->createOrganization('HND');
+        $activeYear = $this->createActiveTransitionYear($osa);
+        $incomingYear = SchoolYear::factory()->create([
+            'label' => '2027-2028',
+            'starts_on' => '2027-07-01',
+            'ends_on' => '2028-06-30',
+            'status' => SchoolYear::STATUS_DRAFT,
+        ]);
+        [, $outgoingPresident, , $outgoingPresidentOfficer, $outgoingSecretaryOfficer] = $this->createVerifiedRosterWithProjectedAuthority($organization, $activeYear, $osa, 'Outgoing');
+
+        // PRD 1.3 / F-086: adviser verification of the incoming roster ends outgoing authority.
+        [, $incomingPresident, , $incomingPresidentOfficer] = $this->createVerifiedRosterWithProjectedAuthority($organization, $incomingYear, $osa, 'Incoming');
+
+        $this->assertSame(AdminAssignment::STATUS_EXPIRED, $this->assignmentFor($outgoingPresidentOfficer)->fresh()->status);
+        $this->assertSame(AdminAssignment::STATUS_EXPIRED, $this->assignmentFor($outgoingSecretaryOfficer)->fresh()->status);
+        $this->assertTrue(app(AdminScopeService::class)->availableAssignmentsFor($outgoingPresident->fresh())->isEmpty());
+        $this->assertTrue(AuditLog::where('action', 'end-outgoing-officer-authority')->exists());
+
+        // The incoming President has usable authority, scoped to the active year until activation.
+        $scopes = app(AdminScopeService::class);
+        $this->assertSame([$this->assignmentFor($incomingPresidentOfficer)->id], $scopes->availableAssignmentsFor($incomingPresident->fresh())->modelKeys());
+        $this->actingAs($incomingPresident->fresh());
+        $this->assertSame($activeYear->id, $scopes->forUser($incomingPresident->fresh())->schoolYearId);
+        $this->actingAs($incomingPresident->fresh())
+            ->getJson("/_test/transition-authority-scope/{$organization->id}")
+            ->assertOk();
+    }
+
     public function test_closing_transition_expires_outgoing_authority_without_verified_successor(): void
     {
         $osa = $this->createOsa();

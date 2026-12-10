@@ -38,13 +38,13 @@ class AuthorityContextController extends Controller
 
         if (! $assignment) {
             throw ValidationException::withMessages([
-                'assignment_id' => 'Select an active authority context assigned to your account.',
+                'assignment_id' => 'Select an active role assigned to your account.',
             ]);
         }
 
         $request->session()->put(AdminScopeService::SESSION_KEY, $assignment->id);
 
         return redirect()->intended(route($assignment->role_name === 'Venue Custodian' ? 'dashboard.workflow-tasks.index' : 'dashboard'))
-            ->with('success', "Authority context changed to {$assignment->organization?->name}.");
+            ->with('success', "Active organization changed to {$assignment->organization?->name}.");
     }
 }

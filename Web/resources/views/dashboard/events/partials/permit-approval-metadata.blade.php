@@ -1,8 +1,8 @@
     <section class="section">
-        <h2>Approval Metadata</h2>
+        <h2>Approval metadata</h2>
         @forelse($approvals as $metadata)
             <div class="metadata-block">
-                <strong>{{ $metadata['step_title'] ?? 'Workflow task' }}</strong>
+                <strong>{{ $metadata['step_title'] ?? 'Approval task' }}</strong>
                 <p>{{ str($metadata['decision'] ?? 'approved')->replace('_', ' ')->title() }} by {{ $metadata['actor_name'] ?? 'Recorded approver' }}</p>
                 <p>Reference: {{ $metadata['reference_id'] ?? 'N/A' }}</p>
                 @if(! blank($metadata['remarks'] ?? null))

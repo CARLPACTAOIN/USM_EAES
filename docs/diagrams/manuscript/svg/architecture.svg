@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="417pt" height="338pt" viewBox="0 0 417 338" font-family="Arial, Helvetica, sans-serif"><defs>
+<marker id="arr" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0.8 L10,5 L0,9.2 z"/></marker>
+<marker id="open" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="7" markerHeight="7" orient="auto" markerUnits="userSpaceOnUse"><path d="M0.5,0.8 L9.5,5 L0.5,9.2" fill="none" stroke="#000" stroke-width="1.1"/></marker>
+<marker id="tri" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="9" markerHeight="9" orient="auto" markerUnits="userSpaceOnUse"><path d="M0.5,0.5 L9.5,5 L0.5,9.5 z" fill="#fff" stroke="#000"/></marker>
+<marker id="dia" viewBox="0 0 14 10" refX="13.5" refY="5" markerWidth="11" markerHeight="8" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0.5,5 L7,0.8 L13.5,5 L7,9.2 z"/></marker>
+</defs><rect width="100%" height="100%" fill="#fff"/>
+<rect x="1.0" y="2.0" width="415.0" height="40.0" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="1.0" y="2.0" width="66.0" height="40.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="34.0" y="24.8" font-size="8.00" text-anchor="middle" fill="#000" font-weight="bold">Presentation</text>
+<rect x="73.0" y="8.0" width="109.7" height="28.0" rx="0" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="127.8" y="24.6" font-size="7.00" text-anchor="middle" fill="#000" font-weight="bold">Student Portal</text>
+<rect x="187.7" y="8.0" width="109.7" height="28.0" rx="0" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="242.5" y="20.2" font-size="7.00" text-anchor="middle" fill="#000" font-weight="bold">Administrative Dashboard</text>
+<text x="242.5" y="29.0" font-size="7.00" text-anchor="middle" fill="#000" font-weight="bold">(Blade, Livewire)</text>
+<rect x="302.3" y="8.0" width="109.7" height="28.0" rx="0" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="357.2" y="24.6" font-size="7.00" text-anchor="middle" fill="#000" font-weight="bold">Flutter Scanner Application</text>
+<rect x="1.0" y="58.0" width="415.0" height="40.0" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="1.0" y="58.0" width="66.0" height="40.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="34.0" y="80.8" font-size="8.00" text-anchor="middle" fill="#000" font-weight="bold">Access</text>
+<rect x="73.0" y="64.0" width="109.7" height="28.0" rx="0" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="127.8" y="80.6" font-size="7.00" text-anchor="middle" fill="#000" font-weight="bold">Web Routes and Controllers</text>
+<rect x="187.7" y="64.0" width="109.7" height="28.0" rx="0" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="242.5" y="80.6" font-size="7.00" text-anchor="middle" fill="#000" font-weight="bold">REST API v1 (Sanctum)</text>
+<rect x="302.3" y="64.0" width="109.7" height="28.0" rx="0" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="357.2" y="76.2" font-size="7.00" text-anchor="middle" fill="#000" font-weight="bold">Google Sign-In, Roles, and</text>
+<text x="357.2" y="85.0" font-size="7.00" text-anchor="middle" fill="#000" font-weight="bold">Tenant Scope</text>
+<rect x="1.0" y="114.0" width="415.0" height="110.0" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="1.0" y="114.0" width="66.0" height="110.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="34.0" y="167.1" font-size="8.00" text-anchor="middle" fill="#000" font-weight="bold">Application</text>
+<text x="34.0" y="176.5" font-size="8.00" text-anchor="middle" fill="#000" font-weight="bold">Services</text>
+<rect x="73.0" y="120.0" width="109.7" height="28.0" rx="0" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="127.8" y="132.2" font-size="7.00" text-anchor="middle" fill="#000" font-weight="bold">Officer Governance and</text>
+<text x="127.8" y="141.0" font-size="7.00" text-anchor="middle" fill="#000" font-weight="bold">Authority</text>
+<rect x="187.7" y="120.0" width="109.7" height="28.0" rx="0" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="242.5" y="136.6" font-size="7.00" text-anchor="middle" fill="#000" font-weight="bold">Proposal, PPA, and Workflow</text>
+<rect x="302.3" y="120.0" width="109.7" height="28.0" rx="0" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="357.2" y="136.6" font-size="7.00" text-anchor="middle" fill="#000" font-weight="bold">Permit and Venue</text>
+<rect x="73.0" y="155.0" width="109.7" height="28.0" rx="0" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="127.8" y="171.6" font-size="7.00" text-anchor="middle" fill="#000" font-weight="bold">Participation Scopes</text>
+<rect x="187.7" y="155.0" width="109.7" height="28.0" rx="0" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="242.5" y="167.2" font-size="7.00" text-anchor="middle" fill="#000" font-weight="bold">Scanner Assignment and</text>
+<text x="242.5" y="176.0" font-size="7.00" text-anchor="middle" fill="#000" font-weight="bold">Sessions</text>
+<rect x="302.3" y="155.0" width="109.7" height="28.0" rx="0" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="357.2" y="171.6" font-size="7.00" text-anchor="middle" fill="#000" font-weight="bold">Attendance Synchronization</text>
+<rect x="73.0" y="190.0" width="109.7" height="28.0" rx="0" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="127.8" y="206.6" font-size="7.00" text-anchor="middle" fill="#000" font-weight="bold">Evaluation</text>
+<rect x="187.7" y="190.0" width="109.7" height="28.0" rx="0" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="242.5" y="206.6" font-size="7.00" text-anchor="middle" fill="#000" font-weight="bold">Analytics and Reports</text>
+<rect x="302.3" y="190.0" width="109.7" height="28.0" rx="0" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="357.2" y="202.2" font-size="7.00" text-anchor="middle" fill="#000" font-weight="bold">Notifications and Email</text>
+<text x="357.2" y="211.0" font-size="7.00" text-anchor="middle" fill="#000" font-weight="bold">Delivery</text>
+<rect x="1.0" y="240.0" width="415.0" height="40.0" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="1.0" y="240.0" width="66.0" height="40.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="34.0" y="258.1" font-size="8.00" text-anchor="middle" fill="#000" font-weight="bold">Background</text>
+<text x="34.0" y="267.5" font-size="8.00" text-anchor="middle" fill="#000" font-weight="bold">Processing</text>
+<rect x="73.0" y="246.0" width="109.7" height="28.0" rx="0" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="127.8" y="262.6" font-size="7.00" text-anchor="middle" fill="#000" font-weight="bold">Scheduler</text>
+<rect x="187.7" y="246.0" width="109.7" height="28.0" rx="0" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="242.5" y="262.6" font-size="7.00" text-anchor="middle" fill="#000" font-weight="bold">Attendance Resolution Worker</text>
+<rect x="302.3" y="246.0" width="109.7" height="28.0" rx="0" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="357.2" y="262.6" font-size="7.00" text-anchor="middle" fill="#000" font-weight="bold">Outbox and Email Dispatchers</text>
+<rect x="1.0" y="296.0" width="415.0" height="40.0" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="1.0" y="296.0" width="66.0" height="40.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="34.0" y="318.8" font-size="8.00" text-anchor="middle" fill="#000" font-weight="bold">Data</text>
+<rect x="73.0" y="302.0" width="81.0" height="28.0" rx="0" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="113.5" y="314.2" font-size="7.00" text-anchor="middle" fill="#000" font-weight="bold">PostgreSQL</text>
+<text x="113.5" y="323.0" font-size="7.00" text-anchor="middle" fill="#000" font-weight="bold">(authoritative)</text>
+<rect x="159.0" y="302.0" width="81.0" height="28.0" rx="0" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="199.5" y="314.2" font-size="7.00" text-anchor="middle" fill="#000" font-weight="bold">Redis (queue and</text>
+<text x="199.5" y="323.0" font-size="7.00" text-anchor="middle" fill="#000" font-weight="bold">cache)</text>
+<rect x="245.0" y="302.0" width="81.0" height="28.0" rx="0" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="285.5" y="318.6" font-size="7.00" text-anchor="middle" fill="#000" font-weight="bold">Private Files</text>
+<rect x="331.0" y="302.0" width="81.0" height="28.0" rx="0" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="371.5" y="314.2" font-size="7.00" text-anchor="middle" fill="#000" font-weight="bold">SQLite (scanner</text>
+<text x="371.5" y="323.0" font-size="7.00" text-anchor="middle" fill="#000" font-weight="bold">device, direct)</text>
+<polyline points="240.0,42.0 240.0,58.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)" marker-start="url(#arr)"/>
+<polyline points="240.0,98.0 240.0,114.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)" marker-start="url(#arr)"/>
+<polyline points="240.0,224.0 240.0,240.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)" marker-start="url(#arr)"/>
+<polyline points="240.0,280.0 240.0,296.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)" marker-start="url(#arr)"/>
+</svg>

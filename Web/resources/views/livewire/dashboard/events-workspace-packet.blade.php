@@ -48,7 +48,7 @@
                 @endif
                 {{ $venueStatus['label'] }}
             </span>
-            @if($event->proposal_document_path)
+            @if($event->proposal_document_path && empty($readOnly))
                 <a href="{{ route('dashboard.events.proposal-document', $event->id) }}" class="ppa-status-item ppa-status-item--ok hover:underline">
                     <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                     Legacy file

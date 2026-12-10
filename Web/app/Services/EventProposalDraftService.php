@@ -333,7 +333,7 @@ class EventProposalDraftService
             'event_title' => $event->title,
             'title' => $action === 'venue-confirmation-evidence-replaced' ? 'Venue evidence replaced' : 'Venue evidence uploaded',
             'body' => 'Confirmation evidence was saved for '.$event->title.'.',
-            'action_label' => 'Open Event Proposals',
+            'action_label' => 'Open event proposals',
             'action_url' => route('dashboard.events'),
             'severity' => 'info',
             'needs_action' => false,
@@ -500,7 +500,7 @@ class EventProposalDraftService
         $role = $data['canonical_packet']['activity_role'] ?? ($data['activity_role'] ?? null);
 
         if ($role !== null && (string) $role === CanonicalPpaPacket::ROLE_PARTICIPANT) {
-            throw new DomainException('Participant packets cannot be created from organizer proposal paths. Participant packets must come from an invited event participation scope.');
+            throw new DomainException('Participant packets cannot be created from organizer proposal paths. Only invited organizations can create participant PPAs.');
         }
     }
 
@@ -513,7 +513,7 @@ class EventProposalDraftService
         $value = (string) $value;
 
         if ($value === CanonicalPpaPacket::ROLE_PARTICIPANT) {
-            throw new DomainException('Participant packets cannot be created from organizer proposal paths. Participant packets must come from an invited event participation scope.');
+            throw new DomainException('Participant packets cannot be created from organizer proposal paths. Only invited organizations can create participant PPAs.');
         }
 
         return in_array($value, [

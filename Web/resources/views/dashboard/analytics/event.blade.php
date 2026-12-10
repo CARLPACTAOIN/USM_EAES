@@ -25,10 +25,13 @@
         'attendance' => ['label' => 'Attendance', 'icon' => 'check'],
         'evaluations' => ['label' => 'Evaluations', 'icon' => 'star'],
         'comments' => ['label' => 'Written answers', 'icon' => 'chat'],
-        'scopes' => ['label' => 'Participant Scopes', 'icon' => 'layers'],
-        'scanner' => ['label' => 'Scanner & Sync', 'icon' => 'device'],
+        'scopes' => ['label' => 'Participating organizations', 'icon' => 'layers'],
+        'scanner' => ['label' => 'Scanner & sync', 'icon' => 'device'],
         'exports' => ['label' => 'Exports', 'icon' => 'download'],
     ];
+    if ($adviserView ?? false) {
+        unset($tabs['comments']);
+    }
     $chartPayload = [
         'demographics' => [
             'labels' => $demographics->pluck('program_code')->values(),
@@ -64,60 +67,11 @@
         color: #102018;
     }
 
-    .analytics-hero {
-        display: grid;
-        gap: 1rem;
-        padding-bottom: 1rem;
-        border-bottom: 1px solid rgba(14, 93, 54, 0.12);
-    }
-
-    @media (min-width: 1024px) {
-        .analytics-hero {
-            grid-template-columns: minmax(0, 1fr) auto;
-            align-items: start;
-        }
-    }
-
-    .analytics-breadcrumb {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.5rem;
-        margin-bottom: 0.625rem;
-        color: #647568;
-        font-size: 0.75rem;
-        font-weight: 600;
-    }
-
-    .analytics-breadcrumb a {
-        color: #526258;
-        transition: color 150ms ease;
-    }
-
-    .analytics-breadcrumb a:hover {
-        color: #0e5d36;
-    }
-
-    .analytics-title {
-        margin: 0;
-        color: #102018;
-        font-size: clamp(1.5rem, 1.1rem + 1vw, 2rem);
-        font-weight: 800;
-        line-height: 1.15;
-        letter-spacing: 0;
-    }
-
     .analytics-meta-row {
         display: flex;
         flex-wrap: wrap;
         gap: 0.5rem;
         margin-top: 0.75rem;
-    }
-
-    .analytics-actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.5rem;
     }
 
     .analytics-stat-card {
@@ -644,8 +598,7 @@
 
     @media (prefers-reduced-motion: reduce) {
         .analytics-tab,
-        .analytics-export-card,
-        .analytics-breadcrumb a {
+        .analytics-export-card {
             transition: none;
         }
 
@@ -955,28 +908,25 @@
 </script>
 @endpush
 
-<x-layouts.app :title="'Event Analytics - '.$event->title">
+<x-layouts.app :title="$event->title.' — Eventia'">
 <div class="analytics-workspace space-y-6"
      x-data="eventAnalyticsPage()"
      x-init="init()">
-    <div class="analytics-hero">
-        <div class="min-w-0">
-            <div class="analytics-breadcrumb">
-                <a href="{{ route('dashboard.events') }}">Events</a>
-                <span>/</span>
-                <a href="{{ route('dashboard.analytics') }}">Organization Analytics</a>
-                <span>/</span>
-                <span>Event Analytics</span>
-            </div>
-            <h1 class="analytics-title">{{ $event->title }}</h1>
+    <x-breadcrumb :items="[
+        \App\Support\Navigation\Breadcrumbs::eventsParent(auth()->user()),
+        \App\Support\Navigation\Breadcrumbs::event($event, auth()->user()),
+        ['label' => 'Analytics'],
+    ]" />
+    <x-page-header :title="$event->title" description="Review attendance, evaluation, and scanner activity for this event.">
+        <x-slot:status>
             <div class="analytics-meta-row">
                 <span class="analytics-chip {{ $toneClass($eventData['status']) }}"><span class="analytics-chip-dot"></span>{{ $label($eventData['status']) }}</span>
                 <span class="analytics-chip {{ $toneClass($eventData['lifecycle_phase']) }}"><span class="analytics-chip-dot"></span>{{ $label($eventData['lifecycle_phase']) }}</span>
                 <span class="analytics-chip analytics-tone-neutral"><span class="analytics-chip-dot"></span>{{ $label($eventData['event_domain']) }}</span>
                 <span class="analytics-chip analytics-tone-neutral"><span class="analytics-chip-dot"></span>{{ $eventData['start_date'] }} to {{ $eventData['end_date'] }}</span>
             </div>
-        </div>
-        <div class="analytics-actions">
+        </x-slot:status>
+        <x-slot:actions>
             <a href="{{ route('dashboard.events.exports.attendance.pdf', $event) }}" class="btn btn-sm btn-secondary">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5l5 5v11a2 2 0 01-2 2z"/></svg>
                 Attendance PDF
@@ -985,16 +935,16 @@
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 4h16v16H4zM8 4v16m8-16v16M4 9h16M4 15h16"/></svg>
                 Evaluations XLSX
             </a>
-        </div>
-    </div>
+        </x-slot:actions>
+    </x-page-header>
 
     <section class="turnout" aria-labelledby="turnout-heading">
         <h2 id="turnout-heading">Turnout</h2>
         <dl>
             @foreach([
-                ['Attendance Rate', $attendance['attendance_rate'], $attendance['attended_expected'].' of '.$attendance['denominator_label']],
-                ['Students with a Complete Session', $attendance['students_with_complete_session_rate'], $attendance['students_without_complete_session'].' attended without a complete session'],
-                ['Evaluation Response', $evaluations['response_rate_attended'], $evaluations['unique_evaluators'].' of '.$attendance['global_unique_attended'].' who attended'],
+                ['Attendance rate', $attendance['attendance_rate'], $attendance['attended_expected'].' of '.$attendance['denominator_label']],
+                ['Students with a complete session', $attendance['students_with_complete_session_rate'], $attendance['students_without_complete_session'].' attended without a complete session'],
+                ['Evaluation response', $evaluations['response_rate_attended'], $evaluations['unique_evaluators'].' of '.$attendance['global_unique_attended'].' who attended'],
             ] as [$stageLabel, $stageRate, $stageNote])
                 <div>
                     <dt>{{ $stageLabel }}</dt>
@@ -1047,7 +997,7 @@
             <div class="analytics-card">
                 <div class="analytics-card-header">
                     <div>
-                        <h2 class="analytics-card-title">Event Context</h2>
+                        <h2 class="analytics-card-title">Event context</h2>
                         <p class="analytics-card-kicker">Organizer, schedule, venue, and expected audience</p>
                     </div>
                 </div>
@@ -1055,7 +1005,7 @@
                     <div class="analytics-context-list">
                         @foreach([
                             ['label' => 'Organizer', 'value' => $eventData['organizer']['acronym'] ?: $eventData['organizer']['name'], 'accent' => 'var(--color-accent)'],
-                            ['label' => 'Proposal / PPA State', 'value' => $label($eventData['status']), 'accent' => 'var(--color-accent)'],
+                            ['label' => 'Proposal / PPA state', 'value' => $label($eventData['status']), 'accent' => 'var(--color-accent)'],
                             ['label' => 'Schedule', 'value' => $eventData['start_date'].' to '.$eventData['end_date'], 'accent' => 'var(--color-accent)'],
                             ['label' => 'Venue', 'value' => $eventData['location_details'] ?: $label($eventData['location_type']), 'accent' => 'var(--color-accent)'],
                             ['label' => 'Who was expected', 'value' => $eventData['audience']['source_label'].' ('.$attendance['expected_audience'].' people)', 'accent' => 'var(--color-accent)'],
@@ -1072,11 +1022,11 @@
             </div>
             <div class="analytics-card">
                 <div class="analytics-card-header">
-                    <h2 class="analytics-card-title">Operational Flags</h2>
+                    <h2 class="analytics-card-title">Operational flags</h2>
                 </div>
                 <div class="analytics-card-body space-y-3">
                     <div class="flex items-center justify-between gap-3">
-                        <span class="text-sm text-(--color-text-secondary)">Pending QR links</span>
+                        <span class="text-sm text-(--color-text-secondary)">Unlinked scans</span>
                         <span class="analytics-chip {{ $scannerSync['pending_links']['pending'] > 0 ? 'analytics-tone-warn' : 'analytics-tone-good' }}"><span class="analytics-chip-dot"></span>{{ $scannerSync['pending_links']['pending'] }}</span>
                     </div>
                     <div class="flex items-center justify-between gap-3">
@@ -1099,7 +1049,7 @@
             <div class="analytics-card">
                 <div class="analytics-card-header">
                     <div>
-                        <h2 class="analytics-card-title">Attendee Demographics</h2>
+                        <h2 class="analytics-card-title">Attendee demographics</h2>
                         <p class="analytics-card-kicker">{{ $attendance['global_unique_attended'] }} attended students grouped by program</p>
                     </div>
                 </div>
@@ -1114,7 +1064,7 @@
             <div class="analytics-card">
                 <div class="analytics-card-header">
                     <div>
-                        <h2 class="analytics-card-title">Year Level Mix</h2>
+                        <h2 class="analytics-card-title">Year level mix</h2>
                         <p class="analytics-card-kicker">{{ $attendance['global_unique_attended'] }} attended students grouped by year level</p>
                     </div>
                 </div>
@@ -1132,7 +1082,7 @@
         <div class="analytics-card">
             <div class="analytics-card-header">
                 <div>
-                    <h2 class="analytics-card-title">Daily Attendance Trend</h2>
+                    <h2 class="analytics-card-title">Daily attendance trend</h2>
                     <p class="analytics-card-kicker">{{ $attendance['attended_expected'] }} of {{ $attendance['expected_audience'] }} expected</p>
                 </div>
             </div>
@@ -1143,7 +1093,7 @@
 
         <div class="analytics-card">
             <div class="analytics-card-header">
-                <h2 class="analytics-card-title">Daily EILO Attendance</h2>
+                <h2 class="analytics-card-title">Daily EILO attendance</h2>
                 <span class="analytics-card-kicker">{{ $attendance['attended_expected'] }} of {{ $attendance['expected_audience'] }} expected</span>
             </div>
             <div class="analytics-table-wrap">
@@ -1153,9 +1103,9 @@
                             <th>Day</th>
                             <th>Attendance</th>
                             <th>Students with a complete session</th>
-                            <th class="text-right">Time In / Out</th>
-                            <th>Status Mix</th>
-                            <th class="text-right">Left Early</th>
+                            <th class="text-right">Time in / out</th>
+                            <th>Status mix</th>
+                            <th class="text-right">Left early</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -1164,6 +1114,13 @@
                                 <td>
                                     <p class="font-semibold text-(--color-text-primary)">{{ $day['label'] }}</p>
                                     <p class="text-xs text-(--color-text-tertiary)">{{ $day['date'] }} - {{ $day['start_time'] }} to {{ $day['end_time'] }}</p>
+                                    @if(count($day['sessions'] ?? []) > 0)
+                                        <ul class="mt-1.5 space-y-0.5 text-xs text-(--color-text-secondary)" aria-label="{{ $day['label'] }} sessions">
+                                            @foreach($day['sessions'] as $session)
+                                                <li>{{ $session['name'] }} ({{ $session['start_time'] }}-{{ $session['end_time'] }}{{ $session['required'] ? '' : ', optional' }}): {{ $session['attended_expected'] }} of {{ $session['expected_audience'] }} attended, {{ $session['complete'] }} complete</li>
+                                            @endforeach
+                                        </ul>
+                                    @endif
                                 </td>
                                 <td>
                                     <div class="analytics-mini-bar">
@@ -1182,7 +1139,12 @@
                                     <div class="flex flex-wrap gap-1.5">
                                         <span class="analytics-chip analytics-tone-good"><span class="analytics-chip-dot"></span>{{ $day['status_counts']['present_on_time'] }} on time</span>
                                         <span class="analytics-chip analytics-tone-warn"><span class="analytics-chip-dot"></span>{{ $day['status_counts']['late'] }} late</span>
-                                        <span class="analytics-chip analytics-tone-danger"><span class="analytics-chip-dot"></span>{{ $day['status_counts']['absent'] }} absent</span>
+                                        <span class="analytics-chip analytics-tone-warn"><span class="analytics-chip-dot"></span>{{ $day['status_counts']['late_cutoff'] }} late cutoff</span>
+                                        @if($day['absence_note'] ?? null)
+                                            <span class="analytics-chip"><span class="analytics-chip-dot"></span>Absences not counted: {{ $day['absence_note'] }}</span>
+                                        @else
+                                            <span class="analytics-chip analytics-tone-danger"><span class="analytics-chip-dot"></span>{{ $day['status_counts']['absent'] }} absent</span>
+                                        @endif
                                     </div>
                                 </td>
                                 <td class="text-right font-data">{{ $day['left_early_records'] }}</td>
@@ -1213,24 +1175,24 @@
     <section x-show="activeTab === 'evaluations'" x-cloak class="space-y-5">
         <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
             <div class="analytics-stat-card" style="--accent: var(--color-accent);"><div class="analytics-stat-body"><p class="analytics-stat-label">Submitted</p><p class="analytics-stat-number">{{ $evaluations['unique_evaluators'] }}</p><p class="analytics-stat-support">{{ $evaluations['unique_evaluators'] }} / {{ $attendance['global_unique_attended'] }} attended</p></div></div>
-            <div class="analytics-stat-card" style="--accent: var(--color-accent);"><div class="analytics-stat-body"><p class="analytics-stat-label">Missing From Attended</p><p class="analytics-stat-number">{{ $evaluations['missing_from_attended'] }}</p><p class="analytics-stat-support">{{ $evaluations['response_rate_attended'] }}% response rate</p></div></div>
-            <div class="analytics-stat-card" style="--accent: var(--color-accent);"><div class="analytics-stat-body"><p class="analytics-stat-label">Average Rating</p><p class="analytics-stat-number">{{ number_format($evaluations['average_rating'], 2) }}</p><p class="analytics-stat-support">Across all category scores</p></div></div>
+            <div class="analytics-stat-card" style="--accent: var(--color-accent);"><div class="analytics-stat-body"><p class="analytics-stat-label">Missing from attended</p><p class="analytics-stat-number">{{ $evaluations['missing_from_attended'] }}</p><p class="analytics-stat-support">{{ $evaluations['response_rate_attended'] }}% response rate</p></div></div>
+            <div class="analytics-stat-card" style="--accent: var(--color-accent);"><div class="analytics-stat-body"><p class="analytics-stat-label">Average rating</p><p class="analytics-stat-number">{{ number_format($evaluations['average_rating'], 2) }}</p><p class="analytics-stat-support">Across all category scores</p></div></div>
         </div>
 
         <div class="analytics-panel-grid analytics-panel-grid-2">
             <div class="analytics-card">
-                <div class="analytics-card-header"><h2 class="analytics-card-title">Response Rate</h2></div>
+                <div class="analytics-card-header"><h2 class="analytics-card-title">Response rate</h2></div>
                 <div class="analytics-card-body"><div id="evaluationRateChart" class="analytics-chart analytics-chart-short" aria-label="Evaluation response rate gauge"></div></div>
             </div>
             <div class="analytics-card">
-                <div class="analytics-card-header"><h2 class="analytics-card-title">Category Averages</h2></div>
+                <div class="analytics-card-header"><h2 class="analytics-card-title">Category averages</h2></div>
                 <div class="analytics-card-body"><div id="categoryAverageChart" class="analytics-chart analytics-chart-short" aria-label="Evaluation category averages chart"></div></div>
             </div>
         </div>
 
         <div class="analytics-card">
             <div class="analytics-card-header">
-                <h2 class="analytics-card-title">Score Distribution</h2>
+                <h2 class="analytics-card-title">Score distribution</h2>
                 <span class="analytics-card-kicker">Likert scale 1-5 by category</span>
             </div>
             <div class="analytics-card-body">
@@ -1309,19 +1271,19 @@
 
     <section x-show="activeTab === 'scopes'" x-cloak class="analytics-card">
         <div class="analytics-card-header">
-            <h2 class="analytics-card-title">Participant Scope Rollups</h2>
+            <h2 class="analytics-card-title">Participating organization rollups</h2>
             <span class="analytics-card-kicker">{{ $eventData['audience']['source_label'] }}</span>
         </div>
         <div class="analytics-table-wrap">
             <table class="analytics-table">
                 <thead>
                     <tr>
-                        <th>Scope</th>
-                        <th>PPA / Capture</th>
+                        <th>Organization</th>
+                        <th>PPA / capture</th>
                         <th class="text-right">Audience</th>
                         <th>Attendance</th>
                         <th>Evaluations</th>
-                        <th class="text-right">Scanner Evidence</th>
+                        <th class="text-right">Scanner evidence</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -1361,16 +1323,16 @@
         <div class="grid grid-cols-1 gap-3 md:grid-cols-4">
             <div class="analytics-stat-card" style="--accent: var(--color-accent);"><div class="analytics-stat-body"><p class="analytics-stat-label">Assignments</p><p class="analytics-stat-number">{{ $scannerSync['assignments']['total'] }}</p><p class="analytics-stat-support">{{ $scannerSync['assignments']['active'] }} active / {{ $scannerSync['assignments']['revoked'] }} revoked</p></div></div>
             <div class="analytics-stat-card" style="--accent: var(--color-accent);"><div class="analytics-stat-body"><p class="analytics-stat-label">Sessions</p><p class="analytics-stat-number">{{ $scannerSync['sessions']['total'] }}</p><p class="analytics-stat-support">{{ $scannerSync['sessions']['active'] }} active / {{ $scannerSync['sessions']['expired'] }} expired</p></div></div>
-            <div class="analytics-stat-card" style="--accent: var(--color-accent);"><div class="analytics-stat-body"><p class="analytics-stat-label">Raw Scans</p><p class="analytics-stat-number">{{ $scannerSync['raw_scans']['total'] }}</p><p class="analytics-stat-support">{{ $scannerSync['raw_scans']['manual_entries'] }} manual / {{ $scannerSync['raw_scans']['unresolved'] }} unresolved</p></div></div>
+            <div class="analytics-stat-card" style="--accent: var(--color-accent);"><div class="analytics-stat-body"><p class="analytics-stat-label">Raw scans</p><p class="analytics-stat-number">{{ $scannerSync['raw_scans']['total'] }}</p><p class="analytics-stat-support">{{ $scannerSync['raw_scans']['manual_entries'] }} manual / {{ $scannerSync['raw_scans']['unresolved'] }} unresolved</p></div></div>
             <div class="analytics-stat-card" style="--accent: var(--color-accent);"><div class="analytics-stat-body"><p class="analytics-stat-label">Pending QR</p><p class="analytics-stat-number">{{ $scannerSync['pending_links']['pending'] }}</p><p class="analytics-stat-support">{{ $scannerSync['pending_links']['resolved'] }} resolved / {{ $scannerSync['pending_links']['flagged'] }} flagged</p></div></div>
         </div>
 
         <div class="analytics-panel-grid analytics-panel-grid-2">
             <div class="analytics-card">
-                <div class="analytics-card-header"><h2 class="analytics-card-title">Scanner Assignments</h2></div>
+                <div class="analytics-card-header"><h2 class="analytics-card-title">Scanner assignments</h2></div>
                 <div class="analytics-table-wrap">
                     <table class="analytics-table">
-                        <thead><tr><th>Scanner</th><th>Scope</th><th>Status</th><th class="text-right">Last Active</th></tr></thead>
+                        <thead><tr><th>Scanner</th><th>Organization</th><th>Status</th><th class="text-right">Last active</th></tr></thead>
                         <tbody>
                             @forelse($scannerSync['assignments']['rows'] as $assignment)
                                 <tr><td><p class="font-semibold text-(--color-text-primary)">{{ $assignment['label'] ?: 'Scanner assignment' }}</p><p class="text-xs text-(--color-text-tertiary)">{{ $assignment['scanner_name'] ?: 'Unassigned' }}</p></td><td class="text-xs text-(--color-text-secondary)">{{ $assignment['scope_name'] ?: 'Event' }}</td><td><span class="analytics-chip {{ $toneClass($assignment['status']) }}"><span class="analytics-chip-dot"></span>{{ $label($assignment['status']) }}</span></td><td class="text-right text-xs font-data">{{ $assignment['last_activated_at'] ?: 'None' }}</td></tr>
@@ -1382,10 +1344,10 @@
                 </div>
             </div>
             <div class="analytics-card">
-                <div class="analytics-card-header"><h2 class="analytics-card-title">Session Activity</h2></div>
+                <div class="analytics-card-header"><h2 class="analytics-card-title">Session activity</h2></div>
                 <div class="analytics-table-wrap">
                     <table class="analytics-table">
-                        <thead><tr><th>Session</th><th>Device</th><th>Status</th><th class="text-right">Last Seen</th></tr></thead>
+                        <thead><tr><th>Session</th><th>Device</th><th>Status</th><th class="text-right">Last seen</th></tr></thead>
                         <tbody>
                             @forelse($scannerSync['sessions']['rows'] as $session)
                                 <tr><td><p class="font-semibold text-(--color-text-primary)">{{ $session['label'] ?: 'Scanner session' }}</p><p class="text-xs text-(--color-text-tertiary)">{{ $session['scanner_name'] ?: 'Unknown scanner' }}</p></td><td class="text-xs text-(--color-text-secondary)">{{ $session['device_id'] ?: 'No device' }}</td><td><span class="analytics-chip {{ $toneClass($session['status']) }}"><span class="analytics-chip-dot"></span>{{ $label($session['status']) }}</span></td><td class="text-right text-xs font-data">{{ $session['last_seen_at'] ?: 'None' }}</td></tr>
@@ -1402,7 +1364,7 @@
     <section x-show="activeTab === 'exports'" x-cloak class="analytics-card">
         <div class="analytics-card-header">
             <div>
-                <h2 class="analytics-card-title">Verified Exports</h2>
+                <h2 class="analytics-card-title">Verified exports</h2>
                 <p class="analytics-card-kicker">Timestamped PDF and Excel outputs</p>
             </div>
         </div>

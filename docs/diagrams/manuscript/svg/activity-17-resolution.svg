@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="417pt" height="402pt" viewBox="0 0 417 402" font-family="Arial, Helvetica, sans-serif"><defs>
+<marker id="arr" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0.8 L10,5 L0,9.2 z"/></marker>
+<marker id="open" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="7" markerHeight="7" orient="auto" markerUnits="userSpaceOnUse"><path d="M0.5,0.8 L9.5,5 L0.5,9.2" fill="none" stroke="#000" stroke-width="1.1"/></marker>
+<marker id="tri" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="9" markerHeight="9" orient="auto" markerUnits="userSpaceOnUse"><path d="M0.5,0.5 L9.5,5 L0.5,9.5 z" fill="#fff" stroke="#000"/></marker>
+<marker id="dia" viewBox="0 0 14 10" refX="13.5" refY="5" markerWidth="11" markerHeight="8" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0.5,5 L7,0.8 L13.5,5 L7,9.2 z"/></marker>
+</defs><rect width="100%" height="100%" fill="#fff"/>
+<rect x="0.0" y="0.0" width="139.0" height="401.8" rx="0" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<rect x="0.0" y="0.0" width="139.0" height="20.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.8"/>
+<text x="69.5" y="12.7" font-size="7.60" text-anchor="middle" fill="#000" font-weight="bold">Outbox Dispatcher and Queue</text>
+<rect x="139.0" y="0.0" width="139.0" height="401.8" rx="0" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<rect x="139.0" y="0.0" width="139.0" height="20.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.8"/>
+<text x="208.5" y="12.7" font-size="7.60" text-anchor="middle" fill="#000" font-weight="bold">Attendance Worker</text>
+<rect x="278.0" y="0.0" width="139.0" height="401.8" rx="0" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<rect x="278.0" y="0.0" width="139.0" height="20.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.8"/>
+<text x="347.5" y="12.7" font-size="7.60" text-anchor="middle" fill="#000" font-weight="bold">PostgreSQL Database</text>
+<polyline points="69.5,41.0 69.5,58.4" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="127.0,66.7 151.0,66.7" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="266.0,66.7 290.0,66.7" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="347.5,75.1 347.5,85.3 208.5,85.3 208.5,92.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="158.0,107.5 127.0,107.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="208.5,122.5 208.5,140.9" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="208.5,166.4 208.5,179.4" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="208.5,204.8 208.5,217.8" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="208.5,243.3 208.5,256.3" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="266.0,273.4 290.0,273.4" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="347.5,286.1 347.5,296.3 208.5,296.3 208.5,303.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="158.0,318.5 120.0,318.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="19.0,318.5 6.0,318.5 6.0,66.7 12.0,66.7" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="69.5,333.5 69.5,355.2" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="208.5,333.5 208.5,346.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<circle cx="69.5" cy="35.5" r="5" fill="#000" stroke="#000" stroke-width="0.8"/>
+<rect x="12.0" y="58.4" width="115.0" height="16.7" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="69.5" y="69.3" font-size="7.40" text-anchor="middle" fill="#000">Dispatch stored resolution entry</text>
+<rect x="151.0" y="54.0" width="115.0" height="25.5" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="208.5" y="65.0" font-size="7.40" text-anchor="middle" fill="#000">Load accepted scans of the</text>
+<text x="208.5" y="73.7" font-size="7.40" text-anchor="middle" fill="#000">event scope and participants</text>
+<rect x="290.0" y="58.4" width="115.0" height="16.7" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="347.5" y="69.3" font-size="7.40" text-anchor="middle" fill="#000">Return raw scans and schedule</text>
+<polygon points="158.0,107.5 208.5,92.5 259.0,107.5 208.5,122.5" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="208.5" y="110.1" font-size="7.40" text-anchor="middle" fill="#000">Scope still eligible?</text>
+<polyline points="69.5,115.8 69.5,123.3" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<circle cx="69.5" cy="127.3" r="4" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<circle cx="69.5" cy="127.3" r="2.4" fill="#000" stroke="#000" stroke-width="0.8"/>
+<rect x="12.0" y="99.1" width="115.0" height="16.7" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="69.5" y="110.1" font-size="7.40" text-anchor="middle" fill="#000">No attendance update</text>
+<rect x="151.0" y="140.9" width="115.0" height="25.5" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="208.5" y="151.8" font-size="7.40" text-anchor="middle" fill="#000">Group scans by participant and</text>
+<text x="208.5" y="160.6" font-size="7.40" text-anchor="middle" fill="#000">day session</text>
+<rect x="151.0" y="179.4" width="115.0" height="25.5" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="208.5" y="190.3" font-size="7.40" text-anchor="middle" fill="#000">Select earliest valid Time-In and</text>
+<text x="208.5" y="199.0" font-size="7.40" text-anchor="middle" fill="#000">latest valid Time-Out</text>
+<rect x="151.0" y="217.8" width="115.0" height="25.5" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="208.5" y="228.8" font-size="7.40" text-anchor="middle" fill="#000">Determine punctuality, late</text>
+<text x="208.5" y="237.5" font-size="7.40" text-anchor="middle" fill="#000">cutoff, and early departure</text>
+<rect x="151.0" y="256.3" width="115.0" height="34.2" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="208.5" y="267.2" font-size="7.40" text-anchor="middle" fill="#000">Set completion to complete</text>
+<text x="208.5" y="276.0" font-size="7.40" text-anchor="middle" fill="#000">when both scans exist;</text>
+<text x="208.5" y="284.7" font-size="7.40" text-anchor="middle" fill="#000">otherwise partial</text>
+<rect x="290.0" y="260.6" width="115.0" height="25.5" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="347.5" y="271.6" font-size="7.40" text-anchor="middle" fill="#000">Create or update one record per</text>
+<text x="347.5" y="280.3" font-size="7.40" text-anchor="middle" fill="#000">participant, scope, and session</text>
+<polygon points="158.0,318.5 208.5,303.5 259.0,318.5 208.5,333.5" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="208.5" y="321.1" font-size="7.40" text-anchor="middle" fill="#000">Job succeeded?</text>
+<polygon points="19.0,318.5 69.5,303.5 120.0,318.5 69.5,333.5" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="69.5" y="321.1" font-size="7.40" text-anchor="middle" fill="#000">Attempts remain?</text>
+<polyline points="208.5,380.7 208.5,388.2" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<circle cx="208.5" cy="392.2" r="4" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<circle cx="208.5" cy="392.2" r="2.4" fill="#000" stroke="#000" stroke-width="0.8"/>
+<rect x="151.0" y="346.5" width="115.0" height="34.2" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="208.5" y="357.4" font-size="7.40" text-anchor="middle" fill="#000">Attendance available to</text>
+<text x="208.5" y="366.2" font-size="7.40" text-anchor="middle" fill="#000">analytics; evaluation status is</text>
+<text x="208.5" y="374.9" font-size="7.40" text-anchor="middle" fill="#000">not considered</text>
+<polyline points="69.5,371.9 69.5,379.4" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<circle cx="69.5" cy="383.4" r="4" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<circle cx="69.5" cy="383.4" r="2.4" fill="#000" stroke="#000" stroke-width="0.8"/>
+<rect x="12.0" y="355.2" width="115.0" height="16.7" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="69.5" y="366.2" font-size="7.40" text-anchor="middle" fill="#000">Record failure for follow-up</text>
+<text x="156.5" y="104.9" font-size="6.8" font-style="italic" text-anchor="end" stroke="#fff" stroke-width="2.4" paint-order="stroke">No</text>
+<text x="211.5" y="130.5" font-size="6.8" font-style="italic" text-anchor="start" stroke="#fff" stroke-width="2.4" paint-order="stroke">Yes</text>
+<text x="156.5" y="315.9" font-size="6.8" font-style="italic" text-anchor="end" stroke="#fff" stroke-width="2.4" paint-order="stroke">No</text>
+<text x="17.5" y="315.9" font-size="6.8" font-style="italic" text-anchor="end" stroke="#fff" stroke-width="2.4" paint-order="stroke">Yes</text>
+<text x="72.5" y="341.5" font-size="6.8" font-style="italic" text-anchor="start" stroke="#fff" stroke-width="2.4" paint-order="stroke">No</text>
+<text x="211.5" y="341.5" font-size="6.8" font-style="italic" text-anchor="start" stroke="#fff" stroke-width="2.4" paint-order="stroke">Yes</text>
+</svg>

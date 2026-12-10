@@ -49,7 +49,7 @@ class ScannerAssignmentService
         $adminScope = $this->adminScopes->forUser($assignedBy);
         if (! $adminScope) {
             throw ValidationException::withMessages([
-                'event_participation_scope_id' => 'Manager does not hold an active authority projection.',
+                'event_participation_scope_id' => 'The manager has no active role.',
             ]);
         }
 

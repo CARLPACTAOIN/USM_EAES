@@ -1,0 +1,157 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="417pt" height="465pt" viewBox="0 0 417 465" font-family="Arial, Helvetica, sans-serif"><defs>
+<marker id="arr" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0.8 L10,5 L0,9.2 z"/></marker>
+<marker id="open" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="7" markerHeight="7" orient="auto" markerUnits="userSpaceOnUse"><path d="M0.5,0.8 L9.5,5 L0.5,9.2" fill="none" stroke="#000" stroke-width="1.1"/></marker>
+<marker id="tri" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="9" markerHeight="9" orient="auto" markerUnits="userSpaceOnUse"><path d="M0.5,0.5 L9.5,5 L0.5,9.5 z" fill="#fff" stroke="#000"/></marker>
+<marker id="dia" viewBox="0 0 14 10" refX="13.5" refY="5" markerWidth="11" markerHeight="8" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0.5,5 L7,0.8 L13.5,5 L7,9.2 z"/></marker>
+</defs><rect width="100%" height="100%" fill="#fff"/>
+<rect x="1.0" y="2.0" width="117.0" height="34.3" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="1.0" y="2.0" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="59.5" y="11.5" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">Event</text>
+<text x="4.0" y="23.9" font-size="6.70" text-anchor="start" fill="#000">+ title: string</text>
+<text x="4.0" y="32.3" font-size="6.70" text-anchor="start" fill="#000">+ lifecycle_phase: string</text>
+<rect x="150.0" y="2.0" width="117.0" height="55.1" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="150.0" y="2.0" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="208.5" y="11.5" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">EventParticipationScope</text>
+<text x="153.0" y="23.9" font-size="6.70" text-anchor="start" fill="#000">+ participation_role: string</text>
+<text x="153.0" y="32.3" font-size="6.70" text-anchor="start" fill="#000">+ ppa_status: string</text>
+<text x="153.0" y="40.7" font-size="6.70" text-anchor="start" fill="#000">+ status: string</text>
+<polyline points="150.0,44.7 267.0,44.7" fill="none" stroke="#000" stroke-width="0.6" stroke-linejoin="round"/>
+<text x="153.0" y="53.1" font-size="6.70" text-anchor="start" fill="#000">+ isApprovedForRuntime(): boolean</text>
+<rect x="299.0" y="2.0" width="117.0" height="34.3" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="299.0" y="2.0" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="357.5" y="11.5" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">User</text>
+<text x="302.0" y="23.9" font-size="6.70" text-anchor="start" fill="#000">+ name: string</text>
+<text x="302.0" y="32.3" font-size="6.70" text-anchor="start" fill="#000">+ email: string</text>
+<rect x="1.0" y="81.1" width="117.0" height="42.7" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="1.0" y="81.1" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="59.5" y="90.6" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">EventDaySession</text>
+<text x="4.0" y="103.0" font-size="6.70" text-anchor="start" fill="#000">+ name: string</text>
+<text x="4.0" y="111.4" font-size="6.70" text-anchor="start" fill="#000">+ start_time: time</text>
+<text x="4.0" y="119.8" font-size="6.70" text-anchor="start" fill="#000">+ end_time: time</text>
+<rect x="150.0" y="81.1" width="117.0" height="105.5" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="150.0" y="81.1" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="208.5" y="90.6" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">EventScannerAssignment</text>
+<text x="153.0" y="103.0" font-size="6.70" text-anchor="start" fill="#000">+ status: string</text>
+<text x="153.0" y="111.4" font-size="6.70" text-anchor="start" fill="#000">+ max_devices: integer</text>
+<text x="153.0" y="119.8" font-size="6.70" text-anchor="start" fill="#000">+ expires_at: datetime</text>
+<text x="153.0" y="128.2" font-size="6.70" text-anchor="start" fill="#000">+ closure_kind: string</text>
+<text x="153.0" y="136.6" font-size="6.70" text-anchor="start" fill="#000">+ routine_closed_at: datetime</text>
+<text x="153.0" y="145.0" font-size="6.70" text-anchor="start" fill="#000">+ revocation_reason: text</text>
+<polyline points="150.0,149.0 267.0,149.0" fill="none" stroke="#000" stroke-width="0.6" stroke-linejoin="round"/>
+<text x="153.0" y="157.4" font-size="6.70" text-anchor="start" fill="#000">+ isActive(): boolean</text>
+<text x="153.0" y="165.8" font-size="6.70" text-anchor="start" fill="#000">+ isActiveForSync(): boolean</text>
+<text x="153.0" y="174.2" font-size="6.70" text-anchor="start" fill="#000">+ markRevoked()</text>
+<text x="153.0" y="182.6" font-size="6.70" text-anchor="start" fill="#000">+ markExpired()</text>
+<rect x="299.0" y="81.1" width="117.0" height="59.6" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="299.0" y="81.1" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="357.5" y="89.1" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«service»</text>
+<text x="357.5" y="99.1" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">ScannerAssignmentService</text>
+<text x="302.0" y="111.5" font-size="6.70" text-anchor="start" fill="#000">+ eligibleUsers()</text>
+<text x="302.0" y="119.9" font-size="6.70" text-anchor="start" fill="#000">+ assign()</text>
+<text x="302.0" y="128.3" font-size="6.70" text-anchor="start" fill="#000">+ revoke()</text>
+<text x="302.0" y="136.7" font-size="6.70" text-anchor="start" fill="#000">+ closeRoutine()</text>
+<rect x="1.0" y="210.6" width="117.0" height="93.1" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="1.0" y="210.6" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="59.5" y="220.1" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">RawScan</text>
+<text x="4.0" y="232.5" font-size="6.70" text-anchor="start" fill="#000">+ qr_code_value: string</text>
+<text x="4.0" y="240.9" font-size="6.70" text-anchor="start" fill="#000">+ scan_type: string</text>
+<text x="4.0" y="249.3" font-size="6.70" text-anchor="start" fill="#000">+ scanned_at: datetime</text>
+<text x="4.0" y="257.7" font-size="6.70" text-anchor="start" fill="#000">+ manual_entry: boolean</text>
+<text x="4.0" y="266.1" font-size="6.70" text-anchor="start" fill="#000">+ dedup_key: string</text>
+<text x="4.0" y="274.5" font-size="6.70" text-anchor="start" fill="#000">+ elapsed_ms_since_anchor: bigint</text>
+<text x="4.0" y="282.9" font-size="6.70" text-anchor="start" fill="#000">+ server_received_at: datetime</text>
+<text x="4.0" y="291.3" font-size="6.70" text-anchor="start" fill="#000">+ processed_at: datetime</text>
+<text x="4.0" y="299.7" font-size="6.70" text-anchor="start" fill="#000">+ rejection_reason: string</text>
+<rect x="150.0" y="210.6" width="117.0" height="88.7" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="150.0" y="210.6" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="208.5" y="220.1" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">ScannerSession</text>
+<text x="153.0" y="232.5" font-size="6.70" text-anchor="start" fill="#000">+ device_id: string</text>
+<text x="153.0" y="240.9" font-size="6.70" text-anchor="start" fill="#000">+ status: string</text>
+<text x="153.0" y="249.3" font-size="6.70" text-anchor="start" fill="#000">+ issued_at: datetime</text>
+<text x="153.0" y="257.7" font-size="6.70" text-anchor="start" fill="#000">+ expires_at: datetime</text>
+<text x="153.0" y="266.1" font-size="6.70" text-anchor="start" fill="#000">+ last_seen_at: datetime</text>
+<text x="153.0" y="274.5" font-size="6.70" text-anchor="start" fill="#000">+ closure_kind: string</text>
+<text x="153.0" y="282.9" font-size="6.70" text-anchor="start" fill="#000">+ routine_closed_at: datetime</text>
+<polyline points="150.0,286.9 267.0,286.9" fill="none" stroke="#000" stroke-width="0.6" stroke-linejoin="round"/>
+<text x="153.0" y="295.3" font-size="6.70" text-anchor="start" fill="#000">+ allowsRoutineUpload(): boolean</text>
+<rect x="299.0" y="210.6" width="117.0" height="84.8" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="299.0" y="210.6" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="357.5" y="218.6" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«service»</text>
+<text x="357.5" y="228.6" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">ScannerSessionService</text>
+<text x="302.0" y="241.0" font-size="6.70" text-anchor="start" fill="#000">+ createSession()</text>
+<text x="302.0" y="249.4" font-size="6.70" text-anchor="start" fill="#000">+ issueTimeAnchor()</text>
+<text x="302.0" y="257.8" font-size="6.70" text-anchor="start" fill="#000">+ validateRequest()</text>
+<text x="302.0" y="266.2" font-size="6.70" text-anchor="start" fill="#000">+ validateScanTimestamp()</text>
+<text x="302.0" y="274.6" font-size="6.70" text-anchor="start" fill="#000">+ revoke()</text>
+<text x="302.0" y="283.0" font-size="6.70" text-anchor="start" fill="#000">+ closeRoutine()</text>
+<text x="302.0" y="291.4" font-size="6.70" text-anchor="start" fill="#000">+ reportDeviceLoss()</text>
+<rect x="1.0" y="327.7" width="117.0" height="42.8" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="1.0" y="327.7" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="59.5" y="335.7" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«job»</text>
+<text x="59.5" y="345.7" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">ResolveAttendanceJob</text>
+<text x="4.0" y="358.1" font-size="6.70" text-anchor="start" fill="#000">+ handle()</text>
+<text x="4.0" y="366.5" font-size="6.70" text-anchor="start" fill="#000">+ failed()</text>
+<rect x="150.0" y="327.7" width="117.0" height="51.2" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="150.0" y="327.7" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="208.5" y="335.7" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«service»</text>
+<text x="208.5" y="345.7" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">QueueOutboxService</text>
+<text x="153.0" y="358.1" font-size="6.70" text-anchor="start" fill="#000">+ recordAttendanceResolution()</text>
+<text x="153.0" y="366.5" font-size="6.70" text-anchor="start" fill="#000">+ dispatch()</text>
+<text x="153.0" y="374.9" font-size="6.70" text-anchor="start" fill="#000">+ dispatchPending()</text>
+<rect x="299.0" y="327.7" width="117.0" height="42.8" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="299.0" y="327.7" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="357.5" y="335.7" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«controller»</text>
+<text x="357.5" y="345.7" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">AttendanceSyncController</text>
+<text x="302.0" y="358.1" font-size="6.70" text-anchor="start" fill="#000">+ hydrate()</text>
+<text x="302.0" y="366.5" font-size="6.70" text-anchor="start" fill="#000">+ sync()</text>
+<rect x="1.0" y="402.9" width="117.0" height="59.5" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="1.0" y="402.9" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="59.5" y="412.4" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">AttendanceRecord</text>
+<text x="4.0" y="424.8" font-size="6.70" text-anchor="start" fill="#000">+ time_in: datetime</text>
+<text x="4.0" y="433.2" font-size="6.70" text-anchor="start" fill="#000">+ time_out: datetime</text>
+<text x="4.0" y="441.6" font-size="6.70" text-anchor="start" fill="#000">+ society_status: string</text>
+<text x="4.0" y="450.0" font-size="6.70" text-anchor="start" fill="#000">+ left_early: boolean</text>
+<text x="4.0" y="458.4" font-size="6.70" text-anchor="start" fill="#000">+ completion_status: string</text>
+<rect x="150.0" y="402.9" width="117.0" height="59.5" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="150.0" y="402.9" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="208.5" y="412.4" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">PendingStudentLink</text>
+<text x="153.0" y="424.8" font-size="6.70" text-anchor="start" fill="#000">+ qr_code_value: string</text>
+<text x="153.0" y="433.2" font-size="6.70" text-anchor="start" fill="#000">+ status: string</text>
+<text x="153.0" y="441.6" font-size="6.70" text-anchor="start" fill="#000">+ notes: text</text>
+<text x="153.0" y="450.0" font-size="6.70" text-anchor="start" fill="#000">+ resolved_at: datetime</text>
+<text x="153.0" y="458.4" font-size="6.70" text-anchor="start" fill="#000">+ flagged_at: datetime</text>
+<rect x="299.0" y="402.9" width="117.0" height="42.8" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="299.0" y="402.9" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="357.5" y="410.9" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«service»</text>
+<text x="357.5" y="420.9" font-size="6.58" text-anchor="middle" fill="#000" font-weight="bold">AttendanceSyncPersistenceService</text>
+<text x="302.0" y="433.3" font-size="6.70" text-anchor="start" fill="#000">+ persist()</text>
+<text x="302.0" y="441.7" font-size="6.70" text-anchor="start" fill="#000">+ persistWithResolutionOutbox()</text>
+<polyline points="118.0,14.0 150.0,14.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-start="url(#dia)"/>
+<text x="126.0" y="11.2" font-size="6.20" text-anchor="start" fill="#000">1</text>
+<text x="148.5" y="11.2" font-size="6.20" text-anchor="end" fill="#000">0..*</text>
+<polyline points="208.5,57.1 208.5,81.1" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<text x="211.0" y="64.6" font-size="6.20" text-anchor="start" fill="#000">0..1</text>
+<text x="211.0" y="78.1" font-size="6.20" text-anchor="start" fill="#000">0..*</text>
+<polyline points="322.5,36.3 322.5,68.1 248.5,68.1 248.5,81.1" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<text x="325.0" y="43.8" font-size="6.20" text-anchor="start" fill="#000">1</text>
+<text x="251.0" y="78.1" font-size="6.20" text-anchor="start" fill="#000">0..*</text>
+<polyline points="299.0,110.9 267.0,110.9" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="208.5,186.6 208.5,210.6" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<text x="211.0" y="194.1" font-size="6.20" text-anchor="start" fill="#000">0..1</text>
+<text x="211.0" y="207.6" font-size="6.20" text-anchor="start" fill="#000">0..*</text>
+<polyline points="59.5,123.8 59.5,210.6" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<text x="62.0" y="131.3" font-size="6.20" text-anchor="start" fill="#000">0..1</text>
+<text x="62.0" y="207.6" font-size="6.20" text-anchor="start" fill="#000">0..*</text>
+<polyline points="150.0,254.9 118.0,254.9" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<text x="147.5" y="252.1" font-size="6.20" text-anchor="end" fill="#000">0..1</text>
+<text x="119.5" y="252.1" font-size="6.20" text-anchor="start" fill="#000">0..*</text>
+<polyline points="357.5,140.7 357.5,210.6" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="299.0,253.0 267.0,253.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="357.5,327.7 357.5,295.4" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="357.5,370.5 357.5,402.9" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="299.0,434.9 267.0,434.9" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="322.5,402.9 322.5,389.9 243.5,389.9 243.5,378.9" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="150.0,349.1 118.0,349.1" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="59.5,327.7 59.5,303.7" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="59.5,370.5 59.5,402.9" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+</svg>

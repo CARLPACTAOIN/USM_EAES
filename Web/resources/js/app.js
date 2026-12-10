@@ -1,5 +1,8 @@
 import './bootstrap';
 import { Livewire, Alpine } from '../../vendor/livewire/livewire/dist/livewire.esm';
+import { enhanceSearchableSelects } from './searchable-select';
+import { initErrorSummaries } from './error-summary';
+import './modal';
 
 /* ─── Toast Notification System ──────────────────────────── */
 Alpine.data('toastManager', () => ({
@@ -397,6 +400,13 @@ Alpine.data('ppaPacketWorkspace', ({
         url.searchParams.set('section', num);
         window.history.replaceState({}, '', url);
         window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+
+    // An error summary link points at a field in a hidden section: show that section first (P2-04).
+    revealField(field) {
+        const section = field.closest('[x-show^="activeSection === "]');
+        const index = Number(section?.getAttribute('x-show').match(/activeSection === (\d)/)?.[1]);
+        if (index && index !== this.activeSection) this.setSection(index);
     },
 
     jumpTo(issue) {
@@ -996,6 +1006,107 @@ Alpine.data('eventDaysForm', (initialDays = [], initialQuestions = []) => ({
     }
 }));
 
+/* ─── Person Picker (x-person-picker, docs/ux ROADMAP P2-01) ─
+   Endpoint returns [{id, name, email, detail}]. Optional `params`
+   is a function returning extra query parameters (read per search). Dispatches
+   `person-selected` (detail: person) and `person-cleared` from its root. */
+Alpine.data('personPicker', (config) => ({
+    searchUrl: config.searchUrl,
+    minLength: config.minLength ?? 2,
+    query: config.query || '',
+    selected: config.selected || null,
+    results: [],
+    open: false,
+    loading: false,
+    searched: false,
+    activeIndex: -1,
+    requestId: 0,
+    get trimmed() {
+        return this.query.trim();
+    },
+    statusText() {
+        if (this.selected) return `Selected ${this.selected.name || this.selected.email}`;
+        if (!this.trimmed) return '';
+        if (this.trimmed.length < this.minLength) return `Type at least ${this.minLength} characters to search.`;
+        if (this.loading) return 'Searching…';
+        if (!this.searched) return '';
+        if (this.results.length === 0) return 'No account matches that search.';
+        return this.results.length === 1 ? '1 person found.' : `${this.results.length} people found.`;
+    },
+    async search() {
+        const query = this.trimmed;
+        const id = ++this.requestId;
+
+        if (query.length < this.minLength) {
+            this.results = [];
+            this.open = false;
+            this.loading = false;
+            this.searched = false;
+            this.activeIndex = -1;
+            return;
+        }
+
+        this.loading = true;
+
+        try {
+            const params = new URLSearchParams({ ...(typeof config.params === 'function' ? config.params() : {}), q: query });
+            const response = await fetch(`${this.searchUrl}?${params}`, {
+                headers: { 'Accept': 'application/json' },
+            });
+            const people = response.ok ? await response.json() : [];
+
+            if (id !== this.requestId) return;
+            this.results = Array.isArray(people) ? people : [];
+        } catch (error) {
+            if (id !== this.requestId) return;
+            this.results = [];
+        }
+
+        this.loading = false;
+        this.searched = true;
+        this.open = true;
+        this.activeIndex = this.results.length > 0 ? 0 : -1;
+    },
+    move(step) {
+        if (!this.open || this.results.length === 0) {
+            if (this.results.length > 0) this.open = true;
+            return;
+        }
+
+        this.activeIndex = (this.activeIndex + step + this.results.length) % this.results.length;
+        this.$nextTick(() => document.getElementById(this.optionId(this.activeIndex))?.scrollIntoView({ block: 'nearest' }));
+    },
+    choose(index = this.activeIndex) {
+        const person = this.results[index];
+        if (!person) return;
+
+        this.selected = person;
+        this.open = false;
+        this.activeIndex = -1;
+        this.$dispatch('person-selected', person);
+        this.$nextTick(() => this.$refs.change?.focus());
+    },
+    close() {
+        this.open = false;
+        this.activeIndex = -1;
+    },
+    clear(focus = true) {
+        this.selected = null;
+        this.query = '';
+        this.results = [];
+        this.searched = false;
+        this.close();
+        this.$dispatch('person-cleared');
+        if (focus) this.$nextTick(() => this.$refs.input?.focus());
+    },
+    optionId(index) {
+        return `${this.$root.id}-option-${index}`;
+    },
+    initial() {
+        return ((this.selected?.name || this.selected?.email || '?').trim().charAt(0) || '?').toUpperCase();
+    },
+}));
+
 /* ─── Admin Access Assignment Form ───────────────────────── */
 Alpine.data('adminAssignmentForm', (config) => ({
     searchUrl: config.searchUrl,
@@ -1007,9 +1118,6 @@ Alpine.data('adminAssignmentForm', (config) => ({
     email: config.oldEmail || '',
     studentId: config.oldStudentId || '',
     name: config.oldName || '',
-    searchQuery: config.oldPersonQuery || '',
-    results: [],
-    showResults: false,
     userLocked: !!(config.oldEmail || config.oldStudentId),
     accountMode: config.oldAccountMode || 'search',
     roleTypes: {
@@ -1019,53 +1127,33 @@ Alpine.data('adminAssignmentForm', (config) => ({
         'Academic Unit Admin': 'academic_unit',
         'Office Event Admin': 'administrative_office',
     },
-    async searchUsers() {
-        if (this.searchQuery.trim().length < 2) {
-            this.results = [];
-            this.showResults = false;
-            return;
-        }
-
-        try {
-            const response = await fetch(`${this.searchUrl}?q=${encodeURIComponent(this.searchQuery.trim())}`, {
-                headers: { 'Accept': 'application/json' },
-            });
-
-            this.results = response.ok ? await response.json() : [];
-            this.showResults = this.results.length > 0;
-        } catch (error) {
-            this.results = [];
-            this.showResults = false;
-        }
-    },
     selectUser(user) {
         this.email = user.email || '';
         this.studentId = user.student_id_number || '';
         this.name = user.name || '';
-        this.searchQuery = user.email || user.student_id_number || user.name || '';
         this.userLocked = true;
         this.accountMode = 'search';
-        this.showResults = false;
     },
     clearUser() {
         this.email = '';
         this.studentId = '';
         this.name = '';
-        this.searchQuery = '';
         this.userLocked = false;
-        this.results = [];
-        this.showResults = false;
     },
     setAccountMode(mode) {
         this.accountMode = mode;
         this.clearUser();
+
+        const picker = this.$root.querySelector('#assign-admin-person');
+        if (picker) Alpine.$data(picker).clear(mode === 'search');
     },
     prepareSubmit() {
         if (this.accountMode !== 'search' || this.userLocked) {
             return;
         }
 
-        const query = this.searchQuery.trim();
+        const picker = this.$root.querySelector('#assign-admin-person');
+        const query = picker ? Alpine.$data(picker).query.trim() : '';
 
         if (!query || this.email || this.studentId) {
             return;
@@ -1076,10 +1164,6 @@ Alpine.data('adminAssignmentForm', (config) => ({
         } else {
             this.studentId = query;
         }
-    },
-    userInitial() {
-        const source = (this.name || this.email || '?').trim();
-        return source.charAt(0).toUpperCase();
     },
     scopeSummary() {
         if (this.role === 'USG Admin') return 'USG organization scope';
@@ -1393,6 +1477,14 @@ Alpine.data('confirmAction', () => ({
 }));
 
 Livewire.start();
+window.Alpine ??= Alpine;
+
+// Long native selects marked data-searchable become filterable comboboxes (P2-03); Alpine must be running first.
+// Error summaries run after it so their links point at the combobox, and after dialogs re-open (P2-04).
+const enhanceSelects = () => { enhanceSearchableSelects(); setTimeout(initErrorSummaries, 0); };
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', enhanceSelects);
+else queueMicrotask(enhanceSelects);
+Livewire.hook('morphed', () => queueMicrotask(enhanceSelects));
 
 // A table that does not fit its container reads as a list of records, so each cell carries its column name.
 const stackTables = () => document.querySelectorAll('.analytics-table, .data-table').forEach((table) => {

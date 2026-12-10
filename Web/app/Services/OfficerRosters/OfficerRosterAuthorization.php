@@ -132,8 +132,24 @@ class OfficerRosterAuthorization
             ->whereIn('role_name', [...AdminAssignmentService::OSA_ASSIGNABLE_ROLES, 'HR Admin']);
         $this->scopeAuthorityYear($assignments, $schoolYear);
 
-        return $query->where(function (Builder $query) use ($user, $schoolYear, $assignments): void {
+        // Verified incoming officers act for the active year during the transition (F-086).
+        $incoming = SchoolYear::incomingDuringTransition();
+        if ($incoming && $schoolYear?->status === SchoolYear::STATUS_ACTIVE) {
+            $assignments->orWhere(fn (Builder $query) => $query->currentlyEffective()
+                ->where('user_id', $user->id)
+                ->where('school_year_id', $incoming->id)
+                ->where('source_type', AdminAssignment::SOURCE_VERIFIED_OFFICER));
+        }
+
+        // During a transition, outgoing officers reach their organization's incoming-year roster (F-085).
+        $incoming = SchoolYear::incomingDuringTransition();
+        $outgoingOrganizations = $incoming && $schoolYear?->is($incoming)
+            ? $this->accessibleOrganizations($user, SchoolYear::active())->select('id')
+            : null;
+
+        return $query->where(function (Builder $query) use ($user, $schoolYear, $assignments, $outgoingOrganizations): void {
             $query->whereIn('id', $assignments->select('organization_id'))
+                ->when($outgoingOrganizations, fn (Builder $query) => $query->orWhereIn('id', $outgoingOrganizations))
                 ->orWhereIn('id', $this->adviserAppointments($schoolYear)->where('user_id', $user->id)->select('organization_id'))
                 ->orWhereIn('id', OrganizationOfficerRoster::query()
                     ->whereIn('id', $this->outgoingOfficers()->where('user_id', $user->id)->select('officer_roster_id'))

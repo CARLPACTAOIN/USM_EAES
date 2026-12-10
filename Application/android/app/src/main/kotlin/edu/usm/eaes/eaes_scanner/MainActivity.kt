@@ -20,6 +20,11 @@ class MainActivity : FlutterActivity() {
             flutterEngine.dartExecutor.binaryMessenger,
             "edu.usm.eaes/device_identity"
         ).setMethodCallHandler { call, result ->
+            if (call.method == "appVersion") {
+                result.success(packageManager.getPackageInfo(packageName, 0).versionName)
+                return@setMethodCallHandler
+            }
+
             if (call.method != "deviceId") {
                 result.notImplemented()
                 return@setMethodCallHandler

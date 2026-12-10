@@ -1,25 +1,23 @@
 <div wire:poll.30s>
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
-        <div>
-            <h1 class="text-2xl font-display text-(--color-text-primary)">Notifications</h1>
-            <p class="text-sm text-(--color-text-secondary) mt-1">Invitations, participant PPA updates, reminders, and review receipts</p>
-        </div>
+    <x-page-header title="Notifications" description="Review invitations, participant PPA updates, reminders, and review receipts.">
         @if($unreadCount > 0)
-            <button type="button"
-                    class="btn btn-secondary"
-                    wire:click="markAllRead"
-                    wire:loading.attr="disabled"
-                    wire:target="markAllRead">
-                <span wire:loading.remove wire:target="markAllRead">Mark all read</span>
-                <span wire:loading wire:target="markAllRead">Updating...</span>
-            </button>
+            <x-slot:actions>
+                <button type="button"
+                        class="btn btn-secondary"
+                        wire:click="markAllRead"
+                        wire:loading.attr="disabled"
+                        wire:target="markAllRead">
+                    <span wire:loading.remove wire:target="markAllRead">Mark all read</span>
+                    <span wire:loading wire:target="markAllRead">Updating...</span>
+                </button>
+            </x-slot:actions>
         @endif
-    </div>
+    </x-page-header>
 
     @if($needsActionItems->isNotEmpty())
         <section class="notification-action-strip mb-6" aria-label="Needs action">
             <div>
-                <p class="notification-strip-kicker">Needs Action</p>
+                <p class="notification-strip-kicker">Needs action</p>
                 <h2 class="notification-strip-title">{{ $needsActionItems->count() }} {{ Str::plural('item', $needsActionItems->count()) }} waiting</h2>
             </div>
             <div class="notification-strip-list">
@@ -37,8 +35,7 @@
     @endif
 
     <div class="card overflow-hidden">
-        <div class="card-header flex items-center justify-between gap-3">
-            <h2 class="font-semibold text-(--color-text-primary)">Notification Center</h2>
+        <div class="card-header flex items-center justify-end">
             <span class="badge badge-pending">{{ $unreadCount }} unread</span>
         </div>
         <div class="card-body p-0 divide-y divide-(--color-border)" aria-live="polite" aria-busy="false" wire:loading.attr="aria-busy">
@@ -53,7 +50,7 @@
                     <span class="notification-dot notification-dot-{{ $severity }}" aria-hidden="true"></span>
                     <div class="min-w-0 flex-1">
                         <div class="flex flex-wrap items-center gap-2">
-                            <h3 class="notification-title">{{ $data['title'] ?? 'Notification' }}</h3>
+                            <h2 class="notification-title">{{ $data['title'] ?? 'Notification' }}</h2>
                             @if($isUnread)
                                 <span class="badge badge-submitted">Unread</span>
                             @endif
@@ -61,6 +58,13 @@
                                 <span class="badge badge-pending">Needs action</span>
                             @endif
                         </div>
+                        @php
+                            $event = $events->get($data['event_id'] ?? '');
+                            $eventUrl = $event ? app(\App\Services\EventAccessGuard::class)->workspaceUrl($event, auth()->user()) : null;
+                        @endphp
+                        @if($eventUrl)
+                            <p class="text-sm"><a class="text-link" href="{{ $eventUrl }}">{{ $event->title }}</a></p>
+                        @endif
                         <p class="notification-body">{{ $data['body'] ?? '' }}</p>
                         <p class="notification-meta">
                             {{ $notification->created_at?->diffForHumans() }}

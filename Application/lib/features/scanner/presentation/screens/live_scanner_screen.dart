@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../../../../config/app_colors.dart';
 import '../../../../config/app_config.dart';
@@ -39,6 +40,8 @@ class _LiveScannerScreenState extends State<LiveScannerScreen> {
   /// Holds the raw value currently sitting in the camera frame; cleared once
   /// the camera reports no detections for [AppConfig.frameClearMs].
   String? _valueInFrame;
+  String? _handledValueInFrame;
+  bool _reportedFrameRepeat = false;
   Timer? _frameClearTimer;
 
   ScannerController get _ctrl => widget.controller;
@@ -59,7 +62,7 @@ class _LiveScannerScreenState extends State<LiveScannerScreen> {
     if (_showDuplicateOverlay) {
       return ViewfinderProcessingState.duplicate;
     }
-    if (_scanThrottled) {
+    if (_scanThrottled && _ctrl.lastScanResult?.success == true) {
       return ViewfinderProcessingState.captured;
     }
     return ViewfinderProcessingState.idle;
@@ -96,25 +99,30 @@ class _LiveScannerScreenState extends State<LiveScannerScreen> {
     _frameClearTimer?.cancel();
     _frameClearTimer = Timer(
       Duration(milliseconds: AppConfig.frameClearMs),
-      () => _valueInFrame = null,
+      _clearFrame,
     );
   }
 
-  Future<void> _handleScan(dynamic capture) async {
-    if (!_ctrl.hasSession) return;
+  void _clearFrame() {
+    _valueInFrame = null;
+    _handledValueInFrame = null;
+    _reportedFrameRepeat = false;
+  }
 
-    final barcodes = (capture as dynamic).barcodes as List<dynamic>;
-    final rawValue = barcodes
-        .map((b) => b.rawValue as String?)
+  Future<void> _handleScan(BarcodeCapture capture) async {
+    if (!_ctrl.hasSession || _showManualEntry) return;
+
+    final rawValue = capture.barcodes
+        .map((barcode) => barcode.rawValue?.trim())
         .whereType<String>()
-        .where((v) => v.trim().isNotEmpty)
+        .where((value) => value.isNotEmpty)
         .firstOrNull;
 
     if (rawValue == null) return;
 
     // Keep frame-presence tracking fresh on every detection (even while saving
     // or throttled) so the "must leave frame" guard stays accurate.
-    final sameValueStillInFrame = rawValue == _valueInFrame;
+    if (rawValue != _valueInFrame) _clearFrame();
     _valueInFrame = rawValue;
     _armFrameClearTimer();
 
@@ -122,9 +130,20 @@ class _LiveScannerScreenState extends State<LiveScannerScreen> {
     if (_ctrl.isSavingScan || _scanThrottled) return;
 
     // Guard 2 (optional): same code has not left the frame yet.
-    if (AppConfig.requireQrExitFrame && sameValueStillInFrame) return;
+    if (AppConfig.requireQrExitFrame && rawValue == _handledValueInFrame) {
+      if (!_reportedFrameRepeat) {
+        _reportedFrameRepeat = true;
+        _showDuplicateFeedback();
+      }
+      return;
+    }
 
     final result = await _ctrl.recordQr(rawValue);
+    if (!mounted || _showManualEntry) return;
+    if ((result.success || result.isDuplicate) && rawValue == _valueInFrame) {
+      _handledValueInFrame = rawValue;
+      _reportedFrameRepeat = result.isDuplicate;
+    }
     if (result.success) {
       _startScanThrottle();
     } else if (result.isDuplicate) {
@@ -143,20 +162,24 @@ class _LiveScannerScreenState extends State<LiveScannerScreen> {
     }
 
     final result = await _ctrl.recordQr(value, manual: true);
-    if (!result.success && !result.isDuplicate) {
-      setState(() => _manualError = result.detail);
+    if (!mounted || !_showManualEntry) return;
+    if (!result.success) {
+      setState(
+        () => _manualError = result.isDuplicate ? result.title : result.detail,
+      );
       return;
     }
 
-    if (result.success) {
-      _manualController.clear();
-      setState(() {
-        _manualError = null;
-        _showManualEntry = false;
-      });
-    } else if (result.isDuplicate) {
-      _showDuplicateFeedback();
-    }
+    _manualController.clear();
+    _closeManualEntry();
+  }
+
+  void _closeManualEntry() {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _manualError = null;
+      _showManualEntry = false;
+    });
   }
 
   @override
@@ -183,6 +206,7 @@ class _LiveScannerScreenState extends State<LiveScannerScreen> {
           ),
           child: Scaffold(
             backgroundColor: Colors.transparent,
+            resizeToAvoidBottomInset: _showManualEntry,
             appBar: _ScannerAppBar(
               ctrl: _ctrl,
               scanType: scanType,
@@ -190,70 +214,69 @@ class _LiveScannerScreenState extends State<LiveScannerScreen> {
               pendingCount: pendingCount + _ctrl.failedCount,
             ),
             body: SafeArea(
-              child: Column(
-                children: [
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                      child: ScannerViewfinder(
-                        active: _ctrl.hasSession,
-                        processingState: _processingState,
-                        onDetect: _handleScan,
+              child: _showManualEntry
+                  ? SingleChildScrollView(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: _ManualEntryPanel(
+                        controller: _manualController,
+                        errorText: _manualError,
+                        onSubmit: _handleManualScan,
+                        onDismiss: _closeManualEntry,
                       ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 250),
-                    child: _ctrl.lastScanResult != null
-                        ? Padding(
-                            key: ValueKey(_ctrl.lastScanResult?.title),
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            child: ScanResultCard(
-                              result: _ctrl.lastScanResult!,
-                              compact: true,
+                    )
+                  : Column(
+                      children: [
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                            child: ScannerViewfinder(
+                              active: _ctrl.hasSession,
+                              processingState: _processingState,
+                              onDetect: _handleScan,
                             ),
-                          )
-                        : const SizedBox.shrink(key: ValueKey('no-result')),
-                  ),
-                  const SizedBox(height: 12),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: SyncSummaryStrip(controller: _ctrl),
-                  ),
-                  const SizedBox(height: 12),
-                  AnimatedSize(
-                    duration: const Duration(milliseconds: 250),
-                    curve: Curves.easeOutCubic,
-                    child: _showManualEntry
-                        ? _ManualEntryPanel(
-                            controller: _manualController,
-                            errorText: _manualError,
-                            onSubmit: _handleManualScan,
-                            onDismiss: () => setState(() {
-                              _showManualEntry = false;
-                              _manualError = null;
-                            }),
-                          )
-                        : const SizedBox.shrink(),
-                  ),
-                  _BottomActionRow(
-                    ctrl: _ctrl,
-                    isTimeIn: isTimeIn,
-                    pendingCount: pendingCount,
-                    onManualEntry: () => setState(() {
-                      _showManualEntry = !_showManualEntry;
-                      _manualError = null;
-                    }),
-                    onSwitchMode: () {
-                      _ctrl.setScanType(
-                        isTimeIn ? ScanType.timeOut : ScanType.timeIn,
-                      );
-                    },
-                    onSync: _ctrl.syncPending,
-                  ),
-                ],
-              ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 250),
+                          child: _ctrl.lastScanResult != null
+                              ? Padding(
+                                  key: ValueKey(_ctrl.lastScanResult?.title),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                  ),
+                                  child: ScanResultCard(
+                                    result: _ctrl.lastScanResult!,
+                                    compact: true,
+                                  ),
+                                )
+                              : const SizedBox.shrink(
+                                  key: ValueKey('no-result'),
+                                ),
+                        ),
+                        const SizedBox(height: 12),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: SyncSummaryStrip(controller: _ctrl),
+                        ),
+                        const SizedBox(height: 12),
+                        _BottomActionRow(
+                          ctrl: _ctrl,
+                          isTimeIn: isTimeIn,
+                          pendingCount: pendingCount,
+                          onManualEntry: () => setState(() {
+                            _clearFrame();
+                            _showManualEntry = true;
+                          }),
+                          onSwitchMode: () {
+                            _ctrl.setScanType(
+                              isTimeIn ? ScanType.timeOut : ScanType.timeIn,
+                            );
+                          },
+                          onSync: _ctrl.syncPending,
+                        ),
+                      ],
+                    ),
             ),
           ),
         );
@@ -579,11 +602,14 @@ class _ManualEntryPanel extends StatelessWidget {
                 color: AppColors.usmGold.withValues(alpha: 0.70),
               ),
               const SizedBox(width: 8),
-              Text(
-                'Manual Student ID Entry',
-                style: theme.textTheme.titleSmall?.copyWith(color: c.onSurface),
+              Expanded(
+                child: Text(
+                  'Manual Student ID Entry',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: c.onSurface,
+                  ),
+                ),
               ),
-              const Spacer(),
               IconButton(
                 icon: const Icon(Icons.close_rounded, size: 20),
                 onPressed: onDismiss,

@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="417pt" height="420pt" viewBox="0 0 417 420" font-family="Arial, Helvetica, sans-serif"><defs>
+<marker id="arr" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0.8 L10,5 L0,9.2 z"/></marker>
+<marker id="open" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="7" markerHeight="7" orient="auto" markerUnits="userSpaceOnUse"><path d="M0.5,0.8 L9.5,5 L0.5,9.2" fill="none" stroke="#000" stroke-width="1.1"/></marker>
+<marker id="tri" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="9" markerHeight="9" orient="auto" markerUnits="userSpaceOnUse"><path d="M0.5,0.5 L9.5,5 L0.5,9.5 z" fill="#fff" stroke="#000"/></marker>
+<marker id="dia" viewBox="0 0 14 10" refX="13.5" refY="5" markerWidth="11" markerHeight="8" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0.5,5 L7,0.8 L13.5,5 L7,9.2 z"/></marker>
+</defs><rect width="100%" height="100%" fill="#fff"/>
+<rect x="110.0" y="8.0" width="197.0" height="404.0" rx="0" fill="#fff" stroke="#000" stroke-width="1"/>
+<text x="208.5" y="21.9" font-size="8.20" text-anchor="middle" fill="#000" font-weight="bold">Officer and Organization Governance</text>
+<polyline points="61.0,48.0 123.0,51.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="61.0,48.0 123.0,93.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="61.0,48.0 123.0,135.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="356.0,48.0 294.0,51.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="356.0,48.0 294.0,93.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="356.0,48.0 294.0,135.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="61.0,216.0 123.0,51.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="61.0,216.0 123.0,135.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="61.0,216.0 123.0,177.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="61.0,216.0 123.0,219.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="61.0,216.0 123.0,261.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="61.0,216.0 123.0,93.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="356.0,384.0 294.0,51.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="356.0,384.0 294.0,93.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="356.0,384.0 294.0,135.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="356.0,384.0 294.0,177.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="356.0,384.0 294.0,219.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="356.0,384.0 294.0,261.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="356.0,384.0 294.0,303.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="356.0,384.0 294.0,345.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="356.0,384.0 294.0,387.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<ellipse cx="208.5" cy="51.0" rx="85.5" ry="17.0" fill="#fff" stroke="#000" stroke-width=".8"/>
+<text x="208.5" y="53.6" font-size="7.30" text-anchor="middle" fill="#000">UC-10: Submit Officer Change Request</text>
+<ellipse cx="208.5" cy="93.0" rx="85.5" ry="17.0" fill="#fff" stroke="#000" stroke-width=".8"/>
+<text x="208.5" y="95.6" font-size="7.30" text-anchor="middle" fill="#000">UC-06: Draft Officer Roster</text>
+<ellipse cx="208.5" cy="135.0" rx="85.5" ry="17.0" fill="#fff" stroke="#000" stroke-width=".8"/>
+<text x="208.5" y="137.6" font-size="7.30" text-anchor="middle" fill="#000">UC-07: Submit Officer Roster</text>
+<ellipse cx="208.5" cy="177.0" rx="85.5" ry="17.0" fill="#fff" stroke="#000" stroke-width=".8"/>
+<text x="208.5" y="179.6" font-size="7.30" text-anchor="middle" fill="#000">UC-08: Verify Officer Roster</text>
+<ellipse cx="208.5" cy="219.0" rx="85.5" ry="17.0" fill="#fff" stroke="#000" stroke-width=".8"/>
+<text x="208.5" y="221.6" font-size="7.30" text-anchor="middle" fill="#000">UC-09: Request Roster Changes</text>
+<ellipse cx="208.5" cy="261.0" rx="85.5" ry="17.0" fill="#fff" stroke="#000" stroke-width=".8"/>
+<text x="208.5" y="263.6" font-size="7.30" text-anchor="middle" fill="#000">UC-11: Review Officer Change Request</text>
+<ellipse cx="208.5" cy="303.0" rx="85.5" ry="17.0" fill="#fff" stroke="#000" stroke-width=".8"/>
+<text x="208.5" y="305.6" font-size="7.30" text-anchor="middle" fill="#000">UC-12: Manage Institutional Master Data</text>
+<ellipse cx="208.5" cy="345.0" rx="85.5" ry="17.0" fill="#fff" stroke="#000" stroke-width=".8"/>
+<text x="208.5" y="343.5" font-size="7.30" text-anchor="middle" fill="#000">UC-13: Manage School Years and Transition</text>
+<text x="208.5" y="351.6" font-size="7.30" text-anchor="middle" fill="#000">Periods</text>
+<ellipse cx="208.5" cy="387.0" rx="85.5" ry="17.0" fill="#fff" stroke="#000" stroke-width=".8"/>
+<text x="208.5" y="389.6" font-size="7.30" text-anchor="middle" fill="#000">UC-14: Record Reasoned Authority Override</text>
+<circle cx="50.0" cy="38.0" r="4.2" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<polyline points="50.0,42.2 50.0,54.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="43.0,46.5 57.0,46.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="50.0,54.0 44.0,62.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="50.0,54.0 56.0,62.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<text x="50.0" y="70.0" font-size="7.4" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke">President</text>
+<circle cx="367.0" cy="38.0" r="4.2" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<polyline points="367.0,42.2 367.0,54.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="360.0,46.5 374.0,46.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="367.0,54.0 361.0,62.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="367.0,54.0 373.0,62.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<text x="367.0" y="70.0" font-size="7.4" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke">Secretary</text>
+<circle cx="50.0" cy="206.0" r="4.2" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<polyline points="50.0,210.2 50.0,222.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="43.0,214.5 57.0,214.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="50.0,222.0 44.0,230.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="50.0,222.0 56.0,230.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<text x="50.0" y="238.0" font-size="7.4" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke">Organization</text>
+<text x="50.0" y="246.6" font-size="7.4" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke">Adviser</text>
+<circle cx="367.0" cy="374.0" r="4.2" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<polyline points="367.0,378.2 367.0,390.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="360.0,382.5 374.0,382.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="367.0,390.0 361.0,398.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="367.0,390.0 373.0,398.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<text x="367.0" y="406.0" font-size="7.4" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke">OSA Admin</text>
+</svg>

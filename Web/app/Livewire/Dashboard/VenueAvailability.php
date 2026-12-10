@@ -4,20 +4,27 @@ namespace App\Livewire\Dashboard;
 
 use App\Services\VenueAvailabilityService;
 use Illuminate\Contracts\View\View;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 
 class VenueAvailability extends Component
 {
+    #[Url]
     public string $date = '';
 
+    #[Url]
     public string $startTime = '';
 
+    #[Url]
     public string $endTime = '';
 
+    #[Url]
     public string $search = '';
 
+    #[Url]
     public string $status = 'all';
 
+    #[Url]
     public string $source = 'all';
 
     public function mount(): void

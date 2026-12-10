@@ -1,6 +1,6 @@
 # Eventia walkthrough roadmap
 
-The owner drives the UI, one task at a time. Findings are discussed before any code change. Database: `eaes`, port 8000. On 2026-12-02 the owner approved wiping `eaes` (seeded dummy data); no other database may be reset. Code baseline: `39ba213` plus a large uncommitted working tree.
+Stages 0 to 13: the owner drove the UI, one task at a time. From Stage 14 (owner decision 2026-12-09), Claude drives the UI with Playwright and dev login, logs results and findings, and batches fixes for owner approval at the end of each stage. The owner joins only for the phone: Google sign-in in the app and camera scanning. Setup through tinker is limited to scenario data and is logged. Findings are discussed before any code change. Database: `eaes`, port 8000. On 2026-12-02 the owner approved wiping `eaes` (seeded dummy data); no other database may be reset. Code baseline: `39ba213` plus a large uncommitted working tree.
 
 Scenario: USM deploys Eventia for A.Y. 2026-2027. PSITS (CEIT, ICT Department) hosts an ICT event with a participating organization.
 

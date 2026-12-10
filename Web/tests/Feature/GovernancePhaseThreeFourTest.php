@@ -19,10 +19,12 @@ use App\Services\ParticipantPpaPacketService;
 use App\Services\ProposalWorkflowAssignmentResolver;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\BuildsParticipantReviewers;
 use Tests\TestCase;
 
 class GovernancePhaseThreeFourTest extends TestCase
 {
+    use BuildsParticipantReviewers;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -81,7 +83,7 @@ class GovernancePhaseThreeFourTest extends TestCase
         $otherDepartment = Department::factory()->for($college)->create();
         $program = Program::factory()->for($otherDepartment)->create();
         $organization = $this->organization($department);
-        $url = route('dashboard.admin-access');
+        $url = route('dashboard.organizations.index');
         $payload = [
             'name' => 'Academic organization', 'acronym' => 'ACAD', 'type' => 'academic_unit',
             'college_id' => $college->id, 'department_id' => $department->id,
@@ -133,7 +135,7 @@ class GovernancePhaseThreeFourTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['target_id' => $first->id, 'action' => 'revoke-admin-assignment', 'admin_id' => $osa->id]);
         $this->assertDatabaseHas('audit_logs', ['target_id' => $second->id, 'action' => 'create-admin-assignment', 'admin_id' => $osa->id]);
 
-        $this->get(route('dashboard.admin-access'))->assertOk()->assertSee('Institutional appointments')->assertSee($replacement->name);
+        $this->get(route('dashboard.admin-access', ['tab' => 'approvers']))->assertOk()->assertSee('Appoint approver')->assertSee($replacement->name);
         $this->post(route('dashboard.institutional-appointments.revoke', $second), ['reason' => 'End of designation'])
             ->assertSessionHasNoErrors();
         $this->assertSame('End of designation', $second->fresh()->revocation_reason);
@@ -193,9 +195,12 @@ class GovernancePhaseThreeFourTest extends TestCase
     {
         $osa = User::factory()->create()->assignRole('Super Admin (OSA)');
         $event = Event::factory()->for($this->organization())->for(SchoolYear::factory())->create();
+        $participantOrganization = $this->organization();
+        // Participant PPAs open with President Endorsement; give the org a verified President so OSA is the unresolved step.
+        $this->participantReviewers($participantOrganization, $event->schoolYear, User::factory()->create());
         $scope = EventParticipationScope::create([
             'event_id' => $event->id,
-            'organization_id' => $this->organization()->id,
+            'organization_id' => $participantOrganization->id,
             'participation_role' => EventParticipationScope::ROLE_PARTICIPANT,
             'participant_type' => 'non_academic_org',
             'participant_name_snapshot' => 'Participant organization',

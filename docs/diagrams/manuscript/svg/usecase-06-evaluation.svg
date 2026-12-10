@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="417pt" height="430pt" viewBox="0 0 417 430" font-family="Arial, Helvetica, sans-serif"><defs>
+<marker id="arr" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0.8 L10,5 L0,9.2 z"/></marker>
+<marker id="open" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="7" markerHeight="7" orient="auto" markerUnits="userSpaceOnUse"><path d="M0.5,0.8 L9.5,5 L0.5,9.2" fill="none" stroke="#000" stroke-width="1.1"/></marker>
+<marker id="tri" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="9" markerHeight="9" orient="auto" markerUnits="userSpaceOnUse"><path d="M0.5,0.5 L9.5,5 L0.5,9.5 z" fill="#fff" stroke="#000"/></marker>
+<marker id="dia" viewBox="0 0 14 10" refX="13.5" refY="5" markerWidth="11" markerHeight="8" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0.5,5 L7,0.8 L13.5,5 L7,9.2 z"/></marker>
+</defs><rect width="100%" height="100%" fill="#fff"/>
+<rect x="165.0" y="22.0" width="175.0" height="386.0" rx="0" fill="#fff" stroke="#000" stroke-width="1"/>
+<text x="252.5" y="35.9" font-size="8.20" text-anchor="middle" fill="#000" font-weight="bold">Evaluation, Analytics, and Reporting</text>
+<polyline points="123.0,67.0 178.0,66.5" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="123.0,67.0 178.0,111.5" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="371.0,67.0 327.0,66.5" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="371.0,67.0 327.0,111.5" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="123.0,227.0 178.0,156.5" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="123.0,227.0 178.0,201.5" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="123.0,227.0 178.0,246.5" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="123.0,227.0 178.0,291.5" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="123.0,227.0 178.0,336.5" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="371.0,378.5 327.0,381.5" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<ellipse cx="252.5" cy="66.5" rx="74.5" ry="18.5" fill="#fff" stroke="#000" stroke-width=".8"/>
+<text x="252.5" y="65.0" font-size="7.30" text-anchor="middle" fill="#000">UC-44: Submit Optional Event</text>
+<text x="252.5" y="73.1" font-size="7.30" text-anchor="middle" fill="#000">Evaluation</text>
+<ellipse cx="252.5" cy="111.5" rx="74.5" ry="18.5" fill="#fff" stroke="#000" stroke-width=".8"/>
+<text x="252.5" y="110.0" font-size="7.30" text-anchor="middle" fill="#000">UC-45: View Personal Evaluation</text>
+<text x="252.5" y="118.1" font-size="7.30" text-anchor="middle" fill="#000">Response Status</text>
+<ellipse cx="252.5" cy="156.5" rx="74.5" ry="18.5" fill="#fff" stroke="#000" stroke-width=".8"/>
+<text x="252.5" y="155.0" font-size="7.30" text-anchor="middle" fill="#000">UC-46: Review Deterministic</text>
+<text x="252.5" y="163.1" font-size="7.30" text-anchor="middle" fill="#000">Attendance Summaries</text>
+<ellipse cx="252.5" cy="201.5" rx="74.5" ry="18.5" fill="#fff" stroke="#000" stroke-width=".8"/>
+<text x="252.5" y="200.0" font-size="7.30" text-anchor="middle" fill="#000">UC-47: Review Deterministic</text>
+<text x="252.5" y="208.1" font-size="7.30" text-anchor="middle" fill="#000">Evaluation Summaries</text>
+<ellipse cx="252.5" cy="246.5" rx="74.5" ry="18.5" fill="#fff" stroke="#000" stroke-width=".8"/>
+<text x="252.5" y="245.0" font-size="7.30" text-anchor="middle" fill="#000">UC-48: Review Protected Evaluation</text>
+<text x="252.5" y="253.1" font-size="7.30" text-anchor="middle" fill="#000">Comments</text>
+<ellipse cx="252.5" cy="291.5" rx="74.5" ry="18.5" fill="#fff" stroke="#000" stroke-width=".8"/>
+<text x="252.5" y="290.0" font-size="7.30" text-anchor="middle" fill="#000">UC-49: Apply Authorized Scope and</text>
+<text x="252.5" y="298.1" font-size="7.30" text-anchor="middle" fill="#000">Demographic Filters</text>
+<ellipse cx="252.5" cy="336.5" rx="74.5" ry="18.5" fill="#fff" stroke="#000" stroke-width=".8"/>
+<text x="252.5" y="335.0" font-size="7.30" text-anchor="middle" fill="#000">UC-50: Export Authorized PDF or</text>
+<text x="252.5" y="343.1" font-size="7.30" text-anchor="middle" fill="#000">Spreadsheet Report</text>
+<ellipse cx="252.5" cy="381.5" rx="74.5" ry="18.5" fill="#fff" stroke="#000" stroke-width=".8"/>
+<text x="252.5" y="380.0" font-size="7.30" text-anchor="middle" fill="#000">UC-51: Review University-Wide</text>
+<text x="252.5" y="388.1" font-size="7.30" text-anchor="middle" fill="#000">Organization Indicators</text>
+<polyline points="382.0,410.0 382.0,424.0 112.0,424.0 112.0,262.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round" marker-end="url(#tri)"/>
+<polyline points="69.5,117.0 69.5,362.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="43.0,117.0 69.5,117.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="43.0,177.0 69.5,177.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="43.0,237.0 69.5,237.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="43.0,297.0 69.5,297.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="43.0,362.0 69.5,362.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="69.5,227.0 102.0,227.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round" marker-end="url(#tri)"/>
+<circle cx="112.0" cy="57.0" r="4.2" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<polyline points="112.0,61.2 112.0,73.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="105.0,65.5 119.0,65.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="112.0,73.0 106.0,81.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="112.0,73.0 118.0,81.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<text x="112.0" y="89.0" font-size="7.4" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke">Student</text>
+<circle cx="382.0" cy="57.0" r="4.2" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<polyline points="382.0,61.2 382.0,73.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="375.0,65.5 389.0,65.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="382.0,73.0 376.0,81.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="382.0,73.0 388.0,81.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<text x="382.0" y="89.0" font-size="7.4" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke">Faculty / Staff</text>
+<circle cx="33.0" cy="107.0" r="4.2" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<polyline points="33.0,111.2 33.0,123.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="26.0,115.5 40.0,115.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="33.0,123.0 27.0,131.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="33.0,123.0 39.0,131.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<text x="33.0" y="139.0" font-size="7.4" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke">USG Admin</text>
+<circle cx="33.0" cy="167.0" r="4.2" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<polyline points="33.0,171.2 33.0,183.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="26.0,175.5 40.0,175.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="33.0,183.0 27.0,191.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="33.0,183.0 39.0,191.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<text x="33.0" y="199.0" font-size="7.4" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke">LSG Admin</text>
+<circle cx="33.0" cy="227.0" r="4.2" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<polyline points="33.0,231.2 33.0,243.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="26.0,235.5 40.0,235.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="33.0,243.0 27.0,251.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="33.0,243.0 39.0,251.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<text x="33.0" y="259.0" font-size="7.4" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke">Society Admin</text>
+<circle cx="33.0" cy="287.0" r="4.2" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<polyline points="33.0,291.2 33.0,303.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="26.0,295.5 40.0,295.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="33.0,303.0 27.0,311.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="33.0,303.0 39.0,311.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<text x="33.0" y="319.0" font-size="7.4" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke">Academic Unit</text>
+<text x="33.0" y="327.6" font-size="7.4" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke">Admin</text>
+<circle cx="33.0" cy="352.0" r="4.2" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<polyline points="33.0,356.2 33.0,368.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="26.0,360.5 40.0,360.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="33.0,368.0 27.0,376.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="33.0,368.0 39.0,376.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<text x="33.0" y="384.0" font-size="7.4" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke">Office Event Admin</text>
+<circle cx="112.0" cy="217.0" r="4.2" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<polyline points="112.0,221.2 112.0,233.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="105.0,225.5 119.0,225.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="112.0,233.0 106.0,241.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="112.0,233.0 118.0,241.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<text x="112.0" y="249.0" font-size="7.4" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke" font-style="italic">Administrative</text>
+<text x="112.0" y="257.6" font-size="7.4" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke" font-style="italic">Viewer</text>
+<circle cx="382.0" cy="368.5" r="4.2" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<polyline points="382.0,372.7 382.0,384.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="375.0,377.0 389.0,377.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="382.0,384.5 376.0,392.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="382.0,384.5 388.0,392.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<text x="382.0" y="400.5" font-size="7.4" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke">OSA Admin</text>
+</svg>

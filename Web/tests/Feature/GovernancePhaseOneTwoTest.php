@@ -50,21 +50,21 @@ class GovernancePhaseOneTwoTest extends TestCase
 
         $this->actingAs($osa)->from(route('dashboard.admin-users'))
             ->post(route('dashboard.admin-users.osa.appoint'), ['osa_email' => $staff->email])
-            ->assertRedirect(route('dashboard.admin-users'))
+            ->assertRedirect(route('dashboard.admin-users', ['tab' => 'osa-staff']))
             ->assertSessionHasNoErrors();
 
         $assignment = $staff->adminAssignments()->sole();
         $this->assertTrue($staff->fresh()->hasRole(AdminAssignmentService::OSA_ROLE));
         $this->assertNull($assignment->school_year_id);
 
-        $this->get(route('dashboard.admin-users'))
+        $this->get(route('dashboard.admin-users', ['tab' => 'osa-staff']))
             ->assertOk()
-            ->assertSee('Appoint OSA')
+            ->assertSee('Add OSA staff')
             ->assertSee($staff->email)
-            ->assertSee('Revoke OSA');
+            ->assertSee('wire:click="confirmRevoke(\''.$assignment->id.'\')"', false);
 
         $this->post(route('dashboard.admin-users.osa.revoke', $assignment), ['reason' => 'Staff handover.'])
-            ->assertRedirect(route('dashboard.admin-users'))
+            ->assertRedirect(route('dashboard.admin-users', ['tab' => 'osa-staff']))
             ->assertSessionHasNoErrors();
 
         $this->assertFalse($staff->fresh()->hasRole(AdminAssignmentService::OSA_ROLE));
@@ -203,7 +203,7 @@ class GovernancePhaseOneTwoTest extends TestCase
         $activation = route('dashboard.school-years.workspace.activate', $next);
 
         $this->actingAs($osa)->get($workspace)->assertOk()
-            ->assertSee('Today is outside this School Year')
+            ->assertSee('Today is outside this school year')
             ->assertSee('will close')
             ->assertSee($previous->label);
 
@@ -240,10 +240,10 @@ class GovernancePhaseOneTwoTest extends TestCase
         $workspace = route('dashboard.school-years.workspace.index');
         $this->actingAs($hr)->get($workspace)->assertForbidden();
         $this->actingAs($hr)->get(route('dashboard'))
-            ->assertOk()->assertDontSee('No active School Year')->assertDontSee($workspace);
+            ->assertOk()->assertDontSee('No active school year')->assertDontSee($workspace);
 
         $this->actingAs($osa)->get(route('dashboard'))
-            ->assertOk()->assertSee('No active School Year')->assertSee($workspace);
+            ->assertOk()->assertSee('No active school year')->assertSee($workspace);
 
         $draft = SchoolYear::factory()->create($this->yearData());
         $this->post(route('dashboard.school-years.workspace.activate', $draft), [
@@ -251,7 +251,7 @@ class GovernancePhaseOneTwoTest extends TestCase
             'previous_active_id' => '',
         ])->assertRedirect($workspace)->assertSessionHasNoErrors();
 
-        $this->get(route('dashboard'))->assertOk()->assertDontSee('No active School Year');
+        $this->get(route('dashboard'))->assertOk()->assertDontSee('No active school year');
     }
 
     public function test_admin_assignment_defaults_to_the_active_school_year_label(): void

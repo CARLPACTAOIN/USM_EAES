@@ -63,7 +63,7 @@ With the shortcut enabled, open `/dev/login/as/{email}` for any account in `Demo
 
 ## Running Services
 
-For day-to-day portal development, run the combined Laravel server, queue worker (`php artisan queue:work --tries=3`), and Vite process:
+For day-to-day portal development, run the combined Laravel server, queue worker (`php artisan queue:work --queue=attendance,default --tries=3`), and Vite process:
 
 ```powershell
 composer run dev
@@ -79,12 +79,14 @@ composer run share
 
 It builds the assets, removes `public/hot`, clears the config cache, and starts the server and queue worker without Vite. Rerun it after changing frontend assets.
 
+Attendance resolution runs on the `attendance` queue (`ResolveAttendanceJob`), so every worker must list it: `--queue=attendance,default`. A plain `queue:work` leaves synced scans unresolved and no attendance appears.
+
 Local demo fallback:
 
 ```powershell
 $env:Path = "C:\laragon\bin\php\php-8.4.5-nts-Win32-vs17-x64;" + $env:Path
 php artisan serve
-php artisan queue:work --tries=3
+php artisan queue:work --queue=attendance,default --tries=3
 php artisan schedule:work
 ```
 
@@ -95,7 +97,7 @@ Redis-backed queue/cache:
 php artisan optimize:clear
 php artisan config:show queue.default
 php artisan config:show cache.default
-php artisan queue:work --tries=3
+php artisan queue:work --queue=attendance,default --tries=3
 ```
 
 Use these `.env` values when Redis is running:

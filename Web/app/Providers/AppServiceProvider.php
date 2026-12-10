@@ -19,6 +19,7 @@ use App\Services\AdminScopeService;
 use App\Services\EventNotificationService;
 use App\Services\OfficerRosters\OfficerRosterAuthorization;
 use App\Support\HomeRouteResolver;
+use App\Support\Navigation\SidebarNavigation;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -88,7 +89,7 @@ class AppServiceProvider extends ServiceProvider
             ];
             $currentAdminScope = null;
             $authorityContexts = collect();
-            $hasOfficerRosterAccess = false;
+            $rosterOrganizationIds = [];
 
             if (auth()->check()
                 && Schema::hasTable('notifications')
@@ -103,16 +104,18 @@ class AppServiceProvider extends ServiceProvider
                 $currentAdminScope = $adminScopes->forUser(auth()->user());
                 $authorityContexts = $adminScopes->availableAssignmentsFor(auth()->user());
                 $user = auth()->user();
-                $hasOfficerRosterAccess = $user->hasRole(AdminAssignmentService::OSA_ROLE)
-                    || (Schema::hasTable('organization_officer_rosters') && Schema::hasTable('school_years')
-                        && app(OfficerRosterAuthorization::class)->accessibleOrganizations($user, SchoolYear::active())->exists());
+                if (! $user->hasRole(AdminAssignmentService::OSA_ROLE)
+                    && Schema::hasTable('organization_officer_rosters') && Schema::hasTable('school_years')) {
+                    $rosterOrganizationIds = app(OfficerRosterAuthorization::class)
+                        ->accessibleOrganizations($user, SchoolYear::active())->pluck('id')->all();
+                }
             }
 
             $view->with([
                 'notificationSummary' => $summary,
                 'currentAdminScope' => $currentAdminScope,
                 'authorityContexts' => $authorityContexts,
-                'hasOfficerRosterAccess' => $hasOfficerRosterAccess,
+                'sidebarNavigation' => app(SidebarNavigation::class)->groupsFor(auth()->user(), $currentAdminScope, $rosterOrganizationIds),
             ]);
         });
     }

@@ -6,7 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Evaluation;
 use App\Models\Event;
 use App\Support\EvaluationAnswers;
-use App\Support\EvaluationWindow;
+use App\Support\EvaluationEligibility;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -39,42 +39,23 @@ class EvaluationController extends Controller
 
         $eventId = $request->input('event_id');
         $event = Event::with('evaluationFormVersion')->findOrFail($eventId);
+        // Attendance, window, and duplicate checks shared with the portal (walkthrough F-075, F-076);
+        // checked before the answers so a closed window is reported as closed.
+        $event->load('eventDays');
+        if ($refusal = EvaluationEligibility::refusal($event, $user)) {
+            return response()->json([
+                'success' => false,
+                'code' => $refusal['code'],
+                'message' => $refusal['message'],
+            ], in_array($refusal['code'], ['no_schedule', 'already_submitted'], true) ? 422 : 403);
+        }
+
         $scoreValidator = EvaluationAnswers::validator($request, $event);
 
         if ($scoreValidator->fails()) {
             return response()->json([
                 'success' => false,
                 'errors' => $scoreValidator->errors(),
-            ], 422);
-        }
-
-        // 1. Check if the evaluation window has closed (24 hours after final event day concludes)
-        $event->load('eventDays');
-        $windowClosedAt = EvaluationWindow::closesAt($event);
-
-        if (! $windowClosedAt) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Event days not defined.',
-            ], 422);
-        }
-
-        if (Carbon::now()->gt($windowClosedAt)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Evaluation window closed. Submissions are no longer accepted for this event.',
-            ], 403);
-        }
-
-        // 2. Check if student already submitted an evaluation
-        $existing = Evaluation::where('event_id', $eventId)
-            ->where('student_id', $user->id)
-            ->first();
-
-        if ($existing) {
-            return response()->json([
-                'success' => false,
-                'message' => 'You have already submitted an evaluation for this event.',
             ], 422);
         }
 

@@ -10,10 +10,10 @@
 
     <div class="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
         <div>
-            <h3 class="font-semibold text-sm text-text-primary">Scope Register</h3>
+            <h3 class="font-semibold text-sm text-text-primary">Participating organizations</h3>
             <p class="text-xs text-text-tertiary">View invitations, PPA statuses, and review actions.</p>
         </div>
-        <span class="badge badge-pending">{{ $eventScopes->count() }} {{ Str::plural('scope', $eventScopes->count()) }}</span>
+        <span class="badge badge-pending">{{ $eventScopes->count() }} {{ Str::plural('organization', $eventScopes->count()) }}</span>
     </div>
 
     <div class="mt-3 space-y-3">
@@ -38,7 +38,7 @@
                             <span>{{ ucwords(str_replace('_', ' ', $scope->participant_type)) }} · {{ ucwords(str_replace('_', ' ', $scope->capture_mode)) }}</span>
                             @if($scope->canonicalPpaPacket)
                                 <div class="flex flex-wrap items-center gap-2 text-xs text-text-primary font-medium mt-1">
-                                    <span class="badge badge-secondary">Canonical PPA Packet</span>
+                                    <span class="badge badge-secondary">Proposal (PPA)</span>
                                     <span>Delegates: {{ $scope->canonicalPpaPacket->delegate_count ?? 'N/A' }}</span>
                                     <span>Budget: PHP {{ number_format((float) ($scope->canonicalPpaPacket->budget_cost ?? 0), 2) }}</span>
                                     @if($scope->canonicalPpaPacket->supporting_document_path || $scope->ppa_softcopy_path)
@@ -57,7 +57,7 @@
                                 @if($event->event_late_cutoff_min !== null)
                                     {{ $event->event_late_cutoff_min }} min event policy
                                 @elseif($scope->late_cutoff_min !== null)
-                                    {{ $scope->late_cutoff_min }} min scope policy
+                                    {{ $scope->late_cutoff_min }} min organization cutoff
                                 @else
                                     Default policy
                                 @endif
@@ -81,14 +81,14 @@
                                     wire:click="acknowledgeInvitation('{{ $scope->id }}')"
                                     wire:loading.attr="disabled"
                                     wire:target="{{ $ackTarget }}">
-                                <span wire:loading.remove wire:target="{{ $ackTarget }}">Acknowledge Invitation</span>
+                                <span wire:loading.remove wire:target="{{ $ackTarget }}">Acknowledge invitation</span>
                                 <span wire:loading wire:target="{{ $ackTarget }}">Acknowledging...</span>
                             </button>
                         @endif
 
                         @if($actions['canOpenPpa'] ?? false)
                             <a class="btn btn-sm btn-secondary" href="{{ route('dashboard.events.participant-scopes.edit', [$event, $scope]) }}">
-                                {{ $scope->acceptsParticipantPpaChanges() ? 'Open Participant PPA editor' : 'View Participant PPA' }}
+                                {{ $scope->acceptsParticipantPpaChanges() ? 'Open participant PPA editor' : 'View participant PPA' }}
                             </a>
                         @endif
 
@@ -117,7 +117,7 @@
                                             <span wire:loading.remove wire:target="{{ $approveTarget }}">Approve</span><span wire:loading wire:target="{{ $approveTarget }}">Approving...</span>
                                         </button>
                                         <button type="button" class="btn btn-sm btn-secondary" wire:click="requestParticipantPpaRevision('{{ $scope->id }}')" wire:loading.attr="disabled" wire:target="{{ $revisionTarget }}">
-                                            <span wire:loading.remove wire:target="{{ $revisionTarget }}">Request Revision</span><span wire:loading wire:target="{{ $revisionTarget }}">Returning...</span>
+                                            <span wire:loading.remove wire:target="{{ $revisionTarget }}">Request revision</span><span wire:loading wire:target="{{ $revisionTarget }}">Returning...</span>
                                         </button>
                                         <button type="button" class="btn btn-sm btn-destructive" wire:click="rejectParticipantPpa('{{ $scope->id }}')" wire:loading.attr="disabled" wire:target="{{ $rejectTarget }}">
                                             <span wire:loading.remove wire:target="{{ $rejectTarget }}">Reject</span><span wire:loading wire:target="{{ $rejectTarget }}">Rejecting...</span>
@@ -136,8 +136,8 @@
             </div>
         @empty
             <div class="rounded-lg border border-dashed border-(--color-border) bg-(--color-surface-muted) p-4">
-                <p class="text-sm font-medium text-text-primary">No participant scopes yet</p>
-                <p class="mt-1 text-xs text-text-tertiary">The organizer scope will be generated when the proposal is saved or backfilled by migration.</p>
+                <p class="text-sm font-medium text-text-primary">No participating organizations yet</p>
+                <p class="mt-1 text-xs text-text-tertiary">Eventia includes the organizer when you save the proposal.</p>
             </div>
         @endforelse
     </div>
@@ -178,12 +178,12 @@
              })">
         <div class="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
             <div>
-                <h3 class="font-semibold text-sm text-text-primary">Add Participant Scope</h3>
-                <p class="text-xs text-text-tertiary">Choose who can participate; each selected College or org becomes its own scope.</p>
+                <h3 class="font-semibold text-sm text-text-primary">Add participating organization</h3>
+                <p class="text-xs text-text-tertiary">Choose the colleges and organizations that can participate.</p>
             </div>
             <p class="participant-audience-count" aria-live="polite" x-text="selectionLabel()">
                 @if($audienceMode === 'all')
-                    {{ $selectionCount }} College {{ Str::plural('scope', $selectionCount) }}
+                    {{ $selectionCount }} {{ Str::plural('college', $selectionCount) }}
                 @elseif($selectionCount === 0)
                     No audience selected
                 @else
@@ -227,12 +227,12 @@
             @error('audienceMode') <p class="form-error" role="alert">{{ $message }}</p> @enderror
 
             <div class="participant-audience-panel" x-show="audienceMode === 'all'" x-cloak>
-                    <p class="text-sm font-medium text-text-primary">Every College audience will be invited.</p>
-                    <p class="mt-1 text-xs text-text-secondary">This creates one College participant scope per College so scanner access, PPAs, acknowledgements, and analytics stay separate.</p>
+                    <p class="text-sm font-medium text-text-primary">Every college audience will be invited.</p>
+                    <p class="mt-1 text-xs text-text-secondary">Each college manages its own scanner access, PPA, invitation acknowledgement, and analytics.</p>
             </div>
 
             <div class="participant-audience-panel" x-show="audienceMode === 'college'" x-cloak>
-                    <label for="scope-college-search-{{ $event->id }}" class="text-xs font-semibold text-text-secondary">Find Colleges</label>
+                    <label for="scope-college-search-{{ $event->id }}" class="text-xs font-semibold text-text-secondary">Find colleges</label>
                     <input id="scope-college-search-{{ $event->id }}"
                            type="search"
                            class="form-input text-sm mt-1"
@@ -256,7 +256,7 @@
             </div>
 
             <div class="participant-audience-panel" x-show="audienceMode === 'department'" x-cloak>
-                    <label for="scope-dept-search-{{ $event->id }}" class="text-xs font-semibold text-text-secondary">Find Departments</label>
+                    <label for="scope-dept-search-{{ $event->id }}" class="text-xs font-semibold text-text-secondary">Find departments</label>
                     <input id="scope-dept-search-{{ $event->id }}"
                            type="search"
                            class="form-input text-sm mt-1"
@@ -280,7 +280,7 @@
             </div>
 
             <div class="participant-audience-panel" x-show="audienceMode === 'organization'" x-cloak>
-                    <label for="scope-org-search-{{ $event->id }}" class="text-xs font-semibold text-text-secondary">Find Organizations</label>
+                    <label for="scope-org-search-{{ $event->id }}" class="text-xs font-semibold text-text-secondary">Find organizations</label>
                     <input id="scope-org-search-{{ $event->id }}"
                            type="search"
                            class="form-input text-sm mt-1"
@@ -330,7 +330,7 @@
                         wire:target="addParticipantScopes"
                         @error('participantScopeSelection') aria-describedby="participant-scope-selection-error" @enderror>
                     <span wire:loading.remove wire:target="addParticipantScopes" x-text="submitLabel()">
-                        {{ $selectionCount > 1 ? 'Add ' . $selectionCount . ' scopes' : 'Add Scope' }}
+                        {{ $selectionCount > 1 ? 'Add ' . $selectionCount . ' organizations' : 'Add organization' }}
                     </span>
                     <span wire:loading wire:target="addParticipantScopes">Adding...</span>
                 </button>

@@ -1,0 +1,574 @@
+{
+"tables": [
+[
+1,
+"Components to Be Tested in Eventia Through Smoke Testing"
+],
+[
+2,
+"Components to Be Tested Through Functional Testing for the OSA or System Administrator Role"
+],
+[
+3,
+"Components to Be Tested Through Functional Testing for the Organizer or Participant Administrator Role"
+],
+[
+4,
+"Components to Be Tested Through Functional Testing for the Institutional Approver Role"
+],
+[
+5,
+"Components to Be Tested Through Functional Testing for the Scanner Operator Role"
+],
+[
+6,
+"Components to Be Tested Through Functional Testing for the Student or Event Participant Role"
+],
+[
+7,
+"Development Software Requirement Specification"
+],
+[
+8,
+"Development Hardware Requirement Specification"
+],
+[
+9,
+"Mobile Hardware Requirement Specification"
+],
+[
+10,
+"Proposed Eventia Production Deployment Specification"
+],
+[
+11,
+"Actor Responsibilities Matrix"
+],
+[
+12,
+"Sign In Using a USM Institutional Account Use Case Specification"
+],
+[
+13,
+"Complete Student Academic Path Use Case Specification"
+],
+[
+14,
+"Register or Update Physical ID QR Use Case Specification"
+],
+[
+15,
+"View Personal Attendance History Use Case Specification"
+],
+[
+16,
+"Log Out Use Case Specification"
+],
+[
+17,
+"Draft Officer Roster Use Case Specification"
+],
+[
+18,
+"Submit Officer Roster Use Case Specification"
+],
+[
+19,
+"Verify Officer Roster Use Case Specification"
+],
+[
+20,
+"Request Roster Changes Use Case Specification"
+],
+[
+21,
+"Submit Officer Change Request Use Case Specification"
+],
+[
+22,
+"Review Officer Change Request Use Case Specification"
+],
+[
+23,
+"Manage Institutional Master Data Use Case Specification"
+],
+[
+24,
+"Manage School Years and Transition Periods Use Case Specification"
+],
+[
+25,
+"Record Reasoned Authority Override Use Case Specification"
+],
+[
+26,
+"Create Parent Event Proposal Use Case Specification"
+],
+[
+27,
+"Prepare Canonical PPA Packet Use Case Specification"
+],
+[
+28,
+"Attach Required Supporting Evidence Use Case Specification"
+],
+[
+29,
+"Submit Parent Proposal Use Case Specification"
+],
+[
+30,
+"Monitor Proposal and Workflow Status Use Case Specification"
+],
+[
+31,
+"Respond to Revision Request and Resubmit Proposal Use Case Specification"
+],
+[
+32,
+"Create or Invite Participation Scopes Use Case Specification"
+],
+[
+33,
+"Open Invited Participation Scope Use Case Specification"
+],
+[
+34,
+"Prepare Participant PPA Packet Use Case Specification"
+],
+[
+35,
+"Submit or Resubmit Participant PPA Packet Use Case Specification"
+],
+[
+36,
+"Open Assigned Workflow Task Use Case Specification"
+],
+[
+37,
+"Review Proposal Packet and Supporting Evidence Use Case Specification"
+],
+[
+38,
+"Record Allowed Task Decision Use Case Specification"
+],
+[
+39,
+"View Approval Trail and Reviewer Remarks Use Case Specification"
+],
+[
+40,
+"Reassign Workflow Task Use Case Specification"
+],
+[
+41,
+"Mark Conditional Task as Not Required Use Case Specification"
+],
+[
+42,
+"Complete Final OSA Approval and Issue Digital Permit Use Case Specification"
+],
+[
+43,
+"Confirm Managed On-Campus Venue Use Use Case Specification"
+],
+[
+44,
+"Assign or Revoke Eligible Scanner Operator Use Case Specification"
+],
+[
+45,
+"Review Scanner Assignment Session and Sync Status Use Case Specification"
+],
+[
+46,
+"Resolve or Flag Unmatched QR Record Use Case Specification"
+],
+[
+47,
+"View Assigned Events Use Case Specification"
+],
+[
+48,
+"Activate Device-Bound Scanner Session Use Case Specification"
+],
+[
+49,
+"Load Authorized Scoped Roster Use Case Specification"
+],
+[
+50,
+"Capture QR Time-In or Time-Out Use Case Specification"
+],
+[
+51,
+"Record Manual ID Time-In or Time-Out Use Case Specification"
+],
+[
+52,
+"Continue Authorized Attendance Capture Offline Use Case Specification"
+],
+[
+53,
+"Synchronize Pending Scans Use Case Specification"
+],
+[
+54,
+"Review Synchronization Results Use Case Specification"
+],
+[
+55,
+"Submit Optional Event Evaluation Use Case Specification"
+],
+[
+56,
+"View Personal Evaluation Response Status Use Case Specification"
+],
+[
+57,
+"Review Deterministic Attendance Summaries Use Case Specification"
+],
+[
+58,
+"Review Deterministic Evaluation Summaries Use Case Specification"
+],
+[
+59,
+"Review Protected Evaluation Comments Use Case Specification"
+],
+[
+60,
+"Apply Authorized Scope and Demographic Filters Use Case Specification"
+],
+[
+61,
+"Export Authorized PDF or Spreadsheet Report Use Case Specification"
+],
+[
+62,
+"Review University-Wide Organization Indicators Use Case Specification"
+],
+[
+63,
+"Project Cost Estimate"
+]
+],
+"figures": [
+[
+1,
+"Current Process Diagram"
+],
+[
+2,
+"Proposed Process Diagram"
+],
+[
+3,
+"Conceptual Framework of Eventia"
+],
+[
+4,
+"Modified Waterfall Development Model for Eventia"
+],
+[
+5,
+"Proposed Deployment Diagram of Eventia"
+],
+[
+6,
+"Login Interface for Eventia"
+],
+[
+7,
+"Student Profile and QR Registration Interface"
+],
+[
+8,
+"Canonical PPA Packet and Organizer Checklist Interface"
+],
+[
+9,
+"Institutional Workflow Task Review Interface"
+],
+[
+10,
+"Scanner Assignment Interface"
+],
+[
+11,
+"Mobile Assigned Events Interface"
+],
+[
+12,
+"Mobile Attendance Scanning Interface"
+],
+[
+13,
+"Student Evaluation Interface"
+],
+[
+14,
+"Analytics Dashboard Interface"
+],
+[
+15,
+"Report Export Interface"
+],
+[
+16,
+"Logout Interface"
+],
+[
+17,
+"System Architecture of Eventia"
+],
+[
+18,
+"Entity Relationship Diagram: Overview"
+],
+[
+19,
+"Entity Relationship Diagram: Institution and Users"
+],
+[
+20,
+"Entity Relationship Diagram: Access and Authority"
+],
+[
+21,
+"Entity Relationship Diagram: Officer Governance"
+],
+[
+22,
+"Entity Relationship Diagram: Event and Participation"
+],
+[
+23,
+"Entity Relationship Diagram: PPA Packet, Venue, and Permit"
+],
+[
+24,
+"Entity Relationship Diagram: Workflow Template"
+],
+[
+25,
+"Entity Relationship Diagram: Workflow Execution"
+],
+[
+26,
+"Entity Relationship Diagram: Revision"
+],
+[
+27,
+"Entity Relationship Diagram: Scanner"
+],
+[
+28,
+"Entity Relationship Diagram: Attendance"
+],
+[
+29,
+"Entity Relationship Diagram: Evaluation"
+],
+[
+30,
+"Entity Relationship Diagram: Notification and Audit"
+],
+[
+31,
+"Identity and Personal Self-Service Use Case Diagram"
+],
+[
+32,
+"Officer and Organization Governance Use Case Diagram"
+],
+[
+33,
+"Event Proposal and PPA Management Use Case Diagram"
+],
+[
+34,
+"Approval Workflow and Digital Permit Use Case Diagram"
+],
+[
+35,
+"Scanner and Attendance Management Use Case Diagram"
+],
+[
+36,
+"Evaluation, Analytics, and Reporting Use Case Diagram"
+],
+[
+37,
+"Class Diagram: Institution and Access"
+],
+[
+38,
+"Class Diagram: Officer Governance"
+],
+[
+39,
+"Class Diagram: Proposal Preparation"
+],
+[
+40,
+"Class Diagram: Workflow Template"
+],
+[
+41,
+"Class Diagram: Workflow Execution"
+],
+[
+42,
+"Class Diagram: Permit and Venue"
+],
+[
+43,
+"Class Diagram: Scanner and Attendance"
+],
+[
+44,
+"Class Diagram: Evaluation, Analytics, and Reports"
+],
+[
+45,
+"Class Diagram: Notification and Email"
+],
+[
+46,
+"Class Diagram: Mobile Scanner Application"
+],
+[
+47,
+"Activity Diagram for Sign-In and Access"
+],
+[
+48,
+"Activity Diagram for Student Profile and QR Registration"
+],
+[
+49,
+"Activity Diagram for Officer Roster Verification"
+],
+[
+50,
+"Activity Diagram for Officer Change Request"
+],
+[
+51,
+"Activity Diagram for Proposal Process Template Management"
+],
+[
+52,
+"Activity Diagram for Canonical PPA Submission"
+],
+[
+53,
+"Activity Diagram for Venue Routing"
+],
+[
+54,
+"Activity Diagram for Institutional Workflow Review"
+],
+[
+55,
+"Activity Diagram for Revision and Resubmission"
+],
+[
+56,
+"Activity Diagram for Final Approval and Digital Permit Issuance"
+],
+[
+57,
+"Activity Diagram for Venue Amendment"
+],
+[
+58,
+"Activity Diagram for Multi-Organization Participation"
+],
+[
+59,
+"Activity Diagram for Scanner Assignment"
+],
+[
+60,
+"Activity Diagram for Scanner Activation and Roster Preparation"
+],
+[
+61,
+"Activity Diagram for Attendance Capture"
+],
+[
+62,
+"Activity Diagram for Attendance Synchronization"
+],
+[
+63,
+"Activity Diagram for Attendance Resolution"
+],
+[
+64,
+"Activity Diagram for Pending QR Resolution"
+],
+[
+65,
+"Activity Diagram for Optional Event Evaluation"
+],
+[
+66,
+"Activity Diagram for Analytics Review and Report Export"
+],
+[
+67,
+"Activity Diagram for Email Notification Delivery"
+],
+[
+68,
+"Gantt Chart"
+]
+],
+"toc": [
+"Approval of Thesis Outline",
+"Table of Contents",
+"List of Tables",
+"List of Figures",
+"INTRODUCTION",
+"Statement of the Problem",
+"Significance of the Study",
+"Objectives of the Study",
+"Scope and Limitations of the Project",
+"Expected Outputs of the Study",
+"Operational Definition of Terms",
+"Conceptual Framework",
+"REVIEW OF RELATED LITERATURE",
+"Digital Transformation and Integrated Administrative Workflows",
+"QR-Based Attendance Capture and Record Integrity",
+"Offline Mobile Data Collection and Synchronization",
+"Digital Event Evaluation and Response Interpretation",
+"Analytics Dashboards and Evidence-Informed Administration",
+"Privacy, Access Control, and Responsible Data Use",
+"Research and Knowledge Gap",
+"METHODOLOGY",
+"Research Design",
+"Testing Personnel and Materials",
+"Data Collection Procedure",
+"Data Analysis Procedure",
+"Validity of the Testing Procedure",
+"Ethical Consideration",
+"Project Development Approach",
+"Test Cases in the Appendices",
+"System Requirement Specification",
+"Project Design",
+"Entity Relationship Diagram",
+"Use Case Diagram",
+"Class Diagram",
+"Activity Diagram",
+"Project Cost Estimation",
+"Gantt Chart",
+"LITERATURE CITED",
+"APPENDICES",
+"Functional Testing and Quality Assurance",
+"Use Case Specification",
+"System Architecture"
+]
+}

@@ -227,7 +227,7 @@ class AttendanceSyncController extends Controller
                     $rejectedScans[] = [
                         'dedup_key' => $scan['dedup_key'],
                         'reason' => 'out_of_scope',
-                        'message' => 'Scanned user is outside this scanner participant scope.',
+                        'message' => 'The scanned user is outside the organization assigned to this scanner.',
                     ];
 
                     AuditLog::create([
@@ -288,11 +288,15 @@ class AttendanceSyncController extends Controller
         }
 
         if ($persistedScans->isEmpty()) {
+            $rejectionMessages = array_unique(array_column($rejectedScans, 'message'));
+
             return response()->json([
                 'success' => true,
-                'message' => $rejectedScans === []
-                    ? 'All scans in batch were duplicates, skipped.'
-                    : 'No scans were ingested because every new scan was outside the allowed event window.',
+                'message' => match (count($rejectionMessages)) {
+                    0 => 'All scans in batch were duplicates, skipped.',
+                    1 => reset($rejectionMessages),
+                    default => 'No new scans were stored. See the reason for each rejected scan.',
+                },
                 'scan_results' => $results,
                 'confirmed_keys' => $confirmedKeys,
                 'rejected_count' => count($rejectedScans),
@@ -304,7 +308,9 @@ class AttendanceSyncController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Scans ingested successfully. Processing started in background.',
+            'message' => $rejectedScans === []
+                ? 'Scans ingested successfully. Processing started in background.'
+                : 'Some scans were stored. See the reason for each rejected scan.',
             'scan_results' => $results,
             'confirmed_keys' => $confirmedKeys,
             'ingested_count' => $persistedScans->count(),

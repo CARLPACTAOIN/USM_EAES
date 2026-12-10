@@ -48,7 +48,7 @@ class ParticipantPermitTest extends ParticipantWorkflowTestCase
             $parent->proposal_snapshot['start_date']] as $text) {
             $this->assertStringContainsString($text, $markup);
         }
-        $this->assertStringNotContainsString('Official Copy Owners', $markup);
+        $this->assertStringNotContainsString('Official copy owners', $markup);
         $this->assertStringNotContainsString('Live title changed', $markup);
         $this->assertStringNotContainsString('Live venue changed', $markup);
         foreach ([$president, $organizer, $this->osa] as $actor) {
@@ -60,7 +60,11 @@ class ParticipantPermitTest extends ParticipantWorkflowTestCase
         $this->actingAs($president)->get(route('dashboard.events.participant-scopes.edit', [$event, $scope]))
             ->assertOk()->assertSee(route('dashboard.participant-scopes.permit-certificate', [$event, $scope]));
         $this->get(route('dashboard.events', ['workspace' => 'participating']))
-            ->assertOk()->assertSee(route('dashboard.participant-scopes.permit-certificate', [$event, $scope]));
+            ->assertOk()->assertSee(route('dashboard.events.show', $event));
+        $this->get(route('dashboard.events.show', $event))
+            ->assertOk()
+            ->assertSee(route('dashboard.participant-scopes.permit-certificate', [$event, $scope]))
+            ->assertSee(route('dashboard.participant-scopes.permit-history', [$event, $scope]));
     }
 
     public function test_another_participant_organization_cannot_read_the_certificate_or_history(): void

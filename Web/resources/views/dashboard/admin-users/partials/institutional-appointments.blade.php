@@ -1,24 +1,17 @@
-<section id="institutional-appointments" class="card p-5 space-y-4" aria-labelledby="institutional-appointments-title">
-    <div>
-        <h2 id="institutional-appointments-title" class="text-lg font-semibold">Institutional appointments</h2>
-        <p class="text-sm text-(--color-text-secondary)">Appoint an existing Faculty account for a School Year. Chief Security can also use an existing Chief Security account. Saving a new appointment for the same role and scope replaces the current appointee.</p>
-    </div>
+@php
+    $reopenAppointment = $errors->appointment->any() && (old('institutional_appointment_form') || !$errors->appointment->has('reason'));
+@endphp
 
-    @if($errors->appointment->any())
-        <div role="alert" class="form-error">
-            @foreach($errors->appointment->all() as $message)
-                <p>{{ $message }}</p>
-            @endforeach
-        </div>
-    @endif
+<div class="contents" x-data="{ role: @js(old('appointment_role', 'Organization Adviser')), scope: @js(old('appointment_scope', '')), picked: @js((bool) $oldAppointmentPerson) }"
+          x-init="$watch('role', (value, previous) => { if ((value === 'Chief Security') !== (previous === 'Chief Security')) Alpine.$data(document.getElementById('appointment-person')).clear(false) })">
+    <x-modal class="access-workspace-modal" id="appointment-modal"
+             title="Appoint approver"
+             subtitle="Choose an eligible account for the school year. Saving a new appointment for the same role and scope replaces the current appointee."
+             :form="['action' => route('dashboard.institutional-appointments.store')]"
+             :open-on-load="$reopenAppointment">
+        <x-error-summary bag="appointment" title="Appointment was not saved." :fields="['appointment_user_id' => 'appointment-person-input', 'appointment_email' => 'appointment-person-input']" :when="$reopenAppointment" />
+        <input type="hidden" name="institutional_appointment_form" value="1">
 
-    <form method="POST" action="{{ route('dashboard.institutional-appointments.store') }}" class="flex flex-wrap items-end gap-3"
-          x-data="{ role: @js(old('appointment_role', 'Organization Adviser')), scope: @js(old('appointment_scope', '')) }">
-        @csrf
-        <div class="w-full sm:max-w-xs">
-            <label for="appointment-email" class="form-label">Account email</label>
-            <input id="appointment-email" type="email" name="appointment_email" value="{{ old('appointment_email') }}" class="form-input w-full" required>
-        </div>
         <div>
             <label for="appointment-role" class="form-label">Role</label>
             <select id="appointment-role" name="appointment_role" class="form-input form-select" x-model="role" @change="scope = ''" required>
@@ -28,55 +21,55 @@
             </select>
         </div>
         <div>
-            <label for="appointment-year" class="form-label">School Year</label>
+            <label for="appointment-year" class="form-label">School year</label>
             <select id="appointment-year" name="appointment_year" class="form-input form-select" required>
-                <option value="">Select School Year</option>
+                <option value="">Select school year</option>
                 @foreach($schoolYears->where('status', '!=', 'closed') as $year)
                     <option value="{{ $year->id }}" @selected(old('appointment_year', $schoolYears->firstWhere('status', 'active')?->id) === $year->id)>{{ $year->label }}{{ $year->status === 'draft' ? ' (Draft)' : '' }}</option>
                 @endforeach
             </select>
         </div>
         @foreach([
-            'Organization Adviser' => ['Organization', $activeOrganizations, fn ($item) => $item->name],
-            'Department Chairperson' => ['Department', $colleges->flatMap->departments, fn ($item) => $item->name.' ('.$item->college->code.')'],
-            'College Dean' => ['College', $colleges, fn ($item) => $item->name],
-        ] as $appointmentRole => [$scopeLabel, $scopes, $scopeName])
+            'Organization Adviser' => ['Organization', $activeOrganizations, fn ($item) => filled($item->acronym) ? $item->acronym.' — '.$item->name : $item->name, null],
+            'Department Chairperson' => ['Department', $colleges->flatMap->departments, fn ($item) => $item->name, fn ($item) => $item->college->name],
+            'College Dean' => ['College', $colleges, fn ($item) => $item->name, null],
+        ] as $appointmentRole => [$scopeLabel, $scopes, $scopeName, $scopeGroup])
             <div x-show="role === @js($appointmentRole)" x-cloak>
                 <label for="appointment-{{ strtolower($scopeLabel) }}" class="form-label">{{ $scopeLabel }}</label>
-                <select id="appointment-{{ strtolower($scopeLabel) }}" name="appointment_scope" class="form-input form-select"
+                <select id="appointment-{{ strtolower($scopeLabel) }}" name="appointment_scope" class="form-input form-select" data-searchable
                         x-model="scope" :disabled="role !== @js($appointmentRole)" :required="role === @js($appointmentRole)">
                     <option value="">Select {{ strtolower($scopeLabel) }}</option>
-                    @foreach($scopes as $item)
-                        <option value="{{ $item->id }}">{{ $scopeName($item) }}</option>
-                    @endforeach
+                    @if($scopeGroup)
+                        @foreach($scopes->groupBy($scopeGroup) as $groupLabel => $groupItems)
+                            <optgroup label="{{ $groupLabel }}">
+                                @foreach($groupItems as $item)
+                                    <option value="{{ $item->id }}">{{ $scopeName($item) }}</option>
+                                @endforeach
+                            </optgroup>
+                        @endforeach
+                    @else
+                        @foreach($scopes as $item)
+                            <option value="{{ $item->id }}">{{ $scopeName($item) }}</option>
+                        @endforeach
+                    @endif
                 </select>
             </div>
         @endforeach
         <p class="text-sm text-(--color-text-secondary)" x-show="role === 'Chief Security'" x-cloak>University-wide</p>
-        <button type="submit" class="btn btn-secondary">Save appointment</button>
-    </form>
-
-    <div class="admin-access-record-list">
-        @forelse($institutionalAppointments as $appointment)
-            <article class="flex flex-wrap items-center justify-between gap-3 border-t border-(--color-border) py-3">
-                <div>
-                    <h3 class="font-semibold">{{ $appointment->role_name }} Â· {{ $appointment->user?->name }}</h3>
-                    <p class="text-sm text-(--color-text-secondary)">
-                        {{ $appointment->organization?->name ?? $appointment->department?->name ?? $appointment->college?->name ?? 'University-wide' }}
-                        Â· {{ $appointment->schoolYear?->label ?? $appointment->academic_year }}
-                        Â· {{ ucfirst($appointment->status) }}
-                    </p>
-                </div>
-                @if($appointment->status === \App\Models\AdminAssignment::STATUS_ACTIVE)
-                    <form method="POST" action="{{ route('dashboard.institutional-appointments.revoke', $appointment) }}" onsubmit="return confirm('Revoke this institutional appointment?')">
-                        @csrf
-                        <button type="submit" class="btn btn-destructive btn-sm">Revoke</button>
-                    </form>
-                @endif
-            </article>
-        @empty
-            <p class="text-sm text-(--color-text-secondary)">No institutional appointments have been recorded.</p>
-        @endforelse
-    </div>
-    {{ $institutionalAppointments->fragment('institutional-appointments')->links() }}
-</section>
+        <x-person-picker id="appointment-person"
+                         class="person-picker-form-field"
+                         :endpoint="route('dashboard.institutional-appointments.search')"
+                         params="{ role }"
+                         label="Person"
+                         label-class="form-label"
+                         name="appointment_user_id"
+                         :selected="$oldAppointmentPerson"
+                         :invalid="$errors->appointment->hasAny(['appointment_user_id', 'appointment_email'])"
+                         x-on:person-selected="picked = true"
+                         x-on:person-cleared="picked = false" />
+        <x-slot:footer>
+            <button type="button" class="btn btn-secondary" data-modal-close>Cancel</button>
+            <button type="submit" class="btn btn-primary" :disabled="!picked">Save appointment</button>
+        </x-slot:footer>
+    </x-modal>
+</div>

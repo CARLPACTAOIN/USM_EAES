@@ -10,6 +10,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 
 class VenueCatalog extends Component
@@ -17,8 +18,10 @@ class VenueCatalog extends Component
     #[Locked]
     public ?string $venueId = null;
 
+    #[Url]
     public string $search = '';
 
+    #[Url]
     public string $status = 'active';
 
     public string $name = '';

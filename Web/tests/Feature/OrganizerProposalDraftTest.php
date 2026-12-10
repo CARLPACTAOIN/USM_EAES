@@ -158,7 +158,7 @@ class OrganizerProposalDraftTest extends TestCase
             ->assertDontSee('Saved just now');
 
         $this->actingAs($this->organizerAdmin)
-            ->get(route('dashboard.events'))
+            ->get(route('dashboard.events.show', $event))
             ->assertOk()
             ->assertSee('Continue draft')
             ->assertSee(route('dashboard.proposal-drafts.edit', $event), false);

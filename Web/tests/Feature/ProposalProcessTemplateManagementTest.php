@@ -26,6 +26,7 @@ use App\Services\OrganizerStepApplicabilityTemplateCutover;
 use App\Services\ProposalWorkflowService;
 use Database\Seeders\RolePermissionSeeder;
 use DomainException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -61,11 +62,11 @@ class ProposalProcessTemplateManagementTest extends TestCase
             ]));
 
         $response->assertRedirect(route('dashboard.proposal-process-templates.index', [
-            'version' => ProposalProcessTemplateVersion::query()->first()->id,
+            'version' => $this->createdVersions()->sole()->id,
         ]));
         $response->assertSessionHasNoErrors();
 
-        $version = ProposalProcessTemplateVersion::query()->with(['template', 'steps.prerequisiteSteps', 'applicabilityRules'])->first();
+        $version = $this->createdVersions()->with(['template', 'steps.prerequisiteSteps', 'applicabilityRules'])->sole();
         $this->assertSame(ProposalProcessTemplateVersion::STATUS_DRAFT, $version->status);
         $this->assertSame('College Event Workflow', $version->template->name);
         $this->assertCount(2, $version->steps);
@@ -137,7 +138,7 @@ class ProposalProcessTemplateManagementTest extends TestCase
             ->post(route('dashboard.proposal-process-templates.store'), ['template_name' => 'Empty test'])
             ->assertSessionHasNoErrors();
 
-        $version = ProposalProcessTemplateVersion::query()->sole();
+        $version = $this->createdVersions()->sole();
         $this->assertSame(0, $version->steps()->count());
 
         $this->followingRedirects()
@@ -198,7 +199,7 @@ class ProposalProcessTemplateManagementTest extends TestCase
             $step->update(['title' => 'Tampered Step']);
             $this->fail('Expected published step mutation to fail.');
         } catch (DomainException $exception) {
-            $this->assertStringContainsString('published template version', $exception->getMessage());
+            $this->assertStringContainsString('published approval route version', $exception->getMessage());
         }
 
         $rule = $version->applicabilityRules()->first();
@@ -347,11 +348,11 @@ class ProposalProcessTemplateManagementTest extends TestCase
             ->get(route('dashboard.proposal-process-templates.index'));
 
         $response->assertOk();
-        $response->assertSee('Workflow Templates');
-        $response->assertSee('Template Catalog');
-        $response->assertSee('Active Workflows');
-        $response->assertSee('Draft Versions');
-        $response->assertSee('Proposals Processed');
+        $response->assertSee('Approval routes');
+        $response->assertSee('Approval route catalog');
+        $response->assertSee('Active approval routes');
+        $response->assertSee('Draft versions');
+        $response->assertSee('Proposals processed');
         $response->assertSee($version->template->name);
         $response->assertSee('Version 1');
         $response->assertSee('Adviser Endorsement');
@@ -433,7 +434,7 @@ class ProposalProcessTemplateManagementTest extends TestCase
         $this->actingAs($this->osa)
             ->post(route('dashboard.proposal-process-templates.store'), $payload)
             ->assertSessionHasNoErrors();
-        $version = ProposalProcessTemplateVersion::query()->sole();
+        $version = $this->createdVersions()->sole();
         $adviser = $version->steps()->where('step_key', 'adviser_endorsement')->firstOrFail();
         $adviser->update(['condition_config' => $adviser->condition_config + ['venue_dependent' => true, 'allow_not_required' => false]]);
 
@@ -476,8 +477,8 @@ class ProposalProcessTemplateManagementTest extends TestCase
 
     public static function exemptRoutes(): array
     {
+        // Participant routes are not exempt: since 0782e47 they open with President Endorsement too.
         return [
-            'participant' => ['participant', 'student_affairs'],
             'HR' => ['organizer', 'hr'],
         ];
     }
@@ -490,10 +491,20 @@ class ProposalProcessTemplateManagementTest extends TestCase
                 'rules' => [['organizer_role' => $role, 'event_domain' => $domain, 'priority' => 10, 'status' => 'active']],
             ]))
             ->assertSessionHasNoErrors();
-        $version = ProposalProcessTemplateVersion::query()->sole();
+        $version = $this->createdVersions()->sole();
         $this->post(route('dashboard.proposal-process-template-versions.publish', $version))
             ->assertSessionHasNoErrors();
         $this->assertSame(ProposalProcessTemplateVersion::STATUS_PUBLISHED, $version->fresh()->status);
+    }
+
+    /**
+     * Versions of templates this test's OSA created. Migrations seed system
+     * templates (such as the participant route), so unscoped queries are ambiguous.
+     */
+    private function createdVersions(): Builder
+    {
+        return ProposalProcessTemplateVersion::query()
+            ->whereHas('template', fn ($query) => $query->where('created_by', $this->osa->id));
     }
 
     private function publishablePayload(?College $college, array $overrides = []): array

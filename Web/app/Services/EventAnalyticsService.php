@@ -13,6 +13,7 @@ use App\Models\ScannerSession;
 use App\Models\User;
 use App\Support\EventEvaluationForm;
 use App\Support\YearLevels;
+use Carbon\Carbon;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -248,13 +249,38 @@ class EventAnalyticsService
             $dayRecords = $records->where('event_day_id', $day->id);
             $attendance = $this->audienceAttendance($dayRecords, $audienceIds);
 
+            // Absences count only for a day that has ended and has a required session (walkthrough F-081).
+            $sessions = app(EventSessionScheduleService::class)->sessionsForDay($day);
+            $hasRequiredSession = $sessions->isEmpty() || $sessions->contains(fn ($session): bool => (bool) ($session->required_for_attendance ?? true));
+            $dayEnd = $day->date ? Carbon::parse($day->date->toDateString().' '.($sessions->max('end_time') ?: $day->end_time ?: '23:59:59')) : null;
+            $absencesCounted = $hasRequiredSession && $dayEnd !== null && now()->gte($dayEnd);
+            $absenceNote = ! $hasRequiredSession ? 'Optional day' : (! $absencesCounted ? 'Not ended yet' : null);
+
+            // Session-level breakdown (PRD 4.3, walkthrough F-080).
+            $sessionRows = $sessions->map(function ($session) use ($dayRecords, $audienceIds): array {
+                $sessionAttendance = $this->audienceAttendance($dayRecords->where('event_day_session_id', $session->id), $audienceIds);
+
+                return [
+                    'name' => $session->name,
+                    'start_time' => substr((string) $session->start_time, 0, 5),
+                    'end_time' => substr((string) $session->end_time, 0, 5),
+                    'required' => (bool) ($session->required_for_attendance ?? true),
+                    'attended_expected' => $sessionAttendance['attended_expected'],
+                    'expected_audience' => $sessionAttendance['expected_audience'],
+                    'complete' => $sessionAttendance['students_with_complete_session'],
+                ];
+            })->values()->all();
+
             return $attendance + [
+                'sessions' => $sessionRows,
+                'absences_counted' => $absencesCounted,
+                'absence_note' => $absenceNote,
                 'id' => $day->id,
                 'label' => 'Day '.$day->day_number,
                 'date' => $day->date?->toDateString(),
                 'start_time' => $day->start_time,
                 'end_time' => $day->end_time,
-                ...$this->attendanceRecordCounts($dayRecords, $attendance['missing_expected']),
+                ...$this->attendanceRecordCounts($dayRecords, $absencesCounted ? $attendance['missing_expected'] : 0),
             ];
         })->values();
     }

@@ -84,14 +84,25 @@
     line-height: 1.25;
     text-decoration: none;
     text-wrap: balance;
-    transition: background-color 150ms, border-color 150ms;
+    /* Rests just above the panel; the shadow stays within the 20px the entrance clip leaves around it */
+    box-shadow: 0 1px 2px rgb(10 61 37 / .08), 0 6px 14px -4px rgb(10 61 37 / .16);
+    transition: background-color 150ms, border-color 150ms, box-shadow 200ms ease-out, transform 200ms ease-out;
 }
 .google-button svg { flex: none; width: 22px; height: 22px; }
-.google-button:hover { border-color: var(--field); box-shadow: inset 0 0 0 1px var(--field); }
-.google-button:active { background: #e6efe1; }
+.google-button:hover {
+    border-color: var(--field);
+    box-shadow: inset 0 0 0 1px var(--field), 0 2px 4px rgb(10 61 37 / .08), 0 10px 18px -6px rgb(10 61 37 / .22);
+    transform: translateY(-2px);
+}
+.google-button:active {
+    background: #e6efe1;
+    box-shadow: inset 0 0 0 1px var(--field), 0 1px 2px rgb(10 61 37 / .1);
+    transform: translateY(0);
+    transition-duration: 80ms;
+}
 
-.sign-in-help { margin-top: 10px; color: var(--ink-soft); font-size: .875rem; }
-.sign-in-help strong { color: var(--ink); font-weight: 650; }
+.sign-in-help { margin-top: 8px; color: var(--ink-soft); font-size: .78125rem; line-height: 1.45; }
+.sign-in-help strong { color: inherit; font-weight: 600; }
 .sign-in-error {
     display: flex;
     gap: 10px;
@@ -340,6 +351,7 @@
 
 @media (prefers-reduced-motion: reduce) {
     .google-button { transition: none; }
+    .google-button:is(:hover, :active) { transform: none; }
 }
 
 /* ── Scroll story ─────────────────────────────────────────
@@ -534,7 +546,7 @@
 /* ── Entrance ─────────────────────────────────────────────
    One gesture: the gold seam is drawn, then its curve sweeps across and lays the panel down.
    Everything in the panel is uncovered by that same edge, so it shares one clock and one easing.
-   .hold    the first view is not ready: deep green with the seam's own curve already in place
+   .hold    the first view is not ready: deep green, nothing of the seam drawn yet
    .enter   the sequence will run, .enter-go once everything it shows is decoded and laid out
    .settled shown without the sequence: bounded wait, failed asset, or someone already acting
    The guest layout sets these before first paint; landing.js decides readiness. */
@@ -551,8 +563,8 @@
 .enter .gate-panel { --seam-h: 44px; background: none; }
 .enter .gate-panel::before { content: ''; position: absolute; inset: calc(1px - var(--seam-h)) 0 0; background: var(--leaf); animation: enter-sheet-top var(--sweep) var(--sweep-at) var(--sweep-ease) both; }
 .enter .gate .seam-fill { visibility: hidden; }
-/* The green line stands from the first frame; gold is drawn along it */
-.enter .gate .seam .seam-gold { stroke-dasharray: 130vw; animation: enter-draw var(--draw) cubic-bezier(.6, 0, .3, 1) both; --from: 130vw; }
+/* Nothing of the seam stands before the sequence: gold and green are drawn together, along the same curve */
+.enter .gate .seam :is(.seam-gold, .seam-green) { stroke-dasharray: 130vw; animation: enter-draw var(--draw) cubic-bezier(.6, 0, .3, 1) both; --from: 130vw; }
 .enter .gate .seam-sweep.seam-top { display: block !important; animation: enter-sweep-down var(--sweep) var(--sweep-at) var(--sweep-ease) both; }
 
 .enter .gate-photo { z-index: 0; }
@@ -594,7 +606,7 @@ html.hold.enter body { opacity: 1; }
 
 @media (min-width: 1024px) {
     .enter .gate-panel::before { inset: 0 0 0 calc(1px - var(--seam-w)); animation-name: enter-sheet-side; }
-    .enter .gate .seam .seam-gold { --from: max(135svh, 730px); stroke-dasharray: max(135svh, 730px); }
+    .enter .gate .seam :is(.seam-gold, .seam-green) { --from: max(135svh, 730px); stroke-dasharray: max(135svh, 730px); }
     .enter .gate .seam-sweep.seam-top { display: none !important; }
     .enter .gate .seam-sweep.seam-side { display: block !important; animation: enter-sweep-across var(--sweep) var(--sweep-at) var(--sweep-ease) both; }
     /* Held close enough that the photograph spans the window before the panel arrives */

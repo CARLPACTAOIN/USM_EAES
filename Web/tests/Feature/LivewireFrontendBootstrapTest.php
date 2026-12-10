@@ -54,7 +54,8 @@ class LivewireFrontendBootstrapTest extends TestCase
         $this->assertStringContainsString('wire:target="startVenueAmendment"', $workflowView);
 
         $this->assertStringContainsString('name="person_query"', $assignAdminView);
-        $this->assertStringContainsString('x-on:submit="prepareSubmit()"', $assignAdminView);
+        // The form is rendered by <x-modal>, which receives the submit handler through its :form attributes.
+        $this->assertStringContainsString("'x-on:submit' => 'prepareSubmit()'", $assignAdminView);
         $this->assertStringContainsString('oldPersonQuery', $assignAdminView);
         $this->assertStringNotContainsString("window.Alpine.data('adminAssignmentForm'", $adminAccessView);
 

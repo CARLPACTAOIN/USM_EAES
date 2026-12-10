@@ -1,16 +1,16 @@
-<x-layouts.app :title="($event->title ?: 'Untitled proposal').' - Eventia'">
+<x-layouts.app :title="($event->title ?: 'Untitled proposal').' — Eventia'">
     @php
         $taskStatusLabel = function (?string $status): string {
             return match ($status) {
                 \App\Models\ProposalWorkflowTask::STATUS_BLOCKED => 'Waiting',
                 \App\Models\ProposalWorkflowTask::STATUS_AVAILABLE => 'Ready for review',
-                \App\Models\ProposalWorkflowTask::STATUS_IN_PROGRESS => 'In Progress',
+                \App\Models\ProposalWorkflowTask::STATUS_IN_PROGRESS => 'In progress',
                 \App\Models\ProposalWorkflowTask::STATUS_PAUSED => 'Paused',
                 \App\Models\ProposalWorkflowTask::STATUS_APPROVED => 'Approved',
                 \App\Models\ProposalWorkflowTask::STATUS_REJECTED => 'Rejected',
-                \App\Models\ProposalWorkflowTask::STATUS_REVISION_REQUESTED => 'Revision Requested',
-                \App\Models\ProposalWorkflowTask::STATUS_NOT_REQUIRED => 'Not Required',
-                default => filled($status) ? str($status)->replace('_', ' ')->title()->toString() : 'Not Started',
+                \App\Models\ProposalWorkflowTask::STATUS_REVISION_REQUESTED => 'Revision requested',
+                \App\Models\ProposalWorkflowTask::STATUS_NOT_REQUIRED => 'Not required',
+                default => filled($status) ? str($status)->replace('_', ' ')->title()->toString() : 'Not started',
             };
         };
         $taskStatusClass = function (?string $status): string {
@@ -43,6 +43,12 @@
     @endphp
 
     <div class="space-y-6">
+        <div>
+        <x-breadcrumb :items="[
+            \App\Support\Navigation\Breadcrumbs::eventsParent(auth()->user()),
+            \App\Support\Navigation\Breadcrumbs::event($event, auth()->user()),
+            ['label' => 'Approval record'],
+        ]" />
         <header class="page-header">
             <div>
                 <h1>{{ $event->title ?: 'Untitled proposal' }}</h1>
@@ -53,9 +59,9 @@
                     <a class="btn btn-secondary" href="{{ route('dashboard.events.proposal-preview', $event) }}" target="_blank" rel="noopener">Proposal preview</a>
                     <a class="btn btn-secondary" href="{{ route('dashboard.events.permit-preview', $event) }}" target="_blank" rel="noopener">Permit preview</a>
                 @endif
-                <a class="btn btn-ghost" href="{{ route('dashboard.events') }}">Back to proposals</a>
             </div>
         </header>
+        </div>
 
         @unless($workflowRun)
             @livewire('dashboard.event-proposal-workflow', ['eventId' => $event->id], key('proposal-submission-'.$event->id))

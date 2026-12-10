@@ -1,11 +1,17 @@
-<x-layouts.app>
+<x-layouts.app title="Participant permit history — Eventia">
     <div class="space-y-6">
+        <div>
+        <x-breadcrumb :items="[
+            \App\Support\Navigation\Breadcrumbs::eventsParent(auth()->user(), ['workspace' => 'participating']),
+            \App\Support\Navigation\Breadcrumbs::event($event, auth()->user()),
+            ['label' => 'Permit history'],
+        ]" />
         <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
                 <h1 class="text-2xl font-semibold">Participant permit history</h1>
                 <p class="text-sm text-text-secondary">{{ $scope->displayName() }} · {{ $event->title }}</p>
             </div>
-            <a class="btn btn-secondary" href="{{ route('dashboard.events.participant-scopes.edit', [$event, $scope]) }}">Back to participant PPA</a>
+        </div>
         </div>
         <div class="grid gap-4 lg:grid-cols-2">
             @forelse($versions as $version)

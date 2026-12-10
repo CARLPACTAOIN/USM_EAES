@@ -1,0 +1,158 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="417pt" height="512pt" viewBox="0 0 417 512" font-family="Arial, Helvetica, sans-serif"><defs>
+<marker id="arr" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0.8 L10,5 L0,9.2 z"/></marker>
+<marker id="open" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="7" markerHeight="7" orient="auto" markerUnits="userSpaceOnUse"><path d="M0.5,0.8 L9.5,5 L0.5,9.2" fill="none" stroke="#000" stroke-width="1.1"/></marker>
+<marker id="tri" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="9" markerHeight="9" orient="auto" markerUnits="userSpaceOnUse"><path d="M0.5,0.5 L9.5,5 L0.5,9.5 z" fill="#fff" stroke="#000"/></marker>
+<marker id="dia" viewBox="0 0 14 10" refX="13.5" refY="5" markerWidth="11" markerHeight="8" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0.5,5 L7,0.8 L13.5,5 L7,9.2 z"/></marker>
+</defs><rect width="100%" height="100%" fill="#fff"/>
+<rect x="1.0" y="2.0" width="117.0" height="42.7" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="1.0" y="2.0" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="59.5" y="11.5" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">EvaluationFormVersion</text>
+<text x="4.0" y="23.9" font-size="6.70" text-anchor="start" fill="#000">+ title: string</text>
+<text x="4.0" y="32.3" font-size="6.70" text-anchor="start" fill="#000">+ questions: json</text>
+<text x="4.0" y="40.7" font-size="6.70" text-anchor="start" fill="#000">+ locked_at: datetime</text>
+<rect x="150.0" y="2.0" width="117.0" height="42.7" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="150.0" y="2.0" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="208.5" y="11.5" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">Event</text>
+<text x="153.0" y="23.9" font-size="6.70" text-anchor="start" fill="#000">+ title: string</text>
+<text x="153.0" y="32.3" font-size="6.70" text-anchor="start" fill="#000">+ status: string</text>
+<text x="153.0" y="40.7" font-size="6.70" text-anchor="start" fill="#000">+ lifecycle_phase: string</text>
+<rect x="299.0" y="2.0" width="117.0" height="59.5" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="299.0" y="2.0" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="357.5" y="11.5" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">AttendanceRecord</text>
+<text x="302.0" y="23.9" font-size="6.70" text-anchor="start" fill="#000">+ time_in: datetime</text>
+<text x="302.0" y="32.3" font-size="6.70" text-anchor="start" fill="#000">+ time_out: datetime</text>
+<text x="302.0" y="40.7" font-size="6.70" text-anchor="start" fill="#000">+ society_status: string</text>
+<text x="302.0" y="49.1" font-size="6.70" text-anchor="start" fill="#000">+ left_early: boolean</text>
+<text x="302.0" y="57.5" font-size="6.70" text-anchor="start" fill="#000">+ completion_status: string</text>
+<rect x="1.0" y="83.5" width="117.0" height="59.6" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="1.0" y="83.5" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="59.5" y="91.5" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«support»</text>
+<text x="59.5" y="101.5" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">EventEvaluationForm</text>
+<text x="4.0" y="113.9" font-size="6.70" text-anchor="start" fill="#000">+ proposedQuestions()</text>
+<text x="4.0" y="122.3" font-size="6.70" text-anchor="start" fill="#000">+ questionsForEvent()</text>
+<text x="4.0" y="130.7" font-size="6.70" text-anchor="start" fill="#000">+ lockForSubmission()</text>
+<text x="4.0" y="139.1" font-size="6.70" text-anchor="start" fill="#000">+ hasLockedForm(): boolean</text>
+<rect x="150.0" y="83.5" width="117.0" height="51.1" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="150.0" y="83.5" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="208.5" y="93.0" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">Evaluation</text>
+<text x="153.0" y="105.4" font-size="6.70" text-anchor="start" fill="#000">+ section_scores: json</text>
+<text x="153.0" y="113.8" font-size="6.70" text-anchor="start" fill="#000">+ text_answers: json</text>
+<text x="153.0" y="122.2" font-size="6.70" text-anchor="start" fill="#000">+ open_comment: text</text>
+<text x="153.0" y="130.6" font-size="6.70" text-anchor="start" fill="#000">+ submitted_at: datetime</text>
+<rect x="299.0" y="83.5" width="117.0" height="34.3" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="299.0" y="83.5" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="357.5" y="93.0" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">User</text>
+<text x="302.0" y="105.4" font-size="6.70" text-anchor="start" fill="#000">+ name: string</text>
+<text x="302.0" y="113.8" font-size="6.70" text-anchor="start" fill="#000">+ student_id_number: string</text>
+<rect x="1.0" y="165.1" width="117.0" height="51.2" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="1.0" y="165.1" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="59.5" y="173.1" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«support»</text>
+<text x="59.5" y="183.1" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">EvaluationQuestions</text>
+<text x="4.0" y="195.5" font-size="6.70" text-anchor="start" fill="#000">+ normalize()</text>
+<text x="4.0" y="203.9" font-size="6.70" text-anchor="start" fill="#000">+ isRequired(): boolean</text>
+<text x="4.0" y="212.3" font-size="6.70" text-anchor="start" fill="#000">+ hasLikert(): boolean</text>
+<rect x="150.0" y="165.1" width="117.0" height="42.8" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="150.0" y="165.1" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="208.5" y="173.1" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«controller»</text>
+<text x="208.5" y="183.1" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">PortalController</text>
+<text x="153.0" y="195.5" font-size="6.70" text-anchor="start" fill="#000">+ evaluation()</text>
+<text x="153.0" y="203.9" font-size="6.70" text-anchor="start" fill="#000">+ submitEvaluation()</text>
+<rect x="299.0" y="165.1" width="117.0" height="42.8" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="299.0" y="165.1" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="357.5" y="173.1" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«support»</text>
+<text x="357.5" y="183.1" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">EvaluationEligibility</text>
+<text x="302.0" y="195.5" font-size="6.70" text-anchor="start" fill="#000">+ attendees(event)</text>
+<text x="302.0" y="203.9" font-size="6.70" text-anchor="start" fill="#000">+ submissions(event)</text>
+<rect x="1.0" y="238.3" width="117.0" height="22.0" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="1.0" y="238.3" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="59.5" y="246.3" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«support»</text>
+<text x="59.5" y="256.3" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">EvaluationAnswers</text>
+<rect x="150.0" y="238.3" width="117.0" height="51.2" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="150.0" y="238.3" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="208.5" y="246.3" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«support»</text>
+<text x="208.5" y="256.3" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">EvaluationWindow</text>
+<text x="153.0" y="268.7" font-size="6.70" text-anchor="start" fill="#000">+ closesAt(): datetime</text>
+<text x="153.0" y="277.1" font-size="6.70" text-anchor="start" fill="#000">+ isOpen(): boolean</text>
+<text x="153.0" y="285.5" font-size="6.70" text-anchor="start" fill="#000">+ isClosed(): boolean</text>
+<rect x="299.0" y="238.3" width="117.0" height="34.4" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="299.0" y="238.3" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="357.5" y="246.3" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«export»</text>
+<text x="357.5" y="256.3" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">EventEvaluationExport</text>
+<text x="302.0" y="268.7" font-size="6.70" text-anchor="start" fill="#000">+ sheets()</text>
+<rect x="1.0" y="311.5" width="117.0" height="22.0" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="1.0" y="311.5" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="59.5" y="319.5" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«controller»</text>
+<text x="59.5" y="329.5" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">EventAnalyticsController</text>
+<rect x="150.0" y="311.5" width="117.0" height="42.8" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="150.0" y="311.5" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="208.5" y="319.5" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«support»</text>
+<text x="208.5" y="329.5" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">EventTenantScope</text>
+<text x="153.0" y="341.9" font-size="6.70" text-anchor="start" fill="#000">+ apply(query, user)</text>
+<text x="153.0" y="350.3" font-size="6.70" text-anchor="start" fill="#000">+ authorize(event, user)</text>
+<rect x="299.0" y="311.5" width="117.0" height="22.0" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="299.0" y="311.5" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="357.5" y="319.5" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«controller»</text>
+<text x="357.5" y="329.5" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">EventExportController</text>
+<rect x="1.0" y="376.3" width="117.0" height="59.6" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="1.0" y="376.3" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="59.5" y="384.3" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«service»</text>
+<text x="59.5" y="394.3" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">EventAnalyticsService</text>
+<text x="4.0" y="406.7" font-size="6.70" text-anchor="start" fill="#000">+ summary()</text>
+<text x="4.0" y="415.1" font-size="6.70" text-anchor="start" fill="#000">+ participantRows()</text>
+<text x="4.0" y="423.5" font-size="6.70" text-anchor="start" fill="#000">+ commentsForEvent()</text>
+<text x="4.0" y="431.9" font-size="6.70" text-anchor="start" fill="#000">+ textAnswersForEvent()</text>
+<rect x="150.0" y="376.3" width="117.0" height="34.4" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="150.0" y="376.3" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="208.5" y="384.3" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«export»</text>
+<text x="208.5" y="394.3" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">EventAttendanceExport</text>
+<text x="153.0" y="406.7" font-size="6.70" text-anchor="start" fill="#000">+ sheets()</text>
+<rect x="299.0" y="376.3" width="117.0" height="42.8" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="299.0" y="376.3" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="357.5" y="384.3" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«support»</text>
+<text x="357.5" y="394.3" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">EventExportData</text>
+<text x="302.0" y="406.7" font-size="6.70" text-anchor="start" fill="#000">+ build(event, user)</text>
+<text x="302.0" y="415.1" font-size="6.70" text-anchor="start" fill="#000">+ filename()</text>
+<rect x="1.0" y="457.9" width="117.0" height="51.2" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="1.0" y="457.9" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="59.5" y="465.9" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«service»</text>
+<text x="59.5" y="475.9" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">OrganizationAnalyticsService</text>
+<text x="4.0" y="488.3" font-size="6.70" text-anchor="start" fill="#000">+ resolveSchoolYear()</text>
+<text x="4.0" y="496.7" font-size="6.70" text-anchor="start" fill="#000">+ organizationMetrics()</text>
+<text x="4.0" y="505.1" font-size="6.70" text-anchor="start" fill="#000">+ programMetrics()</text>
+<rect x="150.0" y="457.9" width="117.0" height="34.4" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="150.0" y="457.9" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="208.5" y="465.9" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«controller»</text>
+<text x="208.5" y="475.9" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">AnalyticsOverviewController</text>
+<text x="153.0" y="488.3" font-size="6.70" text-anchor="start" fill="#000">+ index()</text>
+<polyline points="150.0,14.0 118.0,14.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-start="url(#dia)"/>
+<text x="142.0" y="11.2" font-size="6.20" text-anchor="end" fill="#000">1</text>
+<text x="119.5" y="11.2" font-size="6.20" text-anchor="start" fill="#000">0..*</text>
+<polyline points="267.0,14.0 299.0,14.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-start="url(#dia)"/>
+<text x="275.0" y="11.2" font-size="6.20" text-anchor="start" fill="#000">1</text>
+<text x="297.5" y="11.2" font-size="6.20" text-anchor="end" fill="#000">0..*</text>
+<polyline points="208.5,44.7 208.5,83.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-start="url(#dia)"/>
+<text x="211.0" y="58.7" font-size="6.20" text-anchor="start" fill="#000">1</text>
+<text x="211.0" y="80.5" font-size="6.20" text-anchor="start" fill="#000">0..*</text>
+<polyline points="94.5,44.7 94.5,70.5 168.5,70.5 168.5,83.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<text x="97.0" y="52.2" font-size="6.20" text-anchor="start" fill="#000">0..1</text>
+<text x="171.0" y="80.5" font-size="6.20" text-anchor="start" fill="#000">0..*</text>
+<polyline points="357.5,83.5 357.5,61.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<text x="360.0" y="80.5" font-size="6.20" text-anchor="start" fill="#000">1</text>
+<text x="360.0" y="69.0" font-size="6.20" text-anchor="start" fill="#000">0..*</text>
+<polyline points="299.0,95.5 267.0,95.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<text x="296.5" y="92.7" font-size="6.20" text-anchor="end" fill="#000">1</text>
+<text x="268.5" y="92.7" font-size="6.20" text-anchor="start" fill="#000">0..*</text>
+<polyline points="39.5,83.5 39.5,44.7" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="59.5,143.1 59.5,165.1" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="208.5,165.1 208.5,134.6" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="267.0,179.1 299.0,179.1" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="208.5,207.9 208.5,238.3" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="168.5,207.9 168.5,225.3 59.5,225.3 59.5,238.3" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="59.5,333.5 59.5,376.3" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="150.0,475.1 118.0,475.1" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="118.0,323.5 150.0,323.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="299.0,323.5 267.0,323.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="357.5,333.5 357.5,376.3" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="357.5,311.5 357.5,272.7" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="317.5,333.5 317.5,363.3 248.5,363.3 248.5,376.3" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+</svg>

@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="417pt" height="464pt" viewBox="0 0 417 464" font-family="Arial, Helvetica, sans-serif"><defs>
+<marker id="arr" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0.8 L10,5 L0,9.2 z"/></marker>
+<marker id="open" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="7" markerHeight="7" orient="auto" markerUnits="userSpaceOnUse"><path d="M0.5,0.8 L9.5,5 L0.5,9.2" fill="none" stroke="#000" stroke-width="1.1"/></marker>
+<marker id="tri" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="9" markerHeight="9" orient="auto" markerUnits="userSpaceOnUse"><path d="M0.5,0.5 L9.5,5 L0.5,9.5 z" fill="#fff" stroke="#000"/></marker>
+<marker id="dia" viewBox="0 0 14 10" refX="13.5" refY="5" markerWidth="11" markerHeight="8" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0.5,5 L7,0.8 L13.5,5 L7,9.2 z"/></marker>
+</defs><rect width="100%" height="100%" fill="#fff"/>
+<rect x="0.0" y="0.0" width="139.0" height="463.3" rx="0" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<rect x="0.0" y="0.0" width="139.0" height="20.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.8"/>
+<text x="69.5" y="12.7" font-size="7.60" text-anchor="middle" fill="#000" font-weight="bold">Organizer Administrator</text>
+<rect x="139.0" y="0.0" width="139.0" height="463.3" rx="0" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<rect x="139.0" y="0.0" width="139.0" height="20.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.8"/>
+<text x="208.5" y="12.7" font-size="7.60" text-anchor="middle" fill="#000" font-weight="bold">Eventia</text>
+<rect x="278.0" y="0.0" width="139.0" height="463.3" rx="0" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<rect x="278.0" y="0.0" width="139.0" height="20.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.8"/>
+<text x="347.5" y="12.7" font-size="7.60" text-anchor="middle" fill="#000" font-weight="bold">Venue-Dependent Reviewers</text>
+<polyline points="69.5,41.0 69.5,56.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="127.0,68.7 208.5,68.7 208.5,96.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="158.0,124.4 127.0,124.4" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="208.5,152.4 208.5,167.4" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="208.5,201.6 208.5,216.6" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="208.5,250.8 208.5,257.5 69.5,257.5 69.5,272.4" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="127.0,280.8 158.0,280.8" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="259.0,280.8 290.0,280.8" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="208.5,295.8 208.5,321.6" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="151.0,330.0 69.5,330.0 69.5,289.1" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="347.5,289.1 347.5,310.8" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="398.0,330.0 411.0,330.0 411.0,428.7 405.0,428.7" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="347.5,349.2 347.5,356.0 208.5,356.0 208.5,364.2" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<circle cx="69.5" cy="35.5" r="5" fill="#000" stroke="#000" stroke-width="0.8"/>
+<rect x="12.0" y="56.0" width="115.0" height="25.5" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="69.5" y="67.0" font-size="7.40" text-anchor="middle" fill="#000">Request venue amendment with</text>
+<text x="69.5" y="75.7" font-size="7.40" text-anchor="middle" fill="#000">reason</text>
+<polygon points="158.0,124.4 208.5,96.5 259.0,124.4 208.5,152.4" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="208.5" y="113.9" font-size="7.40" text-anchor="middle" fill="#000">Approved,</text>
+<text x="208.5" y="122.7" font-size="7.40" text-anchor="middle" fill="#000">scheduled, and</text>
+<text x="208.5" y="131.4" font-size="7.40" text-anchor="middle" fill="#000">before first event</text>
+<text x="208.5" y="140.1" font-size="7.40" text-anchor="middle" fill="#000">day?</text>
+<polyline points="69.5,132.8 69.5,140.3" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<circle cx="69.5" cy="144.3" r="4" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<circle cx="69.5" cy="144.3" r="2.4" fill="#000" stroke="#000" stroke-width="0.8"/>
+<rect x="12.0" y="116.1" width="115.0" height="16.7" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="69.5" y="127.0" font-size="7.40" text-anchor="middle" fill="#000">Amendment denied</text>
+<rect x="151.0" y="167.4" width="115.0" height="34.2" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="208.5" y="178.3" font-size="7.40" text-anchor="middle" fill="#000">Return venue-dependent tasks</text>
+<text x="208.5" y="187.1" font-size="7.40" text-anchor="middle" fill="#000">and supersede the current</text>
+<text x="208.5" y="195.8" font-size="7.40" text-anchor="middle" fill="#000">permit</text>
+<rect x="151.0" y="216.6" width="115.0" height="34.2" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="208.5" y="227.5" font-size="7.40" text-anchor="middle" fill="#000">Revoke scanner sessions and</text>
+<text x="208.5" y="236.3" font-size="7.40" text-anchor="middle" fill="#000">clear venue details and</text>
+<text x="208.5" y="245.0" font-size="7.40" text-anchor="middle" fill="#000">confirmation evidence</text>
+<rect x="12.0" y="272.4" width="115.0" height="16.7" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="69.5" y="283.4" font-size="7.40" text-anchor="middle" fill="#000">Update the venue and resubmit</text>
+<polygon points="158.0,280.8 208.5,265.8 259.0,280.8 208.5,295.8" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="208.5" y="283.4" font-size="7.40" text-anchor="middle" fill="#000">Submission ready?</text>
+<rect x="290.0" y="272.4" width="115.0" height="16.7" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="347.5" y="283.4" font-size="7.40" text-anchor="middle" fill="#000">Review the amended venue</text>
+<rect x="151.0" y="321.6" width="115.0" height="16.7" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="208.5" y="332.6" font-size="7.40" text-anchor="middle" fill="#000">List missing requirements</text>
+<polygon points="297.0,330.0 347.5,310.8 398.0,330.0 347.5,349.2" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="347.5" y="328.2" font-size="7.40" text-anchor="middle" fill="#000">All required tasks</text>
+<text x="347.5" y="337.0" font-size="7.40" text-anchor="middle" fill="#000">satisfied?</text>
+<polyline points="208.5,389.7 208.5,397.2" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<circle cx="208.5" cy="401.2" r="4" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<circle cx="208.5" cy="401.2" r="2.4" fill="#000" stroke="#000" stroke-width="0.8"/>
+<rect x="151.0" y="364.2" width="115.0" height="25.5" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="208.5" y="375.2" font-size="7.40" text-anchor="middle" fill="#000">Issue the next permit version;</text>
+<text x="208.5" y="383.9" font-size="7.40" text-anchor="middle" fill="#000">keep earlier versions</text>
+<polyline points="347.5,441.5 347.5,449.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<circle cx="347.5" cy="453.0" r="4" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<circle cx="347.5" cy="453.0" r="2.4" fill="#000" stroke="#000" stroke-width="0.8"/>
+<rect x="290.0" y="416.0" width="115.0" height="25.5" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="347.5" y="427.0" font-size="7.40" text-anchor="middle" fill="#000">Remain in review, revision, or</text>
+<text x="347.5" y="435.7" font-size="7.40" text-anchor="middle" fill="#000">rejected state</text>
+<text x="156.5" y="121.8" font-size="6.8" font-style="italic" text-anchor="end" stroke="#fff" stroke-width="2.4" paint-order="stroke">No</text>
+<text x="211.5" y="160.4" font-size="6.8" font-style="italic" text-anchor="start" stroke="#fff" stroke-width="2.4" paint-order="stroke">Yes</text>
+<text x="260.5" y="278.2" font-size="6.8" font-style="italic" text-anchor="start" stroke="#fff" stroke-width="2.4" paint-order="stroke">Yes</text>
+<text x="211.5" y="303.8" font-size="6.8" font-style="italic" text-anchor="start" stroke="#fff" stroke-width="2.4" paint-order="stroke">No</text>
+<text x="399.5" y="327.4" font-size="6.8" font-style="italic" text-anchor="start" stroke="#fff" stroke-width="2.4" paint-order="stroke">No</text>
+<text x="350.5" y="357.2" font-size="6.8" font-style="italic" text-anchor="start" stroke="#fff" stroke-width="2.4" paint-order="stroke">Yes</text>
+</svg>

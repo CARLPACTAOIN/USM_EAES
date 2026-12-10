@@ -1,4 +1,4 @@
-<x-layouts.app :title="'My Profile — Eventia'">
+<x-layouts.app :title="'My profile — Eventia'">
     @php
         $collegeId = old('college_id', $user->college_id ?? $user->organization?->college_id);
         $departmentId = old('department_id', $user->department_id ?? $user->program?->department_id);
@@ -25,7 +25,7 @@
                 'done' => filled($programId),
             ],
             [
-                'label' => 'Year Level set',
+                'label' => 'Year level set',
                 'note' => 'Current academic year standing',
                 'done' => filled($yearLevel),
             ],
@@ -65,7 +65,7 @@
         <!-- Header Section (Outside and above the main content grid) -->
         <div class="portal-page-header mb-6 flex flex-wrap items-start justify-between gap-4">
             <div>
-                <h1 class="text-2xl font-display text-(--color-text-primary)">My Profile</h1>
+                <h1 class="text-2xl font-display text-(--color-text-primary)">My profile</h1>
                 <p class="text-sm text-(--color-text-secondary) mt-1 max-w-2xl"
                    x-text="isEditing ? 'Register your academic details and physical ID QR code so attendance scans can be matched to your account.' : 'View your academic profile and attendance identity information.'">
                 </p>
@@ -85,15 +85,15 @@
             <div class="min-w-0">
                 <!-- Read-Only Profile View Mode -->
                 <section x-show="!isEditing" x-cloak aria-labelledby="profile-summary">
-                    <div class="section-head"><h2 id="profile-summary">Profile Summary</h2></div>
+                    <div class="section-head"><h2 id="profile-summary">Profile summary</h2></div>
                     <dl class="facts">
                         <div><dt>College</dt><dd>{{ $user->college?->name ?? 'Not set' }}@if($user->college?->code) ({{ $user->college->code }})@endif</dd></div>
                         <div><dt>Department</dt><dd>{{ $user->department?->name ?? $user->program?->department?->name ?? 'Not set' }}</dd></div>
-                        <div><dt>Academic Program</dt><dd>{{ $user->program?->name ?? 'Not set' }}@if($user->program?->code) ({{ $user->program->code }})@endif</dd></div>
-                        <div><dt>Year Level</dt><dd>{{ \App\Support\YearLevels::label($user->year_level) }}</dd></div>
-                        <div><dt>Organization / Society</dt><dd>{{ $user->organization?->name ?? 'Not set' }}</dd></div>
-                        <div><dt>Student ID Number</dt><dd>{{ $user->student_id_number ?? 'Not set' }}</dd></div>
-                        <div><dt>Physical QR Registration</dt><dd>{{ filled($qrValue) ? 'QR Code Registered' : 'Not registered' }}</dd></div>
+                        <div><dt>Academic program</dt><dd>{{ $user->program?->name ?? 'Not set' }}@if($user->program?->code) ({{ $user->program->code }})@endif</dd></div>
+                        <div><dt>Year level</dt><dd>{{ \App\Support\YearLevels::label($user->year_level) }}</dd></div>
+                        <div><dt>Organization / society</dt><dd>{{ $user->organization?->name ?? 'Not set' }}</dd></div>
+                        <div><dt>Student ID number</dt><dd>{{ $user->student_id_number ?? 'Not set' }}</dd></div>
+                        <div><dt>Physical QR registration</dt><dd>{{ filled($qrValue) ? 'QR code registered' : 'Not registered' }}</dd></div>
                     </dl>
                 </section>
 
@@ -166,7 +166,7 @@
 
                                 <div>
                                     <label for="program_id" class="form-label">Academic program <span class="text-(--color-destructive)">*</span></label>
-                                    <select name="program_id" id="program_id"
+                                    <select name="program_id" id="program_id" data-searchable
                                             x-model="selectedProgram"
                                             class="form-input form-select @error('program_id') form-input-error @enderror">
                                         <option value="">Select your program</option>
@@ -179,7 +179,7 @@
 
                                 <div>
                                     <label for="organization_id" class="form-label">Organization / society <span class="text-(--color-destructive)">*</span></label>
-                                    <select name="organization_id" id="organization_id"
+                                    <select name="organization_id" id="organization_id" data-searchable
                                             x-model="selectedOrg"
                                             class="form-input form-select @error('organization_id') form-input-error @enderror">
                                         <option value="">Select your organization</option>
@@ -191,7 +191,7 @@
                                 </div>
 
                                 <div>
-                                    <label for="year_level" class="form-label">Year Level <span class="text-(--color-destructive)">*</span></label>
+                                    <label for="year_level" class="form-label">Year level <span class="text-(--color-destructive)">*</span></label>
                                     <select name="year_level" id="year_level"
                                             class="form-input form-select @error('year_level') form-input-error @enderror"
                                             required>
@@ -232,9 +232,9 @@
 
                             @if(filled($qrValue))
                                 <div x-show="!showQrInputs">
-                                    <p><strong>QR Code Registered</strong></p>
+                                    <p><strong>QR code registered</strong></p>
                                     <p class="form-helper">Your physical ID QR code value is securely registered. You do not need to scan again unless you are changing IDs.</p>
-                                    <button type="button" @click="showQrInputs = true; startScanner();" class="btn btn-secondary mt-3">Update / Rescan QR Code</button>
+                                    <button type="button" @click="showQrInputs = true; startScanner();" class="btn btn-secondary mt-3">Update / rescan QR code</button>
                                 </div>
                             @endif
 

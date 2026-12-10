@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="417pt" height="361pt" viewBox="0 0 417 361" font-family="Arial, Helvetica, sans-serif"><defs>
+<marker id="arr" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0.8 L10,5 L0,9.2 z"/></marker>
+<marker id="open" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="7" markerHeight="7" orient="auto" markerUnits="userSpaceOnUse"><path d="M0.5,0.8 L9.5,5 L0.5,9.2" fill="none" stroke="#000" stroke-width="1.1"/></marker>
+<marker id="tri" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="9" markerHeight="9" orient="auto" markerUnits="userSpaceOnUse"><path d="M0.5,0.5 L9.5,5 L0.5,9.5 z" fill="#fff" stroke="#000"/></marker>
+<marker id="dia" viewBox="0 0 14 10" refX="13.5" refY="5" markerWidth="11" markerHeight="8" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0.5,5 L7,0.8 L13.5,5 L7,9.2 z"/></marker>
+</defs><rect width="100%" height="100%" fill="#fff"/>
+<rect x="1.0" y="2.0" width="117.0" height="25.9" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="1.0" y="2.0" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="59.5" y="11.5" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">ProposalWorkflowRun</text>
+<text x="4.0" y="23.9" font-size="6.70" text-anchor="start" fill="#000">+ status: string</text>
+<rect x="150.0" y="2.0" width="117.0" height="63.5" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="150.0" y="2.0" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="208.5" y="11.5" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">Event</text>
+<text x="153.0" y="23.9" font-size="6.70" text-anchor="start" fill="#000">+ title: string</text>
+<text x="153.0" y="32.3" font-size="6.70" text-anchor="start" fill="#000">+ status: string</text>
+<text x="153.0" y="40.7" font-size="6.70" text-anchor="start" fill="#000">+ permit_version: integer</text>
+<text x="153.0" y="49.1" font-size="5.75" text-anchor="start" fill="#000">+ pending_venue_amendment_reason: text</text>
+<polyline points="150.0,53.1 267.0,53.1" fill="none" stroke="#000" stroke-width="0.6" stroke-linejoin="round"/>
+<text x="153.0" y="61.5" font-size="6.25" text-anchor="start" fill="#000">+ requiresVenueConfirmation(): boolean</text>
+<rect x="299.0" y="2.0" width="117.0" height="42.7" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="299.0" y="2.0" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="357.5" y="11.5" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">Venue</text>
+<text x="302.0" y="23.9" font-size="6.70" text-anchor="start" fill="#000">+ name: string</text>
+<text x="302.0" y="32.3" font-size="6.70" text-anchor="start" fill="#000">+ managing_office: string</text>
+<text x="302.0" y="40.7" font-size="6.70" text-anchor="start" fill="#000">+ is_active: boolean</text>
+<rect x="1.0" y="92.5" width="117.0" height="59.5" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="1.0" y="92.5" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="59.5" y="102.0" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">PermitCopyOwner</text>
+<text x="4.0" y="114.4" font-size="6.70" text-anchor="start" fill="#000">+ owner_type: string</text>
+<text x="4.0" y="122.8" font-size="6.70" text-anchor="start" fill="#000">+ owner_name: string</text>
+<text x="4.0" y="131.2" font-size="6.70" text-anchor="start" fill="#000">+ owner_role: string</text>
+<text x="4.0" y="139.6" font-size="6.70" text-anchor="start" fill="#000">+ copy_label: string</text>
+<text x="4.0" y="148.0" font-size="6.70" text-anchor="start" fill="#000">+ assigned_at: datetime</text>
+<rect x="150.0" y="92.5" width="117.0" height="109.9" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="150.0" y="92.5" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="208.5" y="102.0" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">EventPermitVersion</text>
+<text x="153.0" y="114.4" font-size="6.70" text-anchor="start" fill="#000">+ version_number: integer</text>
+<text x="153.0" y="122.8" font-size="6.70" text-anchor="start" fill="#000">+ verification_reference: string</text>
+<text x="153.0" y="131.2" font-size="6.70" text-anchor="start" fill="#000">+ location_type: string</text>
+<text x="153.0" y="139.6" font-size="6.70" text-anchor="start" fill="#000">+ approved_at: datetime</text>
+<text x="153.0" y="148.0" font-size="6.70" text-anchor="start" fill="#000">+ superseded_at: datetime</text>
+<text x="153.0" y="156.4" font-size="6.70" text-anchor="start" fill="#000">+ amendment_reason: text</text>
+<text x="153.0" y="164.8" font-size="6.70" text-anchor="start" fill="#000">+ canonical_packet_snapshot: json</text>
+<text x="153.0" y="173.2" font-size="6.70" text-anchor="start" fill="#000">+ proposal_snapshot: json</text>
+<text x="153.0" y="181.6" font-size="6.70" text-anchor="start" fill="#000">+ permit_snapshot: json</text>
+<text x="153.0" y="190.0" font-size="6.70" text-anchor="start" fill="#000">+ evidence_snapshot: json</text>
+<text x="153.0" y="198.4" font-size="6.70" text-anchor="start" fill="#000">+ approval_metadata_snapshot: json</text>
+<rect x="299.0" y="92.5" width="117.0" height="34.3" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="299.0" y="92.5" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="357.5" y="102.0" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">User</text>
+<text x="302.0" y="114.4" font-size="6.70" text-anchor="start" fill="#000">+ name: string</text>
+<text x="302.0" y="122.8" font-size="6.70" text-anchor="start" fill="#000">+ email: string</text>
+<rect x="1.0" y="229.4" width="117.0" height="42.8" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="1.0" y="229.4" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="59.5" y="237.4" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«service»</text>
+<text x="59.5" y="247.4" font-size="7.17" text-anchor="middle" fill="#000" font-weight="bold">EventProposalSubmissionGuard</text>
+<text x="4.0" y="259.8" font-size="6.70" text-anchor="start" fill="#000">+ readiness()</text>
+<text x="4.0" y="268.2" font-size="6.70" text-anchor="start" fill="#000">+ assertSubmittable()</text>
+<rect x="150.0" y="229.4" width="117.0" height="51.2" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="150.0" y="229.4" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="208.5" y="237.4" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«service»</text>
+<text x="208.5" y="247.4" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">EventPermitService</text>
+<text x="153.0" y="259.8" font-size="6.70" text-anchor="start" fill="#000">+ submit()</text>
+<text x="153.0" y="268.2" font-size="4.55" text-anchor="start" fill="#000">+ issueIfCompletedOrganizerOsaPermitGateDecision()</text>
+<text x="153.0" y="276.6" font-size="6.70" text-anchor="start" fill="#000">+ beginVenueAmendment()</text>
+<rect x="299.0" y="229.4" width="117.0" height="34.4" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="299.0" y="229.4" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="357.5" y="237.4" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«service»</text>
+<text x="357.5" y="247.4" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">ParticipationScopeService</text>
+<text x="302.0" y="259.8" font-size="6.70" text-anchor="start" fill="#000">+ ensureOrganizerScope()</text>
+<rect x="1.0" y="307.6" width="117.0" height="51.2" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="1.0" y="307.6" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="59.5" y="315.6" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«service»</text>
+<text x="59.5" y="325.6" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">ProposalWorkflowService</text>
+<text x="4.0" y="338.0" font-size="6.70" text-anchor="start" fill="#000">+ bindFirstSubmission()</text>
+<text x="4.0" y="346.4" font-size="5.81" text-anchor="start" fill="#000">+ reopenReturnedTasksForResubmission()</text>
+<text x="4.0" y="354.8" font-size="5.21" text-anchor="start" fill="#000">+ returnVenueDependentTasksForAmendment()</text>
+<rect x="150.0" y="307.6" width="117.0" height="34.4" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="150.0" y="307.6" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="208.5" y="315.6" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«service»</text>
+<text x="208.5" y="325.6" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">ScannerSessionService</text>
+<text x="153.0" y="338.0" font-size="6.70" text-anchor="start" fill="#000">+ revoke()</text>
+<rect x="299.0" y="307.6" width="117.0" height="34.4" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="299.0" y="307.6" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="357.5" y="315.6" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«service»</text>
+<text x="357.5" y="325.6" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">EventNotificationService</text>
+<text x="302.0" y="338.0" font-size="6.70" text-anchor="start" fill="#000">+ notify…()</text>
+<polyline points="150.0,14.0 118.0,14.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-start="url(#dia)"/>
+<text x="142.0" y="11.2" font-size="6.20" text-anchor="end" fill="#000">1</text>
+<text x="119.5" y="11.2" font-size="6.20" text-anchor="start" fill="#000">0..*</text>
+<polyline points="299.0,24.0 267.0,24.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<text x="296.5" y="21.2" font-size="6.20" text-anchor="end" fill="#000">0..1</text>
+<text x="268.5" y="21.2" font-size="6.20" text-anchor="start" fill="#000">0..*</text>
+<polyline points="208.5,65.5 208.5,92.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-start="url(#dia)"/>
+<text x="211.0" y="79.5" font-size="6.20" text-anchor="start" fill="#000">1</text>
+<text x="211.0" y="89.5" font-size="6.20" text-anchor="start" fill="#000">0..*</text>
+<polyline points="150.0,122.2 118.0,122.2" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-start="url(#dia)"/>
+<text x="142.0" y="119.5" font-size="6.20" text-anchor="end" fill="#000">1</text>
+<text x="119.5" y="119.5" font-size="6.20" text-anchor="start" fill="#000">0..*</text>
+<polyline points="299.0,106.5 267.0,106.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<text x="296.5" y="103.7" font-size="6.20" text-anchor="end" fill="#000">0..1</text>
+<text x="268.5" y="103.7" font-size="6.20" text-anchor="start" fill="#000">0..*</text>
+<polyline points="208.5,229.4 208.5,202.4" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="150.0,250.8 118.0,250.8" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="267.0,246.6 299.0,246.6" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="208.5,280.6 208.5,307.6" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="173.5,280.6 173.5,294.6 59.5,294.6 59.5,307.6" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="243.5,280.6 243.5,294.6 357.5,294.6 357.5,307.6" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+</svg>

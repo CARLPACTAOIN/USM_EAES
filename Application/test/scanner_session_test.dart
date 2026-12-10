@@ -3,6 +3,25 @@ import 'package:eaes_scanner/features/scanner/domain/scanner_session.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('overnight event keeps its Manila calendar dates', () {
+    for (final (firstDate, lastDate) in [
+      ('2026-12-09', '2026-12-10'),
+      ('2026-12-08T16:00:00.000000Z', '2026-12-09T16:00:00.000000Z'),
+      ('2026-12-09T00:00:00.000Z', '2026-12-10T00:00:00.000Z'),
+    ]) {
+      final days = eventScheduleDaysFromJson([
+        {'day_number': 1, 'date': firstDate, 'start_time': '22:40'},
+        {'day_number': 2, 'date': lastDate, 'end_time': '02:00'},
+      ]);
+
+      expect(days.first.dateLabel, 'Dec 9, 2026');
+      expect(days.first.startTimeLabel, '10:40 PM');
+      expect(days.last.dateLabel, 'Dec 10, 2026');
+      expect(days.last.endTimeLabel, '2:00 AM');
+      expect(days.first.toJson()['date'], '2026-12-09');
+    }
+  });
+
   group('ScannerSession', () {
     test('stores activated assignment session details', () {
       const session = ScannerSession(

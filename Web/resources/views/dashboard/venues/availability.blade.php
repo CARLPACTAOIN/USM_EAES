@@ -1,3 +1,3 @@
-<x-layouts.app :title="'Venue Availability — Eventia'">
+<x-layouts.app :title="'Venue availability — Eventia'">
     @livewire('dashboard.venue-availability')
 </x-layouts.app>

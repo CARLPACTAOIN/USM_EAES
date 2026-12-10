@@ -148,25 +148,20 @@ class EventSessionScheduleService
         }
 
         if ($scanType === 'time_in') {
-            return $candidates
-                ->sortBy(function (array $candidate) use ($scannedAt): int {
-                    $sessionStart = $this->sessionDateTime($candidate['day'], $candidate['session']->start_time);
+            // A session already running wins over the next session's early check-in window,
+            // so a late arrival is not moved to the following session (walkthrough F-064).
+            $running = $candidates->first(fn (array $candidate): bool => $this->sessionDateTime($candidate['day'], $candidate['session']->start_time)->lte($scannedAt));
 
-                    return $sessionStart->gte($scannedAt)
-                        ? $sessionStart->diffInSeconds($scannedAt)
-                        : 86_400 + $sessionStart->diffInSeconds($scannedAt);
-                })
+            return $running ?? $candidates
+                ->sortBy(fn (array $candidate): int => (int) $this->sessionDateTime($candidate['day'], $candidate['session']->start_time)->diffInSeconds($scannedAt, true))
                 ->first();
         }
 
-        return $candidates
-            ->sortBy(function (array $candidate) use ($scannedAt): int {
-                $sessionEnd = $this->sessionDateTime($candidate['day'], $candidate['session']->end_time);
+        // A session still running wins over the previous session's checkout grace (walkthrough F-071).
+        $running = $candidates->first(fn (array $candidate): bool => $this->sessionDateTime($candidate['day'], $candidate['session']->end_time)->gte($scannedAt));
 
-                return $sessionEnd->lte($scannedAt)
-                    ? $sessionEnd->diffInSeconds($scannedAt)
-                    : 86_400 + $sessionEnd->diffInSeconds($scannedAt);
-            })
+        return $running ?? $candidates
+            ->sortBy(fn (array $candidate): int => (int) $this->sessionDateTime($candidate['day'], $candidate['session']->end_time)->diffInSeconds($scannedAt, true))
             ->first();
     }
 

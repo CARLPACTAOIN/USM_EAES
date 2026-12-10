@@ -8,13 +8,13 @@
 
     if (auth()->check() && auth()->user()?->hasAnyRole(['Super Admin (OSA)', 'USG Admin', 'LSG Admin', 'Society Admin', 'Academic Unit Admin', 'Office Event Admin', 'HR Admin'])) {
         $homeUrl = route('dashboard');
-        $homeLabel = 'Return to Dashboard';
+        $homeLabel = 'Return to dashboard';
     } elseif (auth()->check() && auth()->user()?->hasRole('Student')) {
         $homeUrl = route('portal');
-        $homeLabel = 'Return to Portal';
+        $homeLabel = 'Return to portal';
     } else {
         $homeUrl = route('login');
-        $homeLabel = 'Return to Login';
+        $homeLabel = 'Return to login';
     }
 @endphp
 
@@ -23,7 +23,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ $status }} - {{ $title }} - Eventia</title>
+    <title>{{ $status }} {{ $title }} — Eventia</title>
     <meta name="description" content="Eventia route status page">
     <link rel="icon" type="image/png" href="{{ asset('images/eventia-logo.png') }}">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

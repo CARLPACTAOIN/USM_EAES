@@ -189,7 +189,7 @@ class ParticipantScopeConcurrencyTest extends TestCase
         $this->assertSame('central_gate', $scope->fresh()->capture_mode);
 
         $this->expectException(DomainException::class);
-        $this->expectExceptionMessage('already has an active participant scope linked to another event');
+        $this->expectExceptionMessage('already participates through another event');
 
         $service->syncParticipantScopeFromLinkedEvent($parentEvent, $conflictingLinkedEvent);
     }
@@ -238,13 +238,13 @@ class ParticipantScopeConcurrencyTest extends TestCase
         $this->actingAs($admin)
             ->post(route('dashboard.events.link', $webRequestedEvent), ['parent_event_id' => $parentEvent->id])
             ->assertRedirect()
-            ->assertSessionHas('error', 'This organization already has an active participant scope linked to another event under the parent permit.');
+            ->assertSessionHas('error', 'This organization already participates through another event under the parent permit.');
         $this->assertNull($webRequestedEvent->fresh()->parent_event_id);
 
         $this->actingAs($admin, 'sanctum')
             ->postJson("/api/v1/events/{$apiRequestedEvent->id}/link", ['parent_event_id' => $parentEvent->id])
             ->assertUnprocessable()
-            ->assertJsonPath('message', 'This organization already has an active participant scope linked to another event under the parent permit.');
+            ->assertJsonPath('message', 'This organization already participates through another event under the parent permit.');
         $this->assertNull($apiRequestedEvent->fresh()->parent_event_id);
     }
 

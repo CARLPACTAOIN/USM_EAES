@@ -99,7 +99,7 @@ class ProposalProcessTemplateController extends Controller
 
         return redirect()
             ->route('dashboard.proposal-process-templates.index', ['version' => $version->id])
-            ->with('success', 'Workflow template draft created successfully.');
+            ->with('success', 'Approval route draft created successfully.');
     }
 
     public function update(
@@ -124,7 +124,7 @@ class ProposalProcessTemplateController extends Controller
                 'version' => $version->id,
                 'page' => $request->query('page'),
             ])
-            ->with('success', 'Workflow template draft updated successfully.');
+            ->with('success', 'Approval route draft updated successfully.');
     }
 
     public function publish(
@@ -148,7 +148,7 @@ class ProposalProcessTemplateController extends Controller
 
         return redirect()
             ->route('dashboard.proposal-process-templates.index', ['version' => $version->id])
-            ->with('success', 'Workflow template version published successfully and is now active.');
+            ->with('success', 'Approval route version published successfully and is now active.');
     }
 
     public function retire(
@@ -168,7 +168,7 @@ class ProposalProcessTemplateController extends Controller
 
         return redirect()
             ->route('dashboard.proposal-process-templates.index', ['version' => $version->id])
-            ->with('success', 'Workflow template version retired successfully.');
+            ->with('success', 'Approval route version retired successfully.');
     }
 
     public function createDraft(

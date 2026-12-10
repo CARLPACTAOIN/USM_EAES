@@ -91,15 +91,29 @@ class ParticipantWorkflowGateTest extends TestCase
         $this->assertSame($fixture['osa']->id, $task->assigned_user_id);
 
         $this->actingAs($fixture['osa'])
+            ->get(route('dashboard.workflow-tasks.index'))
+            ->assertOk()
+            ->assertSee('<td data-label="Organization">'.e($fixture['participantOrg']->name).'</td>', false);
+        $this->get(route('dashboard.workflow-tasks.show', $task))
+            ->assertOk()
+            ->assertSeeTextInOrder([
+                $fixture['participantOrg']->name.' participating in',
+                $fixture['event']->title,
+                'by '.$fixture['event']->organization->name,
+            ])
+            ->assertSeeText('Participating organization')
+            ->assertSeeText($fixture['participantAdmin']->name);
+
+        $this->actingAs($fixture['osa'])
             ->from(route('dashboard.events'))
             ->post(route('dashboard.events.participant-scopes.approve', [$fixture['event']->id, $fixture['scope']->id]))
             ->assertRedirect(route('dashboard.events'))
-            ->assertSessionHas('error', 'Participant PPA review must be completed through the assigned workflow task.');
+            ->assertSessionHas('error', 'Participant PPA review must be completed through the assigned approval task.');
 
         Livewire::actingAs($fixture['osa'])
             ->test(EventParticipantScopes::class, ['eventId' => $fixture['event']->id])
             ->call('approveParticipantPpa', $fixture['scope']->id)
-            ->assertSet('errorNotice', 'Participant PPA review must be completed through the assigned workflow task.');
+            ->assertSet('errorNotice', 'Participant PPA review must be completed through the assigned approval task.');
 
         app(ProposalWorkflowTaskService::class)->decide(
             $task,
@@ -110,6 +124,10 @@ class ParticipantWorkflowGateTest extends TestCase
         $this->assertSame(ProposalWorkflowRun::STATUS_APPROVED, $run->fresh()->status);
         $this->assertSame(EventParticipationScope::PPA_APPROVED, $fixture['scope']->fresh()->ppa_status);
         $this->assertNotNull($fixture['scope']->fresh()->approved_at);
+
+        $this->get(route('dashboard.workflow-tasks.index', ['tab' => 'reviewed']))
+            ->assertOk()
+            ->assertSeeText($fixture['participantOrg']->name);
     }
 
     public function test_participant_ppa_editor_saves_and_submits_an_itemized_contribution_without_a_file(): void
@@ -127,6 +145,9 @@ class ParticipantWorkflowGateTest extends TestCase
         ]]]]);
 
         $this->actingAs($admin)->get(route('dashboard.events', ['workspace' => 'participating']))
+            ->assertOk()
+            ->assertSee(route('dashboard.events.show', $event));
+        $this->get(route('dashboard.events.show', $event))
             ->assertOk()
             ->assertSee($editor);
         $this->get($editor)
@@ -164,7 +185,8 @@ class ParticipantWorkflowGateTest extends TestCase
         $this->get($editor)
             ->assertSee('aria-describedby="participant-budget-breakdown-error"', false)
             ->assertSee('aria-invalid="true"', false)
-            ->assertSee('id="participant-submit-errors"', false);
+            ->assertSee('data-error-summary', false)
+            ->assertSee('data-error-target="participant-budget-breakdown"', false);
         $this->assertSame(EventParticipationScope::PPA_DRAFT, $scope->fresh()->ppa_status);
 
         $this->post($submit, ['proponent_position' => ''])
@@ -241,7 +263,13 @@ class ParticipantWorkflowGateTest extends TestCase
         $this->assertSame(14, $scope->fresh()->canonicalPpaPacket->delegate_count);
         $this->assertSame(ProposalWorkflowTask::STATUS_BLOCKED, $task->fresh()->status);
         $this->assertSame(ProposalWorkflowTask::STATUS_APPROVED, $run->tasks()->where('assigned_role', 'organization_head')->sole()->status);
-        $this->assertSame(ProposalWorkflowTask::STATUS_AVAILABLE, $run->tasks()->where('assigned_role', 'adviser')->sole()->status);
+        $adviserTask = $run->tasks()->where('assigned_role', 'adviser')->sole();
+        $this->assertSame(ProposalWorkflowTask::STATUS_AVAILABLE, $adviserTask->status);
+
+        $this->actingAs($adviserTask->assignedUser)
+            ->get(route('dashboard.workflow-tasks.show', $adviserTask))
+            ->assertOk()
+            ->assertSeeInOrder(['What changed</h2>', 'Please correct the delegate count.', 'Proposal summary</h2>'], false);
     }
 
     public function test_participant_workflow_approval_controls_scanner_runtime_gates(): void

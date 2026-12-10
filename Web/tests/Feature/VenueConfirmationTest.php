@@ -30,6 +30,7 @@ use App\Models\Venue;
 use App\Services\AdminAssignmentService;
 use App\Services\EventPermitService;
 use App\Services\EventProposalDraftService;
+use App\Services\EventProposalSubmissionGuard;
 use App\Services\ParticipationScopeService;
 use App\Services\ProposalWorkflowService;
 use App\Services\ProposalWorkflowTaskService;
@@ -387,9 +388,50 @@ class VenueConfirmationTest extends TestCase
         $custodianTask = $run->tasks()->where('assigned_role', 'venue_custodian')->firstOrFail();
         $this->assertSame($assignment->user_id, $custodianTask->assigned_user_id);
         $this->assertNotSame(ProposalWorkflowTask::STATUS_APPROVED, $custodianTask->status);
+        $this->actingAs($osa)->get(route('dashboard.workflow-tasks.show', $custodianTask))
+            ->assertOk()
+            ->assertSee('What the organizer changed')
+            ->assertSeeInOrder(['Venue', 'Before: '.$original->displayName(), 'After: '.$replacement->displayName()], false)
+            ->assertDontSee('venue_id')
+            ->assertDontSee('{&quot;value&quot;', false)
+            ->assertDontSee('{"value"', false);
         $reapproved = $this->approveAvailableWorkflowTasks($updated->fresh());
         $this->assertSame(2, $reapproved->permit_version);
         $this->assertGreaterThan($oldTrailCount, $run->approvalTrails()->count());
+    }
+
+    public function test_amendment_without_a_new_venue_is_flagged_and_refused_before_approvers_are_resolved(): void
+    {
+        [, $organization] = $this->hierarchy();
+        $osa = $this->admin('Super Admin (OSA)');
+        $organizer = $this->admin('Society Admin', $organization);
+        $venue = Venue::factory()->create();
+        $this->configureVenueCustodian($venue, $osa);
+        $event = app(EventProposalDraftService::class)->create($organizer, $this->proposalData($organization, $venue), UploadedFile::fake()->create('proposal.pdf', 100, 'application/pdf'), null);
+        app(EventPermitService::class)->submit($event->fresh(), $organizer);
+        $approved = $this->approveAvailableWorkflowTasks($event->fresh());
+        app(EventPermitService::class)->beginVenueAmendment($approved, $organizer, 'Gym is booked.');
+
+        $amending = $event->fresh();
+        $this->assertNull($amending->venue_id);
+        $this->assertNull($amending->canonicalPpaPacket->venue_id);
+        $readiness = app(EventProposalSubmissionGuard::class)->readiness($amending);
+        $this->assertFalse($readiness['is_submittable']);
+        $this->assertContains('Choose the new venue before resubmitting.', array_column($readiness['issues'], 'message'));
+
+        $taskStatuses = $amending->workflowRun->tasks()->pluck('status', 'id')->all();
+        $osaNotifications = $osa->notifications()->count();
+
+        try {
+            app(EventPermitService::class)->submit($amending, $organizer);
+            $this->fail('Resubmission without a replacement venue must be refused.');
+        } catch (DomainException $exception) {
+            $this->assertStringContainsString('the new venue', $exception->getMessage());
+        }
+
+        $this->assertSame(Event::STATUS_REVISION_REQUESTED, $event->fresh()->status);
+        $this->assertSame($taskStatuses, $amending->workflowRun->tasks()->pluck('status', 'id')->all());
+        $this->assertSame($osaNotifications, $osa->notifications()->count());
     }
 
     public function test_legacy_bound_run_gets_custodian_gate_when_amending_to_a_managed_venue(): void
@@ -511,6 +553,7 @@ class VenueConfirmationTest extends TestCase
         $mobileToken = $organizer->createToken('scanner-phone', ['scanner-assignments'])->plainTextToken;
         $this->withToken($mobileToken)
             ->postJson("/api/v1/scanner/assignments/{$assignment->id}/activate", [
+                'app_version' => '1.1.0',
                 'device_id' => 'scanner-device-2',
             ])
             ->assertStatus(423)
@@ -545,7 +588,7 @@ class VenueConfirmationTest extends TestCase
             'superseded_at' => null,
         ]);
         $this->withToken($mobileToken)
-            ->postJson("/api/v1/scanner/assignments/{$assignment->id}/activate", ['device_id' => 'scanner-device-2'])
+            ->postJson("/api/v1/scanner/assignments/{$assignment->id}/activate", ['app_version' => '1.1.0', 'device_id' => 'scanner-device-2'])
             ->assertOk();
         $this->assertGreaterThan(count($initialTrailIds), ApprovalTrail::where('workflow_run_id', $run->id)->count());
     }
@@ -610,7 +653,7 @@ class VenueConfirmationTest extends TestCase
             app(EventPermitService::class)->beginVenueAmendment($approved, $organizer, 'Try a replacement hall.');
             $this->fail('The existing revision cycle should block a new venue amendment.');
         } catch (DomainException $exception) {
-            $this->assertSame('This workflow run already has an open revision cycle.', $exception->getMessage());
+            $this->assertSame('This approval already has an open revision cycle.', $exception->getMessage());
         }
 
         $this->assertSame(Event::STATUS_APPROVED, $approved->fresh()->status);

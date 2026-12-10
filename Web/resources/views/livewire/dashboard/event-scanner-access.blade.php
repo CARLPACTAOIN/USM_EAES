@@ -3,7 +3,7 @@
         <section class="proposal-modal-section min-w-0">
             <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                 <div>
-                    <h3 class="font-semibold text-sm text-(--color-text-primary)">Assigned Scanners</h3>
+                    <h3 class="font-semibold text-sm text-(--color-text-primary)">Assigned scanners</h3>
                     <p class="text-xs text-(--color-text-tertiary)">Only active assignments can activate scanner mode in the mobile app.</p>
                 </div>
                 <div wire:loading class="rounded-full border border-(--color-border) px-3 py-1 text-xs font-semibold text-(--color-text-tertiary)">
@@ -26,7 +26,7 @@
             @if($canAssignScanners && $event->status === 'approved')
                 <form wire:submit="assignScanners" class="scanner-form">
                     <div>
-                        <label for="scanner-scope-{{ $event->id }}" class="form-label">Attendance scope</label>
+                        <label for="scanner-scope-{{ $event->id }}" class="form-label">Participating organization</label>
                         <select
                             id="scanner-scope-{{ $event->id }}"
                             class="form-input form-select text-sm"
@@ -34,7 +34,7 @@
                             wire:model.live="scopeId"
                             wire:change="setScope($event.target.value)"
                         >
-                            <option value="">Attendance scope</option>
+                            <option value="">Participating organization</option>
                             @foreach($scannerScopes as $scope)
                                 <option value="{{ $scope->id }}">{{ $scope->displayName() }} · {{ ucwords(str_replace('_', ' ', $scope->capture_mode)) }}</option>
                             @endforeach
@@ -123,7 +123,7 @@
                 </form>
 
                 @if($scannerScopes->isEmpty())
-                    <p class="mt-2 text-xs text-(--color-warning)">No approved attendance scope is available for scanner assignment.</p>
+                    <p class="mt-2 text-xs text-(--color-warning)">No approved participating organization is available for scanner assignment.</p>
                 @endif
             @endif
 
@@ -137,7 +137,7 @@
                                     {{ $assignment->label ?: 'Event scanner' }} · {{ $assignment->scannerUser?->email }}
                                 </p>
                                 <div class="mt-2 grid gap-1 text-xs text-(--color-text-secondary)">
-                                    <span>Scope: {{ $assignment->participationScope?->displayName() ?? 'N/A' }}</span>
+                                    <span>Organization: {{ $assignment->participationScope?->displayName() ?? 'N/A' }}</span>
                                     <span>Assigned by: {{ $assignment->assignedBy?->name ?? 'Unknown admin' }}</span>
                                     <span>Last activated: {{ $assignment->last_activated_at?->diffForHumans() ?? 'Never' }}</span>
                                     <span>Expires: {{ $assignment->expires_at?->format('M d, Y g:i A') ?? 'Not set' }}</span>
@@ -209,7 +209,7 @@
                     <div class="rounded-lg border border-(--color-border) bg-(--color-surface-raised) p-3" wire:key="session-{{ $session->id }}">
                         <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                             <div>
-                                <p class="text-sm font-semibold text-(--color-text-primary)">{{ $session->label ?: 'Scanner Session' }}</p>
+                                <p class="text-sm font-semibold text-(--color-text-primary)">{{ $session->label ?: 'Scanner session' }}</p>
                                 <p class="text-xs text-(--color-text-tertiary)">
                                     {{ $session->scannerUser?->name ?? 'Unassigned scanner' }}
                                     @if($session->assignment_id)
@@ -217,7 +217,7 @@
                                     @endif
                                 </p>
                                 <div class="mt-2 grid gap-1 text-xs text-(--color-text-secondary)">
-                                    <span>Scope: {{ ($session->participationScope ?? $session->assignment?->participationScope)?->displayName() ?? 'Event' }}</span>
+                                    <span>Organization: {{ ($session->participationScope ?? $session->assignment?->participationScope)?->displayName() ?? 'Event' }}</span>
                                     <span>
                                         Last server contact
                                         @if($session->last_seen_at)
@@ -324,7 +324,7 @@
                         @endif
                     </div>
                 @empty
-                    <p class="text-sm text-(--color-text-secondary)">No devices have activated for the attendance scopes you manage.</p>
+                    <p class="text-sm text-(--color-text-secondary)">No devices have activated for the organizations you manage.</p>
                 @endforelse
             </div>
         </section>

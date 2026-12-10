@@ -48,6 +48,7 @@ class CorrectedAudienceAttendanceProcessingTest extends TestCase
         $mobileToken = $scannerUser->createToken('scanner-phone', ['scanner-assignments'])->plainTextToken;
         $activation = $this->withHeaders(['Authorization' => 'Bearer '.$mobileToken])
             ->postJson("/api/v1/scanner/assignments/{$assignment->id}/activate", [
+                'app_version' => '1.1.0',
                 'device_id' => 'device-test-1',
             ])
             ->assertStatus(200);
@@ -105,6 +106,7 @@ class CorrectedAudienceAttendanceProcessingTest extends TestCase
         $mobileToken = $scannerUser->createToken('scanner-phone', ['scanner-assignments'])->plainTextToken;
         $activation = $this->withHeaders(['Authorization' => 'Bearer '.$mobileToken])
             ->postJson("/api/v1/scanner/assignments/{$assignment->id}/activate", [
+                'app_version' => '1.1.0',
                 'device_id' => 'device-test-2',
             ])
             ->assertStatus(200);
@@ -354,6 +356,7 @@ class CorrectedAudienceAttendanceProcessingTest extends TestCase
         $mobileToken = $scannerUser->createToken('scanner-phone', ['scanner-assignments'])->plainTextToken;
         $activation = $this->withHeaders(['Authorization' => 'Bearer '.$mobileToken])
             ->postJson("/api/v1/scanner/assignments/{$assignment->id}/activate", [
+                'app_version' => '1.1.0',
                 'device_id' => 'device-test-idempotency',
             ])
             ->assertStatus(200);

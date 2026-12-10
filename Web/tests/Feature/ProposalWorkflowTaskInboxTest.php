@@ -100,6 +100,33 @@ class ProposalWorkflowTaskInboxTest extends TestCase
         $response->assertDontSee($otherTask->title);
     }
 
+    public function test_task_page_breadcrumb_returns_to_the_approvals_view_it_came_from(): void
+    {
+        $approver = $this->osaUser('osa.crumb');
+        $task = $this->taskFor($approver, 'OSA Crumb Review', 'osa');
+        $reviewedTab = route('dashboard.workflow-tasks.index', ['tab' => 'reviewed']);
+
+        $this->actingAs($approver)
+            ->get(route('dashboard.workflow-tasks.show', $task))
+            ->assertOk()
+            ->assertSee('aria-label="Breadcrumb"', false)
+            ->assertSee('href="'.route('dashboard.workflow-tasks.index').'"', false)
+            ->assertSee('OSA Crumb Review Event')
+            ->assertDontSee('Back to inbox');
+
+        $this->actingAs($approver)
+            ->withHeader('referer', $reviewedTab)
+            ->get(route('dashboard.workflow-tasks.show', $task))
+            ->assertOk()
+            ->assertSee('href="'.e($reviewedTab).'"', false);
+
+        // Remembered for the session, so a reload without a referrer keeps the filtered view.
+        $this->actingAs($approver)
+            ->withHeader('referer', '')
+            ->get(route('dashboard.workflow-tasks.show', $task))
+            ->assertSee('href="'.e($reviewedTab).'"', false);
+    }
+
     public function test_cross_approver_task_detail_access_is_denied(): void
     {
         $assignedApprover = User::factory()->create(['email' => 'adviser.one@usm.edu.ph']);

@@ -134,7 +134,7 @@ class ProposalWorkflowTest extends TestCase
         $event = app(EventPermitService::class)->submit($event, $organizer);
         $this->assertSame(Event::STATUS_SUBMITTED, $event->status);
         $this->actingAs($organizer)->get(route('dashboard.events.checklist', $event))
-            ->assertOk()->assertSee('Department Chair Endorsement')->assertSee('Not Required');
+            ->assertOk()->assertSee('Department Chair Endorsement')->assertSee('Not required');
 
         $chair = User::where('email', 'like', 'chair.%')->firstOrFail();
         $this->assertEmpty(app(ProposalWorkflowTaskService::class)->inboxFor($chair)->items());
@@ -562,10 +562,15 @@ class ProposalWorkflowTest extends TestCase
         $item = $run->revisionCycles()->sole()->items()->sole();
         $editor = route('dashboard.proposal-drafts.edit', $event);
 
+        // The editor link lives on the event page (docs/ux P3-01); the list row links there.
         $this->actingAs($secretary)
             ->get(route('dashboard.events', ['status' => Event::STATUS_REVISION_REQUESTED]))
             ->assertOk()
-            ->assertSee('href="'.$editor.'"', false)
+            ->assertSee('href="'.route('dashboard.events.show', $event).'"', false);
+        // Revise opens the editor at the returned section, so the link carries a query string.
+        $this->get(route('dashboard.events.show', $event))
+            ->assertOk()
+            ->assertSee($editor, false)
             ->assertSeeText('Revise');
         $this->get(route('dashboard.events', ['modal' => 'proposal-edit', 'event' => $event]))
             ->assertRedirect($editor);
@@ -581,7 +586,7 @@ class ProposalWorkflowTest extends TestCase
         $this->from($editor)
             ->post(route('dashboard.events.submit', $event), $responses)
             ->assertRedirect($editor)
-            ->assertSessionHas('error', 'Edit the returned proposal packet before resubmitting the workflow task.')
+            ->assertSessionHas('error', 'Edit the returned proposal before resubmitting the approval task.')
             ->assertSessionHasInput('revision_responses.'.$item->id, 'Identified the funding account.');
         $this->assertSame(Event::STATUS_REVISION_REQUESTED, $event->fresh()->status);
 
@@ -1625,6 +1630,9 @@ class ProposalWorkflowTest extends TestCase
             ->assertOk()
             ->assertSee('8:00 AM')
             ->assertSee('5:00 PM')
+            ->assertSee(route('dashboard.events.show', $event), false);
+        $this->get(route('dashboard.events.show', $event))
+            ->assertOk()
             ->assertSee(route('dashboard.proposal-drafts.edit', $event), false);
         $this->get(route('dashboard.events.checklist', $event))
             ->assertOk()
@@ -1638,13 +1646,14 @@ class ProposalWorkflowTest extends TestCase
         $this->post(route('dashboard.events.submit', $event))
             ->assertRedirect(route('dashboard.events.checklist', $event));
         $this->actingAs(User::role('Super Admin (OSA)')->firstOrFail())
-            ->get(route('dashboard.events'))
+            ->get(route('dashboard.events.show', $event))
             ->assertOk()
-            ->assertSee('data-detail-source-of-fund="Student Development Fund"', false)
-            ->assertSee('data-detail-budget-cost="PHP 15,000.00"', false)
-            ->assertSee('data-detail-target-participants="Information systems students"', false)
-            ->assertSee('data-detail-start-time="8:00 AM"', false)
-            ->assertSee('data-detail-end-time="5:00 PM"', false);
+            // The View Details modal retired in docs/ux P3-01; its facts are the event page's Proposal section.
+            ->assertSeeText('Student Development Fund')
+            ->assertSeeText('PHP 15,000.00')
+            ->assertSeeText('Information systems students')
+            ->assertSeeText('8:00 AM')
+            ->assertSeeText('5:00 PM');
         $day = $event->eventDays()->sole();
         $this->assertSame(today()->addMonth()->toDateString(), $day->date->toDateString());
         $this->assertSame('08:00', substr($day->start_time, 0, 5));
@@ -1802,7 +1811,7 @@ class ProposalWorkflowTest extends TestCase
             $step->update(['title' => 'Tampered Title']);
             $this->fail('Expected DomainException was not thrown when updating step of published version.');
         } catch (DomainException $e) {
-            $this->assertStringContainsString('Cannot modify steps of a published template version', $e->getMessage());
+            $this->assertStringContainsString('Cannot modify steps of a published approval route version', $e->getMessage());
         }
 
         // Creating new step in published version fails
@@ -1816,7 +1825,7 @@ class ProposalWorkflowTest extends TestCase
             ]);
             $this->fail('Expected DomainException was not thrown when creating step in published version.');
         } catch (DomainException $e) {
-            $this->assertStringContainsString('Cannot modify steps of a published template version', $e->getMessage());
+            $this->assertStringContainsString('Cannot modify steps of a published approval route version', $e->getMessage());
         }
 
         // Deleting step of published version fails
@@ -1824,7 +1833,7 @@ class ProposalWorkflowTest extends TestCase
             $step->delete();
             $this->fail('Expected DomainException was not thrown when deleting step of published version.');
         } catch (DomainException $e) {
-            $this->assertStringContainsString('Cannot delete steps of a published template version', $e->getMessage());
+            $this->assertStringContainsString('Cannot delete steps of a published approval route version', $e->getMessage());
         }
 
         // Retiring a published version is allowed

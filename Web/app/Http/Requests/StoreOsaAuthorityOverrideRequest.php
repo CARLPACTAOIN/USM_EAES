@@ -80,7 +80,7 @@ class StoreOsaAuthorityOverrideRequest extends FormRequest
     private function validateProjectedAuthorityScope(Validator $validator): void
     {
         if (! $this->filled('school_year_id')) {
-            $validator->errors()->add('school_year_id', 'Select the School Year for this authority override.');
+            $validator->errors()->add('school_year_id', 'Select the School Year for this OSA override.');
         }
 
         $role = $this->input('role_name');
@@ -89,7 +89,7 @@ class StoreOsaAuthorityOverrideRequest extends FormRequest
             : null;
 
         if (! $organization) {
-            $validator->errors()->add('organization_id', 'Select the exact organization scope for this authority override.');
+            $validator->errors()->add('organization_id', 'Select the exact organization scope for this OSA override.');
 
             return;
         }

@@ -136,7 +136,7 @@ class EventPermitService
             $lockedTask->setRelation('workflowRun', $run);
 
             if (! $this->isCompletedOrganizerOsaPermitGateDecision($lockedTask, $actor)) {
-                throw new DomainException('Permit issuance requires the completed organizer OSA gate decision that approved the workflow run.');
+                throw new DomainException('Permit issuance requires the completed organizer OSA gate decision that approved the approval.');
             }
             if (! in_array($lockedEvent->status, [Event::STATUS_SUBMITTED, Event::STATUS_UNDER_REVIEW, Event::STATUS_APPROVED], true)) {
                 throw new DomainException('Proposal must be submitted or under review before permit issuance.');
@@ -251,7 +251,10 @@ class EventPermitService
                 ->each(fn (ScannerSession $session) => $this->scannerSessions->revoke($session, $actor, 'Venue amendment started; approved permit superseded.'));
 
             if ($packet = $event->canonicalPpaPacket()->first()) {
+                // The replacement venue is not chosen yet, so readiness and the submission guard must see it as missing (F-056).
                 $packet->update([
+                    'venue_id' => null,
+                    'location_details' => null,
                     'venue_confirmation_office' => null,
                     'venue_confirmation_date' => null,
                     'venue_confirmation_reference_number' => null,
@@ -361,7 +364,7 @@ class EventPermitService
         });
 
         if ($hasUnsatisfiedRequiredTask) {
-            throw new DomainException('Digital Permit is locked until all latest applicable required workflow tasks are approved or validly marked Not Required.');
+            throw new DomainException('Digital Permit is locked until all latest applicable required approval tasks are approved or validly marked Not Required.');
         }
     }
 
@@ -531,7 +534,8 @@ class EventPermitService
     private function authorizeOrganizer(Event $event, User $actor): void
     {
         $scope = $this->adminScopes->forUser($actor);
-        if (! $actor->can('create-proposals') || ! $scope || $scope->isSuperAdmin() || $scope->organizationId !== $event->organization_id) {
+        if (! $actor->can('create-proposals') || ! $scope || $scope->isSuperAdmin()
+            || $scope->organizationId !== $event->organization_id || ! $scope->matchesEventSchoolYear($event)) {
             throw new DomainException('Only the event organizer can perform this action.');
         }
     }

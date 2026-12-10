@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Organization;
 use App\Services\AdminScopeService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rules\File;
@@ -14,16 +15,12 @@ class OrganizationProfileController extends Controller
 {
     public function __construct(private readonly AdminScopeService $adminScopes) {}
 
-    public function show(Request $request)
+    public function show(Request $request): RedirectResponse
     {
-        $organization = $this->scopedOrganization($request);
-
-        return view('dashboard.organization-profile.show', [
-            'organization' => $organization,
-        ]);
+        return redirect()->route('dashboard.organizations.show', $this->scopedOrganization($request));
     }
 
-    public function updateLogo(Request $request)
+    public function updateLogo(Request $request): RedirectResponse
     {
         $organization = $this->scopedOrganization($request);
 
@@ -61,11 +58,11 @@ class OrganizationProfileController extends Controller
             ],
         ]);
 
-        return redirect()->route('dashboard.organization-profile')
+        return redirect()->route('dashboard.organizations.show', $organization)
             ->with('success', 'Organization logo updated.');
     }
 
-    public function destroyLogo(Request $request)
+    public function destroyLogo(Request $request): RedirectResponse
     {
         $organization = $this->scopedOrganization($request);
         $previousLogoPath = $organization->logo_path;
@@ -92,7 +89,7 @@ class OrganizationProfileController extends Controller
             ]);
         }
 
-        return redirect()->route('dashboard.organization-profile')
+        return redirect()->route('dashboard.organizations.show', $organization)
             ->with('success', $previousLogoPath ? 'Organization logo removed.' : 'No organization logo to remove.');
     }
 
@@ -102,6 +99,6 @@ class OrganizationProfileController extends Controller
 
         abort_unless($scope && ! $scope->isSuperAdmin() && $scope->organization, 403);
 
-        return $scope->organization->loadMissing(['college', 'programs']);
+        return $scope->organization;
     }
 }

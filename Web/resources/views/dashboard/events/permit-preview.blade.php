@@ -1,10 +1,14 @@
-<x-layouts.app :title="'Activity Permit Preview - '.$event->title">
+<x-layouts.app :title="'Activity permit preview · '.$event->title.' — Eventia'">
+    <x-breadcrumb :items="[
+        \App\Support\Navigation\Breadcrumbs::eventsParent(auth()->user()),
+        \App\Support\Navigation\Breadcrumbs::event($event, auth()->user()),
+        ['label' => 'Permit preview'],
+    ]" />
     <div class="dashboard-page-header">
         <div>
-            <h1 class="dashboard-page-title">Student Activity Permit Preview</h1>
-            <p class="dashboard-page-subtitle">{{ $event->organization?->name ?? 'Organizer unavailable' }}. Generated from Canonical PPA Packet.</p>
+            <h1 class="dashboard-page-title">Student activity permit preview</h1>
+            <p class="dashboard-page-subtitle">{{ $event->organization?->name ?? 'Organizer unavailable' }}. Generated from the proposal.</p>
         </div>
-        <a href="{{ route('dashboard.events') }}" class="btn btn-secondary">Back to Events</a>
     </div>
 
     @if($event->permit_version < 1)
@@ -15,7 +19,7 @@
 
     <div class="grid gap-4">
         <section class="card p-5">
-            <h2 class="text-lg font-semibold">Activity Details</h2>
+            <h2 class="text-lg font-semibold">Activity details</h2>
             <div class="proposal-detail-grid mt-4">
                 <div class="proposal-detail-item"><span class="proposal-detail-label">Activity role</span><span class="proposal-detail-value">{{ ucwords(str_replace('-', ' ', (string) $packet->activity_role)) }}</span></div>
                 <div class="proposal-detail-item"><span class="proposal-detail-label">Location branch</span><span class="proposal-detail-value">{{ ucwords(str_replace('-', ' ', (string) $packet->location_type)) }}</span></div>
@@ -30,10 +34,10 @@
         </section>
 
         <section class="card p-5">
-            <h2 class="text-lg font-semibold">Permit Branch</h2>
+            <h2 class="text-lg font-semibold">Permit branch</h2>
             <div class="proposal-detail-grid mt-4">
                 @if($packet->location_type === 'on-campus')
-                    <div class="proposal-detail-item"><span class="proposal-detail-label">Campus venue mode</span><span class="proposal-detail-value">{{ $packet->venue_id ? 'OSA venue catalog' : 'Manual campus venue' }}</span></div>
+                    <div class="proposal-detail-item"><span class="proposal-detail-label">Campus venue mode</span><span class="proposal-detail-value">{{ $packet->venue_id ? 'OSA-managed venue' : 'Manual campus venue' }}</span></div>
                     <div class="proposal-detail-item"><span class="proposal-detail-label">Venue record</span><span class="proposal-detail-value">{{ $event->venue?->displayName() ?? $packet->location_details }}</span></div>
                 @elseif($packet->location_type === 'off-campus')
                     <div class="proposal-detail-item proposal-detail-wide"><span class="proposal-detail-label">Off-campus venue address</span><span class="proposal-detail-value">{{ $packet->location_details }}</span></div>
@@ -57,7 +61,7 @@
         </section>
 
         <section class="card p-5">
-            <h2 class="text-lg font-semibold">Canonical Attachment Status</h2>
+            <h2 class="text-lg font-semibold">Supporting document status</h2>
             @if($packet->attachments->isEmpty())
                 <p class="mt-4 text-sm text-slate-600">No packet attachments are currently available.</p>
             @else
@@ -73,7 +77,7 @@
         </section>
 
         <section class="card p-5">
-            <h2 class="text-lg font-semibold">Approval / Signatories</h2>
+            <h2 class="text-lg font-semibold">Approval / signatories</h2>
             <div class="proposal-detail-grid mt-4">
                 <div class="proposal-detail-item"><span class="proposal-detail-label">Proponent</span><span class="proposal-detail-value">{{ $packet->proponent_name }}</span></div>
                 <div class="proposal-detail-item"><span class="proposal-detail-label">Approval</span><span class="proposal-detail-value">Head of Organization</span></div>

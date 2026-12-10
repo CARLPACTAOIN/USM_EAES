@@ -70,7 +70,7 @@ html { scrollbar-color: #a9bfa4 transparent; }
 .skip-link:focus { transform: none; }
 
 /* ── Shell: the canopy and its seam ───────────────────────── */
-.eaes-app-body .sidebar { display: flex; flex-direction: column; width: var(--sidebar-w); padding: 0; background: var(--canopy); border: 0; box-shadow: none; color: #fff; overflow: visible; }
+.eaes-app-body .sidebar { display: flex; flex-direction: column; width: var(--sidebar-w); height: 100dvh; padding: 0; background: var(--canopy); border: 0; box-shadow: none; color: #fff; overflow: visible; }
 .sidebar-seam { position: absolute; top: 0; left: calc(100% - 1px); width: 14px; height: 100%; pointer-events: none; }
 .sidebar-seam path:first-child { fill: var(--canopy); }
 .sidebar-seam path:last-child { fill: none; stroke: var(--color-gold); stroke-width: 3px; vector-effect: non-scaling-stroke; }
@@ -113,6 +113,7 @@ html { scrollbar-color: #a9bfa4 transparent; }
 @media (min-width: 1024px) { .eaes-app-body .main-content { margin-left: calc(var(--sidebar-w) + 12px); } }
 @media (max-width: 1023px) {
     .sidebar-seam, .eaes-app-body .sidebar-link-active::after { display: none; }
+    .sidebar-scroll { margin-right: 0; padding-right: 12px; }
     .eaes-app-body .eaes-page-shell { padding-top: 1.5rem; }
     .mobile-tabs { position: fixed; inset: auto 0 0; z-index: 40; display: grid; grid-template-columns: repeat(3, 1fr); padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--color-border); background: #fff; }
     .mobile-tabs a { position: relative; display: grid; justify-items: center; gap: 2px; padding: 9px 4px 8px; color: var(--color-text-secondary); font-size: .75rem; font-weight: 550; }
@@ -134,6 +135,8 @@ html { scrollbar-color: #a9bfa4 transparent; }
 
 /* ── Ledger: related figures read as one line, not as cards ── */
 .ledger { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin: 0 0 36px; border-top: 3px solid var(--color-accent); border-bottom: 1px solid var(--color-border); }
+/* In flex-column pages the gap already spaces sections; the block-flow margin would double it. */
+.admin-access-page > .ledger { margin-bottom: 0; }
 .ledger > * { display: flex; flex-direction: column-reverse; justify-content: flex-end; padding: 16px 20px 18px; border-left: 1px solid var(--color-border); color: inherit; }
 .ledger > *:first-child { padding-left: 0; border-left: 0; }
 .ledger dd { margin: 0; font-size: 2.125rem; font-stretch: 112%; font-weight: 700; letter-spacing: -.03em; line-height: 1.15; color: var(--canopy); font-variant-numeric: normal; }
@@ -265,6 +268,10 @@ html { scrollbar-color: #a9bfa4 transparent; }
 .eaes-app-body .toast * { color: inherit; }
 
 @media (max-width: 639px) {
+    /* 44 px touch targets on phones (UX-STANDARDS §7); beats the legacy 2.25rem `.card .btn-sm` rule in site-refresh.css. */
+    .eaes-app-body .btn-sm, .eaes-app-body .card .btn-sm { min-height: 44px; }
+    .eaes-app-body :is(.participant-audience-segment, .workflow-version-pill) { min-height: 44px; }
+    .eaes-app-body .view-tab { min-width: 44px; justify-content: center; }
     .page-header-actions .btn { flex: 1 1 auto; justify-content: center; }
     .record-list > li > a, .record-list > li > div.record { flex-wrap: wrap; padding: 14px 16px; }
     .record-list .record-date + .record-main { flex-basis: calc(100% - 6rem); }
@@ -502,6 +509,14 @@ section:has(> .task-card) { margin-bottom: 36px; }
 .eaes-app-body .admin-access-record-main { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; }
 .eaes-app-body .admin-access-detail-label { color: var(--color-text-secondary); font-size: .8125rem; font-weight: 500; }
 @media (max-width: 900px) { .eaes-app-body .admin-access-record-row { grid-template-columns: minmax(0, 1fr) auto; } .eaes-app-body .admin-access-record-detail { grid-column: 1; grid-row: 2; } }
+.eaes-app-body .admin-access-assignment-row .admin-access-record-main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.eaes-app-body .admin-access-assignment-row .admin-access-record-meta { margin-top: 0; }
+@media (max-width: 640px) {
+    .eaes-app-body .admin-access-assignment-row .admin-access-record-main { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 639px) {
     .eval-facts { grid-template-columns: 1fr 1fr; }
     .eval-facts > div, .eval-facts > div:first-child { padding: 10px 0; border: 0; }
@@ -575,8 +590,8 @@ section:has(> .task-card) { margin-bottom: 36px; }
 /* ── Responsive refinements ───────────────────────────────── */
 .eaes-app-body .main-content h1 { font-size: clamp(1.75rem, 1.35rem + 1.3vw, 2.25rem); font-stretch: 112%; font-weight: 700; line-height: 1.15; }
 .packet-nav-toggle { display: none; }
-.eaes-app-body :is(.table-wrapper, table, .record) .btn-destructive { border: 1px solid var(--color-border-hover); background: #fff; color: var(--color-destructive); }
-.eaes-app-body :is(.table-wrapper, table, .record) .btn-destructive:hover { border-color: var(--color-destructive); background: var(--color-destructive-light); }
+.eaes-app-body :is(.table-wrapper, table, .record, .admin-access-record-row) .btn-destructive { border: 1px solid var(--color-border-hover); background: #fff; color: var(--color-destructive); }
+.eaes-app-body :is(.table-wrapper, table, .record, .admin-access-record-row) .btn-destructive:hover { border-color: var(--color-destructive); background: var(--color-destructive-light); }
 .eaes-app-body .checklist-main article.rounded-md { padding: 14px 0; border: 0; border-top: 1px solid var(--color-border); border-radius: 0; }
 .eaes-app-body .checklist-main .rounded-full { justify-self: start; align-self: flex-start; width: auto; }
 @media (max-width: 1099px) {
@@ -853,4 +868,44 @@ li:has(> .submit-issues) .submit-requirement-state { color: var(--color-warning)
     .schedule-hours { align-items: end; }
     .schedule-hours-label { flex-basis: 100%; }
     .schedule-hours .agenda-time { width: 100%; }
+}
+
+/* Events status cell: a setup warning that links to where it is fixed (P1-04). */
+a.status-nudge--link {
+    width: fit-content;
+    min-height: 24px;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+a.status-nudge--link:hover { background: rgba(234, 150, 0, 0.16); }
+a.status-nudge--link:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+@media (max-width: 640px) {
+    a.status-nudge--link { min-height: 44px; padding-inline: 0.625rem; }
+}
+
+/* Home: "Waiting for you" rows (P1-02) */
+.record-main .record-kind { display: block; color: var(--color-text-secondary); font-size: .75rem; font-weight: 650; letter-spacing: .02em; text-transform: uppercase; }
+.record-action { flex: none; color: var(--color-accent); font-size: .875rem; font-weight: 620; }
+.record-list > li > a:hover .record-action { text-decoration: underline 2px var(--color-gold); text-underline-offset: 4px; }
+.record-dismiss { flex: none; padding-right: 20px; }
+@media (max-width: 639px) {
+    .record-list > li:has(.record-dismiss) { flex-wrap: wrap; gap: 0; }
+    .record-list > li:has(.record-dismiss) > a { flex-basis: 100%; }
+    .record-dismiss { flex-basis: 100%; padding: 0 16px 14px; }
+    .record-dismiss .btn { min-height: 44px; }
+}
+
+/* Breadcrumb on sub-pages (P1-05) */
+.breadcrumb { margin: 0 0 10px; font-size: .875rem; }
+.breadcrumb-trail { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 0; margin: 0; padding: 0; list-style: none; }
+.breadcrumb-trail li { display: inline-flex; align-items: center; min-width: 0; color: var(--color-text-secondary); }
+.breadcrumb-trail li + li::before { content: "/"; padding: 0 8px; color: var(--color-text-tertiary, #8a978c); }
+.breadcrumb-trail a { display: inline-flex; align-items: center; min-height: 24px; color: var(--color-accent); font-weight: 600; text-decoration: none; }
+.breadcrumb-trail a:hover { text-decoration: underline 2px var(--color-gold); text-underline-offset: 4px; }
+.breadcrumb-trail [aria-current="page"] { color: var(--color-text-primary); font-weight: 600; }
+.breadcrumb a:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: 4px; }
+.breadcrumb-back { display: none; }
+@media (max-width: 639px) {
+    .breadcrumb-trail { display: none; }
+    .breadcrumb-back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--color-accent); font-weight: 600; text-decoration: none; }
 }

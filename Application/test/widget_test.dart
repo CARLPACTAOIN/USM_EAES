@@ -18,10 +18,13 @@ import 'package:eaes_scanner/features/scanner/presentation/widgets/event_ready_c
 import 'package:eaes_scanner/features/scanner/presentation/screens/hydrated_roster_screen.dart';
 import 'package:eaes_scanner/features/scanner/presentation/screens/session_setup_screen.dart';
 import 'package:eaes_scanner/features/scanner/presentation/screens/scan_logs_screen.dart';
+import 'package:eaes_scanner/features/scanner/presentation/screens/live_scanner_screen.dart';
+import 'package:eaes_scanner/features/scanner/presentation/widgets/scanner_viewfinder.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -61,11 +64,80 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Failed'), findsOneWidget);
+    expect(find.text('Rejected'), findsOneWidget);
     expect(
       find.text('Capture time evidence is invalid for this session.'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('manual entry scrolls above the keyboard on a short screen', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 600);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetViewInsets);
+    final controller = _CaptureRecordingController();
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(home: LiveScannerScreen(controller: controller)),
+    );
+    await tester.tap(find.text('Manual Entry'));
+    await tester.pumpAndSettle();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 395);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    await tester.enterText(find.byType(TextField), '23-72634');
+    final save = find.text('Save Manual Scan');
+    await tester.ensureVisible(save);
+    await tester.pumpAndSettle();
+    await tester.tap(save);
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+
+    expect(controller.captures, [('23-72634', true)]);
+    expect(find.byType(TextField), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a QR held in frame produces one capture and repeat feedback', (
+    tester,
+  ) async {
+    final controller = _CaptureRecordingController()
+      ..session = const ScannerSession(token: 'token', eventId: 'event-1');
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(home: LiveScannerScreen(controller: controller)),
+    );
+    final onDetect = tester
+        .widget<ScannerViewfinder>(find.byType(ScannerViewfinder))
+        .onDetect;
+    const capture = BarcodeCapture(barcodes: [Barcode(rawValue: 'QR-1')]);
+
+    onDetect(capture);
+    await tester.pump();
+    var sawDuplicate = false;
+    for (var i = 0; i < 80; i++) {
+      await tester.pump(const Duration(milliseconds: 500));
+      onDetect(capture);
+      await tester.pump();
+      sawDuplicate |= find
+          .text('Already scanned just now.')
+          .evaluate()
+          .isNotEmpty;
+    }
+    expect(controller.captures, [('QR-1', false)]);
+    expect(sawDuplicate, isTrue);
+
+    await tester.pump(const Duration(seconds: 1));
+    onDetect(capture);
+    await tester.pump();
+    expect(controller.captures, [('QR-1', false), ('QR-1', false)]);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
   testWidgets('shows scanner login shell', (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues({});
@@ -373,6 +445,34 @@ class _FakeAuthRemoteApi implements AuthRemoteApi {
 
   @override
   Future<void> logout(String token) async {}
+}
+
+class _CaptureRecordingController extends ScannerController {
+  _CaptureRecordingController()
+    : super(
+        localDatabase: _FakeScannerLocalStore(),
+        apiClient: _FakeScannerRemoteApi(),
+        deviceId: 'test-device',
+        networkStatusChecker: _FakeNetworkStatusChecker(),
+      );
+
+  final captures = <(String, bool)>[];
+
+  @override
+  Future<ScanCaptureResult> recordQr(
+    String rawValue, {
+    bool manual = false,
+  }) async {
+    captures.add((rawValue, manual));
+    return lastScanResult = const ScanCaptureResult(
+      success: true,
+      unresolved: false,
+      isDuplicate: false,
+      kind: ScanResultKind.success,
+      title: 'Captured',
+      detail: 'Pending sync.',
+    );
+  }
 }
 
 class _FakeScannerRemoteApi implements ScannerRemoteApi {

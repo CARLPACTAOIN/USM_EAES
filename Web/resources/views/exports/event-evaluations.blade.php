@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <title>Evaluation Export - {{ $event->title }}</title>
+    <title>Evaluation export · {{ $event->title }} — Eventia</title>
     <style>
         body {
             color: #102018;
@@ -130,7 +130,7 @@
         @endforeach
     </div>
 
-    <h2 style="font-size: 13px; margin-bottom: 7px;">Evaluation Summary</h2>
+    <h2 style="font-size: 13px; margin-bottom: 7px;">Evaluation summary</h2>
     <table class="records">
         <thead>
             <tr>

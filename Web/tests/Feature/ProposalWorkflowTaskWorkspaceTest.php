@@ -239,11 +239,11 @@ class ProposalWorkflowTaskWorkspaceTest extends TestCase
 
         // 1. Header & Identity
         $response->assertSee('Faculty Adviser Endorsement');
-        $response->assertSee('Workflow Task #1');
+        $response->assertSee('Faculty Adviser</span>', false);
         $response->assertSee('Available');
+        $response->assertSee('Available since '.$task->available_at->format('M d, Y g:i A'));
         $response->assertSee('Tech Leadership Summit 2026');
         $response->assertSee('Information Technology Society');
-        $response->assertSee('(ITS)');
         $response->assertSee('Activity');
         $response->assertSee('Under Review');
         $response->assertSee('IT Society President');
@@ -255,7 +255,7 @@ class ProposalWorkflowTaskWorkspaceTest extends TestCase
         $response->assertSee('150 participants');
 
         // 2. Canonical Packet Sections
-        $response->assertSee('Canonical PPA Packet Details');
+        $response->assertSeeInOrder(['Proposal summary</h2>', 'Full proposal</h2>', 'Attachments</h2>', 'Approval trail</h2>'], false);
         $response->assertSee('To build technical and organizational competency for IT majors.');
         $response->assertSee('Provide hands-on workshops');
         $response->assertSee('Conduct mentorship roundtables');
@@ -266,29 +266,28 @@ class ProposalWorkflowTaskWorkspaceTest extends TestCase
         $response->assertSee('Trained student leaders and submitted technical mini-projects.');
 
         // 3. Supporting Attachments & Venue Evidence
-        $response->assertSee('Supporting Attachments & Evidence', false);
         $response->assertSee('official_proposal_doc.pdf');
         $response->assertSee('venue_permit_evidence.pdf');
         $response->assertSee('VCONF-2026-001');
         $response->assertSee('activity_budget_plan.pdf');
         $response->assertSee('Uploaded by IT Society President');
 
-        // 4. Workflow Process Rail
-        $response->assertSee('Workflow Process Rail');
-        $response->assertSee('Current Workspace');
+        // 4. Approval steps
+        $response->assertSee('Current workspace');
         $response->assertSee('OSA Administrative Clearance');
 
-        // 5. Decision Controls
-        $response->assertSee('Decision Controls');
+        // 5. The decision precedes the workflow and assignment details in the aside.
+        $response->assertSeeInOrder(['<aside class="review-panel">', 'Your decision</h2>', 'Approval steps</h2>', 'Assignment summary</h2>', '</aside>'], false);
         $response->assertSee('action="'.route('dashboard.workflow-tasks.decide', $task).'"', false);
-        $response->assertSee('Review Outcome');
+        $response->assertSee('Review outcome');
         $response->assertSee('Approved');
-        $response->assertSee('Revision Requested');
+        $response->assertSee('Revision requested');
         $response->assertSee('Rejected');
-        $response->assertDontSee('Not Required'); // Mandatory step should not display Not Required option
-        $response->assertSee('Revision Target');
+        $response->assertDontSee('Not required'); // Mandatory step should not display Not Required option
+        $response->assertSee('Revision target');
+        $response->assertSee('id="revision-target-0"', false);
         $response->assertSee('Remarks');
-        $response->assertSee('Record Decision');
+        $response->assertSee('Record decision');
 
         // 6. Preview Navigation Links
         $response->assertSee(route('dashboard.events.proposal-preview', $event));
@@ -327,19 +326,19 @@ class ProposalWorkflowTaskWorkspaceTest extends TestCase
         $response->assertOk();
 
         // Should see completion summary
-        $response->assertSee('Decision Completed');
+        $response->assertSee('Decision completed');
         $response->assertSee('Approved');
         $response->assertSee($this->approver->name);
         $response->assertSee('Everything looks comprehensive and compliant with department policies.');
-        $response->assertSee('This workflow task is completed and permanently recorded in the institutional Approval Trail.');
+        $response->assertSee('This approval task is complete and recorded in the approval trail.');
 
         // Should see Approval Trail
-        $response->assertSee('Approval Trail');
+        $response->assertSee('Approval trail');
         $response->assertSee('TRL-COMPLETED-001');
 
         // Should NOT render decision form
         $response->assertDontSee('action="'.route('dashboard.workflow-tasks.decide', $task).'"', false);
-        $response->assertDontSee('Record Decision');
+        $response->assertDontSee('Record decision');
     }
 
     public function test_assigned_approver_views_blocked_task_with_prerequisite_lock_notice(): void
@@ -352,11 +351,11 @@ class ProposalWorkflowTaskWorkspaceTest extends TestCase
             ->get(route('dashboard.workflow-tasks.show', $blockedTask));
 
         $response->assertOk();
-        $response->assertSee('Decision Controls Locked');
+        $response->assertSee('Decision controls locked');
         $response->assertSee('This step cannot be decided until preceding prerequisite approvals have been completed.');
-        $response->assertSee('Prerequisite Steps:');
+        $response->assertSee('Prerequisite steps:');
         $response->assertSee('Faculty Adviser Endorsement');
-        $response->assertDontSee('Record Decision');
+        $response->assertDontSee('Record decision');
     }
 
     public function test_unauthorized_cross_tenant_user_is_forbidden_from_viewing_task(): void
@@ -380,11 +379,11 @@ class ProposalWorkflowTaskWorkspaceTest extends TestCase
             ->get(route('dashboard.workflow-tasks.show', $task));
 
         $response->assertOk();
-        $response->assertSee('Administrative Inspection');
-        $response->assertSee('You are viewing this task under Super Admin (OSA) authority.');
+        $response->assertSee('Administrative inspection');
+        $response->assertSee('You are viewing this task as Super Admin (OSA).');
         $response->assertSee($this->approver->name);
         // OSA has reassignment control for active tasks
-        $response->assertSee('Reassign Task');
+        $response->assertSeeInOrder(['Assignment summary</h2>', 'Reassign</h2>'], false);
 
         // Complete the task
         $task->update([
@@ -400,7 +399,7 @@ class ProposalWorkflowTaskWorkspaceTest extends TestCase
             ->get(route('dashboard.workflow-tasks.show', $task));
 
         $completedResponse->assertOk();
-        $completedResponse->assertSee('Decision Completed');
+        $completedResponse->assertSee('Decision completed');
         $completedResponse->assertSee('Approved');
     }
 
@@ -523,7 +522,7 @@ class ProposalWorkflowTaskWorkspaceTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('value="not_required"', false);
-        $response->assertSee('Not Required');
+        $response->assertSee('Not required');
     }
 
     public function test_notifications_route_directly_to_task_workspace(): void
@@ -557,7 +556,7 @@ class ProposalWorkflowTaskWorkspaceTest extends TestCase
             ->assertOk()
             ->assertSee('Approval steps')
             ->assertSee('No other eligible account.')
-            ->assertSee('Appoint one in Admin Access')
+            ->assertSee('Appoint one in Access and appointments')
             ->assertSee(route('dashboard.admin-access'), false)
             ->assertDontSee('action="'.route('dashboard.workflow-tasks.reassign', $osaTask).'"', false);
 

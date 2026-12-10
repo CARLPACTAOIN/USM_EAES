@@ -31,6 +31,9 @@ class EventScannerAccess extends Component
     #[Locked]
     public string $eventId;
 
+    #[Locked]
+    public bool $isParticipatingWorkspace = false;
+
     public ?string $scopeId = null;
 
     public string $scannerQuery = '';
@@ -51,9 +54,10 @@ class EventScannerAccess extends Component
 
     public ?string $errorNotice = null;
 
-    public function mount(string $eventId): void
+    public function mount(string $eventId, bool $isParticipatingWorkspace = false): void
     {
         $this->eventId = $eventId;
+        $this->isParticipatingWorkspace = $isParticipatingWorkspace;
         $this->initializeDefaultScope();
     }
 
@@ -416,7 +420,7 @@ class EventScannerAccess extends Component
             ($deadline && now()->gt($deadline)) || $session->status === ScannerSession::STATUS_EXPIRED
                 || ($session->expires_at && now()->gt($session->expires_at))
                 || (! $routineUpload && $session->assignment?->expires_at?->isPast()) => [
-                    'Overdue', 'Uploads are closed. Refer the operator to the administrator for this Participation Scope.',
+                    'Overdue', 'Uploads are closed. Refer the operator to the administrator for this organization.',
                 ],
             in_array(ScannerSession::CLOSURE_LEGACY_UNRESOLVED, $closures, true) => [
                 'Review required', 'Review the historical closure before attempting an upload.',
@@ -425,10 +429,10 @@ class EventScannerAccess extends Component
                 'Event locked', 'Uploads require event approval.',
             ],
             ! $routineUpload && ($session->status === ScannerSession::STATUS_REVOKED || $session->assignment?->isActiveForSync() === false) => [
-                'Upload unavailable', 'Ask the administrator for this Participation Scope to review scanner access.',
+                'Upload unavailable', 'Ask the administrator for this organization to review scanner access.',
             ],
             $scopeId && ! $scannerScopes->contains('id', $scopeId) => [
-                'Attendance scope unavailable', 'Ask the administrator for this Participation Scope to review its approval and status.',
+                'Organization unavailable', 'Ask the administrator for this organization to review its approval and status.',
             ],
             $routineUpload => [
                 $hasRejections ? 'Upload only · Last upload had rejections' : 'Upload only',
@@ -465,7 +469,11 @@ class EventScannerAccess extends Component
 
         $event->loadMissing(['organization', 'participationScopes.organization', 'participationScopes.college', 'participationScopes.delegatedOrganization']);
 
-        return $event->participationScopes->filter(function (EventParticipationScope $scope) use ($event, $participationScopes, $adminScope): bool {
+        $scopes = $this->isParticipatingWorkspace
+            ? $participationScopes->workspaceParticipantScopes($event, $user)
+            : $event->participationScopes;
+
+        return $scopes->filter(function (EventParticipationScope $scope) use ($event, $participationScopes, $adminScope): bool {
             $scope->setRelation('event', $event);
 
             return $participationScopes->authorityCanManageScope($adminScope, $scope);
@@ -485,7 +493,7 @@ class EventScannerAccess extends Component
             return collect();
         }
 
-        if (! app(ParticipationScopeService::class)->canManageScope(auth()->user(), $scope)) {
+        if (! $this->canManageScannerScope($scope)) {
             return collect();
         }
 
@@ -499,6 +507,10 @@ class EventScannerAccess extends Component
 
     private function canManageEvent(Event $event): bool
     {
+        if ($this->isParticipatingWorkspace) {
+            return false;
+        }
+
         $user = auth()->user();
         if (! $user?->can('assign-scanners-own')) {
             return false;
@@ -514,11 +526,20 @@ class EventScannerAccess extends Component
         abort_unless(auth()->user()?->can('assign-scanners-own'), 403);
         abort_unless($scope->event_id === $this->eventId, 404);
 
-        if (app(ParticipationScopeService::class)->canManageScope(auth()->user(), $scope)) {
+        if ($this->canManageScannerScope($scope)) {
             return;
         }
 
         abort(403, 'Access denied. Restricted to scanner scopes you manage.');
+    }
+
+    private function canManageScannerScope(EventParticipationScope $scope): bool
+    {
+        $scopes = app(ParticipationScopeService::class);
+        $user = auth()->user();
+
+        return $scopes->canManageScope($user, $scope)
+            && (! $this->isParticipatingWorkspace || $scopes->workspaceParticipantScopes($scope->event, $user)->contains($scope));
     }
 
     private function resetFeedback(): void

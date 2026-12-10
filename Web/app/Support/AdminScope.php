@@ -117,7 +117,7 @@ class AdminScope
             return true;
         }
 
-        if (filled($this->schoolYearId) && filled($event->school_year_id) && $this->schoolYearId !== $event->school_year_id) {
+        if (! $this->matchesEventSchoolYear($event)) {
             return false;
         }
 
@@ -128,5 +128,13 @@ class AdminScope
         $event->loadMissing('organization');
 
         return $this->canAccessOrganization($event->organization);
+    }
+
+    public function matchesEventSchoolYear(Event $event): bool
+    {
+        return $this->isSuperAdmin() || ! $event->school_year_id || (
+            (! $this->schoolYearId || $this->schoolYearId === $event->school_year_id)
+            && ! $event->isFromClosedSchoolYear()
+        );
     }
 }

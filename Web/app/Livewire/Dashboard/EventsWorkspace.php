@@ -5,6 +5,7 @@ namespace App\Livewire\Dashboard;
 use App\Models\Event;
 use App\Models\User;
 use App\Services\DashboardEventWorkspaceService;
+use App\Services\EventAccessGuard;
 use App\Services\EventProposalSubmissionGuard;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
@@ -28,8 +29,8 @@ class EventsWorkspace extends Component
     #[Url(as: 'per_page', except: 15)]
     public int $perPage = 15;
 
-    #[Locked]
-    public ?string $activeModal = null;
+    #[Url(as: 'school_year', except: '')]
+    public string $schoolYear = '';
 
     #[Locked]
     public ?string $activeEventId = null;
@@ -40,15 +41,19 @@ class EventsWorkspace extends Component
         ?string $search = null,
         int $perPage = 15,
         ?string $modal = null,
-        ?string $eventId = null
+        ?string $eventId = null,
+        ?string $schoolYear = null,
     ): void {
         $this->workspace = $workspace === 'participating' ? 'participating' : 'organized';
         $this->status = (string) $status;
         $this->search = trim((string) $search);
         $this->perPage = $this->normalizePerPage($perPage);
+        $this->schoolYear = $this->workspace === 'organized' ? (string) $schoolYear : '';
 
         if ($user = auth()->user()) {
-            app(DashboardEventWorkspaceService::class)->refreshLifecycleForDashboard($user);
+            if ($this->schoolYear === '') {
+                app(DashboardEventWorkspaceService::class)->refreshLifecycleForDashboard($user);
+            }
 
             if (filled($modal) && filled($eventId)) {
                 $this->openModal((string) $modal, (string) $eventId);
@@ -59,6 +64,7 @@ class EventsWorkspace extends Component
     public function setWorkspace(string $workspace): void
     {
         $this->workspace = $workspace === 'participating' ? 'participating' : 'organized';
+        $this->schoolYear = '';
         $this->resetPage();
     }
 
@@ -70,6 +76,10 @@ class EventsWorkspace extends Component
 
     public function updated(string $property): void
     {
+        if ($property === 'schoolYear') {
+            $this->resetPage();
+        }
+
         if ($property === 'search') {
             $this->search = trim($this->search);
             $this->resetPage();
@@ -107,9 +117,6 @@ class EventsWorkspace extends Component
         abort_unless(in_array($modal, [
             'workflow',
             'proposal-edit',
-            'participant-scopes',
-            'attendance-rules',
-            'scanner-access',
         ], true), 404);
 
         $user = auth()->user();
@@ -130,13 +137,11 @@ class EventsWorkspace extends Component
             return;
         }
 
-        $this->activeModal = $modal;
         $this->activeEventId = $eventId;
     }
 
     public function closeModal(): void
     {
-        $this->activeModal = null;
         $this->activeEventId = null;
     }
 
@@ -147,13 +152,17 @@ class EventsWorkspace extends Component
     public function render(DashboardEventWorkspaceService $workspaceService, EventProposalSubmissionGuard $submissionGuard)
     {
         $user = auth()->user();
-        $counts = $workspaceService->countsFor($user);
+        $historicalSchoolYears = $workspaceService->historicalSchoolYearsFor($user);
+        $schoolYearId = $this->workspace === 'organized' && $historicalSchoolYears->contains('id', $this->schoolYear)
+            ? $this->schoolYear : null;
+        $counts = $workspaceService->countsFor($user, $schoolYearId);
         $events = $workspaceService->eventsFor(
             user: $user,
             workspace: $this->workspace,
             status: $this->status !== '' ? $this->status : null,
             search: $this->search,
-            perPage: $this->perPage
+            perPage: $this->perPage,
+            schoolYearId: $schoolYearId,
         );
         $events->getCollection()->loadMissing(['canonicalPpaPacket.attachments', 'workflowRun.tasks']);
         $venueStatuses = $events->getCollection()
@@ -167,9 +176,12 @@ class EventsWorkspace extends Component
             'events' => $events,
             'venueStatuses' => $venueStatuses,
             'user' => $user,
+            'workspaceService' => $workspaceService,
+            'eventAccess' => app(EventAccessGuard::class),
             'canCreateProposals' => $user->can('create-proposals'),
             'workspace' => $this->workspace,
-            'currentAdminScope' => $workspaceService->currentScopeFor($user),
+            'schoolYearId' => $schoolYearId,
+            'historicalSchoolYears' => $historicalSchoolYears,
             'organizedEventsCount' => $counts['organized'],
             'participatingEventsCount' => $counts['participating'],
             'statusFilters' => $workspaceService->statusFiltersFor($user),

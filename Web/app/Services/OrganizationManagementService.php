@@ -117,7 +117,7 @@ class OrganizationManagementService
     {
         if (! in_array($organization->type, self::ORGANIZATION_TYPES, true)) {
             throw ValidationException::withMessages([
-                'organization' => 'This organization type cannot be managed through Admin Access.',
+                'organization' => 'This organization type cannot be managed through Access and appointments.',
             ]);
         }
 

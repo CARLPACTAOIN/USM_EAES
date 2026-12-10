@@ -50,7 +50,7 @@ class PendingStudentLinkController extends Controller
         if ($pendingStudentLink->status !== 'pending') {
             return response()->json([
                 'success' => false,
-                'message' => 'Only pending QR links can be resolved.',
+                'message' => 'Only unlinked scans can be resolved.',
             ], 422);
         }
 
@@ -102,7 +102,7 @@ class PendingStudentLinkController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Pending QR link resolved and attendance processing queued.',
+            'message' => 'Unlinked scan resolved and attendance processing queued.',
             'pending_link' => $pendingStudentLink->fresh(['event', 'resolvedStudent']),
         ]);
     }
@@ -118,7 +118,7 @@ class PendingStudentLinkController extends Controller
         if ($pendingStudentLink->status !== 'pending') {
             return response()->json([
                 'success' => false,
-                'message' => 'Only pending QR links can be flagged.',
+                'message' => 'Only unlinked scans can be flagged.',
             ], 422);
         }
 
@@ -152,7 +152,7 @@ class PendingStudentLinkController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Pending QR link flagged.',
+            'message' => 'Unlinked scan flagged.',
             'pending_link' => $pendingStudentLink->fresh(['event', 'organization']),
         ]);
     }

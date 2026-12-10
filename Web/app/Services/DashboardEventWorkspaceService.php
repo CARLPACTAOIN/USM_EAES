@@ -5,8 +5,12 @@ namespace App\Services;
 use App\Models\Event;
 use App\Models\EventDay;
 use App\Models\EventParticipationScope;
+use App\Models\SchoolYear;
 use App\Models\User;
 use App\Support\AdminScope;
+use App\Support\EvaluationQuestions;
+use App\Support\EventEvaluationForm;
+use App\Support\EventReportAccess;
 use App\Support\EventTenantScope;
 use Carbon\Carbon;
 
@@ -18,16 +22,12 @@ class DashboardEventWorkspaceService
         private readonly EventLifecycleService $lifecycles
     ) {}
 
-    public function eventsFor(User $user, string $workspace, ?string $status = null, ?string $search = null, int $perPage = 15)
+    public function eventsFor(User $user, string $workspace, ?string $status = null, ?string $search = null, int $perPage = 15, ?string $schoolYearId = null)
     {
         $query = $this->baseEventQuery();
         $workspace = $workspace === 'participating' ? 'participating' : 'organized';
 
-        if ($workspace === 'participating') {
-            $this->applyParticipatingEventScope($query, $user);
-        } else {
-            $this->applyEventTenantScope($query, $user);
-        }
+        $this->applyListScope($query, $user, $workspace, $schoolYearId);
 
         if (filled($status)) {
             $query->where('status', $status);
@@ -51,7 +51,9 @@ class DashboardEventWorkspaceService
 
         $events = $query->latest()->paginate($this->normalizePerPage($perPage));
 
-        $this->ensureOrganizerScopesForDashboard($events->getCollection());
+        if (! $schoolYearId || $user->hasRole('Super Admin (OSA)')) {
+            $this->ensureOrganizerScopesForDashboard($events->getCollection());
+        }
         $this->annotateEventsForDashboard($events->getCollection(), $user, $workspace);
 
         return $events;
@@ -60,6 +62,33 @@ class DashboardEventWorkspaceService
     public function eventForWorkspace(User $user, string $workspace, string $eventId): Event
     {
         $workspace = $workspace === 'participating' ? 'participating' : 'organized';
+        $event = $this->findWorkspaceEvent($user, $workspace, $eventId);
+        abort_unless($event, 404);
+
+        $events = collect([$event]);
+
+        $this->ensureOrganizerScopesForDashboard($events);
+        $this->annotateEventsForDashboard($events, $user, $workspace);
+
+        return $event;
+    }
+
+    // The list and its dialogs still backfill organizer scopes for older records.
+    public function eventForWorkspacePage(User $user, string $workspace, string $eventId): ?Event
+    {
+        $event = $workspace === 'participating'
+            ? $this->baseEventQuery()->where('status', '!=', Event::STATUS_DRAFT)->find($eventId)
+            : $this->findWorkspaceEvent($user, $workspace, $eventId);
+
+        if ($event) {
+            $this->annotateEventsForDashboard(collect([$event]), $user, $workspace);
+        }
+
+        return $workspace === 'participating' && $event?->participationScopes->isEmpty() ? null : $event;
+    }
+
+    private function findWorkspaceEvent(User $user, string $workspace, string $eventId): ?Event
+    {
         $query = $this->baseEventQuery();
 
         if ($workspace === 'participating') {
@@ -68,17 +97,118 @@ class DashboardEventWorkspaceService
             $this->applyEventTenantScope($query, $user);
         }
 
-        $event = $query->find($eventId);
+        return $query->find($eventId);
+    }
 
-        if (! $event) {
-            abort(404);
-        }
-        $events = collect([$event]);
+    public function actionsFor(Event $event, User $user, bool $isParticipatingWorkspace): array
+    {
+        $currentAdminScope = $this->adminScopes->forUser($user);
+        $eventScopes = $event->participationScopes;
+        $organizerScope = $eventScopes
+            ->firstWhere('participation_role', EventParticipationScope::ROLE_ORGANIZER);
+        $revisionNote = $organizerScope?->review_remarks;
+        $participantScopes = $eventScopes
+            ->where('participation_role', EventParticipationScope::ROLE_PARTICIPANT)
+            ->values();
+        $primaryParticipantScope = $isParticipatingWorkspace ? $participantScopes->first() : null;
+        $participantPpaScope = $isParticipatingWorkspace ? $participantScopes->firstWhere('current_admin_can_open_ppa', true) : null;
+        $approvedScopes = $eventScopes
+            ->filter(fn ($scope) => $scope->status === 'active' && (! $scope->ppa_required || in_array($scope->ppa_status, ['approved', 'not_required'], true)));
+        $approvedScopeCount = $approvedScopes->count();
+        $managedScannerScopes = $eventScopes->where('current_admin_can_manage_scope', true);
+        $hasScannerHistory = $event->status !== 'draft'
+            && $event->scannerAssignments->concat($event->scannerSessions)->contains(
+                fn ($scanner) => $managedScannerScopes->contains('id', $scanner->event_participation_scope_id)
+            );
+        $hasAssignableScannerScope = in_array($event->status, ['approved', 'completed'], true)
+            && $approvedScopes->contains('current_admin_can_manage_scope', true);
+        $participantScopeCount = $participantScopes->count();
+        $hasEventBoundary = $currentAdminScope?->canAccessEvent($event) ?? false;
+        $isEventOrganizerAdmin = ! $isParticipatingWorkspace
+            && $hasEventBoundary
+            && $user->can('create-proposals')
+            && $currentAdminScope?->organizationId
+            && $event->organization_id === $currentAdminScope->organizationId;
+        $canEditProposal = $isEventOrganizerAdmin && in_array($event->status, ['draft', 'revision_requested'], true);
+        $canViewScopeRegister = ! $isParticipatingWorkspace && ($hasEventBoundary || $managedScannerScopes->isNotEmpty());
+        $canUseAttendanceRules = ! $user->hasRole('Super Admin (OSA)')
+            && ($isParticipatingWorkspace
+                ? $managedScannerScopes->isNotEmpty()
+                : $isEventOrganizerAdmin && ($hasEventBoundary || $managedScannerScopes->isNotEmpty()));
 
-        $this->ensureOrganizerScopesForDashboard($events);
-        $this->annotateEventsForDashboard($events, $user, $workspace);
+        $needsRevisionAttention = $canEditProposal && $event->status === 'revision_requested';
+        $attendanceRulesMissing = ! $event->attendance_policy_locked && $event->event_late_cutoff_min === null && in_array($event->status, ['draft', 'revision_requested', 'submitted', 'approved'], true);
+        $needsRulesAttention = $canUseAttendanceRules && $attendanceRulesMissing
+            && (! $isParticipatingWorkspace || $managedScannerScopes->contains(fn (EventParticipationScope $scope): bool => $scope->late_cutoff_min === null));
+        $isOsa = $user->hasRole('Super Admin (OSA)');
+        $canAcknowledge = ! $isOsa && $primaryParticipantScope?->current_admin_owns_scope && ! $primaryParticipantScope->invitation_acknowledged_at;
+        $canUseScanners = ! $isOsa && $user->can('assign-scanners-own') && ($hasScannerHistory || $hasAssignableScannerScope);
+        $canViewResults = ! $isParticipatingWorkspace && in_array($event->status, ['approved', 'completed'], true);
 
-        return $event;
+        return compact(
+            'revisionNote', 'primaryParticipantScope', 'participantPpaScope', 'approvedScopeCount',
+            'participantScopeCount', 'isEventOrganizerAdmin', 'canEditProposal', 'canUseAttendanceRules',
+            'attendanceRulesMissing', 'needsRevisionAttention', 'needsRulesAttention', 'canAcknowledge',
+            'canUseScanners', 'canViewResults', 'canViewScopeRegister',
+        );
+    }
+
+    public function eventSummary(Event $event): array
+    {
+        $target = $event->target_demographics ?? [];
+        $budget = $event->budget_allocations ?? [];
+        $packet = $event->canonicalPpaPacket;
+        $organizerName = $packet?->proponent_organization ?: ($event->organization_name_snapshot ?: $event->organization?->name);
+        $startDate = $packet?->start_date ?? $event->start_date;
+        $endDate = $packet?->end_date ?? $event->end_date;
+        $locationType = $packet?->location_type ?? $event->location_type;
+        $location = $packet?->location_details ?: ($event->location_details ?: $event->venue?->displayName());
+        $formatScheduleValue = function ($value, string $format): string {
+            if (blank($value)) {
+                return 'N/A';
+            }
+
+            try {
+                return Carbon::parse($value)->format($format);
+            } catch (\Throwable) {
+                return 'N/A';
+            }
+        };
+        $materializedDays = $event->eventDays->map(fn ($day) => [
+            'date' => $day->date?->toDateString(),
+            'start_time' => $day->start_time,
+            'end_time' => $day->end_time,
+        ])->all();
+        $eventDays = collect($target['event_days'] ?? ($materializedDays ?: data_get($packet?->schedule_summary, 'event_days', [])))
+            ->sortBy('date')->values();
+        $eventDaysSummary = $eventDays
+            ->map(function ($day, $index) use ($formatScheduleValue) {
+                $date = $formatScheduleValue($day['date'] ?? null, 'M d, Y');
+                $start = $formatScheduleValue($day['start_time'] ?? null, 'g:i A');
+                $end = $formatScheduleValue($day['end_time'] ?? null, 'g:i A');
+
+                return 'D'.($index + 1).": $date $start - $end";
+            })
+            ->implode(' | ');
+        $eventStartTime = $formatScheduleValue($eventDays->first()['start_time'] ?? null, 'g:i A');
+        $eventEndTime = $formatScheduleValue($eventDays->last()['end_time'] ?? null, 'g:i A');
+        $scheduleSummary = ($startDate?->format('M d, Y') ?? 'N/A')
+            .(($endDate && $startDate && $endDate->ne($startDate)) ? ' - '.$endDate->format('M d, Y') : '');
+        $eventEvaluationQuestions = EventEvaluationForm::proposedQuestions($event);
+        $evaluationQuestions = collect($eventEvaluationQuestions)
+            ->map(fn ($question) => $question['label'].($question['description'] ? ' - '.$question['description'] : '').' ('.($question['type'] === EvaluationQuestions::TYPE_OPEN_ENDED ? 'open-ended' : 'Likert scale').($question['required'] ? '' : ', optional').')')
+            ->all();
+        $budgetAmount = $packet?->budget_cost ?? ($budget['budget_cost'] ?? null);
+        $budgetCost = filled($budgetAmount)
+            ? 'PHP '.number_format((float) $budgetAmount, 2)
+            : 'N/A';
+
+        return compact(
+            'target', 'budget', 'packet', 'organizerName',
+            'startDate', 'endDate', 'locationType', 'location',
+            'eventDays', 'eventDaysSummary', 'eventStartTime', 'eventEndTime',
+            'scheduleSummary', 'evaluationQuestions', 'budgetCost',
+        );
     }
 
     public function refreshLifecycleForDashboard(User $user): void
@@ -117,18 +247,33 @@ class DashboardEventWorkspaceService
         }
     }
 
-    public function countsFor(User $user): array
+    public function countsFor(User $user, ?string $schoolYearId = null): array
     {
         $organized = Event::query();
-        $this->applyEventTenantScope($organized, $user);
+        $this->applyListScope($organized, $user, 'organized', $schoolYearId);
 
         $participating = Event::query();
-        $this->applyParticipatingEventScope($participating, $user);
+        $this->applyListScope($participating, $user, 'participating', $schoolYearId);
 
         return [
             'organized' => $organized->count(),
             'participating' => $participating->count(),
         ];
+    }
+
+    public function historicalSchoolYearsFor(User $user)
+    {
+        $activeYear = SchoolYear::active();
+
+        if (! $activeYear || $user->hasRole('Super Admin (OSA)')) {
+            return collect();
+        }
+
+        return SchoolYear::query()->where('status', SchoolYear::STATUS_CLOSED)
+            ->whereIn('id', Event::query()->select('school_year_id')
+                ->whereIn('organization_id', EventReportAccess::historicalOrganizationIds($user, $activeYear))
+                ->where('status', '!=', Event::STATUS_DRAFT))
+            ->latest('starts_on')->get(['id', 'label']);
     }
 
     public function currentScopeFor(User $user): ?AdminScope
@@ -147,6 +292,7 @@ class DashboardEventWorkspaceService
     {
         return Event::with([
             'organization',
+            'schoolYear',
             'canonicalPpaPacket',
             'venue',
             'permitVersions.approver',
@@ -174,6 +320,32 @@ class DashboardEventWorkspaceService
         ]);
     }
 
+    private function applyListScope($query, User $user, string $workspace, ?string $schoolYearId): void
+    {
+        $isOsa = $user->hasRole('Super Admin (OSA)');
+        $activeYear = $isOsa ? null : SchoolYear::active();
+
+        if (! $isOsa && $schoolYearId && $workspace === 'organized') {
+            $hostIds = $activeYear ? EventReportAccess::historicalOrganizationIds($user, $activeYear) : [];
+            $query->where('school_year_id', $schoolYearId)
+                ->whereHas('schoolYear', fn ($year) => $year->where('status', SchoolYear::STATUS_CLOSED))
+                ->whereIn('organization_id', $hostIds)
+                ->where('status', '!=', Event::STATUS_DRAFT);
+
+            return;
+        }
+
+        if ($workspace === 'participating') {
+            $this->applyParticipatingEventScope($query, $user);
+        } else {
+            $this->applyEventTenantScope($query, $user);
+        }
+
+        if ($activeYear) {
+            $query->where(fn ($events) => $events->where('school_year_id', $activeYear->id)->orWhereNull('school_year_id'));
+        }
+    }
+
     private function applyEventTenantScope($query, User $user): void
     {
         $scope = $this->adminScopes->forUser($user);
@@ -194,6 +366,8 @@ class DashboardEventWorkspaceService
 
             return;
         }
+
+        EventTenantScope::applySchoolYear($query, $scope);
 
         $query
             ->where('status', '!=', 'draft')
@@ -240,7 +414,7 @@ class DashboardEventWorkspaceService
     {
         $adminScope = $this->adminScopes->forUser($user);
 
-        $events->each(function (Event $event) use ($adminScope, $workspace): void {
+        $events->each(function (Event $event) use ($adminScope, $workspace, $user): void {
             $event->setAttribute('attendance_policy_locked', $this->attendancePolicyLocked($event));
 
             $event->participationScopes->each(function (EventParticipationScope $scope) use ($event, $adminScope, $workspace): void {
@@ -248,7 +422,9 @@ class DashboardEventWorkspaceService
                 $scope->setAttribute('current_admin_owns_scope', $this->adminScopeMatchesParticipantScope($adminScope, $scope));
                 $scope->setAttribute('current_admin_can_manage_scope', $this->participationScopes->authorityCanManageScope($adminScope, $scope));
                 if ($workspace === 'participating') {
-                    $scope->setAttribute('current_admin_can_open_ppa', $this->participationScopes->authorityCanManageScope($adminScope, $scope, forParticipantPpa: true));
+                    $scope->setAttribute('current_admin_can_open_ppa',
+                        (! $scope->organization_id || $scope->organization_id === $adminScope?->organizationId)
+                        && $this->participationScopes->authorityCanManageScope($adminScope, $scope, forParticipantPpa: true));
                 }
             });
 
@@ -256,11 +432,7 @@ class DashboardEventWorkspaceService
                 return;
             }
 
-            $visibleScopes = $event->participationScopes
-                ->filter(fn (EventParticipationScope $scope) => $scope->participation_role === EventParticipationScope::ROLE_PARTICIPANT
-                    && $scope->status === EventParticipationScope::STATUS_ACTIVE
-                    && $scope->current_admin_owns_scope)
-                ->values();
+            $visibleScopes = $this->participationScopes->workspaceParticipantScopes($event, $user);
             $visibleScopeIds = $visibleScopes->pluck('id')->all();
 
             $event->setRelation('participationScopes', $visibleScopes);
@@ -273,7 +445,7 @@ class DashboardEventWorkspaceService
         });
     }
 
-    private function attendancePolicyLocked(Event $event): bool
+    public function attendancePolicyLocked(Event $event): bool
     {
         $event->loadMissing('eventDays');
         $timezone = config('services.eaes.event_timezone', 'Asia/Manila');

@@ -8,7 +8,7 @@ use App\Models\Organization;
 use App\Services\AdminScopeService;
 use App\Services\EventAnalyticsService;
 use App\Services\OrganizationAnalyticsService;
-use App\Support\EventTenantScope;
+use App\Support\EventReportAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -31,7 +31,7 @@ class AnalyticsController extends Controller
         $event = Event::with(['organization', 'participationScopes.organization', 'participationScopes.college', 'participationScopes.program'])->findOrFail($eventId);
 
         // Tenancy Check
-        EventTenantScope::authorize($event, $request->user());
+        EventReportAccess::authorize($event, $request->user());
 
         return response()->json([
             'success' => true,

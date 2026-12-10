@@ -1,19 +1,19 @@
-<x-layouts.app :title="'Student Portal | Eventia'">
+<x-layouts.app :title="'Student portal — Eventia'">
     <x-page-header :title="'Welcome, '.$user->name" description="Your event attendance and the feedback you can still give." />
 
     @unless($profileComplete)
         <section class="callout" aria-labelledby="complete-profile">
             <div>
-                <h2 id="complete-profile">Complete Your Profile</h2>
+                <h2 id="complete-profile">Complete your profile</h2>
                 <p>Register your college, organization, student ID, and physical QR code to start tracking attendance.</p>
             </div>
-            <a href="{{ route('portal.profile') }}" class="btn">Complete Profile</a>
+            <a href="{{ route('portal.profile') }}" class="btn">Complete profile</a>
         </section>
     @endunless
 
     <section aria-labelledby="pending-evaluations">
         <div class="section-head">
-            <h2 id="pending-evaluations">Pending Evaluations</h2>
+            <h2 id="pending-evaluations">Pending evaluations</h2>
             <a href="{{ route('portal.evaluations') }}" class="text-link">All evaluations</a>
         </div>
         <ul class="record-list" role="list">
@@ -30,15 +30,26 @@
     </section>
 
     <section aria-labelledby="recent-attendance">
-        <div class="section-head"><h2 id="recent-attendance">Recent Attendance</h2></div>
+        <div class="section-head"><h2 id="recent-attendance">Recent attendance</h2></div>
         <ul class="record-list" role="list">
             @forelse($recentAttendance as $record)
                 <li><div class="record">
                     <span class="record-main">
-                        <strong>{{ $record->event->title ?? 'Unknown Event' }}</strong>
+                        <strong>{{ $record->event->title ?? 'Unknown event' }}</strong>
                         <span>{{ $record->time_in ? \Carbon\Carbon::parse($record->time_in)->format('M d, g:i A') : 'No time-in' }}</span>
                     </span>
-                    <span class="badge {{ $record->completion_status === 'complete' ? 'badge-complete' : 'badge-partial' }}">{{ $record->completion_status === 'complete' ? 'Complete' : 'Partial' }}</span>
+                    @php
+                        [$punctualityLabel, $punctualityTone] = match ($record->society_status) {
+                            'late' => ['Late', 'badge-pending'],
+                            'late_cutoff' => ['Late cutoff', 'badge-rejected'],
+                            'absent' => ['Absent', 'badge-rejected'],
+                            default => ['On time', 'badge-approved'],
+                        };
+                    @endphp
+                    <span class="record-badges">
+                        <span class="badge {{ $record->completion_status === 'complete' ? 'badge-approved' : 'badge-pending' }}">{{ $record->completion_status === 'complete' ? 'Complete' : 'Partial' }}</span>
+                        <span class="badge {{ $punctualityTone }}">{{ $punctualityLabel }}</span>
+                    </span>
                 </div></li>
             @empty
                 <li><div class="record-empty"><strong>No attendance records</strong>Attend events and scan your QR code to see your history here.</div></li>

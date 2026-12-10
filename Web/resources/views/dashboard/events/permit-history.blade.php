@@ -1,8 +1,14 @@
-<x-layouts.app>
+<x-layouts.app title="Permit history — Eventia">
     <div class="space-y-6">
+        <div>
+        <x-breadcrumb :items="[
+            \App\Support\Navigation\Breadcrumbs::eventsParent(auth()->user()),
+            \App\Support\Navigation\Breadcrumbs::event($event, auth()->user()),
+            ['label' => 'Permit history'],
+        ]" />
         <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div><p class="text-xs font-semibold text-text-tertiary">Immutable permit record</p><h1 class="text-2xl font-semibold">{{ $event->title }}</h1><p class="text-sm text-text-secondary">{{ $event->organization_name_snapshot ?: $event->organization?->name }} · Current permit v{{ $event->permit_version }}</p></div>
-            <a href="{{ route('dashboard.events') }}" class="btn btn-secondary">Back to proposals</a>
+        </div>
         </div>
         @if($event->pending_venue_amendment_reason)
             <div class="proposal-error-summary" role="status"><p>Amendment pending: {{ $event->pending_venue_amendment_reason }}</p></div>

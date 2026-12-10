@@ -232,18 +232,18 @@
                 applyPreset(type) {
                     if (type === 'standard') {
                         this.steps = [
-                            { display_order: 1, step_key: 'adviser_endorsement', title: 'Adviser Endorsement', description: 'Review and endorsement by the faculty adviser.', step_type: 'endorsement', phase: 'endorsement', assigned_role: 'adviser', assigned_scope: 'organization', is_required: true, is_gate: false, prerequisites: [] },
-                            { display_order: 2, step_key: 'venue_custodian_approval', title: 'Venue Custodian Approval', description: '', step_type: 'approval', phase: 'venue', assigned_role: 'venue_custodian', assigned_scope: 'venue', is_required: true, is_gate: true, prerequisites: ['adviser_endorsement'] },
-                            { display_order: 3, step_key: 'osa_review', title: 'OSA Review', description: 'Final review and institutional approval by OSA.', step_type: 'approval', phase: 'approval', assigned_role: 'osa', assigned_scope: 'university', is_required: true, is_gate: true, prerequisites: ['venue_custodian_approval'] }
+                            { display_order: 1, step_key: 'adviser_endorsement', title: 'Adviser endorsement', description: 'Review and endorsement by the faculty adviser.', step_type: 'endorsement', phase: 'endorsement', assigned_role: 'adviser', assigned_scope: 'organization', is_required: true, is_gate: false, prerequisites: [] },
+                            { display_order: 2, step_key: 'venue_custodian_approval', title: 'Venue Custodian approval', description: '', step_type: 'approval', phase: 'venue', assigned_role: 'venue_custodian', assigned_scope: 'venue', is_required: true, is_gate: true, prerequisites: ['adviser_endorsement'] },
+                            { display_order: 3, step_key: 'osa_review', title: 'OSA review', description: 'Final review and institutional approval by OSA.', step_type: 'approval', phase: 'approval', assigned_role: 'osa', assigned_scope: 'university', is_required: true, is_gate: true, prerequisites: ['venue_custodian_approval'] }
                         ];
                     } else if (type === 'multi_tier') {
                         this.steps = [
-                            { display_order: 1, step_key: 'adviser_endorsement', title: 'Adviser Endorsement', description: 'Review and endorsement by the faculty adviser.', step_type: 'endorsement', phase: 'endorsement', assigned_role: 'adviser', assigned_scope: 'organization', is_required: true, is_gate: false, prerequisites: [] },
-                            { display_order: 2, step_key: 'dept_chair_endorsement', title: 'Department Chair Endorsement', description: 'Academic department head endorsement.', step_type: 'endorsement', phase: 'endorsement', assigned_role: 'dept_chair', assigned_scope: 'department', is_required: true, is_gate: false, prerequisites: ['adviser_endorsement'] },
-                            { display_order: 3, step_key: 'dean_clearance', title: 'College Dean Clearance', description: 'College dean academic and facility clearance.', step_type: 'clearance', phase: 'clearance', assigned_role: 'college_dean', assigned_scope: 'college', is_required: true, is_gate: false, prerequisites: ['dept_chair_endorsement'] },
-                            { display_order: 4, step_key: 'security_clearance', title: 'Security Clearance', description: 'Campus security office safety clearance.', step_type: 'clearance', phase: 'clearance', assigned_role: 'chief_security', assigned_scope: 'university', is_required: true, is_gate: false, prerequisites: ['dean_clearance'] },
-                            { display_order: 5, step_key: 'venue_custodian_approval', title: 'Venue Custodian Approval', description: '', step_type: 'approval', phase: 'venue', assigned_role: 'venue_custodian', assigned_scope: 'venue', is_required: true, is_gate: true, prerequisites: ['security_clearance'] },
-                            { display_order: 6, step_key: 'osa_approval', title: 'OSA Approval', description: 'Final institutional approval and digital permit generation.', step_type: 'approval', phase: 'approval', assigned_role: 'osa', assigned_scope: 'university', is_required: true, is_gate: true, prerequisites: ['venue_custodian_approval'] }
+                            { display_order: 1, step_key: 'adviser_endorsement', title: 'Adviser endorsement', description: 'Review and endorsement by the faculty adviser.', step_type: 'endorsement', phase: 'endorsement', assigned_role: 'adviser', assigned_scope: 'organization', is_required: true, is_gate: false, prerequisites: [] },
+                            { display_order: 2, step_key: 'dept_chair_endorsement', title: 'Department Chair endorsement', description: 'Academic department head endorsement.', step_type: 'endorsement', phase: 'endorsement', assigned_role: 'dept_chair', assigned_scope: 'department', is_required: true, is_gate: false, prerequisites: ['adviser_endorsement'] },
+                            { display_order: 3, step_key: 'dean_clearance', title: 'College Dean clearance', description: 'College dean academic and facility clearance.', step_type: 'clearance', phase: 'clearance', assigned_role: 'college_dean', assigned_scope: 'college', is_required: true, is_gate: false, prerequisites: ['dept_chair_endorsement'] },
+                            { display_order: 4, step_key: 'security_clearance', title: 'Security clearance', description: 'Campus security office safety clearance.', step_type: 'clearance', phase: 'clearance', assigned_role: 'chief_security', assigned_scope: 'university', is_required: true, is_gate: false, prerequisites: ['dean_clearance'] },
+                            { display_order: 5, step_key: 'venue_custodian_approval', title: 'Venue Custodian approval', description: '', step_type: 'approval', phase: 'venue', assigned_role: 'venue_custodian', assigned_scope: 'venue', is_required: true, is_gate: true, prerequisites: ['security_clearance'] },
+                            { display_order: 6, step_key: 'osa_approval', title: 'OSA approval', description: 'Final institutional approval and digital permit generation.', step_type: 'approval', phase: 'approval', assigned_role: 'osa', assigned_scope: 'university', is_required: true, is_gate: true, prerequisites: ['venue_custodian_approval'] }
                         ];
                     }
                     this.steps.forEach(step => {
@@ -252,7 +252,7 @@
                         step.organization_types = [...(config.defaultTypes[step.assigned_role] || [])];
                     });
                     this.steps.unshift({
-                        display_order: 1, step_key: 'organization_head_endorsement', title: 'President Endorsement',
+                        display_order: 1, step_key: 'organization_head_endorsement', title: 'President endorsement',
                         description: '', step_type: 'endorsement', phase: 'endorsement', assigned_role: 'organization_head',
                         assigned_scope: 'organization', is_required: true, is_gate: false, prerequisites: [], organization_types: [],
                     });
@@ -361,7 +361,7 @@
                       x-model="templateDescription"
                       rows="2"
                       class="form-input @if(isset($formErrors['template_description'])) form-input-error @endif"
-                      placeholder="Explain what activities or student groups this approval workflow is designed for..."></textarea>
+                      placeholder="Describe the activities or student groups this approval route applies to."></textarea>
             @if(isset($formErrors['template_description'])) <p class="form-error" role="alert">{{ $formErrors['template_description'][0] }}</p> @endif
         </div>
 
@@ -373,7 +373,7 @@
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between p-3 rounded-lg bg-(--color-surface-raised) border border-(--color-border)">
             <div>
                 <div class="inline-flex items-center gap-1.5">
-                    <h4 class="text-xs font-bold text-(--color-text-tertiary)">Approval Steps in Order</h4>
+                    <h4 class="text-xs font-bold text-(--color-text-tertiary)">Approval steps in order</h4>
                     <x-help-tip text="Order the review steps and choose which earlier steps must finish before each reviewer can act." label="About review steps" />
                 </div>
             </div>
@@ -398,7 +398,7 @@
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                         <span>+ Add Step</span>
                     </button>
-                    <x-help-tip x-show="steps.length >= 20" x-cloak text="A draft can have up to 20 review steps." label="Why Add Step is unavailable" />
+                    <x-help-tip x-show="steps.length >= 20" x-cloak text="A draft can have up to 20 review steps." label="Why adding a step is unavailable" />
                 </span>
             </div>
         </div>
@@ -424,7 +424,7 @@
                         <div class="flex items-center gap-2 min-w-0">
                             <span class="workflow-node-order" x-text="step.display_order"></span>
                             <span class="workflow-node-type-badge" x-text="step.step_type"></span>
-                            <span class="text-xs font-semibold text-(--color-text-primary) truncate" x-text="step.title || 'Untitled Step'"></span>
+                            <span class="text-xs font-semibold text-(--color-text-primary) truncate" x-text="step.title || 'Untitled step'"></span>
                         </div>
 
                         <div class="workflow-step-actions">
@@ -470,20 +470,20 @@
                     {{-- Step Configuration Form Fields --}}
                     <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                         <div>
-                            <label class="form-label text-xs">Step Title <span class="text-red-500">*</span></label>
+                            <label class="form-label text-xs">Step title <span class="text-red-500">*</span></label>
                             <input type="text"
                                    :name="`steps[${index}][title]`"
                                    x-model="step.title"
                                    @input="autoSlug(index)"
                                    class="form-input text-xs"
-                                   placeholder="e.g. Faculty Adviser Endorsement"
+                                   placeholder="e.g. Faculty Adviser endorsement"
                                    required>
                             <p class="form-error" role="alert" x-text="fieldError(index, 'title')"></p>
                         </div>
 
                         <div>
                             <span class="inline-flex items-center gap-1.5">
-                                <label class="form-label text-xs">Step Code (System ID) <span class="text-red-500">*</span></label>
+                                <label class="form-label text-xs">Step code (system ID) <span class="text-red-500">*</span></label>
                                 <x-help-tip text="The code starts from the step title. Use letters, numbers, hyphens, or underscores." label="About the step code" />
                             </span>
                             <input type="text"
@@ -497,21 +497,21 @@
                         </div>
 
                         <div>
-                            <label class="form-label text-xs">Type of Review</label>
+                            <label class="form-label text-xs">Type of review</label>
                             <select :name="`steps[${index}][step_type]`"
                                     x-model="step.step_type"
                                     class="form-input form-select text-xs">
                                 <option value="endorsement">Endorsement (Adviser or officer recommendation)</option>
                                 <option value="clearance">Clearance (Safety, venue, or budget verification)</option>
-                                <option value="review">Document Review (Requirements and paperwork check)</option>
-                                <option value="approval">Official Approval (Administrative sign-off)</option>
-                                <option value="intake">Submission Intake (Initial submission verification)</option>
+                                <option value="review">Document review (requirements and paperwork check)</option>
+                                <option value="approval">Official approval (administrative sign-off)</option>
+                                <option value="intake">Submission intake (initial submission verification)</option>
                             </select>
                             <p class="form-error" role="alert" x-text="fieldError(index, 'step_type')"></p>
                         </div>
 
                         <div>
-                            <label class="form-label text-xs">Approval Stage</label>
+                            <label class="form-label text-xs">Approval stage</label>
                             <input type="text"
                                    :name="`steps[${index}][phase]`"
                                    x-model="step.phase"
@@ -549,15 +549,15 @@
                         </div>
 
                         <div>
-                            <label :for="'{{ $formUid }}_scope_' + index" class="form-label text-xs">Office / Scope Level</label>
+                            <label :for="'{{ $formUid }}_scope_' + index" class="form-label text-xs">Office / scope level</label>
                             <select :name="`steps[${index}][assigned_scope]`"
                                     :id="'{{ $formUid }}_scope_' + index"
                                     x-model="step.assigned_scope"
                                     class="form-input form-select text-xs">
-                                <option value="organization">Within the Student Organization</option>
-                                <option value="department">Academic Department</option>
-                                <option value="college">Academic College</option>
-                                <option value="venue">Managed Venue</option>
+                                <option value="organization">Within the student organization</option>
+                                <option value="department">Academic department</option>
+                                <option value="college">Academic college</option>
+                                <option value="venue">Managed venue</option>
                                 <option value="university">University-Wide (OSA / Admin)</option>
                             </select>
                             <p class="form-error" role="alert" x-text="fieldError(index, 'assigned_scope')"></p>
@@ -713,7 +713,7 @@
                         <li>
                             <span class="font-semibold text-(--color-text-primary)" x-text="step.title"></span>
                             <span class="text-(--color-text-tertiary)"
-                                  x-text="step.not_required ? ' · Not Required' : (step.venue_gate ? ' · Managed on-campus venues only' : ' · Applies')"></span>
+                                  x-text="step.not_required ? ' · Not required' : (step.venue_gate ? ' · Managed on-campus venues only' : ' · Applies')"></span>
                         </li>
                     </template>
                 </ol>
@@ -723,7 +723,7 @@
         <div class="p-4 rounded-lg bg-(--color-surface-raised) border border-(--color-border)">
             <h5 class="text-xs font-bold text-(--color-text-tertiary) mb-3 flex items-center gap-1.5">
                 <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-                <span>Live Approval Flow Preview</span>
+                <span>Live approval flow preview</span>
             </h5>
             <div class="flex flex-wrap items-center gap-2 text-xs">
                 <template x-for="(s, i) in steps" :key="i">
@@ -749,7 +749,7 @@
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between p-3 rounded-lg bg-(--color-surface-raised) border border-(--color-border)">
             <div>
                 <div class="inline-flex items-center gap-1.5">
-                    <h4 class="text-xs font-bold text-(--color-text-tertiary)">Automatic Matching Rules</h4>
+                    <h4 class="text-xs font-bold text-(--color-text-tertiary)">Automatic matching rules</h4>
                     <x-help-tip text="Eventia uses these rules to select a workflow when a proposal is submitted." label="About matching rules" />
                 </div>
             </div>
@@ -761,7 +761,7 @@
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                     <span>+ Add Matching Rule</span>
                 </button>
-                <x-help-tip x-show="rules.length >= 12" x-cloak text="A draft can have up to 12 matching rules." label="Why Add Matching Rule is unavailable" />
+                <x-help-tip x-show="rules.length >= 12" x-cloak text="A draft can have up to 12 matching rules." label="Why adding a matching rule is unavailable" />
             </span>
         </div>
 
@@ -776,7 +776,7 @@
                 <div class="workflow-rule-card" :class="{ 'is-fallback': rule.is_default }">
                     <div class="workflow-rule-header pb-2 border-b border-(--color-border)">
                         <div class="flex items-center gap-2">
-                            <span class="workflow-priority-badge" x-text="rule.is_default ? 'Default Workflow' : `Priority Level ${rule.priority}`"></span>
+                            <span class="workflow-priority-badge" x-text="rule.is_default ? 'Default approval route' : `Priority level ${rule.priority}`"></span>
                             <span class="text-xs font-semibold text-(--color-text-secondary)" x-show="!rule.is_default" x-text="`Matching Rule #${index + 1}`"></span>
                         </div>
                         <span class="inline-flex items-center gap-1.5">
@@ -784,17 +784,17 @@
                                     @click="removeRule(index)"
                                     :disabled="rules.length <= 1"
                                     class="workflow-step-btn workflow-step-btn--delete"
-                                    title="Remove Rule">
+                                    title="Remove rule">
                                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                             </button>
-                            <x-help-tip x-show="rules.length <= 1" x-cloak text="The editor keeps the last matching rule. Set its status to Inactive to stop using it." label="Why Remove Rule is unavailable" />
+                            <x-help-tip x-show="rules.length <= 1" x-cloak text="The editor keeps the last matching rule. Set its status to Inactive to stop using it." label="Why Remove rule is unavailable" />
                         </span>
                     </div>
 
                     <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 mt-2">
                         <div>
                             <span class="inline-flex items-center gap-1.5">
-                                <label class="form-label text-xs">Match Priority</label>
+                                <label class="form-label text-xs">Match priority</label>
                                 <x-help-tip text="Higher numbers are checked first." label="About match priority" />
                             </span>
                             <input type="number"
@@ -808,24 +808,24 @@
                         </div>
 
                         <div>
-                            <label class="form-label text-xs">Organizer Role</label>
+                            <label class="form-label text-xs">Organizer role</label>
                             <select :name="`rules[${index}][organizer_role]`"
                                     x-model="rule.organizer_role"
                                     class="form-input form-select text-xs">
-                                <option value="">Any Organizer Role</option>
-                                <option value="organizer">Primary Lead Organizer</option>
+                                <option value="">Any organizer role</option>
+                                <option value="organizer">Primary lead organizer</option>
                                 <option value="co_organizer">Co-Organizer</option>
-                                <option value="participant">Participating Group</option>
+                                <option value="participant">Participating group</option>
                             </select>
                             <p class="form-error" role="alert" x-text="fieldError(index, 'organizer_role', 'rules')"></p>
                         </div>
 
                         <div>
-                            <label class="form-label text-xs">Organization Type</label>
+                            <label class="form-label text-xs">Organization type</label>
                             <select :name="`rules[${index}][organization_type]`"
                                     x-model="rule.organization_type"
                                     class="form-input form-select text-xs">
-                                <option value="">Any Organization Type</option>
+                                <option value="">Any organization type</option>
                                 @foreach($organizationTypes as $type)
                                     <option value="{{ $type }}">{{ \App\Services\OrganizationManagementService::typeLabel($type) }}</option>
                                 @endforeach
@@ -834,11 +834,11 @@
                         </div>
 
                         <div>
-                            <label class="form-label text-xs">College Affiliation</label>
+                            <label class="form-label text-xs">College affiliation</label>
                             <select :name="`rules[${index}][college_id]`"
                                     x-model="rule.college_id"
                                     class="form-input form-select text-xs">
-                                <option value="">Any College</option>
+                                <option value="">Any college</option>
                                 @foreach($colleges as $college)
                                     <option value="{{ $college->id }}">{{ $college->code }} — {{ $college->name }}</option>
                                 @endforeach
@@ -847,34 +847,34 @@
                         </div>
 
                         <div>
-                            <label class="form-label text-xs">Event Scope</label>
+                            <label class="form-label text-xs">Event scope</label>
                             <select :name="`rules[${index}][event_domain]`"
                                     x-model="rule.event_domain"
                                     class="form-input form-select text-xs">
-                                <option value="">Any Event Scope</option>
+                                <option value="">Any event scope</option>
                                 <option value="student_affairs">Student Affairs &amp; Campus Life</option>
                                 <option value="academic_unit">Academic &amp; Departmental</option>
-                                <option value="academic_records">Academic Records</option>
-                                <option value="hr">Faculty / Staff Affairs</option>
+                                <option value="academic_records">Academic records</option>
+                                <option value="hr">Faculty / staff affairs</option>
                             </select>
                             <p class="form-error" role="alert" x-text="fieldError(index, 'event_domain', 'rules')"></p>
                         </div>
 
                         <div>
-                            <label class="form-label text-xs">Event Location</label>
+                            <label class="form-label text-xs">Event location</label>
                             <select :name="`rules[${index}][location_type]`"
                                     x-model="rule.location_type"
                                     class="form-input form-select text-xs">
-                                <option value="">Any Location</option>
+                                <option value="">Any location</option>
                                 <option value="on-campus">On-Campus (University Grounds &amp; Facilities)</option>
-                                <option value="off-campus">Off-Campus (Outside the University)</option>
-                                <option value="online">Online / Virtual Event</option>
+                                <option value="off-campus">Off-campus (outside the university)</option>
+                                <option value="online">Online / virtual event</option>
                             </select>
                             <p class="form-error" role="alert" x-text="fieldError(index, 'location_type', 'rules')"></p>
                         </div>
 
                         <div>
-                            <label class="form-label text-xs">Activity Type</label>
+                            <label class="form-label text-xs">Activity type</label>
                             <input type="text"
                                    :name="`rules[${index}][activity_category]`"
                                    x-model="rule.activity_category"
@@ -884,7 +884,7 @@
                         </div>
 
                         <div>
-                            <label class="form-label text-xs">Rule Status</label>
+                            <label class="form-label text-xs">Rule status</label>
                             <select :name="`rules[${index}][status]`"
                                     x-model="rule.status"
                                     class="form-input form-select text-xs">
@@ -895,7 +895,7 @@
                         </div>
 
                         <div>
-                            <label class="form-label text-xs">Active From</label>
+                            <label class="form-label text-xs">Active from</label>
                             <input type="datetime-local"
                                    :name="`rules[${index}][effective_start]`"
                                    x-model="rule.effective_start"
@@ -904,7 +904,7 @@
                         </div>
 
                         <div>
-                            <label class="form-label text-xs">Active Until</label>
+                            <label class="form-label text-xs">Active until</label>
                             <input type="datetime-local"
                                    :name="`rules[${index}][effective_end]`"
                                    x-model="rule.effective_end"
@@ -920,7 +920,7 @@
                                        value="1"
                                        x-model="rule.is_default"
                                        class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
-                                <span>Default Workflow</span>
+                                <span>Default approval route</span>
                             </label>
                             <x-help-tip text="Use this rule when no specific matching rule fits the proposal." label="About the default rule" />
                             <p class="form-error" role="alert" x-text="fieldError(index, 'is_default', 'rules')"></p>

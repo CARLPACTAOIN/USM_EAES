@@ -9,6 +9,8 @@ The signed-in app takes its identity from the landing page. The landing (`login.
 - The older layers hold only rules a view still uses; unused selectors, overridden declarations, and `.dark` rules were removed on 2026-11-30.
 - Blade components: `x-page-header`, `x-ledger`, `x-nav-link`.
 
+Navigation, page anatomy, pickers, modals, and feedback standards for the system-wide UX initiative live in [docs/ux/UX-STANDARDS.md](../ux/UX-STANDARDS.md).
+
 ## Rules
 
 - Type is Mona Sans. Sentence case; no small label above a page title. Do not use tabular figures: the font's tabular set has slashed zeros.

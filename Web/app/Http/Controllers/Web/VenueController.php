@@ -123,6 +123,6 @@ class VenueController extends Controller
             return;
         }
 
-        EventTenantScope::authorize($event, $user);
+        EventTenantScope::authorizeOrganization($event, $user);
     }
 }

@@ -43,7 +43,7 @@ class AppConfig {
 
   static const int duplicateCooldownSeconds = int.fromEnvironment(
     'EAES_DUPLICATE_COOLDOWN_SECONDS',
-    defaultValue: 5,
+    defaultValue: 30,
   );
 
   /// After a successful camera capture, scanning is throttled for this many

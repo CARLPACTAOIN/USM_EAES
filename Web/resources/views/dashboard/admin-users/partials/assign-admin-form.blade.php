@@ -33,12 +33,7 @@
     ];
 @endphp
 
-<dialog id="assign-admin-modal"
-        class="proposal-modal"
-        aria-labelledby="assign-admin-modal-title"
-        onclick="if (event.target === this) this.close()"
-        @if($errors->getBag('default')->any()) open @endif
-        x-data="adminAssignmentForm({
+<div class="contents" x-data="adminAssignmentForm({
             searchUrl: @js(route('dashboard.admin-users.search')),
             organizations: @js($assignmentOrganizations),
             colleges: @js($assignmentColleges),
@@ -49,38 +44,18 @@
             oldStudentId: @js(old('student_id_number', '')),
             oldName: @js(old('name', '')),
             oldPersonQuery: @js(old('person_query', '')),
-        })">
-    <form method="POST"
-          action="{{ route('dashboard.admin-users.create') }}"
-          x-on:submit="prepareSubmit()"
-          class="proposal-modal-form">
-        @csrf
-
-        <div class="proposal-modal-header">
-            <div class="proposal-modal-title-row">
-                <div>
-                    <h2 id="assign-admin-modal-title" class="proposal-modal-title">Assign Admin Authority</h2>
-                    <p class="proposal-modal-subtitle">Select a person, role, scope, and term. Student profile membership is never changed.</p>
-                </div>
-            </div>
-            <button type="button" onclick="document.getElementById('assign-admin-modal')?.close()" class="btn-icon btn-ghost" aria-label="Close assignment modal">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-                </svg>
-            </button>
-        </div>
-
-        <div class="proposal-modal-body">
-        @if($errors->getBag('default')->any())
-            <div class="mb-4 rounded-lg border px-4 py-3 text-sm" style="background-color: var(--color-destructive-light); border-color: var(--color-destructive); color: var(--color-destructive);" role="alert">
-                <p class="font-semibold">Assignment was not activated.</p>
-                <ul class="mt-2 list-disc pl-5 space-y-1">
-                    @foreach($errors->getBag('default')->all() as $message)
-                        <li>{{ $message }}</li>
-                    @endforeach
-                </ul>
-            </div>
-        @endif
+        })"
+     x-on:assignment-mode.window="if ($event.detail && role !== 'Venue Custodian') { role = 'Venue Custodian'; syncRole() }
+                                 else if (!$event.detail && role === 'Venue Custodian') { role = ''; syncRole() }">
+    <x-modal class="access-workspace-modal" id="assign-admin-modal"
+             title="Assign admin"
+             subtitle="Select a person, role, scope, and term."
+             size="lg"
+             close-label="Close assignment modal"
+             body-class=""
+             :open-on-load="$errors->getBag('default')->any() && !old('override_form')"
+             :form="['action' => route('dashboard.admin-users.create'), 'x-on:submit' => 'prepareSubmit()']">
+        <x-error-summary title="Assignment was not activated." :when="!old('override_form')" />
 
         {{-- 1. Person --}}
         <div class="admin-access-zone">
@@ -89,54 +64,27 @@
                 <span class="admin-access-zone-title">Person</span>
             </div>
 
-            <div class="admin-access-search-wrap" x-show="!userLocked && accountMode === 'search'" x-cloak>
-                <label for="user-search" class="sr-only">Search by email or student ID</label>
-                <span class="admin-access-search-icon">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-                    </svg>
-                </span>
-                <input type="text"
-                       id="user-search"
-                       name="person_query"
-                       x-model="searchQuery"
-                       @input.debounce.300ms="searchUsers()"
-                       @focus="showResults = results.length > 0"
-                       placeholder="Search by @usm.edu.ph email or student ID…"
-                       class="form-input admin-access-search-input w-full"
-                       autocomplete="off">
-                <div x-show="showResults && results.length > 0"
-                     @click.outside="showResults = false"
-                     x-cloak
-                     class="absolute z-20 mt-1 w-full rounded-xl border border-(--color-border) bg-(--color-surface) shadow-lg overflow-hidden">
-                    <template x-for="user in results" :key="user.id">
-                        <button type="button"
-                                @click="selectUser(user)"
-                                class="w-full text-left px-4 py-3 hover:bg-(--color-surface-raised) transition-colors border-b border-(--color-border) last:border-0 cursor-pointer">
-                            <p class="font-medium text-sm text-(--color-text-primary)" x-text="user.name"></p>
-                            <p class="text-xs text-(--color-text-secondary) font-data mt-0.5">
-                                <span x-text="user.email"></span>
-                                <template x-if="user.student_id_number">
-                                    <span> · <span x-text="user.student_id_number"></span></span>
-                                </template>
-                            </p>
-                        </button>
-                    </template>
-                </div>
-            </div>
+            @php
+                $oldPerson = (old('email') || old('student_id_number')) ? [
+                    'id' => null,
+                    'name' => old('name') ?: null,
+                    'email' => old('email', ''),
+                    'student_id_number' => old('student_id_number') ?: null,
+                    'detail' => old('student_id_number') ?: null,
+                ] : null;
+            @endphp
+            <x-person-picker id="assign-admin-person"
+                             x-show="accountMode === 'search'"
+                             :endpoint="route('dashboard.admin-users.search')"
+                             label="Search people by name, email, or student ID"
+                             query-name="person_query"
+                             :query="old('person_query', '')"
+                             :selected="$oldPerson"
+                             :invalid="$errors->has('email') || $errors->has('student_id_number')"
+                             x-on:person-selected="selectUser($event.detail)"
+                             x-on:person-cleared="clearUser()" />
 
-            <div class="admin-access-user-chip" x-show="userLocked" x-cloak>
-                <div class="admin-access-user-avatar" x-text="userInitial()"></div>
-                <div class="min-w-0 flex-1">
-                    <p class="font-medium text-sm text-(--color-text-primary) truncate" x-text="name || 'Selected user'"></p>
-                    <p class="text-xs text-(--color-text-secondary) font-data truncate">
-                        <span x-text="email"></span>
-                        <template x-if="studentId">
-                            <span> · <span x-text="studentId"></span></span>
-                        </template>
-                    </p>
-                </div>
-                <button type="button" @click="clearUser()" class="btn btn-ghost btn-sm shrink-0 cursor-pointer">Change</button>
+            <div x-show="accountMode === 'search'">
                 <input type="hidden" name="email" x-model="email">
                 <input type="hidden" name="student_id_number" x-model="studentId">
                 <input type="hidden" name="name" x-model="name">
@@ -163,48 +111,50 @@
                  x-cloak
                  class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4 pt-4 border-t border-(--color-border)">
                 <div>
-                    <label for="admin-email-visible" class="form-label">USM Email <span class="text-(--color-destructive)">*</span></label>
+                    <label for="admin-email-visible" class="form-label">USM email <span class="text-(--color-destructive)">*</span></label>
                     <input type="email"
                            id="admin-email-visible"
                            name="email"
                            x-model="email"
                            class="form-input @error('email') form-input-error @enderror"
                            :required="accountMode === 'new'">
-                    @error('email') <p class="form-error" role="alert">{{ $message }}</p> @enderror
+                    @error('email') <p class="form-error">{{ $message }}</p> @enderror
                 </div>
                 <div>
-                    <label for="admin-name-visible" class="form-label">Full Name</label>
+                    <label for="admin-name-visible" class="form-label">Full name</label>
                     <input type="text" id="admin-name-visible" name="name" x-model="name" class="form-input @error('name') form-input-error @enderror">
-                    @error('name') <p class="form-error" role="alert">{{ $message }}</p> @enderror
+                    @error('name') <p class="form-error">{{ $message }}</p> @enderror
                 </div>
                 <div class="sm:col-span-2">
                     <label for="admin-password" class="form-label">Password</label>
                     <input type="password" name="password" id="admin-password" class="form-input max-w-md @error('password') form-input-error @enderror" placeholder="Required for new staff accounts">
-                    @error('password') <p class="form-error" role="alert">{{ $message }}</p> @enderror
+                    @error('password') <p class="form-error">{{ $message }}</p> @enderror
                 </div>
             </div>
-            @error('student_id_number') <p class="form-error mt-2" role="alert">{{ $message }}</p> @enderror
+            @error('student_id_number') <p class="form-error mt-2">{{ $message }}</p> @enderror
         </div>
 
         {{-- 2. Role & scope --}}
         <div class="admin-access-zone">
             <div class="admin-access-zone-head">
                 <span class="admin-access-zone-step">2</span>
-                <span class="admin-access-zone-title">Role &amp; Scope</span>
+                <span class="admin-access-zone-title">Role &amp; scope</span>
             </div>
 
             <div class="grid grid-cols-1 xl:grid-cols-5 gap-5">
                 <div class="xl:col-span-2 space-y-3">
-                    <p class="text-sm text-(--color-text-secondary)">Select the administrative authority to grant.</p>
+                    <p class="text-sm text-(--color-text-secondary)">Select the administrative role to assign.</p>
                     <div class="admin-access-role-grid" role="radiogroup" aria-label="Admin role">
                         @foreach($adminRoles as $roleOption)
                             @php $meta = $roleMeta[$roleOption] ?? ['short' => $roleOption, 'desc' => '', 'icon' => 'M12 4v16m8-8H4']; @endphp
-                            <label class="admin-access-role-card"
+                            <label for="assign-role-{{ \Illuminate\Support\Str::slug($roleOption) }}" class="admin-access-role-card"
+                                   x-show="(role === 'Venue Custodian') === @js($roleOption === 'Venue Custodian')"
                                    :class="{ 'is-active': role === @js($roleOption) }">
-                                <input type="radio"
+                                <input id="assign-role-{{ \Illuminate\Support\Str::slug($roleOption) }}" type="radio"
                                        name="role"
                                        value="{{ $roleOption }}"
                                        x-model="role"
+                                       :disabled="(role === 'Venue Custodian') !== @js($roleOption === 'Venue Custodian')"
                                        @change="syncRole()"
                                        class="sr-only"
                                        @checked(old('role') === $roleOption)>
@@ -220,7 +170,7 @@
                             </label>
                         @endforeach
                     </div>
-                    @error('role') <p class="form-error mt-2" role="alert">{{ $message }}</p> @enderror
+                    @error('role') <p class="form-error mt-2">{{ $message }}</p> @enderror
                 </div>
 
                 <div class="xl:col-span-3">
@@ -236,6 +186,7 @@
                                 <label for="admin-college" class="form-label">College</label>
                                 <select name="college_id"
                                         id="admin-college"
+                                        data-searchable
                                         x-model="collegeId"
                                         @change="syncCollege()"
                                         class="form-input form-select @error('college_id') form-input-error @enderror">
@@ -244,13 +195,14 @@
                                         <option :value="college.id" x-text="`${college.code} — ${college.name}`"></option>
                                     </template>
                                 </select>
-                                @error('college_id') <p class="form-error" role="alert">{{ $message }}</p> @enderror
+                                @error('college_id') <p class="form-error">{{ $message }}</p> @enderror
                             </div>
 
                             <div x-show="roleUsesOrganization()" x-cloak>
                                 <label for="admin-org" class="form-label">Organization</label>
                                 <select name="organization_id"
                                         id="admin-org"
+                                        data-searchable
                                         x-model="organizationId"
                                         @change="chooseOrganization()"
                                         :disabled="roleUsesCollege() && !collegeId"
@@ -260,7 +212,7 @@
                                         <option :value="org.id" x-text="`${org.acronym} — ${org.name}`"></option>
                                     </template>
                                 </select>
-                                @error('organization_id') <p class="form-error" role="alert">{{ $message }}</p> @enderror
+                                @error('organization_id') <p class="form-error">{{ $message }}</p> @enderror
                             </div>
                         </div>
 
@@ -284,45 +236,44 @@
 
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div>
-                    <label for="academic-year" class="form-label">Academic Year</label>
+                    <label for="academic-year" class="form-label">Academic year</label>
                     <input type="text" name="academic_year" id="academic-year" value="{{ old('academic_year', $currentAy) }}" class="form-input @error('academic_year') form-input-error @enderror">
-                    @error('academic_year') <p class="form-error" role="alert">{{ $message }}</p> @enderror
+                    @error('academic_year') <p class="form-error">{{ $message }}</p> @enderror
                 </div>
                 <div>
-                    <label for="position-title" class="form-label">Position Title</label>
+                    <label for="position-title" class="form-label">Position title</label>
                     <input type="text" name="position_title" id="position-title" value="{{ old('position_title') }}" placeholder="e.g. President" class="form-input @error('position_title') form-input-error @enderror">
-                    @error('position_title') <p class="form-error" role="alert">{{ $message }}</p> @enderror
+                    @error('position_title') <p class="form-error">{{ $message }}</p> @enderror
                 </div>
                 <div>
-                    <label for="term-start" class="form-label">Term Start</label>
+                    <label for="term-start" class="form-label">Term start</label>
                     <input type="date" name="term_start" id="term-start" value="{{ old('term_start') }}" class="form-input @error('term_start') form-input-error @enderror">
-                    @error('term_start') <p class="form-error" role="alert">{{ $message }}</p> @enderror
+                    @error('term_start') <p class="form-error">{{ $message }}</p> @enderror
                 </div>
                 <div>
-                    <label for="term-end" class="form-label">Term End</label>
+                    <label for="term-end" class="form-label">Term end</label>
                     <input type="date" name="term_end" id="term-end" value="{{ old('term_end') }}" class="form-input @error('term_end') form-input-error @enderror">
-                    @error('term_end') <p class="form-error" role="alert">{{ $message }}</p> @enderror
+                    @error('term_end') <p class="form-error">{{ $message }}</p> @enderror
                 </div>
             </div>
 
-            <label class="inline-flex items-center gap-2.5 mt-4 text-sm text-(--color-text-secondary) cursor-pointer">
+            <label for="assign-primary-admin" class="inline-flex items-center gap-2.5 mt-4 text-sm text-(--color-text-secondary) cursor-pointer">
                 <input type="hidden" name="is_primary_admin" value="0">
-                <input type="checkbox" name="is_primary_admin" value="1" class="rounded border-(--color-border) text-(--color-accent) focus:ring-(--color-accent)" @checked(old('is_primary_admin', '1') === '1' || old('is_primary_admin') === true)>
+                <input id="assign-primary-admin" type="checkbox" name="is_primary_admin" value="1" class="rounded border-(--color-border) text-(--color-accent) focus:ring-(--color-accent)" @checked(old('is_primary_admin', '1') === '1' || old('is_primary_admin') === true)>
                 Primary admin for this role and scope in the selected academic year
             </label>
-            @error('is_primary_admin') <p class="form-error mt-2" role="alert">{{ $message }}</p> @enderror
+            @error('is_primary_admin') <p class="form-error mt-2">{{ $message }}</p> @enderror
         </div>
 
-        </div>
 
-        <div class="proposal-modal-footer admin-access-assign-footer">
+        <x-slot:footerStart>
             <p class="admin-access-assign-hint">Assignments update Spatie admin roles only. Revoking or expiring an assignment removes admin access but preserves student profile membership.</p>
-            <div class="proposal-footer-actions">
-                <button type="button" onclick="document.getElementById('assign-admin-modal')?.close()" class="btn btn-secondary">Cancel</button>
-                <button type="submit" class="btn btn-primary btn-lg shrink-0" :disabled="!role">
-                    Activate Assignment
-                </button>
-            </div>
-        </div>
-    </form>
-</dialog>
+        </x-slot:footerStart>
+        <x-slot:footer>
+            <button type="button" data-modal-close class="btn btn-secondary">Cancel</button>
+            <button type="submit" class="btn btn-primary btn-lg shrink-0" :disabled="!role">
+                Activate assignment
+            </button>
+        </x-slot:footer>
+    </x-modal>
+</div>

@@ -95,6 +95,11 @@ class Event extends Model
         return $this->belongsTo(SchoolYear::class);
     }
 
+    public function isFromClosedSchoolYear(): bool
+    {
+        return $this->schoolYear?->status === SchoolYear::STATUS_CLOSED;
+    }
+
     public function department(): BelongsTo
     {
         return $this->belongsTo(Department::class);

@@ -157,12 +157,16 @@ class PortalController extends Controller
 
         // Check evaluation window
         $windowCloseAt = EvaluationWindow::closesAt($event);
-        $windowOpen = $windowCloseAt !== null && Carbon::now()->lte($windowCloseAt);
+        $windowOpen = EvaluationWindow::isOpen($event);
+
+        // Non-attendees and early visitors see why, not the form (walkthrough F-076, F-077).
+        $refusal = $existing ? null : EvaluationEligibility::refusal($event, $user);
+        $unavailable = in_array($refusal['code'] ?? null, ['not_attendee', 'not_open', 'no_schedule'], true) ? $refusal : null;
 
         $categories = EventEvaluationForm::questionMapForEvent($event);
 
         return view('portal.evaluation', compact(
-            'event', 'existing', 'windowOpen', 'windowCloseAt', 'categories'
+            'event', 'existing', 'windowOpen', 'windowCloseAt', 'categories', 'unavailable'
         ));
     }
 
@@ -188,24 +192,18 @@ class PortalController extends Controller
 
         $eventId = $request->input('event_id');
         $event = Event::with(['eventDays', 'evaluationFormVersion'])->findOrFail($eventId);
+        // Attendance, window, and duplicate checks shared with the API (walkthrough F-075, F-076);
+        // checked before the answers so a closed window is reported as closed.
+        if ($refusal = EvaluationEligibility::refusal($event, $user)) {
+            abort_if($refusal['code'] === 'not_attendee', 403, $refusal['message']);
+
+            return redirect()->back()->with('error', $refusal['message']);
+        }
+
         $scoreValidator = EvaluationAnswers::validator($request, $event);
 
         if ($scoreValidator->fails()) {
             return redirect()->back()->withErrors($scoreValidator)->withInput();
-        }
-
-        if (! EvaluationEligibility::attendees($event)->whereKey($user->id)->exists()) {
-            abort(403, 'Only attendees can submit an evaluation.');
-        }
-
-        // Check evaluation window
-        if (EvaluationWindow::isClosed($event)) {
-            return redirect()->back()->with('error', 'Evaluation window has closed for this event.');
-        }
-
-        // Check duplicate submission
-        if (EvaluationEligibility::submissions($event)->where('student_id', $user->id)->exists()) {
-            return redirect()->back()->with('error', 'You have already submitted an evaluation for this event.');
         }
 
         // Create evaluation

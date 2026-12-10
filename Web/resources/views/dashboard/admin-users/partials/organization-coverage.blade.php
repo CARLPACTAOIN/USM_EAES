@@ -7,14 +7,14 @@
             </template>
         </select>
         @if($showCoverageErrors)
-            @error('department_id', 'organization') <p class="form-error" role="alert">{{ $message }}</p> @enderror
+            @error('department_id', 'organization') <p class="form-error">{{ $message }}</p> @enderror
         @endif
     </div>
     <div class="md:col-span-2" x-show="typeUsesPrograms()" x-cloak>
         <div class="org-program-picker @error('program_ids', 'organization') org-program-picker-error @enderror">
             <div class="org-program-picker-head">
                 <div>
-                    <label id="{{ $fieldPrefix }}-programs-label" class="form-label">Covered Programs <span x-show="typeRequiresDepartment()" class="text-(--color-destructive)">(required)</span></label>
+                    <label id="{{ $fieldPrefix }}-programs-label" class="form-label">Covered programs <span x-show="typeRequiresDepartment()" class="text-(--color-destructive)">(required)</span></label>
                     <p class="org-program-picker-help">Choose the academic programs represented by this organization.</p>
                 </div>
                 <span class="org-program-picker-count" x-text="`${selectedProgramCount()} selected`" aria-live="polite"></span>
@@ -70,7 +70,7 @@
         </div>
         @if($showCoverageErrors)
             @foreach(array_merge($errors->organization->get('program_ids'), ...array_values($errors->organization->get('program_ids.*'))) as $message)
-                <p class="form-error" role="alert">{{ $message }}</p>
+                <p class="form-error">{{ $message }}</p>
             @endforeach
         @endif
     </div>

@@ -2,9 +2,25 @@
     <span class="badge badge-{{ str_replace('_', '-', $event->status) }}">
         {{ ucwords(str_replace('_', ' ', $event->status)) }}
     </span>
-    <div class="text-xs text-(--color-text-tertiary)">
-        Phase: {{ ucwords(str_replace('_', ' ', $event->lifecycle_phase ?? 'scheduled')) }}
-    </div>
+    {{-- The lifecycle phase is only computed for approved and completed events (EventLifecycleService::determinePhase). --}}
+    @if(in_array($event->status, ['approved', 'completed'], true))
+        <div class="text-xs text-(--color-text-tertiary)">
+            Phase: {{ ucwords(str_replace('_', ' ', $event->lifecycle_phase ?? 'scheduled')) }}
+        </div>
+    @endif
+
+    @if(($needsRulesAttention ?? false) && ($rulesSetupUrl ?? null))
+        <a href="{{ $rulesSetupUrl }}"
+           class="status-nudge status-nudge--warning status-nudge--link">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v3m0 3h.01M12 3a9 9 0 100 18 9 9 0 000-18z"/></svg>
+            Setup needed: attendance rules
+        </a>
+    @elseif($showRulesPendingNotice ?? false)
+        <span class="status-nudge status-nudge--warning" title="The organizer sets attendance rules for this event.">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v3m0 3h.01M12 3a9 9 0 100 18 9 9 0 000-18z"/></svg>
+            Attendance rules not set by organizer
+        </span>
+    @endif
 
     @if(!$isParticipatingWorkspace && $user?->can('create-proposals') && $event->status === 'draft')
         <span class="status-nudge status-nudge--warning">

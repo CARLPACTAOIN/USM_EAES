@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="417pt" height="417pt" viewBox="0 0 417 417" font-family="Arial, Helvetica, sans-serif"><defs>
+<marker id="arr" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0.8 L10,5 L0,9.2 z"/></marker>
+<marker id="open" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="7" markerHeight="7" orient="auto" markerUnits="userSpaceOnUse"><path d="M0.5,0.8 L9.5,5 L0.5,9.2" fill="none" stroke="#000" stroke-width="1.1"/></marker>
+<marker id="tri" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="9" markerHeight="9" orient="auto" markerUnits="userSpaceOnUse"><path d="M0.5,0.5 L9.5,5 L0.5,9.5 z" fill="#fff" stroke="#000"/></marker>
+<marker id="dia" viewBox="0 0 14 10" refX="13.5" refY="5" markerWidth="11" markerHeight="8" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0.5,5 L7,0.8 L13.5,5 L7,9.2 z"/></marker>
+</defs><rect width="100%" height="100%" fill="#fff"/>
+<rect x="0.0" y="0.0" width="139.0" height="416.9" rx="0" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<rect x="0.0" y="0.0" width="139.0" height="20.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.8"/>
+<text x="69.5" y="12.7" font-size="7.60" text-anchor="middle" fill="#000" font-weight="bold">Organizer Administrator</text>
+<rect x="139.0" y="0.0" width="139.0" height="416.9" rx="0" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<rect x="139.0" y="0.0" width="139.0" height="20.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.8"/>
+<text x="208.5" y="12.7" font-size="7.60" text-anchor="middle" fill="#000" font-weight="bold">Eventia</text>
+<rect x="278.0" y="0.0" width="139.0" height="416.9" rx="0" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<rect x="278.0" y="0.0" width="139.0" height="20.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.8"/>
+<text x="347.5" y="12.7" font-size="7.60" text-anchor="middle" fill="#000" font-weight="bold">Returning Reviewer</text>
+<polyline points="347.5,41.0 347.5,60.4" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="290.0,73.1 266.0,73.1" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="151.0,73.1 127.0,73.1" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="69.5,81.5 69.5,105.2" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="69.5,130.7 69.5,156.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="127.0,164.9 158.0,164.9" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="208.5,184.1 208.5,199.1" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="151.0,207.5 6.0,207.5 6.0,117.9 12.0,117.9" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="259.0,164.9 273.0,164.9 273.0,222.9 208.5,222.9 208.5,230.9" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="208.5,256.3 208.5,271.3" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="266.0,288.4 290.0,288.4" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="347.5,296.8 347.5,320.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="398.0,339.7 411.0,339.7 411.0,73.1 405.0,73.1" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="347.5,359.0 347.5,365.7 208.5,365.7 208.5,374.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="266.0,386.7 290.0,386.7" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<circle cx="347.5" cy="35.5" r="5" fill="#000" stroke="#000" stroke-width="0.8"/>
+<rect x="290.0" y="60.4" width="115.0" height="25.5" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="347.5" y="71.3" font-size="7.40" text-anchor="middle" fill="#000">Request revision with remarks</text>
+<text x="347.5" y="80.1" font-size="7.40" text-anchor="middle" fill="#000">and target items</text>
+<rect x="151.0" y="56.0" width="115.0" height="34.2" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="208.5" y="67.0" font-size="7.40" text-anchor="middle" fill="#000">Pause active tasks, open a</text>
+<text x="208.5" y="75.7" font-size="7.40" text-anchor="middle" fill="#000">numbered cycle, and keep the</text>
+<text x="208.5" y="84.4" font-size="7.40" text-anchor="middle" fill="#000">baseline</text>
+<rect x="12.0" y="64.7" width="115.0" height="16.7" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="69.5" y="75.7" font-size="7.40" text-anchor="middle" fill="#000">Open revision items</text>
+<rect x="12.0" y="105.2" width="115.0" height="25.5" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="69.5" y="116.2" font-size="7.40" text-anchor="middle" fill="#000">Edit the packet or evidence and</text>
+<text x="69.5" y="124.9" font-size="7.40" text-anchor="middle" fill="#000">respond to each item</text>
+<rect x="12.0" y="156.5" width="115.0" height="16.7" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="69.5" y="167.5" font-size="7.40" text-anchor="middle" fill="#000">Resubmit proposal</text>
+<polygon points="158.0,164.9 208.5,145.7 259.0,164.9 208.5,184.1" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="208.5" y="163.1" font-size="7.40" text-anchor="middle" fill="#000">Packet valid and</text>
+<text x="208.5" y="171.8" font-size="7.40" text-anchor="middle" fill="#000">items addressed?</text>
+<rect x="151.0" y="199.1" width="115.0" height="16.7" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="208.5" y="210.1" font-size="7.40" text-anchor="middle" fill="#000">List remaining corrections</text>
+<rect x="151.0" y="230.9" width="115.0" height="25.5" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="208.5" y="241.8" font-size="7.40" text-anchor="middle" fill="#000">Record before-and-after</text>
+<text x="208.5" y="250.5" font-size="7.40" text-anchor="middle" fill="#000">changes and item responses</text>
+<rect x="151.0" y="271.3" width="115.0" height="34.2" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="208.5" y="282.3" font-size="7.40" text-anchor="middle" fill="#000">Reopen returned tasks in the</text>
+<text x="208.5" y="291.0" font-size="7.40" text-anchor="middle" fill="#000">same run; prior decisions stay in</text>
+<text x="208.5" y="299.7" font-size="7.40" text-anchor="middle" fill="#000">the trail</text>
+<rect x="290.0" y="280.1" width="115.0" height="16.7" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="347.5" y="291.0" font-size="7.40" text-anchor="middle" fill="#000">Review corrections</text>
+<polygon points="297.0,339.7 347.5,320.5 398.0,339.7 347.5,359.0" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="347.5" y="338.0" font-size="7.40" text-anchor="middle" fill="#000">Corrections</text>
+<text x="347.5" y="346.7" font-size="7.40" text-anchor="middle" fill="#000">accepted?</text>
+<rect x="151.0" y="374.0" width="115.0" height="25.5" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="208.5" y="384.9" font-size="7.40" text-anchor="middle" fill="#000">Confirm items, close the cycle,</text>
+<text x="208.5" y="393.7" font-size="7.40" text-anchor="middle" fill="#000">and release tasks</text>
+<polyline points="347.5,395.1 347.5,402.6" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<circle cx="347.5" cy="406.6" r="4" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<circle cx="347.5" cy="406.6" r="2.4" fill="#000" stroke="#000" stroke-width="0.8"/>
+<rect x="290.0" y="378.3" width="115.0" height="16.7" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="347.5" y="389.3" font-size="7.40" text-anchor="middle" fill="#000">Continue the same workflow run</text>
+<text x="211.5" y="192.1" font-size="6.8" font-style="italic" text-anchor="start" stroke="#fff" stroke-width="2.4" paint-order="stroke">No</text>
+<text x="260.5" y="162.3" font-size="6.8" font-style="italic" text-anchor="start" stroke="#fff" stroke-width="2.4" paint-order="stroke">Yes</text>
+<text x="399.5" y="337.1" font-size="6.8" font-style="italic" text-anchor="start" stroke="#fff" stroke-width="2.4" paint-order="stroke">No</text>
+<text x="350.5" y="367.0" font-size="6.8" font-style="italic" text-anchor="start" stroke="#fff" stroke-width="2.4" paint-order="stroke">Yes</text>
+</svg>

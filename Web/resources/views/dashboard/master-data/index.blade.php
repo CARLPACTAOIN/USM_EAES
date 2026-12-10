@@ -1,14 +1,36 @@
-<x-layouts.app :title="$label.'s - Eventia'">
-    <div class="admin-access-page">
-        <x-page-header :title="$label.'s'" :description="'Manage '.strtolower($label).'s by '.strtolower($parentLabel).'.'">
+<x-layouts.app :title="'Academic structure — Eventia'">
+    @php
+        $failedEditRecord = $errors->any()
+            ? $records->first(fn ($record) => old('form_id') === 'master-data-'.$record->id)
+            : null;
+        $editData = fn ($record) => [
+            'action' => route("dashboard.$resource.workspace.update", $record),
+            'formId' => 'master-data-'.$record->id,
+            'subject' => $record->name,
+            'name' => $record->name,
+            'code' => $record->code,
+            'parent' => $record->$parentKey,
+            'parentName' => $record->$parentRelation?->name,
+            'status' => $record->status,
+        ];
+        $initialEdit = $failedEditRecord ? array_replace($editData($failedEditRecord), [
+            'name' => old('name'),
+            'code' => old('code'),
+            'parent' => $resource === 'programs' ? $failedEditRecord->$parentKey : old($parentKey),
+            'status' => old('status'),
+        ]) : [];
+    @endphp
+
+    <div class="admin-access-page" x-data="{ edit: @js((object) $initialEdit), showEditErrors: @js((bool) $failedEditRecord) }">
+        <x-page-header title="Academic structure" :description="'Manage '.strtolower($label).'s by '.strtolower($parentLabel).'.'">
             <x-slot:actions>
-                <button type="button" class="btn btn-primary" onclick="document.getElementById('master-data-create').showModal()">New {{ $label }}</button>
+                <button type="button" class="btn btn-primary" data-modal-open="master-data-create">New {{ $label }}</button>
             </x-slot:actions>
         </x-page-header>
 
-        <nav class="flex flex-wrap gap-2" aria-label="Master data">
+        <nav class="flex flex-wrap gap-2" aria-label="Academic structure">
             @foreach(['departments' => 'Departments', 'programs' => 'Programs'] as $key => $title)
-                <a href="{{ route("dashboard.$key.workspace.index") }}" class="btn {{ $resource === $key ? 'btn-primary' : 'btn-secondary' }}" @if($resource === $key) aria-current="page" @endif>{{ $title }}</a>
+                <a href="{{ route("dashboard.$key.workspace.index") }}" class="view-tab {{ $resource === $key ? 'is-current' : '' }}" @if($resource === $key) aria-current="page" @endif>{{ $title }}</a>
             @endforeach
         </nav>
 
@@ -30,20 +52,30 @@
                             </div>
                         </div>
                         <div class="admin-access-record-actions">
-                            <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('master-data-{{ $record->id }}').showModal()">Edit</button>
+                            <button type="button" class="btn btn-secondary btn-sm"
+                                    data-record="{{ json_encode($editData($record), JSON_THROW_ON_ERROR) }}"
+                                    x-on:click="
+                                        edit = JSON.parse($el.dataset.record);
+                                        showEditErrors = false;
+                                        $nextTick(() => {
+                                            $refs.editParent?.dispatchEvent(new Event('change', { bubbles: true }));
+                                            $dispatch('open-modal', { id: 'master-data-edit' });
+                                        });
+                                    ">Edit</button>
                         </div>
                     </article>
                 @empty
                     <div class="empty-state py-8">
                         <p class="empty-state-title">No {{ strtolower($label) }}s yet</p>
+                        <p class="empty-state-description">Records appear here when you add a {{ strtolower($label) }}.</p>
                     </div>
                 @endforelse
             </div>
         </section>
 
-        @include('dashboard.master-data.form', ['record' => null])
-        @foreach($records as $record)
-            @include('dashboard.master-data.form')
-        @endforeach
+        @include('dashboard.master-data.form', ['editing' => false])
+        @if($records->isNotEmpty())
+            @include('dashboard.master-data.form', ['editing' => true])
+        @endif
     </div>
 </x-layouts.app>

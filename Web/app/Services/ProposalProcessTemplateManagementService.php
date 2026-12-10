@@ -129,7 +129,7 @@ class ProposalProcessTemplateManagementService
 
             if ($version->status !== ProposalProcessTemplateVersion::STATUS_PUBLISHED) {
                 throw ValidationException::withMessages([
-                    'version' => 'Only published template versions can be retired.',
+                    'version' => 'Only published approval route versions can be retired.',
                 ]);
             }
 

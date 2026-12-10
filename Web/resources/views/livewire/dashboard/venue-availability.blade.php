@@ -1,9 +1,10 @@
 <div class="space-y-6">
-    <x-page-header title="Venue Availability" :description="'Compare catalog venues and manual campus venue names against Eventia proposals for the selected date and time. '.$availability['disclaimer']">
-        <x-slot:actions><a href="{{ route('dashboard.events') }}" class="btn btn-secondary">Event Proposals</a></x-slot:actions>
+    <x-page-header title="Venue availability" description="Check recorded venue usage in Eventia proposals for the selected date and time.">
+        <x-slot:actions><a href="{{ route('dashboard.events') }}" class="btn btn-secondary">Event proposals</a></x-slot:actions>
     </x-page-header>
 
     <section class="card p-5">
+        <p class="mb-4 text-sm text-(--color-text-secondary)">{{ $availability['disclaimer'] }}</p>
         <div class="grid gap-4 sm:grid-cols-2 md:grid-cols-3">
             <div>
                 <label class="form-label" for="availability-date">Date</label>
@@ -115,8 +116,11 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="4" class="text-center text-(--color-text-tertiary)">
-                                No system-recorded venue usage found for this date/time. Confirm reservation with the managing office.
+                            <td colspan="4">
+                                <div class="empty-state py-8">
+                                    <p class="empty-state-title">No venues match this view</p>
+                                    <p class="empty-state-description">Catalog venues and venue names recorded in Eventia proposals appear here for the selected date and time.</p>
+                                </div>
                             </td>
                         </tr>
                     @endforelse

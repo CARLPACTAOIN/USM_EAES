@@ -4,6 +4,8 @@
 **Source plan:** `docs/outline-paper-revision-plan.md`  
 **Scope:** Markdown manuscript revision only; Word, PRD, audit, and application implementation are excluded until separately authorized.
 
+> **Pending from the application UX work (2026-12-08):** interface labels were renamed (for example, Workflow Tasks → Approvals, Event Proposals → Events). Apply [docs/ux/MANUSCRIPT-TERMINOLOGY.md](ux/MANUSCRIPT-TERMINOLOGY.md) when the manuscript is written.
+
 ## Approved Terminology Baseline
 
 | Term | Approved manuscript meaning |

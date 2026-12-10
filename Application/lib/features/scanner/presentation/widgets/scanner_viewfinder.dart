@@ -122,15 +122,18 @@ class ScannerViewfinder extends StatelessWidget {
                               size: 16,
                             ),
                             const SizedBox(width: 8),
-                            Text(
-                              isSaving
-                                  ? 'Saving scan…'
-                                  : isCaptured
-                                  ? 'Captured — pausing briefly…'
-                                  : 'Align QR code in the frame',
-                              style: theme.textTheme.labelLarge?.copyWith(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w600,
+                            Flexible(
+                              child: Text(
+                                isSaving
+                                    ? 'Saving scan…'
+                                    : isCaptured
+                                    ? 'Captured — pausing briefly…'
+                                    : 'Align QR code in the frame',
+                                style: theme.textTheme.labelLarge?.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                textAlign: TextAlign.center,
                               ),
                             ),
                           ],

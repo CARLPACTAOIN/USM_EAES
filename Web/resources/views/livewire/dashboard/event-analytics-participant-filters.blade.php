@@ -17,7 +17,7 @@
     <div class="analytics-card-header analytics-card-header--filters">
         <div class="analytics-card-heading-stack">
             <div>
-                <h2 class="analytics-card-title">Participant Drilldown</h2>
+                <h2 class="analytics-card-title">Participant drilldown</h2>
                 <p class="analytics-card-kicker">{{ $participantRows->total() }} row(s)</p>
             </div>
             @if($activeFilterCount > 0)
@@ -60,7 +60,7 @@
                     <svg class="h-4 w-4 text-(--color-accent)" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 4h18M6 12h12M10 20h4"/>
                     </svg>
-                    <span>Attendance Filters</span>
+                    <span>Attendance filters</span>
                 </div>
             </div>
 
@@ -83,9 +83,9 @@
                 </div>
 
                 <div class="analytics-filter-field">
-                    <label class="analytics-filter-label" for="event-participant-scope">Scope</label>
+                    <label class="analytics-filter-label" for="event-participant-scope">Participating organization</label>
                     <select id="event-participant-scope" name="scope_id" wire:model="scopeId" class="form-select analytics-filter-control">
-                        <option value="">All scopes</option>
+                        <option value="">All organizations</option>
                         @foreach($scopeOptions as $scope)
                             <option value="{{ $scope['id'] }}" @selected($scopeId === (string) $scope['id'])>{{ $scope['name'] }}</option>
                         @endforeach
@@ -150,7 +150,7 @@
                     <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 4h18M6 12h12M10 20h4"/>
                     </svg>
-                    <span wire:loading.remove wire:target="applyFilters,clearFilters">Apply Filters</span>
+                    <span wire:loading.remove wire:target="applyFilters,clearFilters">Apply filters</span>
                     <span wire:loading wire:target="applyFilters,clearFilters">Applying...</span>
                 </button>
             </div>
@@ -188,11 +188,11 @@
             <thead>
                 <tr>
                     <th>Student</th>
-                    <th>Scope</th>
+                    <th>Organization</th>
                     <th>Status</th>
                     <th>Validation</th>
                     <th>Evaluation</th>
-                    <th class="text-right">Time In / Out</th>
+                    <th class="text-right">Time in / out</th>
                 </tr>
             </thead>
             <tbody>
@@ -208,7 +208,7 @@
                                 <span class="mt-1 analytics-chip analytics-tone-warn"><span class="analytics-chip-dot"></span>Attended, but not part of this event's expected audience</span>
                             @endunless
                         </td>
-                        <td class="text-xs text-(--color-text-secondary)">{{ $row['scope_names']->isNotEmpty() ? $row['scope_names']->join(', ') : 'No scope' }}</td>
+                        <td class="text-xs text-(--color-text-secondary)">{{ $row['scope_names']->isNotEmpty() ? $row['scope_names']->join(', ') : 'No organization' }}</td>
                         <td><span class="analytics-chip {{ $toneClass($effectiveStatus) }}"><span class="analytics-chip-dot"></span>{{ $label($effectiveStatus) }}</span></td>
                         <td>
                             <span class="analytics-chip {{ $row['has_complete_session'] ? 'analytics-tone-good' : 'analytics-tone-warn' }}"><span class="analytics-chip-dot"></span>{{ $row['has_complete_session'] ? 'Has complete session' : 'No complete session' }}</span>

@@ -1,15 +1,19 @@
-<x-layouts.app :title="'PPA Proposal Preview - '.$event->title">
+<x-layouts.app :title="'Proposal preview · '.$event->title.' — Eventia'">
+    <x-breadcrumb :items="[
+        \App\Support\Navigation\Breadcrumbs::eventsParent(auth()->user()),
+        \App\Support\Navigation\Breadcrumbs::event($event, auth()->user()),
+        ['label' => 'Proposal preview'],
+    ]" />
     <div class="dashboard-page-header">
         <div>
             <h1 class="dashboard-page-title">Program / Project / Activity Proposal</h1>
-            <p class="dashboard-page-subtitle">{{ $event->organization?->name ?? 'Organizer unavailable' }}. Generated from Canonical PPA Packet.</p>
+            <p class="dashboard-page-subtitle">{{ $event->organization?->name ?? 'Organizer unavailable' }}. Generated from the proposal.</p>
         </div>
-        <a href="{{ route('dashboard.events') }}" class="btn btn-secondary">Back to Events</a>
     </div>
 
     <div class="grid gap-4">
         <section id="packet-section-proponent" class="card scroll-mt-24 p-5">
-            <h2 class="text-lg font-semibold">A. Basic Information</h2>
+            <h2 class="text-lg font-semibold">A. Basic information</h2>
             <div class="proposal-detail-grid mt-4">
                 <div class="proposal-detail-item"><span class="proposal-detail-label">Category</span><span class="proposal-detail-value">{{ ucfirst((string) $packet->proposal_category) }}</span></div>
                 <div class="proposal-detail-item"><span class="proposal-detail-label">Activity role</span><span class="proposal-detail-value">{{ ucwords(str_replace('-', ' ', (string) $packet->activity_role)) }}</span></div>
@@ -55,19 +59,19 @@
         <section id="packet-section-objectives" class="card scroll-mt-24 p-5">
             <h2 class="text-lg font-semibold">B. Introduction</h2>
             <div class="grid gap-4 mt-4">
-                <div><p class="form-label">Rationale / Significance</p><p>{{ $packet->rationale }}</p></div>
-                <div><p class="form-label">General Objective</p><p>{{ $packet->general_objective }}</p></div>
+                <div><p class="form-label">Rationale / significance</p><p>{{ $packet->rationale }}</p></div>
+                <div><p class="form-label">General objective</p><p>{{ $packet->general_objective }}</p></div>
                 <div>
-                    <p class="form-label">Specific Objectives</p>
+                    <p class="form-label">Specific objectives</p>
                     <ul class="list-disc pl-5">
                         @foreach($packet->specific_objectives ?? [] as $objective)
                             <li>{{ $objective }}</li>
                         @endforeach
                     </ul>
                 </div>
-                <div id="packet-section-activities" class="scroll-mt-24"><p class="form-label">Methodology / Mechanics and Guidelines</p><p>{{ $packet->methodology }}</p></div>
+                <div id="packet-section-activities" class="scroll-mt-24"><p class="form-label">Methodology / mechanics and guidelines</p><p>{{ $packet->methodology }}</p></div>
                 <div class="scroll-mt-24">
-                    <p class="form-label">Major Activities / Program of Activities</p>
+                    <p class="form-label">Major activities / program of activities</p>
                     @if(($packet->program_activities ?? []) !== [])
                         <div class="table-responsive mt-2">
                             <x-proposal-program-table :activities="$packet->program_activities" />
@@ -80,16 +84,16 @@
                         </ul>
                     @endif
                 </div>
-                <div id="packet-section-beneficiaries" class="scroll-mt-24"><p class="form-label">Expected Output</p><p>{{ $packet->expected_output }}</p></div>
-                <div><p class="form-label">Target Beneficiaries / Participants</p><p>{{ $packet->beneficiaries }}</p></div>
+                <div id="packet-section-beneficiaries" class="scroll-mt-24"><p class="form-label">Expected output</p><p>{{ $packet->expected_output }}</p></div>
+                <div><p class="form-label">Target beneficiaries / participants</p><p>{{ $packet->beneficiaries }}</p></div>
             </div>
         </section>
 
         <section id="packet-section-budget" class="card scroll-mt-24 p-5">
-            <h2 class="text-lg font-semibold">Budget Breakdown</h2>
+            <h2 class="text-lg font-semibold">Budget breakdown</h2>
             <div class="table-responsive mt-4">
                 <table class="data-table">
-                    <thead><tr><th>Expense Item</th><th>Amount</th></tr></thead>
+                    <thead><tr><th>Expense item</th><th>Amount</th></tr></thead>
                     <tbody>
                         @foreach($packet->budget_breakdown ?? [] as $item)
                             <tr>
@@ -104,7 +108,7 @@
 
         @unless(isset($scope))
             <section id="packet-section-evaluation" class="card scroll-mt-24 p-5">
-                <h2 class="text-lg font-semibold">Evaluation Form</h2>
+                <h2 class="text-lg font-semibold">Evaluation form</h2>
                 <p class="mt-1 text-sm">Likert questions are rated from 1 (Poor) to 5 (Excellent). An optional comment field follows the questions.</p>
                 <ol class="mt-4 list-decimal space-y-2 pl-5">
                     @foreach(\App\Support\EventEvaluationForm::proposedQuestions($event) as $question)
@@ -124,7 +128,7 @@
             <span id="attachment-requirement-proposal" class="scroll-mt-24"></span>
             <span id="attachment-requirement-venue-confirmation" class="scroll-mt-24"></span>
             <span id="attachment-requirement-supporting" class="scroll-mt-24"></span>
-            <h2 class="text-lg font-semibold">Canonical Attachments</h2>
+            <h2 class="text-lg font-semibold">Supporting documents</h2>
             @if($packet->attachments->isEmpty())
                 <p class="mt-4 text-sm text-slate-600">No packet attachments are currently available.</p>
             @else
@@ -157,7 +161,7 @@
         </section>
 
         <section class="card p-5">
-            <h2 class="text-lg font-semibold">Approval / Signatories</h2>
+            <h2 class="text-lg font-semibold">Approval / signatories</h2>
             <div class="proposal-detail-grid mt-4">
                 <div class="proposal-detail-item">
                     <span class="proposal-detail-label">Prepared by</span>

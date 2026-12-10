@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Support\AdminScope;
 use DomainException;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -302,7 +303,7 @@ class ParticipationScopeService
                 }
 
                 if ($participantScope->linked_event_id) {
-                    throw new DomainException('This organization already has an active participant scope linked to another event under the parent permit.');
+                    throw new DomainException('This organization already participates through another event under the parent permit.');
                 }
 
                 $participantScope->update(['linked_event_id' => $linkedEvent->id]);
@@ -317,7 +318,7 @@ class ParticipationScopeService
                 ->first();
 
             if ($existingLinkedScope) {
-                throw new DomainException('This linked event already has an active participant scope under the parent permit.', previous: $exception);
+                throw new DomainException('This linked event already has a participating organization under the parent permit.', previous: $exception);
             }
 
             throw $exception;
@@ -347,7 +348,7 @@ class ParticipationScopeService
             return [
                 'status' => 423,
                 'reason' => 'participation_scope_inactive',
-                'message' => 'This participant scope is no longer active.',
+                'message' => 'This organization is no longer participating.',
             ];
         }
 
@@ -360,6 +361,32 @@ class ParticipationScopeService
         }
 
         return null;
+    }
+
+    public function workspaceParticipantScopes(Event $event, User $user): EloquentCollection
+    {
+        $authority = $this->adminScopes->forUser($user);
+        if (! $authority || $event->status === Event::STATUS_DRAFT) {
+            return new EloquentCollection;
+        }
+
+        $event->loadMissing(['organization', 'participationScopes.organization', 'participationScopes.delegatedOrganization']);
+
+        return $event->participationScopes->filter(function (EventParticipationScope $scope) use ($event, $authority): bool {
+            if (! $scope->isParticipant() || $scope->status !== EventParticipationScope::STATUS_ACTIVE) {
+                return false;
+            }
+
+            $scope->setRelation('event', $event);
+            $belongsToOrganization = ! $scope->organization_id || $scope->organization_id === $authority->organizationId;
+            $delegatesScanning = $scope->capture_mode === 'delegated_scanning'
+                && $scope->delegated_to_organization_id
+                && $scope->delegated_to_organization_id === $authority->organizationId;
+
+            return $authority->isSuperAdmin()
+                || (($belongsToOrganization || $delegatesScanning) && $this->authorityCanManageScope($authority, $scope))
+                || ($belongsToOrganization && $this->authorityCanManageScope($authority, $scope, forParticipantPpa: true));
+        })->values();
     }
 
     public function canManageScope(User $admin, EventParticipationScope $scope, bool $forParticipantPpa = false): bool
@@ -378,6 +405,10 @@ class ParticipationScopeService
         }
 
         $scope->loadMissing(['event.organization', 'organization', 'delegatedOrganization']);
+
+        if ($scope->event?->isFromClosedSchoolYear()) {
+            return false;
+        }
 
         $scopeSchoolYearId = $scope->school_year_id ?: $scope->event?->school_year_id;
         if (filled($scopeSchoolYearId) && $adminScope->schoolYearId !== $scopeSchoolYearId) {

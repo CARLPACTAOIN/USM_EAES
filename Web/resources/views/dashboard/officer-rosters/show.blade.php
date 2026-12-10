@@ -1,4 +1,4 @@
-<x-layouts.app :title="$organization->name.' Officer Roster - Eventia'">
+<x-layouts.app :title="$organization->name.' officer roster — Eventia'">
     @php
         $activeOfficers = $roster?->officers->where('status', 'active') ?? collect();
         $status = $locked ? 'locked' : ($roster?->status ?? 'none');
@@ -6,11 +6,12 @@
     @endphp
 
     <div class="admin-access-page">
-        <x-page-header :title="$organization->name" :description="'Officer roster · '.$schoolYear->label">
-            <x-slot:actions>
-                <a class="btn btn-secondary" href="{{ route('dashboard.officer-roster-workspace.index') }}">Back to organizations</a>
-            </x-slot:actions>
-        </x-page-header>
+        <x-breadcrumb :items="[
+            ['label' => $organization->name, 'url' => route('dashboard.organizations.show', $organization)],
+            ['label' => 'Officer roster'],
+        ]" />
+        <x-page-header :title="$organization->name" :description="'Officer roster · '.$schoolYear->label" />
+        @include('dashboard.officer-rosters.partials.year-switch', ['routeName' => 'dashboard.officer-roster-workspace.show', 'routeParams' => [$organization]])
 
         @if(session('success'))
             <p class="card p-4" role="status">{{ session('success') }}</p>
@@ -40,14 +41,14 @@
 
             <div class="space-y-2 p-4">
                 @if(! $adviser && auth()->user()->hasRole(\App\Services\AdminAssignmentService::OSA_ROLE))
-                    <div class="font-semibold">No Adviser is designated for this School Year. <a class="text-[var(--color-primary,#0a3d25)] underline" href="{{ route('dashboard.admin-users') }}#institutional-appointments">Appoint one in Admin Access</a>.</div>
+                    <div class="font-semibold">No Adviser is designated for this school year. <a class="text-[var(--color-primary,#0a3d25)] underline" href="{{ route('dashboard.admin-users', ['tab' => 'approvers']) }}">Appoint one in Access and appointments</a>.</div>
                 @elseif(! $adviser)
-                    <p class="font-semibold">Ask OSA to designate an Adviser for this organization and School Year.</p>
+                    <p class="font-semibold">Ask OSA to designate an Adviser for this organization and school year.</p>
                 @else
                     <p>Designated Adviser <strong>{{ $adviser->name }}</strong></p>
                 @endif
                 @if($roster?->evidence_file_name)
-                    <p><a class="underline" href="{{ route('dashboard.officer-roster-workspace.evidence', $organization) }}">Download {{ $roster->evidence_file_name }}</a></p>
+                    <p><a class="underline" href="{{ route('dashboard.officer-roster-workspace.evidence', [$organization, ...($schoolYear->status === \App\Models\SchoolYear::STATUS_ACTIVE ? [] : ['school_year' => $schoolYear->id])]) }}">Download {{ $roster->evidence_file_name }}</a></p>
                 @endif
                 @if($roster?->attestation_text)
                     <p class="whitespace-pre-wrap break-words">{{ $roster->attestation_text }}</p>

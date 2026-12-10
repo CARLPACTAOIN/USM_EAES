@@ -4,7 +4,7 @@
 @endphp
 @if($notice)
     <x-proposal-notice tone="success" :title="$notice">
-        @if($ppaOpen) Your participant proposal still needs to be sent. Open More actions on this event, then Submit PPA. @endif
+        @if($ppaOpen) Your participant proposal still needs to be sent. Choose Submit PPA to continue. @endif
     </x-proposal-notice>
 @endif
 <dl class="facts">
@@ -15,7 +15,9 @@
 @if(! $user?->hasRole('Super Admin (OSA)') && $primaryParticipantScope && ! $acknowledged)
     <p>Acknowledging tells the organizer you received this invitation. It does not submit your participant proposal.</p>
     <div class="submit-actions submit-actions--end">
-        <button type="button" class="btn btn-ghost" onclick="this.closest('dialog')?.close()">Not now</button>
+        @unless($inlineInvitation)
+            <button type="button" class="btn btn-ghost" onclick="this.closest('dialog')?.close()">Not now</button>
+        @endunless
         <button type="button" class="btn btn-primary" wire:click="acknowledgeParticipantInvitation" wire:loading.attr="disabled" wire:target="acknowledgeParticipantInvitation">
             <span wire:loading.remove wire:target="acknowledgeParticipantInvitation">Acknowledge invitation</span>
             <span wire:loading wire:target="acknowledgeParticipantInvitation">Saving…</span>

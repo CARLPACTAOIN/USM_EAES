@@ -1,42 +1,29 @@
-<section id="osa-staff" class="card p-5 space-y-4" aria-labelledby="osa-staff-title">
-    <div class="admin-access-section-header">
-        <div>
-            <h2 id="osa-staff-title" class="text-lg font-semibold">OSA Staff</h2>
-            <p class="text-sm text-(--color-text-secondary)">Appoint an existing Eventia account. At least one OSA assignment must stay active.</p>
-        </div>
-    </div>
+@php
+    $reopenAppointment = $errors->osa->any() && (old('osa_appointment_form') || $errors->osa->hasAny(['osa_user_id', 'osa_email']));
+@endphp
 
-    @if($errors->osa->any())
-        <div role="alert" class="form-error">
-            @foreach($errors->osa->all() as $message)
-                <p>{{ $message }}</p>
-            @endforeach
-        </div>
-    @endif
+<div class="contents" x-data="{ picked: @js((bool) $oldOsaPerson) }">
+    <x-modal class="access-workspace-modal" id="osa-appointment-modal"
+             title="Add OSA staff"
+             subtitle="Appoint an existing Eventia account. At least one OSA assignment must stay active."
+             :form="['action' => route('dashboard.admin-users.osa.appoint')]"
+             :open-on-load="$reopenAppointment">
+        <x-error-summary bag="osa" title="OSA assignment was not saved." :fields="['osa_user_id' => 'osa-person-input', 'osa_email' => 'osa-person-input']" :when="$reopenAppointment" />
+        <input type="hidden" name="osa_appointment_form" value="1">
 
-    <form method="POST" action="{{ route('dashboard.admin-users.osa.appoint') }}" class="flex flex-wrap items-end gap-3">
-        @csrf
-        <div class="w-full sm:max-w-xs">
-            <label for="osa-email" class="form-label">Account email</label>
-            <input id="osa-email" type="email" name="osa_email" value="{{ old('osa_email') }}" class="form-input w-full" required @error('osa_email', 'osa') aria-invalid="true" @enderror>
-        </div>
-        <button type="submit" class="btn btn-secondary">Appoint OSA</button>
-    </form>
-
-    <div class="admin-access-record-list">
-        @forelse($osaAssignments as $assignment)
-            <article class="flex flex-wrap items-center justify-between gap-3 border-t border-(--color-border) py-3">
-                <div>
-                    <h3 class="font-semibold">{{ $assignment->user->name }}</h3>
-                    <p class="text-sm text-(--color-text-secondary)">{{ $assignment->user->email }}</p>
-                </div>
-                <form method="POST" action="{{ route('dashboard.admin-users.osa.revoke', $assignment) }}" onsubmit="return confirm('Revoke OSA access for this account?')">
-                    @csrf
-                    <button type="submit" class="btn btn-destructive btn-sm" @disabled($osaAssignments->count() === 1)>Revoke OSA</button>
-                </form>
-            </article>
-        @empty
-            <p class="text-sm text-(--color-text-secondary)">No active OSA assignments are recorded.</p>
-        @endforelse
-    </div>
-</section>
+        <x-person-picker id="osa-person"
+                         class="person-picker-form-field"
+                         :endpoint="route('dashboard.admin-users.osa.search')"
+                         label="Person"
+                         label-class="form-label"
+                         name="osa_user_id"
+                         :selected="$oldOsaPerson"
+                         :invalid="$errors->osa->hasAny(['osa_user_id', 'osa_email', 'osa'])"
+                         x-on:person-selected="picked = true"
+                         x-on:person-cleared="picked = false" />
+        <x-slot:footer>
+            <button type="button" class="btn btn-secondary" data-modal-close>Cancel</button>
+            <button type="submit" class="btn btn-primary" :disabled="!picked">Add OSA staff</button>
+        </x-slot:footer>
+    </x-modal>
+</div>

@@ -24,6 +24,11 @@ import Darwin
         binaryMessenger: controller.binaryMessenger
       )
       channel.setMethodCallHandler { call, result in
+        if call.method == "appVersion" {
+          result(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String)
+          return
+        }
+
         guard call.method == "deviceId" else {
           result(FlutterMethodNotImplemented)
           return

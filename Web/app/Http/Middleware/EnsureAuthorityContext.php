@@ -24,7 +24,7 @@ class EnsureAuthorityContext
                     return redirect()->guest(route('authority-context.index'));
                 }
 
-                abort(403, 'No active authority projection is assigned to this account.');
+                abort(403, 'No active role is assigned to this account.');
             }
 
             if ($this->adminScopes->requiresSelection($request->user())) {

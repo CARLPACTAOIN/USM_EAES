@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>No workspace assigned - Eventia</title>
+    <title>No workspace assigned — Eventia</title>
     <link rel="stylesheet" href="{{ asset('css/site-refresh.css') }}">
     <link rel="stylesheet" href="{{ asset('css/eventia.css') }}">
 </head>

@@ -1,4 +1,4 @@
-<x-layouts.app :title="($event->title ?: 'Draft proposal') . ' - Eventia'">
+<x-layouts.app :title="($event->title ?: 'Draft proposal') . ' — Eventia'">
     @php
         $packet = $event->canonicalPpaPacket;
         $specificObjectivesText = is_array($packet?->specific_objectives)
@@ -11,7 +11,7 @@
         $initialSavedTime = $packet?->updated_at?->format('g:i A');
     @endphp
 
-    <div class="space-y-6 pb-16" x-data="ppaPacketWorkspace({
+    <div class="space-y-6 pb-16" @reveal-field="revealField($event.target)" x-data="ppaPacketWorkspace({
         eventId: @js($event->id),
         saveUrl: @js(route('dashboard.proposal-drafts.save', $event)),
         initialSavedTime: @js($initialSavedTime),
@@ -31,9 +31,14 @@
         submissionFailed: @js(session()->has('error') || $errors->any()),
     })">
         <p class="sr-only" role="alert" aria-live="assertive" x-text="focusedIssue"></p>
+        <x-breadcrumb :items="[
+            \App\Support\Navigation\Breadcrumbs::eventsParent(auth()->user()),
+            ['label' => $event->title ?: 'Untitled proposal draft'],
+            ['label' => $isRevision ? 'Revise proposal' : 'Edit proposal'],
+        ]" />
         <header class="page-header packet-header">
             <div>
-                <h1>{{ $event->title ?: 'Untitled Proposal Draft' }}</h1>
+                <h1>{{ $event->title ?: 'Untitled proposal draft' }}</h1>
                 @if($isRevision)
                     <p>Correct the returned items, then resubmit the proposal for review.</p>
                 @else
@@ -43,17 +48,10 @@
             <div class="page-header-actions">
                 <button type="button" @click="flushPendingBefore('{{ route('dashboard.events.proposal-preview', $event) }}')" class="btn btn-secondary">Proposal preview</button>
                 <button type="button" @click="flushPendingBefore('{{ route('dashboard.events.permit-preview', $event) }}')" class="btn btn-secondary">Permit preview</button>
-                <a href="{{ route('dashboard.events') }}" class="btn btn-ghost">Back to Events</a>
             </div>
         </header>
 
-        @if($errors->any())
-            <ul class="card p-4 space-y-1 text-(--color-destructive)" role="alert">
-                @foreach($errors->all() as $message)
-                    <li>{{ $message }}</li>
-                @endforeach
-            </ul>
-        @endif
+        <x-error-summary :title="$isRevision ? 'The proposal was not resubmitted.' : 'The proposal was not submitted.'" />
 
         @if($isRevision)
             <section class="card border-(--color-warning) bg-(--color-warning-light) p-5 space-y-3" aria-labelledby="returned-proposal-heading">
@@ -139,7 +137,7 @@
                     <div class="rounded-lg border border-(--color-border) bg-(--color-surface-raised) p-4 text-xs sm:text-sm text-(--color-text-secondary) space-y-2">
                         <div class="flex items-center justify-between border-b border-(--color-border) pb-2">
                             <span class="font-semibold text-(--color-text-primary) text-[11px] ">Governance context (prefilled &amp; read-only)</span>
-                            <span class="badge badge-neutral text-[10px]">Verified authority</span>
+                            <span class="badge badge-neutral text-[10px]">Verified role</span>
                         </div>
                         <div class="grid sm:grid-cols-2 gap-3 pt-1">
                             <div><strong class="text-(--color-text-primary)">Organizer:</strong> {{ $event->organization_name_snapshot }}</div>
@@ -148,7 +146,7 @@
                                 <div><strong class="text-(--color-text-primary)">Proponent email:</strong> {{ $packet?->proponent_email ?: 'N/A' }}</div>
                             @endif
                             <div><strong class="text-(--color-text-primary)">Prepared by:</strong> {{ $packet?->preparedBy?->name ?? auth()->user()->name }}</div>
-                            <div><strong class="text-(--color-text-primary)">College / Dept:</strong> {{ $event->college_name_snapshot }} {{ $event->department_name_snapshot ? '• '.$event->department_name_snapshot : '' }}</div>
+                            <div><strong class="text-(--color-text-primary)">College / dept:</strong> {{ $event->college_name_snapshot }} {{ $event->department_name_snapshot ? '• '.$event->department_name_snapshot : '' }}</div>
                         </div>
                     </div>
 
@@ -502,7 +500,7 @@
                         <h3 id="program-purpose-heading" class="packet-group-title">Purpose</h3>
                         <div>
                             <label for="draft-rationale" class="form-label">
-                                Rationale / Significance <span class="text-red-500">*</span>
+                                Rationale / significance <span class="text-red-500">*</span>
                             </label>
                             <textarea id="draft-rationale" rows="3" class="form-input"
                                 placeholder="Why is this activity being conducted?"
@@ -536,7 +534,7 @@
                         <h3 id="program-approach-heading" class="packet-group-title">How it will run</h3>
                         <div>
                             <label for="draft-methodology" class="form-label">
-                                Methodology / Mechanics and guidelines <span class="text-red-500">*</span>
+                                Methodology / mechanics and guidelines <span class="text-red-500">*</span>
                             </label>
                             <textarea id="draft-methodology" rows="3" class="form-input"
                                 placeholder="How will the activity be carried out?"
@@ -796,7 +794,7 @@
                                 <span class="badge badge-neutral text-[10px]">Optional</span>
                             </div>
                             <p class="text-xs text-(--color-text-secondary)">
-                                The Canonical PPA Packet is the official source of truth. An external proposal document remains optional supporting evidence.
+                                Eventia uses this proposal to generate the official documents. An external proposal document remains optional supporting evidence.
                             </p>
                             @if($event->proposal_document_path)
                                 <div class="flex items-center justify-between p-3 rounded-lg border border-(--color-border) bg-(--color-surface-raised) text-xs">

@@ -85,7 +85,7 @@ class TenantScopeMiddleware
             $scope = $this->adminScopes->forUser($user);
             if (! $scope || ! $scope->canAccessOrganization($targetOrg)) {
                 if ($this->adminScopes->requiresAuthorityContext($user)) {
-                    abort(403, 'Select an active authority context before accessing organization data.');
+                    abort(403, 'Select an active role before accessing organization data.');
                 }
 
                 abort(403, 'Access denied. Restricted to your assigned admin boundary.');

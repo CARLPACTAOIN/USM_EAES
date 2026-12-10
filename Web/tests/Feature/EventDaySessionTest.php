@@ -16,9 +16,11 @@ use App\Models\University;
 use App\Models\User;
 use App\Services\AdminAssignmentService;
 use App\Services\EventAnalyticsCache;
+use App\Services\EventAnalyticsService;
 use App\Services\EventProposalDraftService;
 use App\Services\EventSessionScheduleService;
 use App\Services\ScannerSessionService;
+use App\Support\EventExportData;
 use Carbon\Carbon;
 use Database\Seeders\RolePermissionSeeder;
 use DomainException;
@@ -125,6 +127,60 @@ class EventDaySessionTest extends TestCase
             'event_day_session_id' => $morning->id,
             'dedup_key' => 'morning-session-time-in',
         ]);
+    }
+
+    public function test_time_in_during_a_running_session_is_not_moved_to_the_next_session(): void
+    {
+        [$event, , $day] = $this->attendanceContext();
+        $first = EventDaySession::create(['event_day_id' => $day->id, 'session_number' => 1, 'name' => 'Opening', 'start_time' => '08:00:00', 'end_time' => '10:00:00', 'required_for_attendance' => true]);
+        $second = EventDaySession::create(['event_day_id' => $day->id, 'session_number' => 2, 'name' => 'Awarding', 'start_time' => '10:30:00', 'end_time' => '12:00:00', 'required_for_attendance' => true]);
+        $schedule = app(EventSessionScheduleService::class);
+        $at = fn (string $time): Carbon => Carbon::parse($day->date->toDateString().' '.$time);
+
+        $this->assertSame($first->id, $schedule->resolveSessionForScan($event->fresh(), $at('09:45:00'), 'time_in')['session']->id);
+        $this->assertSame($second->id, $schedule->resolveSessionForScan($event->fresh(), $at('10:15:00'), 'time_in')['session']->id);
+        $this->assertSame($first->id, $schedule->resolveSessionForScan($event->fresh(), $at('07:30:00'), 'time_in')['session']->id);
+
+        // Time-out (F-071): a running session wins over the previous session's checkout grace.
+        $this->assertSame($second->id, $schedule->resolveSessionForScan($event->fresh(), $at('10:45:00'), 'time_out')['session']->id);
+        $this->assertSame($first->id, $schedule->resolveSessionForScan($event->fresh(), $at('10:15:00'), 'time_out')['session']->id);
+        $this->assertSame($second->id, $schedule->resolveSessionForScan($event->fresh(), $at('12:30:00'), 'time_out')['session']->id);
+    }
+
+    public function test_analytics_and_exports_report_attendance_per_session(): void
+    {
+        [$event, $scope, $day, $student, $scanner] = $this->attendanceContext();
+        [, $afternoon] = $this->createSessions($day);
+        AttendanceRecord::create([
+            'event_id' => $event->id,
+            'event_participation_scope_id' => $scope->id,
+            'event_day_id' => $day->id,
+            'event_day_session_id' => $afternoon->id,
+            'student_id' => $student->id,
+            'time_in' => Carbon::parse($day->date->toDateString().' 13:20:00'),
+            'society_status' => 'late_cutoff',
+            'competition_status' => 'late_cutoff',
+            'completion_status' => 'partial',
+        ]);
+        $analytics = app(EventAnalyticsService::class);
+
+        // F-081: during the day, absences are held back; late cutoff is counted.
+        $this->travelTo($day->date->copy()->setTime(14, 0));
+        $daily = $analytics->summary($event->fresh(['eventDays.sessions']))['daily_attendance'][0];
+        $this->assertSame(1, $daily['status_counts']['late_cutoff']);
+        $this->assertSame(0, $daily['status_counts']['absent']);
+        $this->assertSame('Not ended yet', $daily['absence_note']);
+
+        // F-080: per-session rows show who attended which session.
+        $this->assertSame(['Morning Session', 'Afternoon Session'], array_column($daily['sessions'], 'name'));
+        $this->assertSame([0, 1], array_column($daily['sessions'], 'attended_expected'));
+
+        $this->travelTo($day->date->copy()->setTime(18, 0));
+        $this->assertNull($analytics->summary($event->fresh(['eventDays.sessions']))['daily_attendance'][0]['absence_note']);
+
+        $rows = EventExportData::build($event->fresh(), $scanner)['attendance_rows'];
+        $this->assertSame('Session', $rows[0][1]);
+        $this->assertSame('Afternoon Session', $rows[1][1]);
     }
 
     public function test_proposal_draft_service_persists_configured_day_sessions(): void

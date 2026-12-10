@@ -25,17 +25,25 @@ class EventProposalWorkflow extends Component
     #[Locked]
     public ?string $primaryParticipantScopeId = null;
 
+    #[Locked]
+    public bool $inlineInvitation = false;
+
     public ?string $notice = null;
 
     public ?string $errorNotice = null;
 
     public string $amendmentReason = '';
 
-    public function mount(string $eventId, bool $isParticipatingWorkspace = false, ?string $primaryParticipantScopeId = null): void
-    {
+    public function mount(
+        string $eventId,
+        bool $isParticipatingWorkspace = false,
+        ?string $primaryParticipantScopeId = null,
+        bool $inlineInvitation = false,
+    ): void {
         $this->eventId = $eventId;
         $this->isParticipatingWorkspace = $isParticipatingWorkspace;
         $this->primaryParticipantScopeId = $primaryParticipantScopeId;
+        $this->inlineInvitation = $inlineInvitation;
     }
 
     #[On('event-proposal-workflow-updated')]
@@ -103,7 +111,9 @@ class EventProposalWorkflow extends Component
         ], ['amendmentReason' => 'reason']);
 
         try {
-            $permits->beginVenueAmendment($this->event(), auth()->user(), $this->amendmentReason);
+            $event = $this->event();
+            $this->authorizeEventAccess($event);
+            $permits->beginVenueAmendment($event, auth()->user(), $this->amendmentReason);
         } catch (DomainException $exception) {
             $this->errorNotice = $exception->getMessage();
 
@@ -121,6 +131,7 @@ class EventProposalWorkflow extends Component
     {
         $event = $this->eventForDisplay();
         $user = auth()->user();
+        abort_if($event->isFromClosedSchoolYear() && ! $user->hasRole('Super Admin (OSA)'), 403);
         $needsSubmission = ! $this->isParticipatingWorkspace
             && in_array($event->status, [Event::STATUS_DRAFT, Event::STATUS_REVISION_REQUESTED], true)
             && ! $event->workflowRun;

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
 import '../../scanner/domain/event_schedule_day.dart';
@@ -26,11 +27,20 @@ abstract class AuthRemoteApi {
 }
 
 class AuthApiClient implements AuthRemoteApi {
-  AuthApiClient(this.apiBaseUrl, {http.Client? httpClient})
-    : _client = httpClient ?? http.Client();
+  AuthApiClient(
+    this.apiBaseUrl, {
+    http.Client? httpClient,
+    Future<String?> Function()? appVersion,
+  }) : _client = httpClient ?? http.Client(),
+       _appVersion = appVersion ?? _installedAppVersion;
 
   final String apiBaseUrl;
   final http.Client _client;
+  final Future<String?> Function() _appVersion;
+
+  static Future<String?> _installedAppVersion() => const MethodChannel(
+    'edu.usm.eaes/device_identity',
+  ).invokeMethod<String>('appVersion');
 
   @override
   Future<AuthLoginResult> loginWithGoogle({
@@ -81,7 +91,10 @@ class AuthApiClient implements AuthRemoteApi {
     final response = await _client.post(
       _uri('/v1/scanner/assignments/${assignment.id}/activate'),
       headers: _authHeaders(token),
-      body: jsonEncode({'device_id': deviceId}),
+      body: jsonEncode({
+        'device_id': deviceId,
+        'app_version': await _appVersion(),
+      }),
     );
     final payload = _decodeJson(response);
     final event = payload['event'] as Map<String, dynamic>? ?? {};

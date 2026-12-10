@@ -92,7 +92,7 @@ class ScannerAssignmentController extends Controller
         if (! $assignment->participationScope) {
             return response()->json([
                 'success' => false,
-                'message' => 'This scanner assignment is missing a participant scope.',
+                'message' => 'This scanner assignment has no participating organization.',
                 'reason' => 'participation_scope_missing',
             ], 423);
         }
@@ -113,6 +113,18 @@ class ScannerAssignmentController extends Controller
                 'event_status' => $event->status,
                 'event_phase' => $event->lifecycle_phase,
             ], 423);
+        }
+
+        $minimumVersion = (string) config('services.eaes.scanner_min_app_version');
+        $appVersion = $request->input('app_version');
+        if (! is_string($appVersion) || ! preg_match('/\A[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}\z/', $appVersion)
+            || version_compare($appVersion, $minimumVersion, '<')) {
+            return response()->json([
+                'success' => false,
+                'message' => "Update the Eventia scanner app to version {$minimumVersion} or newer to activate this assignment.",
+                'reason' => 'scanner_app_upgrade_required',
+                'minimum_app_version' => $minimumVersion,
+            ], 426);
         }
 
         return DB::transaction(function () use ($request, $assignment, $event): JsonResponse {
@@ -264,7 +276,7 @@ class ScannerAssignmentController extends Controller
                 ->map(fn ($day) => [
                     'id' => $day->id,
                     'day_number' => $day->day_number,
-                    'date' => $day->date,
+                    'date' => $day->date?->toDateString(),
                     'start_time' => $day->start_time,
                     'end_time' => $day->end_time,
                     'sessions' => $this->sessionSchedules->sessionsForDay($day)

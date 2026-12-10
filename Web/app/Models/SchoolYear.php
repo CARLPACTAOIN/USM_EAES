@@ -81,6 +81,25 @@ class SchoolYear extends Model
             ->first();
     }
 
+    /**
+     * The next School Year whose verified officers take over while the active year's transition is open
+     * (PRD 1.3, walkthrough F-086).
+     */
+    public static function incomingDuringTransition(): ?self
+    {
+        $active = self::active();
+
+        if (! $active?->isTransitionOpen()) {
+            return null;
+        }
+
+        return self::query()
+            ->where('status', self::STATUS_DRAFT)
+            ->whereDate('starts_on', '>', $active->starts_on)
+            ->oldest('starts_on')
+            ->first();
+    }
+
     public function isTransitionOpen(): bool
     {
         return $this->transition_started_at !== null && $this->transition_closed_at === null;

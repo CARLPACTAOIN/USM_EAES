@@ -463,14 +463,14 @@ class ProposalWorkflowAssignmentResolutionTest extends TestCase
                     $this->fail('A rejected run accepted a sibling decision.');
                 } catch (HttpException $exception) {
                     $this->assertSame(403, $exception->getStatusCode());
-                    $this->assertStringContainsString('Rejected workflow runs', $exception->getMessage());
+                    $this->assertStringContainsString('Rejected approvals', $exception->getMessage());
                 }
             }
 
             $this->actingAs($context['osa'])
                 ->get(route('dashboard.workflow-tasks.show', $sibling))
                 ->assertOk()
-                ->assertDontSee('Reassign Task')
+                ->assertDontSee('Reassign task')
                 ->assertDontSee('Go to decision');
             $this->post(route('dashboard.workflow-tasks.reassign', $sibling), [
                 'new_assignee_id' => $replacement->id,
@@ -522,7 +522,7 @@ class ProposalWorkflowAssignmentResolutionTest extends TestCase
             $this->actingAs($former)
                 ->get(route('dashboard.workflow-tasks.show', $previous[$step]))
                 ->assertOk()
-                ->assertSee('Approval Trail');
+                ->assertSee('Approval trail');
             $this->post(route('dashboard.workflow-tasks.decide', $pending[$step]), ['decision' => 'approved'])->assertForbidden();
             $this->assertFalse($service->eligibleReplacements($pending[$step])->contains('id', $former->id));
             if ($position !== 'adviser') {

@@ -10,7 +10,6 @@ use App\Models\OsaAuthorityOverride;
 use App\Models\SchoolYear;
 use App\Models\User;
 use App\Services\AdminAssignmentService;
-use App\Services\OrganizationManagementService;
 use Illuminate\Database\Eloquent\Builder;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
@@ -64,20 +63,20 @@ class AdminAccessWorkspace extends Component
         'update-organization' => 'Organization Updated',
         'update-organization-logo' => 'Organization Logo Updated',
         'delete-organization-logo' => 'Organization Logo Deleted',
-        'execute-osa-authority-override' => 'OSA Authority Override',
+        'execute-osa-authority-override' => 'OSA override',
     ];
 
-    #[Url(as: 'tab', except: 'organizations')]
-    public string $activeTab = 'organizations';
+    private const TABS = [
+        'organization-admins' => 'Organization admins',
+        'approvers' => 'Approvers',
+        'osa-staff' => 'OSA staff',
+        'overrides' => 'Overrides',
+        'audit-history' => 'Audit history',
+    ];
 
-    #[Url(as: 'org_search', except: '')]
-    public string $orgSearch = '';
-
-    #[Url(as: 'org_type', except: '')]
-    public string $orgType = '';
-
-    #[Url(as: 'org_status', except: '')]
-    public string $orgStatus = '';
+    #[Locked]
+    #[Url(as: 'tab', keep: true)]
+    public string $activeTab = 'organization-admins';
 
     #[Url(as: 'assign_search', except: '')]
     public string $assignSearch = '';
@@ -112,27 +111,21 @@ class AdminAccessWorkspace extends Component
     #[Url(as: 'audit_to', except: '')]
     public string $auditTo = '';
 
-    #[Locked]
-    public array $collegePrograms = [];
-
     public array $revokeReasons = [];
+
+    /** The one revoke dialog shows this assignment. */
+    #[Locked]
+    public ?string $revokingAssignmentId = null;
 
     public ?string $notice = null;
 
     public ?string $errorNotice = null;
 
-    public function mount(string $initialTab = 'organizations', array $collegePrograms = []): void
+    public function mount(string $initialTab = 'organization-admins'): void
     {
         $this->authorizeOsa();
+        $this->activeTab = array_key_exists($initialTab, self::TABS) ? $initialTab : 'organization-admins';
 
-        if (in_array($initialTab, ['organizations', 'assignments', 'overrides', 'audit'], true)) {
-            $this->activeTab = $initialTab;
-        }
-
-        $this->collegePrograms = $collegePrograms;
-        $this->orgSearch = trim((string) request('org_search', $this->orgSearch));
-        $this->orgType = (string) request('org_type', $this->orgType);
-        $this->orgStatus = (string) request('org_status', $this->orgStatus);
         $this->assignSearch = trim((string) request('assign_search', $this->assignSearch));
         $this->assignRole = (string) request('assign_role', $this->assignRole);
         $this->assignStatus = (string) request('assign_status', $this->assignStatus);
@@ -148,8 +141,17 @@ class AdminAccessWorkspace extends Component
 
     public function setTab(string $tab): void
     {
-        if (in_array($tab, ['organizations', 'assignments', 'overrides', 'audit'], true)) {
-            $this->activeTab = $tab;
+        $this->authorizeOsa();
+
+        if (! array_key_exists($tab, self::TABS)) {
+            return;
+        }
+
+        $this->activeTab = $tab;
+        $this->revokingAssignmentId = null;
+
+        if ($this->assignRole !== '' && ! in_array($this->assignRole, $this->assignmentRoles(), true)) {
+            $this->assignRole = '';
         }
     }
 
@@ -158,12 +160,8 @@ class AdminAccessWorkspace extends Component
         $this->notice = null;
         $this->errorNotice = null;
 
-        if (str_starts_with($property, 'org')) {
-            $this->resetPage('orgsPage');
-        }
-
         if (str_starts_with($property, 'assign')) {
-            $this->resetPage('assignmentsPage');
+            $this->resetPage($this->assignmentPageName());
         }
 
         if (str_starts_with($property, 'override')) {
@@ -175,21 +173,13 @@ class AdminAccessWorkspace extends Component
         }
     }
 
-    public function clearOrgFilters(): void
-    {
-        $this->orgSearch = '';
-        $this->orgType = '';
-        $this->orgStatus = '';
-        $this->resetPage('orgsPage');
-    }
-
     public function clearAssignmentFilters(): void
     {
         $this->assignSearch = '';
         $this->assignRole = '';
         $this->assignStatus = '';
         $this->assignTerm = '';
-        $this->resetPage('assignmentsPage');
+        $this->resetPage($this->assignmentPageName());
     }
 
     public function clearOverrideFilters(): void
@@ -227,6 +217,14 @@ class AdminAccessWorkspace extends Component
         $this->notice = 'Admin assignment expired.';
     }
 
+    public function confirmRevoke(string $assignmentId): void
+    {
+        $this->authorizeOsa();
+        $this->resetErrorBag();
+        $this->revokingAssignmentId = AdminAssignment::findOrFail($assignmentId)->id;
+        $this->dispatch('open-modal', id: 'revoke-assignment-modal');
+    }
+
     public function revokeAssignment(string $assignmentId): void
     {
         $this->resetFeedback();
@@ -257,50 +255,83 @@ class AdminAccessWorkspace extends Component
 
         unset($this->revokeReasons[$assignmentId]);
         $this->notice = 'Admin assignment revoked.';
-        $this->dispatch('close-admin-revoke-modal', id: $assignmentId);
+        $this->revokingAssignmentId = null;
+        $this->dispatch('close-modal', id: 'revoke-assignment-modal');
     }
 
     public function render()
     {
         $this->authorizeOsa();
 
-        $assignments = $this->assignmentQuery()
-            ->paginate(15, ['*'], 'assignmentsPage');
+        $data = match ($this->activeTab) {
+            'organization-admins', 'approvers', 'osa-staff' => [
+                'assignments' => $this->assignmentQuery()->paginate(
+                    $this->activeTab === 'approvers' ? 10 : 15,
+                    pageName: $this->assignmentPageName(),
+                ),
+                'adminRoles' => $this->assignmentRoles(),
+                'activeOsaIds' => $this->activeTab === 'osa-staff'
+                    ? app(AdminAssignmentService::class)->activeOsaAssignments()->pluck('id')->all()
+                    : [],
+            ],
+            'overrides' => [
+                'overrides' => $this->overrideQuery()->paginate(12, pageName: 'overridesPage'),
+                'overrideActions' => OsaAuthorityOverride::actions(),
+            ],
+            'audit-history' => $this->auditData(),
+        };
 
-        $organizations = $this->organizationQuery()
-            ->paginate(8, ['*'], 'orgsPage');
-
-        $auditLogs = $this->auditQuery()
-            ->paginate(12, ['*'], 'auditPage');
-
-        $overrides = $this->overrideQuery()
-            ->paginate(12, ['*'], 'overridesPage');
-
-        [$auditUsers, $auditOrganizations, $auditColleges] = $this->resolveAuditContext($auditLogs);
-
-        return view('livewire.dashboard.admin-access-workspace', [
-            'assignments' => $assignments,
-            'organizations' => $organizations,
-            'overrides' => $overrides,
-            'auditLogs' => $auditLogs,
-            'auditUsers' => $auditUsers,
-            'auditOrganizations' => $auditOrganizations,
-            'auditColleges' => $auditColleges,
-            'adminRoles' => AdminAssignmentService::ADMIN_ROLES,
-            'overrideActions' => OsaAuthorityOverride::actions(),
-            'auditActions' => self::AUDIT_ACTIONS,
-            'auditActionLabels' => self::AUDIT_ACTION_LABELS,
+        return view('livewire.dashboard.admin-access-workspace', $data + [
+            'tabs' => self::TABS,
+            'revokingAssignment' => $this->revokingAssignmentId
+                ? AdminAssignment::with('user')->find($this->revokingAssignmentId)
+                : null,
         ]);
     }
 
-    private function assignmentQuery()
+    private function assignmentPageName(): string
+    {
+        return match ($this->activeTab) {
+            'approvers' => 'appointments_page',
+            'osa-staff' => 'osaPage',
+            default => 'assignmentsPage',
+        };
+    }
+
+    private function assignmentRoles(): array
+    {
+        return match ($this->activeTab) {
+            'approvers' => [...array_keys(AdminAssignmentService::INSTITUTIONAL_APPOINTMENTS), 'Venue Custodian'],
+            'osa-staff' => [AdminAssignmentService::OSA_ROLE],
+            default => array_diff(AdminAssignmentService::ADMIN_ROLES, [AdminAssignmentService::OSA_ROLE, 'Venue Custodian']),
+        };
+    }
+
+    private function auditData(): array
+    {
+        $auditLogs = $this->auditQuery()->paginate(12, pageName: 'auditPage');
+        [$auditUsers, $auditOrganizations, $auditColleges] = $this->resolveAuditContext($auditLogs);
+
+        return compact('auditLogs', 'auditUsers', 'auditOrganizations', 'auditColleges') + [
+            'auditActions' => self::AUDIT_ACTIONS,
+            'auditActionLabels' => self::AUDIT_ACTION_LABELS,
+        ];
+    }
+
+    private function assignmentQuery(): Builder
     {
         $currentAy = $this->defaultAcademicYear();
         $assignSearch = trim($this->assignSearch);
 
-        return AdminAssignment::with(['user', 'organization.college', 'college', 'approver'])
-            ->whereNotIn('role_name', array_keys(AdminAssignmentService::INSTITUTIONAL_APPOINTMENTS))
-            ->when($this->assignRole !== '', function ($query) {
+        return AdminAssignment::with(['user', 'organization', 'college', 'department', 'schoolYear'])
+            ->when($this->activeTab === 'approvers', function (Builder $query) {
+                $query->where(fn (Builder $scope) => $scope
+                    ->where('source_type', AdminAssignment::SOURCE_OSA_DESIGNATION)
+                    ->orWhere('role_name', 'Venue Custodian'));
+            }, function (Builder $query) {
+                $query->whereIn('role_name', $this->assignmentRoles());
+            })
+            ->when(in_array($this->assignRole, $this->assignmentRoles(), true), function ($query) {
                 $query->where('role_name', $this->assignRole);
             })
             ->when(in_array($this->assignStatus, ['active', 'expired', 'revoked'], true), function ($query) {
@@ -331,29 +362,9 @@ class AdminAccessWorkspace extends Component
                         ->orWhereRaw('LOWER(position_title) LIKE ?', [$needle]);
                 });
             })
-            ->latest();
-    }
-
-    private function organizationQuery()
-    {
-        $orgSearch = trim($this->orgSearch);
-
-        return Organization::with(['college.programs', 'programs'])
-            ->whereIn('type', OrganizationManagementService::ORGANIZATION_TYPES)
-            ->when(in_array($this->orgType, OrganizationManagementService::ORGANIZATION_TYPES, true), function ($query) {
-                $query->where('type', $this->orgType);
-            })
-            ->when(in_array($this->orgStatus, ['active', 'inactive'], true), function ($query) {
-                $query->where('status', $this->orgStatus);
-            })
-            ->when($orgSearch !== '', function ($query) use ($orgSearch) {
-                $needle = '%'.mb_strtolower($orgSearch).'%';
-                $query->where(function ($inner) use ($needle) {
-                    $inner->whereRaw('LOWER(name) LIKE ?', [$needle])
-                        ->orWhereRaw('LOWER(acronym) LIKE ?', [$needle]);
-                });
-            })
-            ->orderBy('name');
+            ->when($this->activeTab === 'osa-staff', fn (Builder $query) => $query
+                ->orderByRaw('CASE WHEN status = ? THEN 0 ELSE 1 END', [AdminAssignment::STATUS_ACTIVE]))
+            ->latest($this->activeTab === 'approvers' ? 'approved_at' : 'created_at');
     }
 
     private function overrideQuery(): Builder
@@ -446,7 +457,7 @@ class AdminAccessWorkspace extends Component
 
     private function authorizeOsa(): void
     {
-        abort_unless(auth()->user()?->hasRole('Super Admin (OSA)'), 403);
+        abort_unless(auth()->user()?->hasRole(AdminAssignmentService::OSA_ROLE), 403);
     }
 
     private function resetFeedback(): void

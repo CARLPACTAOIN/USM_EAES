@@ -15,6 +15,7 @@ use App\Livewire\Dashboard\NotificationSidebarBadge;
 use App\Livewire\Dashboard\PendingQrLinks;
 use App\Models\AdminAssignment;
 use App\Models\AttendanceRecord;
+use App\Models\AuditLog;
 use App\Models\CanonicalPpaPacket;
 use App\Models\College;
 use App\Models\Department;
@@ -39,6 +40,7 @@ use App\Models\Venue;
 use App\Notifications\EventWorkflowNotification;
 use App\Services\AdminAssignmentService;
 use App\Services\EventAnalyticsService;
+use App\Services\HomeAttentionService;
 use App\Services\ParticipationScopeService;
 use App\Services\ProposalWorkflowTaskService;
 use App\Services\ScannerAssignmentService;
@@ -588,7 +590,7 @@ class WebPortalTest extends TestCase
     {
         $this->get('/')
             ->assertStatus(200)
-            ->assertSee('Continue with USM Google Account')
+            ->assertSee('Continue with USM Google account')
             ->assertSee('Event Attendance & Evaluation System', false)
             ->assertSee('usm.edu.ph')
             ->assertSee('href="'.route('auth.google').'"', false)
@@ -640,8 +642,8 @@ class WebPortalTest extends TestCase
             ->assertSee('notification-bell--dashboard', false)
             ->assertSee('notification-bell-badge', false)
             ->assertSee('Open notification menu')
-            ->assertSee('sidebar-count-unread', false)
-            ->assertSee('1 unread notifications')
+            // The sidebar Home badge counts items waiting on Home, not unread notifications (P1-02).
+            ->assertDontSee('sidebar-count-unread', false)
             ->assertSee('Dashboard Header Notice')
             ->assertSee('Needs action');
 
@@ -651,6 +653,183 @@ class WebPortalTest extends TestCase
             ->assertDontSee('notification-bell--dashboard', false)
             ->assertDontSee('Open notification menu')
             ->assertDontSee('Dashboard Header Notice');
+    }
+
+    public function test_home_lists_what_is_waiting_for_an_organizer(): void
+    {
+        $h = $this->createHierarchy();
+        $admin = $this->createAdmin('Society Admin', $h['org']);
+
+        $this->actingAs($admin)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Nothing is waiting for you')
+            ->assertSee('Start proposal')
+            ->assertSee(route('dashboard.proposal-drafts.start'), false)
+            ->assertDontSee('data-attention-kind', false);
+
+        // Submitted and missing attendance rules. Its President step is approved on submission (the
+        // submitter is President), so approval-task items are covered by the OSA test below.
+        $submitted = Event::create([
+            'organization_id' => $h['org']->id,
+            'school_year_id' => $h['schoolYear']->id,
+            'title' => 'Home Submitted Event',
+            'status' => Event::STATUS_SUBMITTED,
+            'start_date' => today()->addDays(7),
+            'end_date' => today()->addDays(7),
+        ]);
+
+        $returned = Event::create([
+            'organization_id' => $h['org']->id,
+            'school_year_id' => $h['schoolYear']->id,
+            'title' => 'Home Returned Event',
+            'status' => Event::STATUS_REVISION_REQUESTED,
+            'event_late_cutoff_min' => 15,
+            'start_date' => today()->addDays(9),
+            'end_date' => today()->addDays(9),
+        ]);
+        app(ParticipationScopeService::class)->ensureOrganizerScope($returned->fresh(['organization']))
+            ->update(['ppa_status' => EventParticipationScope::PPA_REVISION_REQUESTED]);
+
+        Event::create([
+            'organization_id' => $h['org']->id,
+            'title' => 'Home Ready Event',
+            'status' => 'approved',
+            'event_late_cutoff_min' => 15,
+            'start_date' => today()->addDays(3),
+            'end_date' => today()->addDays(3),
+        ]);
+
+        $hostOrg = Organization::create([
+            'college_id' => $h['college']->id,
+            'name' => 'Host Council',
+            'acronym' => 'HC',
+            'type' => 'society',
+        ]);
+        $invitedTo = Event::create([
+            'organization_id' => $hostOrg->id,
+            'title' => 'Home Invitation Event',
+            'status' => 'approved',
+            'start_date' => today()->addDays(12),
+            'end_date' => today()->addDays(12),
+        ]);
+        $this->createParticipantScope($invitedTo, $h['org']);
+
+        $items = app(HomeAttentionService::class)->itemsFor($admin->fresh());
+        $this->assertEqualsCanonicalizing(
+            ['returned_proposal', 'invitation', 'attendance_rules'],
+            $items->pluck('kind')->all()
+        );
+
+        $this->actingAs($admin)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertDontSee('Nothing is waiting for you')
+            ->assertSee('Waiting for you')
+            ->assertSee('Proposal returned for revision')
+            ->assertSee(route('dashboard.proposal-drafts.edit', $returned), false)
+            ->assertSee('Invitation to acknowledge')
+            ->assertSee('Home Invitation Event')
+            ->assertSee('Setup needed: attendance rules')
+            ->assertSee(route('dashboard.events.show', $submitted).'#attendance', false)
+            ->assertSee('3 items waiting for you');
+
+        Livewire::actingAs($admin)
+            ->test(NotificationSidebarBadge::class, ['type' => 'home'])
+            ->assertSee('sidebar-count-warning', false)
+            ->assertSee('3 items waiting for you');
+    }
+
+    public function test_home_lists_osa_approval_tasks_and_assignment_failures(): void
+    {
+        $h = $this->createHierarchy();
+        $osa = $this->createAdmin('Super Admin (OSA)');
+
+        $this->actingAs($osa)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Nothing is waiting for you')
+            ->assertSee('Open approvals')
+            ->assertSee(route('dashboard.workflow-tasks.index'), false)
+            ->assertDontSee('Start proposal')
+            ->assertDontSee('items waiting for you');
+
+        $this->notifyWorkflow($osa, [
+            'kind' => HomeAttentionService::ASSIGNMENT_FAILED_KIND,
+            'event_title' => 'Unassigned Route Event',
+            'role_key' => 'college_dean',
+            'body' => 'College Dean could not be resolved for Unassigned Route Event.',
+            'action_url' => route('dashboard.events'),
+            'needs_action' => true,
+        ]);
+        $this->notifyWorkflow($osa, ['title' => 'Plain unread notice']);
+
+        $admin = $this->createAdmin('Society Admin', $h['org']);
+        $event = Event::create([
+            'organization_id' => $h['org']->id,
+            'school_year_id' => $h['schoolYear']->id,
+            'title' => 'Home OSA Review Event',
+            'proposal_category' => 'activity',
+            'status' => 'draft',
+            'start_date' => today()->addDays(7),
+            'end_date' => today()->addDays(7),
+            'proposal_document_path' => 'proposal-documents/home-osa.docx',
+            'proposal_document_original_name' => 'home-osa.docx',
+        ]);
+        EventEvaluationForm::createForEvent($event, $admin, $this->customEvaluationQuestions(), 'Evaluation - '.$event->title);
+        $this->confirmVenueForEvent($event, 'Home OSA Venue');
+        $this->addSingleDaySchedule($event);
+        $this->actingAs($admin)->post(route('dashboard.events.submit', $event->id))->assertSessionHas('success');
+
+        $workflowTasks = app(ProposalWorkflowTaskService::class);
+        $run = $event->workflowRun()->firstOrFail();
+        $osaTask = null;
+        for ($guard = 0; $guard < 20 && ! $osaTask; $guard++) {
+            $available = ProposalWorkflowTask::query()
+                ->with(['assignedUser', 'processStep', 'workflowRun.event'])
+                ->where('workflow_run_id', $run->id)
+                ->where('status', ProposalWorkflowTask::STATUS_AVAILABLE)
+                ->orderBy('display_order')
+                ->get();
+            $osaTask = $available->firstWhere('assigned_user_id', $osa->id);
+            if (! $osaTask && $available->isNotEmpty()) {
+                $first = $available->first();
+                $workflowTasks->decide($first, $first->assignedUser, ProposalWorkflowTask::DECISION_APPROVED, 'Approved before OSA review.');
+            }
+        }
+        $this->assertNotNull($osaTask, 'The route should reach an OSA approval task.');
+
+        $items = app(HomeAttentionService::class)->itemsFor($osa->fresh());
+        $this->assertEqualsCanonicalizing(['approval_task', 'assignment_failed'], $items->pluck('kind')->all());
+
+        $this->actingAs($osa)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertDontSee('Nothing is waiting for you')
+            ->assertSee('Home OSA Review Event')
+            ->assertSee(route('dashboard.workflow-tasks.show', $osaTask), false)
+            ->assertSee('Approval route could not assign a reviewer')
+            ->assertSee('Unassigned Route Event')
+            ->assertSee(route('dashboard.admin-users', ['tab' => 'approvers']), false)
+            ->assertSee('Dismiss alert for Unassigned Route Event')
+            ->assertSee('2 items waiting for you');
+
+        // An organization role links to that organization's officer roster.
+        $alert = $osa->unreadNotifications()->get()
+            ->first(fn ($notification) => data_get($notification->data, 'kind') === HomeAttentionService::ASSIGNMENT_FAILED_KIND);
+        $alert->forceFill(['data' => array_merge($alert->data, ['role_key' => 'organization_head', 'event_id' => $event->id])])->save();
+        $failure = app(HomeAttentionService::class)->itemsFor($osa->fresh())->firstWhere('kind', 'assignment_failed');
+        $this->assertSame(route('dashboard.officer-roster-workspace.show', $h['org']), $failure['url']);
+        $this->assertSame('Open roster', $failure['action']);
+        $this->get(route('dashboard.organizations.show', $h['org']))->assertOk()
+            ->assertSee($failure['url'])->assertSee('Manage roster');
+
+        // Dismissing marks the alert read and removes it from Home.
+        $this->actingAs($osa)
+            ->from(route('dashboard'))
+            ->post($failure['dismiss_url'])
+            ->assertRedirect(route('dashboard'));
+        $this->assertSame(['approval_task'], app(HomeAttentionService::class)->itemsFor($osa->fresh())->pluck('kind')->all());
     }
 
     public function test_livewire_notification_bell_marks_items_read_without_page_redirect(): void
@@ -713,6 +892,8 @@ class WebPortalTest extends TestCase
 
         Livewire::actingAs($admin)
             ->test(NotificationCenter::class)
+            ->assertSeeHtml('<h1>Notifications</h1>')
+            ->assertDontSee('Notification Center')
             ->assertSee('Center Async Notification')
             ->call('markRead', $notification->id)
             ->assertDispatched('notifications-updated');
@@ -754,7 +935,7 @@ class WebPortalTest extends TestCase
         $this->actingAs($admin)
             ->get('/dashboard')
             ->assertOk()
-            ->assertDontSee('Student Portal');
+            ->assertDontSee('Student portal');
 
         $this->actingAs($admin)
             ->get(route('portal'))
@@ -1030,17 +1211,62 @@ class WebPortalTest extends TestCase
             ->assertSessionHasErrors('student_id_number');
     }
 
+    public function test_portal_recent_attendance_shows_completion_and_punctuality(): void
+    {
+        $h = $this->createHierarchy();
+        $student = $this->createStudent($h['org']);
+
+        foreach ([
+            ['Punctual Seminar', 'present_on_time', 'complete'],
+            ['Late Workshop', 'late', 'partial'],
+            ['Cutoff Assembly', 'late_cutoff', 'complete'],
+        ] as [$title, $punctuality, $completion]) {
+            $event = Event::create([
+                'organization_id' => $h['org']->id,
+                'title' => $title,
+                'status' => 'approved',
+                'start_date' => today(),
+                'end_date' => today(),
+            ]);
+            $day = EventDay::create([
+                'event_id' => $event->id,
+                'day_number' => 1,
+                'date' => today(),
+                'start_time' => '08:00',
+                'end_time' => '17:00',
+            ]);
+            AttendanceRecord::create([
+                'event_id' => $event->id,
+                'event_day_id' => $day->id,
+                'student_id' => $student->id,
+                'time_in' => now(),
+                'society_status' => $punctuality,
+                'competition_status' => $punctuality,
+                'completion_status' => $completion,
+            ]);
+        }
+
+        $this->actingAs($student)
+            ->get(route('portal'))
+            ->assertOk()
+            ->assertSeeInOrder(['Recent attendance', 'Complete', 'On time'])
+            ->assertSee('Late Workshop')
+            ->assertSee('Partial')
+            ->assertSee('Late cutoff');
+    }
+
     // ─── Evaluation Tests ──────────────────────────────────
 
     public function test_student_evaluations_index_renders_empty_pending_submitted_and_closed_states(): void
     {
+        $this->travelTo(today()->setTime(18, 0));
         $h = $this->createHierarchy();
         $student = $this->createStudent($h['org']);
 
         $this->actingAs($student)
             ->get(route('portal.evaluations'))
             ->assertOk()
-            ->assertSee('My Evaluations')
+            ->assertSee('My evaluations')
             ->assertSee('No evaluations to complete')
             ->assertSee('No submitted evaluations yet');
 
@@ -1137,7 +1363,7 @@ class WebPortalTest extends TestCase
             ->assertSee('Submitted Evaluation Center Event')
             ->assertSee('Submitted')
             ->assertSee('Closed Evaluation Center Event')
-            ->assertSee('Closed Evaluation Windows');
+            ->assertSee('Closed evaluation windows');
     }
 
     public function test_route_errors_render_friendly_pages_for_wrong_web_requests(): void
@@ -1150,23 +1376,24 @@ class WebPortalTest extends TestCase
             ->assertStatus(405)
             ->assertSee('This action cannot be opened directly')
             ->assertSee('GET /logout')
-            ->assertSee('Return to Portal');
+            ->assertSee('Return to portal');
 
         $this->actingAs($student)
             ->get('/portal/not-a-real-page')
             ->assertNotFound()
             ->assertSee('Page not found')
-            ->assertSee('Return to Portal');
+            ->assertSee('Return to portal');
 
         $this->actingAs($student)
             ->get('/dashboard')
             ->assertForbidden()
             ->assertSee('Access restricted')
-            ->assertSee('Return to Portal');
+            ->assertSee('Return to portal');
     }
 
     public function test_evaluation_submission(): void
     {
+        $this->travelTo(today()->setTime(18, 0));
         $h = $this->createHierarchy();
         $student = $this->createStudent($h['org']);
 
@@ -1239,7 +1466,7 @@ class WebPortalTest extends TestCase
         $this->actingAs($student)
             ->get(route('portal.evaluation', $event))
             ->assertOk()
-            ->assertSee('Evaluation Submitted')
+            ->assertSee('Evaluation submitted')
             ->assertSee('Evaluation submitted')
             ->assertSee('Submitted')
             ->assertSee($windowCloseAt->format('M d, Y g:i A'));
@@ -1262,7 +1489,7 @@ class WebPortalTest extends TestCase
         $admin = $this->createAdmin('Society Admin', $h['org']);
         $event = $this->createExportableEvent($h['org'], $student);
         Evaluation::where('event_id', $event->id)->delete();
-        EventDay::where('event_id', $event->id)->update(['date' => today()->toDateString(), 'start_time' => '00:00', 'end_time' => '23:59']);
+        EventDay::where('event_id', $event->id)->update(['date' => today()->subDay()->toDateString(), 'start_time' => '00:00', 'end_time' => '23:59']);
         EventEvaluationForm::createForEvent($event, null, [
             ['id' => 'rating', 'label' => 'Overall rating', 'type' => 'likert'],
             ['id' => 'improve', 'label' => 'What should improve?', 'type' => 'open_ended', 'required' => true],
@@ -1308,13 +1535,54 @@ class WebPortalTest extends TestCase
             ->assertSee('Private written answer')->assertSee('Anything else?');
     }
 
+    public function test_evaluation_is_limited_to_attendees_inside_the_window_on_portal_and_api(): void
+    {
+        $h = $this->createHierarchy();
+        $student = $this->createStudent($h['org']);
+        $outsider = $this->createStudent($h['org']);
+        $event = $this->createExportableEvent($h['org'], $student);
+        Evaluation::where('event_id', $event->id)->delete();
+        EventDay::where('event_id', $event->id)->update(['date' => today()->toDateString(), 'start_time' => '08:00', 'end_time' => '12:00']);
+        EventEvaluationForm::createForEvent($event, null, [
+            ['id' => 'improve', 'label' => 'Improve?', 'type' => 'open_ended', 'required' => false],
+        ]);
+        $answer = ['event_id' => $event->id, 'text_answers' => ['improve' => 'Shorter talks']];
+
+        // F-076: during the event the form is not open yet, on either entry point.
+        $this->travelTo(today()->setTime(11, 0));
+        $this->actingAs($student)->get(route('portal.evaluation', $event))
+            ->assertOk()->assertSee('Evaluation opens after the event')->assertDontSee('Submit Evaluation');
+        Sanctum::actingAs($student);
+        $this->postJson('/api/v1/evaluations', $answer)->assertForbidden()->assertJsonPath('code', 'not_open');
+
+        // F-075 and F-077: a non-attendee is refused on the API and sees why on the portal.
+        $this->travelTo(today()->setTime(13, 0));
+        Sanctum::actingAs($outsider);
+        $this->postJson('/api/v1/evaluations', $answer)->assertForbidden()->assertJsonPath('code', 'not_attendee');
+        $this->actingAs($outsider)->get(route('portal.evaluation', $event))
+            ->assertOk()->assertSee('You cannot evaluate this event')->assertDontSee('Submit Evaluation');
+        $this->assertSame(0, Evaluation::where('event_id', $event->id)->count());
+
+        // Inside the window the attendee may submit once.
+        Sanctum::actingAs($student);
+        $this->postJson('/api/v1/evaluations', $answer)->assertCreated();
+        $this->postJson('/api/v1/evaluations', $answer)->assertStatus(422)->assertJsonPath('code', 'already_submitted');
+
+        // After the 24-hour window, a late attendee is refused.
+        Evaluation::where('event_id', $event->id)->delete();
+        $this->travelTo(today()->addDay()->setTime(12, 1));
+        $this->postJson('/api/v1/evaluations', $answer)->assertForbidden()->assertJsonPath('code', 'closed');
+        // A closed window is reported before any answer validation.
+        $this->postJson('/api/v1/evaluations', ['event_id' => $answer['event_id']])->assertForbidden()->assertJsonPath('code', 'closed');
+    }
+
     public function test_entirely_optional_evaluation_form_still_needs_one_answer(): void
     {
         $h = $this->createHierarchy();
         $student = $this->createStudent($h['org']);
         $event = $this->createExportableEvent($h['org'], $student);
         Evaluation::where('event_id', $event->id)->delete();
-        EventDay::where('event_id', $event->id)->update(['date' => today()->toDateString(), 'start_time' => '00:00', 'end_time' => '23:59']);
+        EventDay::where('event_id', $event->id)->update(['date' => today()->subDay()->toDateString(), 'start_time' => '00:00', 'end_time' => '23:59']);
         EventEvaluationForm::createForEvent($event, null, [
             ['id' => 'rating', 'label' => 'Rating', 'required' => false],
             ['id' => 'improve', 'label' => 'Improve?', 'type' => 'open_ended', 'required' => false],
@@ -1350,6 +1618,9 @@ class WebPortalTest extends TestCase
             'start_time' => '08:00',
             'end_time' => '17:00',
         ]);
+
+        // Submit after the event, inside the evaluation window.
+        $this->travelTo(today()->setTime(18, 0));
 
         AttendanceRecord::create([
             'event_id' => $event->id,
@@ -1433,7 +1704,7 @@ class WebPortalTest extends TestCase
         $this->actingAs($student)
             ->get(route('portal.evaluation', $event))
             ->assertOk()
-            ->assertSee('Window Closed')
+            ->assertSee('Window closed')
             ->assertSee('Evaluation window')
             ->assertSee('No time remaining')
             ->assertSee('The deadline was')
@@ -1804,7 +2075,7 @@ class WebPortalTest extends TestCase
             ->assertDontSee('dashboard.event-proposal-packet', false)
             ->assertDontSee('dashboard.event-proposal-status', false)
             ->call('openModal', 'workflow', $event->id)
-            ->assertSet('activeModal', null)
+            ->assertSet('activeEventId', null)
             ->assertRedirect(route('dashboard.events.checklist', $event));
     }
 
@@ -1898,6 +2169,82 @@ class WebPortalTest extends TestCase
             ->call('openModal', 'workflow', $event->id)
             ->assertSee('Event invitation')
             ->assertDontSee('acknowledgeParticipantInvitation', false);
+    }
+
+    public function test_events_workspace_header_and_tabs_are_role_aware_for_osa(): void
+    {
+        $h = $this->createHierarchy();
+        $osaAdmin = $this->createAdmin('Super Admin (OSA)');
+        $societyAdmin = $this->createAdmin('Society Admin', $h['org']);
+
+        $this->actingAs($osaAdmin)
+            ->get(route('dashboard.events'))
+            ->assertOk()
+            ->assertSee('Every submitted event proposal across the university')
+            ->assertSee('All events')
+            ->assertSee('Participant PPAs')
+            ->assertDontSee('Organized events')
+            ->assertDontSee('Participating events')
+            ->assertDontSee('Manage owned PPA event proposals');
+
+        $this->actingAs($societyAdmin)
+            ->get(route('dashboard.events'))
+            ->assertOk()
+            ->assertSee('Organized events')
+            ->assertSee('Participating events')
+            ->assertSee('Manage owned PPA event proposals')
+            ->assertDontSee('All events');
+    }
+
+    public function test_events_status_cell_hides_phase_for_unapproved_events_and_shows_rules_setup(): void
+    {
+        $h = $this->createHierarchy();
+        $osaAdmin = $this->createAdmin('Super Admin (OSA)');
+        $societyAdmin = $this->createAdmin('Society Admin', $h['org']);
+
+        $rejected = Event::create([
+            'organization_id' => $h['org']->id,
+            'title' => 'Rejected Phase Event',
+            'proposal_category' => 'activity',
+            'status' => 'rejected',
+            'lifecycle_phase' => 'scheduled',
+            'attendance_policy_locked' => true,
+            'start_date' => today()->addDays(5),
+            'end_date' => today()->addDays(5),
+        ]);
+
+        $this->actingAs($societyAdmin)
+            ->get(route('dashboard.events'))
+            ->assertOk()
+            ->assertSee('Rejected Phase Event')
+            ->assertDontSee('Phase:')
+            ->assertDontSee('Setup needed: attendance rules');
+
+        $rejected->delete();
+
+        $submitted = Event::create([
+            'organization_id' => $h['org']->id,
+            'title' => 'Rules Missing Event',
+            'proposal_category' => 'activity',
+            'status' => 'submitted',
+            'start_date' => today()->addDays(5),
+            'end_date' => today()->addDays(5),
+        ]);
+
+        $this->actingAs($societyAdmin)
+            ->get(route('dashboard.events'))
+            ->assertOk()
+            ->assertSee('Setup needed: attendance rules')
+            ->assertSee(route('dashboard.events.show', $submitted).'#attendance', false)
+            ->assertDontSee('Phase:')
+            ->assertDontSee('Attendance rules not set by organizer');
+
+        $this->actingAs($osaAdmin)
+            ->get(route('dashboard.events'))
+            ->assertOk()
+            ->assertSee('Rules Missing Event')
+            ->assertSee('Attendance rules not set by organizer')
+            ->assertDontSee('Setup needed: attendance rules');
     }
 
     public function test_events_workspace_refreshes_stale_lifecycle_on_page_open(): void
@@ -2042,10 +2389,13 @@ class WebPortalTest extends TestCase
             ->assertSee('Society Private Draft')
             ->assertSee('Start proposal')
             ->assertSee(route('dashboard.proposal-drafts.start'), false)
-            ->assertSee(route('dashboard.proposal-drafts.edit', $draft), false)
-            ->assertSee('Continue draft')
+            ->assertSee(route('dashboard.events.show', $draft), false)
             ->assertDontSee('create-event-modal', false)
             ->assertSee('Draft');
+
+        $this->get(route('dashboard.events.show', $draft))->assertOk()
+            ->assertSee(route('dashboard.proposal-drafts.edit', $draft), false)
+            ->assertSee('Continue draft');
 
         $this->actingAs($societyAdmin)
             ->post(route('dashboard.events.submit', $draft->id))
@@ -2079,7 +2429,7 @@ class WebPortalTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_osa_event_list_includes_proposal_detail_metadata(): void
+    public function test_osa_event_workspace_includes_proposal_detail_metadata(): void
     {
         $h = $this->createHierarchy();
         $osaAdmin = $this->createAdmin('Super Admin (OSA)');
@@ -2117,9 +2467,8 @@ class WebPortalTest extends TestCase
         ]);
 
         $this->actingAs($osaAdmin)
-            ->get(route('dashboard.events'))
+            ->get(route('dashboard.events.show', $event))
             ->assertOk()
-            ->assertSee('data-detail-trigger', false)
             ->assertSee('USM Gymnasium')
             ->assertSee('Guidance Office')
             ->assertSee('All BSIS students')
@@ -2127,9 +2476,9 @@ class WebPortalTest extends TestCase
             ->assertSee('PHP 2,500.00')
             ->assertSee('RES-2026-001')
             ->assertSee('metadata.docx')
-            ->assertSee('data-detail-start-time="8:00 AM"', false)
-            ->assertSee('data-detail-end-time="12:00 PM"', false)
-            ->assertSee('data-detail-evaluation-questions', false)
+            ->assertSee('8:00 AM')
+            ->assertSee('12:00 PM')
+            ->assertSee('Evaluation questions')
             ->assertSee('Activity relevance')
             ->assertSee('Facilitator quality')
             ->assertSee('Start time')
@@ -2592,16 +2941,16 @@ class WebPortalTest extends TestCase
         $this->actingAs($societyAdmin)
             ->get(route('dashboard.events.proposal-preview', $event))
             ->assertOk()
-            ->assertSee('Generated from Canonical PPA Packet')
+            ->assertSee('Generated from the proposal')
             ->assertSee('Preview renders from the canonical source.')
-            ->assertSee('Approval / Signatories')
+            ->assertSee('Approval / signatories')
             ->assertSee('Head of Organization')
             ->assertSee('Render proposal preview');
 
         $this->actingAs($societyAdmin)
             ->get(route('dashboard.events.permit-preview', $event))
             ->assertOk()
-            ->assertSee('Student Activity Permit Preview')
+            ->assertSee('Student activity permit preview')
             ->assertSee('Online platform or link')
             ->assertSee('Zoom room generated from packet');
     }
@@ -2640,10 +2989,15 @@ class WebPortalTest extends TestCase
         $this->actingAs($partnerAdmin)
             ->get(route('dashboard.events', ['workspace' => 'participating']))
             ->assertOk()
-            ->assertSee('Participating Events')
+            ->assertSee('Participating events')
             ->assertSee('PSITS Shared Event')
+            ->assertSee(route('dashboard.events.show', $event), false)
+            ->assertDontSee('Add participating organization');
+
+        $this->get(route('dashboard.events.show', $event))
+            ->assertOk()
             ->assertSee('Submit PPA')
-            ->assertDontSee('Add Participant Scope');
+            ->assertDontSee('Add participating organization');
 
         $this->actingAs($partnerAdmin)
             ->get(route('dashboard.events'))
@@ -2700,7 +3054,7 @@ class WebPortalTest extends TestCase
             ->assertOk()
             ->assertSee('OSA Review Only Runtime Event')
             ->assertDontSee('>Scanners', false)
-            ->assertDontSee('Add Participant Scope')
+            ->assertDontSee('Add participating organization')
             ->assertDontSee('data-scanner-search-url', false)
             ->assertDontSee('name="scanner_user_ids[]"', false)
             ->assertDontSee(route('dashboard.events.scanner-assignments.store', $event->id), false)
@@ -2773,9 +3127,9 @@ class WebPortalTest extends TestCase
             ->assertOk()
             ->assertSee('Audience Builder Render Event');
 
-        Livewire::actingAs($organizerAdmin)
-            ->test(EventsWorkspace::class)
-            ->call('openModal', 'participant-scopes', $event->id)
+        $this->actingAs($organizerAdmin)
+            ->get(route('dashboard.events.show', $event))
+            ->assertOk()
             ->assertSee('All can participate')
             ->assertSee('College')
             ->assertSee('Specific org')
@@ -2794,7 +3148,7 @@ class WebPortalTest extends TestCase
             ->assertDontSee('name="organization_ids[]"', false);
     }
 
-    public function test_attendance_rules_modal_renders_cutoff_suggestions(): void
+    public function test_workspace_attendance_rules_renders_cutoff_suggestions(): void
     {
         $h = $this->createHierarchy();
         $organizerAdmin = $this->createAdmin('Society Admin', $h['org']);
@@ -2822,9 +3176,9 @@ class WebPortalTest extends TestCase
             ->assertOk()
             ->assertSee('Cutoff Suggestions Event');
 
-        Livewire::actingAs($organizerAdmin)
-            ->test(EventsWorkspace::class)
-            ->call('openModal', 'attendance-rules', $event->id)
+        $this->actingAs($organizerAdmin)
+            ->get(route('dashboard.events.show', $event))
+            ->assertOk()
             ->assertSee('Current rule')
             ->assertSee('Participant fallback')
             ->assertSee('wire:submit="saveEventCutoff"', false)
@@ -2919,7 +3273,7 @@ class WebPortalTest extends TestCase
                 'organization_ids' => [$partnerOrg->id],
                 'capture_mode' => 'self_scanning',
             ])
-            ->assertSessionHas('error', 'Every selected audience already has an active participant scope for the event.');
+            ->assertSessionHas('error', 'Every selected audience already participates in this event.');
 
         $collegeEvent = Event::create([
             'organization_id' => $h['org']->id,
@@ -3030,7 +3384,7 @@ class WebPortalTest extends TestCase
             ->post(route('dashboard.events.participant-scopes.attendance-policy', [$event->id, $scope->id]), [
                 'late_cutoff_min' => 5,
             ])
-            ->assertSessionHas('error', 'This event already has an organizer late cutoff. Participant scope cutoffs are available only when the organizer leaves the event cutoff unset.');
+            ->assertSessionHas('error', 'This event already has an organizer late cutoff. Participating organizations can set their own cutoffs only when the organizer leaves the event cutoff blank.');
 
         $this->assertDatabaseHas('event_participation_scopes', [
             'id' => $scope->id,
@@ -3292,7 +3646,7 @@ class WebPortalTest extends TestCase
             ->assertSet("scopeLateCutoffMins.{$scope->id}", '12')
             ->call('saveScopeCutoff', $scope->id)
             ->assertSet('notice', 'Participant late cutoff updated.')
-            ->assertSee('12 min scope fallback');
+            ->assertSee('12 min organization cutoff');
 
         $this->assertDatabaseHas('event_participation_scopes', [
             'id' => $scope->id,
@@ -3639,7 +3993,7 @@ class WebPortalTest extends TestCase
                 'eventId' => $event->id,
                 'isParticipatingWorkspace' => true,
             ])
-            ->assertSee('Acknowledge Invitation')
+            ->assertSee('Acknowledge invitation')
             ->call('acknowledgeInvitation', $scope->id)
             ->assertSet('notice', 'Participant invitation acknowledged.')
             ->assertDispatched('notifications-updated');
@@ -3859,7 +4213,7 @@ class WebPortalTest extends TestCase
             ->test(EventParticipantScopes::class, ['eventId' => $event->id])
             ->set('selectedOrganizationIds', [$partnerOrg->id, $h['org']->id])
             ->call('addParticipantScopes')
-            ->assertSet('notice', 'Participant scope added. Organizer audience was skipped because it is already included.')
+            ->assertSet('notice', 'Participating organization added. Organizer audience was skipped because it is already included.')
             ->assertDispatched('participant-scopes-updated')
             ->assertDispatched('notifications-updated');
 
@@ -3881,7 +4235,7 @@ class WebPortalTest extends TestCase
             ->set('selectedOrganizationIds', [$partnerOrg->id])
             ->call('addParticipantScopes')
             ->assertHasErrors('participantScopeSelection')
-            ->assertSee('Every selected audience already has an active participant scope for the event.');
+            ->assertSee('Every selected audience already participates in this event.');
     }
 
     public function test_livewire_participant_scope_builder_creates_college_and_all_scopes(): void
@@ -3910,7 +4264,7 @@ class WebPortalTest extends TestCase
             ->set('captureMode', 'central_gate')
             ->set('ppaRequired', false)
             ->call('addParticipantScopes')
-            ->assertSet('notice', '2 participant scopes added.');
+            ->assertSet('notice', '2 participating organizations added.');
 
         $this->assertDatabaseHas('event_participation_scopes', [
             'event_id' => $collegeEvent->id,
@@ -3938,7 +4292,7 @@ class WebPortalTest extends TestCase
             ->set('captureMode', 'central_gate')
             ->set('ppaRequired', false)
             ->call('addParticipantScopes')
-            ->assertSet('notice', "{$expectedCollegeScopes} participant scopes added.");
+            ->assertSet('notice', "{$expectedCollegeScopes} participating organizations added.");
 
         $this->assertSame($expectedCollegeScopes, EventParticipationScope::query()
             ->where('event_id', $allEvent->id)
@@ -4012,7 +4366,11 @@ class WebPortalTest extends TestCase
             ->get(route('dashboard.events', ['workspace' => 'participating']))
             ->assertOk()
             ->assertSee('PSITS Approved Shared Event')
-            ->assertSee('Scanners');
+            ->assertSee(route('dashboard.events.show', $event), false);
+
+        $this->get(route('dashboard.events.show', $event))
+            ->assertOk()
+            ->assertSeeLivewire('dashboard.event-scanner-access');
 
         $this->actingAs($partnerAdmin)
             ->post(route('dashboard.events.scanner-assignments.store', $event->id), [
@@ -4494,16 +4852,16 @@ class WebPortalTest extends TestCase
             ->assertOk()
             ->assertSee('Legacy Organizer Scope Event');
 
-        Livewire::actingAs($admin)
-            ->test(EventsWorkspace::class)
-            ->call('openModal', 'scanner-access', $event->id)
+        $this->actingAs($admin)
+            ->get(route('dashboard.events.show', $event))
+            ->assertOk()
             ->assertSee('wire:submit="assignScanners"', false)
             ->assertSee('wire:model.live.debounce.300ms="scannerQuery"', false)
             ->assertSee('scannerSearchFocused', false)
             ->assertSee('x-on:focus="scannerSearchFocused = true"', false)
             ->assertSee('x-on:blur="setTimeout(() => scannerSearchFocused = false, 150)"', false)
             ->assertSee('Search and add scanners')
-            ->assertSee('Attendance scope')
+            ->assertSee('Participating organization')
             ->assertDontSee('data-scanner-search-url', false)
             ->assertDontSee('x-data="scannerAssignmentPicker()"', false)
             ->assertDontSee('scannerAssignmentPicker(@js', false);
@@ -4564,10 +4922,10 @@ class WebPortalTest extends TestCase
             'last_seen_at' => now(),
         ]);
 
-        Livewire::actingAs($admin)
-            ->test(EventsWorkspace::class)
-            ->call('openModal', 'scanner-access', $event->id)
-            ->assertSee('Scanner Assignments')
+        $this->actingAs($admin)
+            ->get(route('dashboard.events.show', $event))
+            ->assertOk()
+            ->assertSee('Scanner assignments')
             ->assertSee('Scanner activity')
             ->assertSee('No upload received')
             ->assertSee('Gym Entrance')
@@ -4626,12 +4984,158 @@ class WebPortalTest extends TestCase
 
         $payload = EventExportData::build($event, $admin);
 
-        $this->assertSame('Year Level', $payload['attendance_rows'][0][5]);
-        $this->assertSame('4th Year', $payload['attendance_rows'][1][5]);
+        $this->assertSame('Session', $payload['attendance_rows'][0][1]);
+        $this->assertSame('Year level', $payload['attendance_rows'][0][6]);
+        $this->assertSame('4th Year', $payload['attendance_rows'][1][6]);
         $this->assertSame(['Question', 'Average rating'], $payload['evaluation_rows'][0]);
         $this->assertStringNotContainsString($student->name, json_encode($payload['evaluation_rows']));
         $this->assertStringNotContainsString('Clear and useful activity.', json_encode($payload['evaluation_rows']));
         $this->assertStringNotContainsString('Clear and useful activity.', view('exports.event-evaluations', $payload)->render());
+    }
+
+    public function test_designated_adviser_gets_read_only_reports_without_written_answers(): void
+    {
+        $h = $this->createHierarchy();
+        $student = $this->createStudent($h['org']);
+        $event = $this->createExportableEvent($h['org'], $student);
+        $event->update(['school_year_id' => $h['schoolYear']->id]);
+        Role::firstOrCreate(['name' => 'Faculty', 'guard_name' => 'web']);
+        $adviser = User::create(['name' => 'Report Adviser', 'email' => 'report-adviser@usm.edu.ph', 'user_type' => 'faculty']);
+        $adviser->assignRole('Faculty');
+        $otherFaculty = User::create(['name' => 'Other Faculty', 'email' => 'other-faculty@usm.edu.ph', 'user_type' => 'faculty']);
+        $otherFaculty->assignRole('Faculty');
+        AdminAssignment::create([
+            'user_id' => $adviser->id,
+            'academic_year' => $h['schoolYear']->label,
+            'role_name' => 'Organization Adviser',
+            'organization_id' => $h['org']->id,
+            'school_year_id' => $h['schoolYear']->id,
+            'source_type' => AdminAssignment::SOURCE_OSA_DESIGNATION,
+            'status' => AdminAssignment::STATUS_ACTIVE,
+        ]);
+
+        $this->actingAs($adviser)->get(route('dashboard.events.analytics', $event))
+            ->assertOk()
+            ->assertDontSee('Clear and useful activity.')
+            ->assertDontSee('Written answers');
+        $this->actingAs($adviser)->get(route('dashboard.events.exports.attendance.excel', $event))->assertOk();
+        $this->actingAs($adviser)->get(route('dashboard.events.exports.evaluations.pdf', $event))->assertOk();
+
+        $this->actingAs($otherFaculty)->get(route('dashboard.events.analytics', $event))->assertForbidden();
+        $this->actingAs($otherFaculty)->get(route('dashboard.events.exports.attendance.excel', $event))->assertForbidden();
+    }
+
+    public function test_events_workspace_and_reports_follow_current_authority_after_school_year_rollover(): void
+    {
+        $h = $this->createHierarchy();
+        $previous = $h['schoolYear'];
+        $next = SchoolYear::factory()->create([
+            'label' => '2027-2028', 'starts_on' => '2027-07-01', 'ends_on' => '2028-06-30',
+        ]);
+        $event = $this->createExportableEvent($h['org'], $this->createStudent($h['org']));
+        $event->update(['school_year_id' => $previous->id]);
+        $activeEvent = Event::factory()->for($h['org'])->for($next)->create([
+            'title' => 'Current Year Event', 'status' => Event::STATUS_SUBMITTED,
+        ]);
+        $pastRevision = Event::factory()->for($h['org'])->for($previous)->create([
+            'title' => 'Past Year Revision', 'status' => Event::STATUS_REVISION_REQUESTED,
+        ]);
+        $otherOrg = Organization::create(['name' => 'Other Society', 'acronym' => 'OS', 'type' => 'society', 'college_id' => $h['college']->id]);
+        $officer = function (Organization $organization, SchoolYear $year): User {
+            $user = User::factory()->create(['user_type' => 'student']);
+            $user->assignRole('Society Admin');
+            AdminAssignment::create([
+                'user_id' => $user->id, 'role_name' => 'Society Admin', 'position_title' => 'President',
+                'organization_id' => $organization->id, 'school_year_id' => $year->id, 'academic_year' => $year->label,
+                'source_type' => AdminAssignment::SOURCE_VERIFIED_OFFICER, 'status' => AdminAssignment::STATUS_ACTIVE,
+            ]);
+
+            return $user;
+        };
+        $former = $officer($h['org'], $previous);
+        $president = $officer($h['org'], $next);
+        $otherPresident = $officer($otherOrg, $next);
+
+        Role::firstOrCreate(['name' => 'Faculty', 'guard_name' => 'web']);
+        $adviser = User::factory()->create(['user_type' => 'faculty']);
+        $adviser->assignRole('Faculty');
+        AdminAssignment::create([
+            'user_id' => $adviser->id, 'role_name' => 'Organization Adviser', 'organization_id' => $h['org']->id,
+            'school_year_id' => $next->id, 'academic_year' => $next->label,
+            'source_type' => AdminAssignment::SOURCE_OSA_DESIGNATION, 'status' => AdminAssignment::STATUS_ACTIVE,
+        ]);
+
+        $this->actingAs($former);
+        $rules = Livewire::test(EventAttendanceRules::class, ['eventId' => $pastRevision->id]);
+        $osa = $this->createAdmin('Super Admin (OSA)');
+        $this->actingAs($osa)->postJson(route('dashboard.school-years.activate', $next))->assertOk();
+
+        $this->actingAs($president)->get(route('dashboard.events'))->assertOk()
+            ->assertSee($activeEvent->title)->assertDontSee($event->title);
+        $this->get(route('dashboard.events', ['school_year' => $previous->id]))->assertOk()
+            ->assertSee($event->title)->assertSee($pastRevision->title)->assertSee('Read-only')->assertDontSee($activeEvent->title);
+        Livewire::test(EventsWorkspace::class)->set('schoolYear', $previous->id)
+            ->assertSee($event->title)->assertSee('Read-only')->assertDontSee($activeEvent->title);
+
+        $reports = [
+            'dashboard.events.analytics', 'dashboard.events.analytics.data',
+            'dashboard.events.exports.attendance.pdf', 'dashboard.events.exports.attendance.excel',
+            'dashboard.events.exports.evaluations.pdf', 'dashboard.events.exports.evaluations.excel',
+        ];
+        foreach ([$president, $adviser] as $viewer) {
+            $this->actingAs($viewer)->get(route('dashboard.events.show', $pastRevision))->assertOk()
+                ->assertSee('Read-only')->assertDontSee('Edit proposal')->assertDontSee('Open corrections')
+                ->assertDontSee('Attendance setup')->assertDontSee('Scanner assignments')->assertDontSee('Approval record');
+            foreach ($reports as $report) {
+                $this->get(route($report, $event))->assertOk();
+            }
+            $this->get(route('dashboard.proposal-drafts.edit', $pastRevision))->assertForbidden();
+            $this->post(route('dashboard.events.attendance-policy', $pastRevision), ['event_late_cutoff_min' => 20])->assertForbidden();
+            $this->post(route('dashboard.events.participant-scopes.store', $pastRevision))->assertForbidden();
+        }
+        $this->actingAs($president);
+        $rules->call('saveEventCutoff')->assertForbidden();
+        $this->assertNull($pastRevision->fresh()->event_late_cutoff_min);
+        $this->actingAs($adviser)->get(route('dashboard.events.analytics', $event))->assertOk()
+            ->assertDontSee('Written answers')->assertDontSee('Clear and useful activity.');
+        $this->get(route('dashboard.workflow-tasks.index'))->assertOk()->assertSee('Event history')
+            ->assertSee(route('dashboard.events', ['school_year' => $previous->id]));
+        $this->get(route('dashboard.events', ['school_year' => $previous->id]))->assertOk()->assertSee($event->title);
+
+        foreach ([$former, $otherPresident] as $viewer) {
+            $this->actingAs($viewer)->get(route('dashboard.events.show', $event))->assertForbidden();
+            foreach ($reports as $report) {
+                $this->get(route($report, $event))->assertForbidden();
+            }
+        }
+        $this->actingAs($osa)->get(route('dashboard.events'))->assertOk()->assertSee($event->title)->assertSee($activeEvent->title);
+
+        foreach ([$president, $adviser] as $viewer) {
+            Sanctum::actingAs($viewer);
+            $this->getJson("/api/v1/events/{$event->id}/analytics")->assertOk()->assertJsonPath('success', true);
+        }
+        foreach ([$former, $otherPresident] as $viewer) {
+            Sanctum::actingAs($viewer);
+            $this->getJson("/api/v1/events/{$event->id}/analytics")->assertForbidden();
+        }
+    }
+
+    public function test_event_export_summary_reads_the_approved_ppa_packet(): void
+    {
+        $h = $this->createHierarchy();
+        $student = $this->createStudent($h['org']);
+        $admin = $this->createAdmin('Society Admin', $h['org']);
+        $event = $this->createExportableEvent($h['org'], $student);
+        CanonicalPpaPacket::updateOrCreate(
+            ['event_id' => $event->id, 'event_participation_scope_id' => null],
+            ['title' => $event->title, 'implementing_office' => 'Packet Office', 'source_of_fund' => 'Membership fee', 'budget_cost' => 5000]
+        );
+
+        $rows = collect(EventExportData::build($event->fresh(), $admin)['summary_rows'])->mapWithKeys(fn (array $row): array => [$row[0] => $row[1]]);
+
+        $this->assertSame('Packet Office', $rows['Implementing office']);
+        $this->assertSame('Membership fee', $rows['Source of fund']);
+        $this->assertStringContainsString('5,000.00', $rows['Budget / cost']);
     }
 
     public function test_event_export_payload_uses_event_specific_evaluation_questions(): void
@@ -4864,7 +5368,7 @@ class WebPortalTest extends TestCase
                 'role' => 'Society Admin',
                 'organization_id' => $h['org']->id,
             ])
-            ->assertRedirect(route('dashboard.admin-users').'?tab=assignments')
+            ->assertRedirect(route('dashboard.admin-users', ['tab' => 'organization-admins']))
             ->assertSessionHas('success');
 
         $newUser = User::where('email', 'newadmin@usm.edu.ph')->first();
@@ -5031,16 +5535,66 @@ class WebPortalTest extends TestCase
             ->set('resolveStudentIds.'.$resolveLink->id, $student->id)
             ->set('resolveNotes.'.$resolveLink->id, 'Manual resolution')
             ->call('resolveLink', $resolveLink->id)
-            ->assertSee('Pending QR link resolved successfully.')
+            ->assertSee('Unlinked scan resolved successfully.')
             ->assertDispatched('pending-qr-link-resolved')
             ->set('flagNotes.'.$flagLink->id, 'Not a student')
             ->call('flagLink', $flagLink->id)
-            ->assertSee('Pending QR link flagged.')
+            ->assertSee('Unlinked scan flagged.')
             ->assertDispatched('pending-qr-link-flagged');
 
         $this->assertSame('resolved', $resolveLink->fresh()->status);
         $this->assertSame($student->id, $resolveLink->fresh()->resolved_student_id);
         $this->assertSame('flagged', $flagLink->fresh()->status);
+    }
+
+    public function test_pending_qr_link_is_resolved_by_student_search_and_refusals_are_shown(): void
+    {
+        $h = $this->createHierarchy();
+        $admin = $this->createAdmin('Super Admin (OSA)');
+        $student = $this->createStudent($h['org']);
+        $outsider = $this->createAdmin('Society Admin', $h['org']);
+
+        $event = Event::create([
+            'organization_id' => $h['org']->id,
+            'title' => 'Search Resolve Event',
+            'status' => 'approved',
+            'start_date' => today(),
+            'end_date' => today(),
+        ]);
+        $link = PendingStudentLink::create([
+            'event_id' => $event->id,
+            'organization_id' => $h['org']->id,
+            'qr_code_value' => 'SEARCH-RESOLVE-QR',
+            'status' => 'pending',
+        ]);
+
+        $component = Livewire::actingAs($admin)
+            ->test(PendingQrLinks::class)
+            ->assertDontSee('Paste the student account UUID')
+            ->set('studentSearch.'.$link->id, mb_substr($student->name, 0, 4))
+            ->assertSee($student->name)
+            ->assertDontSee($outsider->email);
+
+        // F-073: a refused student shows a message in the form and leaves the scan unlinked.
+        $component->set('resolveStudentIds.'.$link->id, $outsider->id)
+            ->call('resolveLink', $link->id)
+            ->assertHasErrors('resolveStudentIds.'.$link->id)
+            ->assertSee('so this scan cannot be linked to them');
+        $this->assertSame('pending', $link->fresh()->status);
+
+        $component->set('resolveNotes.'.$link->id, 'Confirmed at the door')
+            ->call('selectStudent', $link->id, $student->id)
+            ->assertSet('resolveStudentIds.'.$link->id, $student->id)
+            ->call('resolveLink', $link->id)
+            ->assertSee('Unlinked scan resolved successfully.');
+        $this->assertSame($student->id, $link->fresh()->resolved_student_id);
+
+        // F-082: the audit record carries scope, reason, and outcome.
+        $audit = AuditLog::where('action', 'resolve-pending-student-link')->where('target_id', $link->id)->firstOrFail();
+        $this->assertSame('Confirmed at the door', $audit->details['reason']);
+        $this->assertSame('linked', $audit->details['outcome']);
+        $this->assertSame($h['org']->id, $audit->details['organization_id']);
+        $this->assertArrayHasKey('linked_raw_scans', $audit->details);
     }
 
     // ─── Tenant Scope Tests ────────────────────────────────

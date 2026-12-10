@@ -131,7 +131,7 @@ class ProposalWorkflowTaskDecisionTest extends TestCase
         $this->actingAs($actor)
             ->get(route('dashboard.workflow-tasks.show', $task))
             ->assertOk()
-            ->assertSee('Approval Trail')
+            ->assertSee('Approval trail')
             ->assertSee('Approved');
     }
 

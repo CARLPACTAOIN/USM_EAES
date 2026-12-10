@@ -22,10 +22,12 @@ use App\Models\SchoolYear;
 use App\Models\User;
 use App\Services\AdminAssignmentService;
 use App\Services\AdminScopeService;
+use App\Services\EventAccessGuard;
 use App\Services\EventNotificationService;
 use App\Services\EventPermitService;
 use App\Services\EventProposalDraftService;
 use App\Services\EventSessionScheduleService;
+use App\Services\HomeAttentionService;
 use App\Services\OrganizerChecklistService;
 use App\Services\ParticipantPpaPacketService;
 use App\Services\ParticipationScopeService;
@@ -54,6 +56,7 @@ class DashboardController extends Controller
         private readonly ScannerSessionService $scannerSessions,
         private readonly ScannerAssignmentService $scannerAssignments,
         private readonly AdminScopeService $adminScopes,
+        private readonly EventAccessGuard $eventAccess,
         private readonly ParticipationScopeService $participationScopes,
         private readonly EventNotificationService $eventNotifications,
         private readonly EventProposalDraftService $proposalDrafts,
@@ -88,7 +91,7 @@ class DashboardController extends Controller
             'approved_events' => (clone $eventsQuery)->where('status', 'approved')->count(),
             'pending_qr_links' => $pendingLinksQuery->count(),
         ];
-        $needsActionItems = $this->eventNotifications->needsActionItemsForUser($user, 5);
+        $attentionItems = app(HomeAttentionService::class)->itemsFor($user);
         $notificationSummary = $this->eventNotifications->summaryForUser($user);
         $notificationDropdownItems = $user->notifications()
             ->latest()
@@ -106,7 +109,7 @@ class DashboardController extends Controller
             'needsSchoolYear',
             'stats',
             'recentEvents',
-            'needsActionItems',
+            'attentionItems',
             'notificationSummary',
             'notificationDropdownItems'
         ));
@@ -122,6 +125,8 @@ class DashboardController extends Controller
 
     public function scannerCandidates(Request $request, Event $event)
     {
+        abort_if($event->isFromClosedSchoolYear() && ! $request->user()->hasRole('Super Admin (OSA)'), 403);
+
         if (! in_array($event->status, ['approved', 'completed'], true)) {
             return response()->json([
                 'data' => [],
@@ -341,7 +346,7 @@ class DashboardController extends Controller
         $user = $request->user();
         abort_unless($user->can('create-proposals'), 403);
         abort_if($user->hasRole('Super Admin (OSA)'), 403, 'OSA reviews proposals but does not edit organizer submissions.');
-        $this->authorizeEventAccess($event, $user);
+        $this->eventAccess->authorize($event, $user);
         abort_unless($this->adminScopes->forUser($user)?->organizationId === $event->organization_id, 403, 'Only the event organizer can edit this proposal.');
 
         if (! in_array($event->status, [Event::STATUS_DRAFT, Event::STATUS_REVISION_REQUESTED], true)) {
@@ -520,7 +525,7 @@ class DashboardController extends Controller
     public function submitEvent(SubmitEventProposalRequest $request, $eventId)
     {
         $event = Event::findOrFail($eventId);
-        $this->authorizeEventAccess($event, $request->user());
+        $this->eventAccess->authorize($event, $request->user());
 
         $validated = $request->validated();
 
@@ -541,7 +546,7 @@ class DashboardController extends Controller
 
     public function organizerChecklist(Request $request, Event $event): View
     {
-        $this->authorizeEventAccess($event, $request->user());
+        $this->eventAccess->authorize($event, $request->user());
 
         return view('dashboard.events.checklist', $this->organizerChecklists->viewData(
             $event,
@@ -553,7 +558,7 @@ class DashboardController extends Controller
     public function startVenueAmendment(Request $request, Event $event): RedirectResponse
     {
         $validated = $request->validate(['reason' => ['required', 'string', 'max:1000']]);
-        $this->authorizeEventAccess($event, $request->user());
+        $this->eventAccess->authorize($event, $request->user());
 
         try {
             $this->eventPermits->beginVenueAmendment($event, $request->user(), $validated['reason']);
@@ -566,10 +571,10 @@ class DashboardController extends Controller
 
     public function proposalPreview(Request $request, Event $event): View
     {
-        $this->authorizeEventAccess($event, $request->user());
+        $this->eventAccess->authorize($event, $request->user());
         $event->loadMissing(['canonicalPpaPacket.attachments', 'eventDays.sessions', 'organization', 'venue']);
 
-        abort_unless($event->canonicalPpaPacket, 404, 'Canonical PPA packet not found.');
+        abort_unless($event->canonicalPpaPacket, 404, 'Proposal (PPA) not found.');
 
         return view('dashboard.events.proposal-preview', [
             'event' => $event,
@@ -580,10 +585,10 @@ class DashboardController extends Controller
 
     public function permitPreview(Request $request, Event $event): View
     {
-        $this->authorizeEventAccess($event, $request->user());
+        $this->eventAccess->authorize($event, $request->user());
         $event->loadMissing(['canonicalPpaPacket.attachments', 'eventDays.sessions', 'organization', 'venue']);
 
-        abort_unless($event->canonicalPpaPacket, 404, 'Canonical PPA packet not found.');
+        abort_unless($event->canonicalPpaPacket, 404, 'Proposal (PPA) not found.');
 
         return view('dashboard.events.permit-preview', [
             'event' => $event,
@@ -599,7 +604,7 @@ class DashboardController extends Controller
         abort_unless($request->user()->can('create-proposals'), 403);
 
         $event = Event::findOrFail($eventId);
-        $this->authorizeEventAccess($event, $request->user());
+        $this->eventAccess->authorize($event, $request->user());
 
         $validator = Validator::make($request->all(), [
             'parent_event_id' => 'required|uuid|exists:events,id',
@@ -635,7 +640,7 @@ class DashboardController extends Controller
     {
         abort_unless($request->user()->can('create-proposals') && ! $request->user()->hasRole('Super Admin (OSA)'), 403);
 
-        $this->authorizeEventAccess($event, $request->user());
+        $this->eventAccess->authorize($event, $request->user());
 
         $validated = $request->validate([
             'audience_mode' => 'nullable|string|in:all,college,organization',
@@ -717,8 +722,8 @@ class DashboardController extends Controller
 
         if ($createdCount > 0) {
             $message = $createdCount === 1
-                ? 'Participant scope added.'
-                : "{$createdCount} participant scopes added.";
+                ? 'Participating organization added.'
+                : "{$createdCount} participating organizations added.";
 
             if ($skippedOrganizer > 0) {
                 $message .= ' Organizer audience was skipped because it is already included.';
@@ -735,7 +740,7 @@ class DashboardController extends Controller
             return redirect()->back()->with('error', 'The organizer is already included through the organizer attendance scope and does not need a participant PPA.');
         }
 
-        return redirect()->back()->with('error', 'Every selected audience already has an active participant scope for the event.');
+        return redirect()->back()->with('error', 'Every selected audience already participates in this event.');
     }
 
     public function acknowledgeParticipantScope(Request $request, Event $event, EventParticipationScope $participationScope)
@@ -806,7 +811,7 @@ class DashboardController extends Controller
         }
 
         if ($event->event_late_cutoff_min !== null) {
-            return redirect()->back()->with('error', 'This event already has an organizer late cutoff. Participant scope cutoffs are available only when the organizer leaves the event cutoff unset.');
+            return redirect()->back()->with('error', 'This event already has an organizer late cutoff. Participating organizations can set their own cutoffs only when the organizer leaves the event cutoff blank.');
         }
 
         $validated = $request->validate([
@@ -838,7 +843,7 @@ class DashboardController extends Controller
     {
         $user = $request->user();
         abort_unless(! $user->hasRole('Super Admin (OSA)') && $user->can('create-proposals'), 403);
-        $this->authorizeEventAccess($event, $user);
+        $this->eventAccess->authorize($event, $user);
         $adminScope = $this->adminScopes->forUser($user);
         abort_unless($adminScope?->organizationId && $event->organization_id === $adminScope->organizationId, 403, 'Only the event organizer can update attendance rules.');
 
@@ -973,7 +978,7 @@ class DashboardController extends Controller
             $this->authorizeScannerScopeAccess($request->user(), $scope);
         } else {
             abort_if($scannerSession->assignment_id || $scannerSession->event_participation_scope_id, 403);
-            $this->authorizeEventAccess($event, $request->user());
+            $this->eventAccess->authorize($event, $request->user());
         }
 
         $validated = $request->validate([
@@ -1095,7 +1100,7 @@ class DashboardController extends Controller
     public function downloadProposal(Request $request, $eventId)
     {
         $event = Event::findOrFail($eventId);
-        $this->authorizeEventAccess($event, $request->user());
+        $this->eventAccess->authorize($event, $request->user());
 
         if (! $event->proposal_document_path || ! Storage::exists($event->proposal_document_path)) {
             abort(404, 'Proposal document not found.');
@@ -1119,7 +1124,7 @@ class DashboardController extends Controller
                 || $this->participationScopes->canManageScope($user, $scope, forParticipantPpa: true)
                 || $this->proposalWorkflowTasks->userCanAccessParticipantTaskContext($user, $scope), 403);
         } else {
-            $this->authorizeEventAccess($event, $request->user());
+            $this->eventAccess->authorize($event, $request->user());
         }
         abort_unless(Storage::exists($attachment->path), 404, 'PPA attachment not found.');
 
@@ -1171,7 +1176,7 @@ class DashboardController extends Controller
         }
 
         DB::transaction(function () use ($pendingLink, $student, $user, $request) {
-            RawScan::where('event_id', $pendingLink->event_id)
+            $linkedScans = RawScan::where('event_id', $pendingLink->event_id)
                 ->when($pendingLink->event_participation_scope_id, fn ($query, $scopeId) => $query->where('event_participation_scope_id', $scopeId))
                 ->where('qr_code_value', $pendingLink->qr_code_value)
                 ->whereNull('student_id')
@@ -1193,13 +1198,19 @@ class DashboardController extends Controller
                     'event_id' => $pendingLink->event_id,
                     'qr_code_value' => $pendingLink->qr_code_value,
                     'student_id' => $student->id,
+                    // Scope, reason, and outcome for PRD 8 audit compliance (walkthrough F-082).
+                    'organization_id' => $pendingLink->organization_id,
+                    'event_participation_scope_id' => $pendingLink->event_participation_scope_id,
+                    'reason' => $request->notes,
+                    'outcome' => 'linked',
+                    'linked_raw_scans' => $linkedScans,
                 ],
             ]);
         });
 
         ResolveAttendanceJob::dispatch($pendingLink->event_id, [$student->id], $pendingLink->event_participation_scope_id);
 
-        return redirect()->back()->with('success', 'Pending QR link resolved successfully.');
+        return redirect()->back()->with('success', 'Unlinked scan resolved successfully.');
     }
 
     /**
@@ -1237,10 +1248,14 @@ class DashboardController extends Controller
             'details' => [
                 'event_id' => $pendingLink->event_id,
                 'qr_code_value' => $pendingLink->qr_code_value,
+                'organization_id' => $pendingLink->organization_id,
+                'event_participation_scope_id' => $pendingLink->event_participation_scope_id,
+                'reason' => $request->notes,
+                'outcome' => 'flagged',
             ],
         ]);
 
-        return redirect()->back()->with('success', 'Pending QR link flagged.');
+        return redirect()->back()->with('success', 'Unlinked scan flagged.');
     }
 
     /**
@@ -1541,40 +1556,11 @@ class DashboardController extends Controller
         $query->where('organization_id', $scope->organizationId);
     }
 
-    private function authorizeEventAccess(Event $event, User $user): void
-    {
-        if ($this->proposalWorkflowTasks->userCanAccessEventTaskContext($user, $event)) {
-            return;
-        }
-
-        $scope = $this->adminScopes->forUser($user);
-
-        if (! $scope) {
-            abort(403, 'Access denied. No active admin assignment found.');
-        }
-
-        if ($scope->isSuperAdmin()) {
-            if ($event->status === 'draft') {
-                abort(403, 'Draft proposals are visible only to their organizers until submitted.');
-            }
-
-            return;
-        }
-
-        if ($scope->canAccessEvent($event)) {
-            return;
-        }
-
-        abort(403, $scope->isLsgAdmin()
-            ? 'Access denied. LSG Admin restricted to college boundary.'
-            : 'Access denied. Restricted to your organization boundary.');
-    }
-
     private function authorizeScannerAssignmentAccess(Event $event, User $user): void
     {
         abort_unless($user->can('assign-scanners-own'), 403);
 
-        $this->authorizeEventAccess($event, $user);
+        $this->eventAccess->authorize($event, $user);
     }
 
     private function authorizeScannerScopeAccess(User $user, EventParticipationScope $participationScope): void
@@ -1596,7 +1582,7 @@ class DashboardController extends Controller
             return;
         }
 
-        abort(403, 'Access denied. Restricted to the participant scope owner or event organizer.');
+        abort(403, 'Access denied. Only the participating organization or event organizer can access this.');
     }
 
     private function participantWorkflowReviewMessage(EventParticipationScope $participationScope): ?string
@@ -1611,7 +1597,7 @@ class DashboardController extends Controller
             ProposalWorkflowRun::STATUS_IN_PROGRESS,
             ProposalWorkflowRun::STATUS_REVISION_REQUESTED,
         ], true)) {
-            return 'Participant PPA review must be completed through the assigned workflow task.';
+            return 'Participant PPA review must be completed through the assigned approval task.';
         }
 
         return null;

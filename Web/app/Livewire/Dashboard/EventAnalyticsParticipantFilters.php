@@ -4,7 +4,7 @@ namespace App\Livewire\Dashboard;
 
 use App\Models\Event;
 use App\Services\EventAnalyticsService;
-use App\Support\EventTenantScope;
+use App\Support\EventReportAccess;
 use App\Support\YearLevels;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
@@ -124,7 +124,7 @@ class EventAnalyticsParticipantFilters extends Component
     {
         $event = Event::findOrFail($this->eventId);
 
-        EventTenantScope::authorize($event, auth()->user());
+        EventReportAccess::authorize($event, auth()->user());
 
         return $event;
     }

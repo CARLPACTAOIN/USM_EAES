@@ -6,6 +6,7 @@ use App\Models\AttendanceRecord;
 use App\Models\Evaluation;
 use App\Models\Event;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 
 class EvaluationEligibility
@@ -22,5 +23,39 @@ class EvaluationEligibility
     public static function submissions(Event $event): Builder
     {
         return Evaluation::query()->where('event_id', $event->id);
+    }
+
+    /**
+     * Why this student may not submit an evaluation now, or null when they may.
+     * Shared by the portal and the scanner API (walkthrough F-075, F-076).
+     *
+     * @return array{code: string, message: string}|null
+     */
+    public static function refusal(Event $event, User $user, ?Carbon $now = null): ?array
+    {
+        $now ??= now();
+        $closesAt = EvaluationWindow::closesAt($event);
+
+        if ($closesAt === null) {
+            return ['code' => 'no_schedule', 'message' => 'This event has no schedule, so it cannot be evaluated.'];
+        }
+
+        if (! self::attendees($event)->whereKey($user->id)->exists()) {
+            return ['code' => 'not_attendee', 'message' => 'Only students whose attendance was recorded can evaluate this event.'];
+        }
+
+        if (self::submissions($event)->where('student_id', $user->id)->exists()) {
+            return ['code' => 'already_submitted', 'message' => 'You have already submitted an evaluation for this event.'];
+        }
+
+        if (! EvaluationWindow::hasOpened($event, $now)) {
+            return ['code' => 'not_open', 'message' => 'Evaluation opens when the event ends, on '.EvaluationWindow::opensAt($event)->format('M d, Y g:i A').'.'];
+        }
+
+        if ($now->gt($closesAt)) {
+            return ['code' => 'closed', 'message' => 'Evaluation window closed. Submissions are no longer accepted for this event.'];
+        }
+
+        return null;
     }
 }

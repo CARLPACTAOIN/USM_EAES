@@ -2,8 +2,10 @@
 
 namespace App\Livewire\Dashboard;
 
+use App\Models\Event;
 use App\Services\EventNotificationService;
 use Illuminate\Notifications\DatabaseNotification;
+use Illuminate\Support\Str;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -30,9 +32,16 @@ class NotificationCenter extends Component
     {
         $user = auth()->user();
 
+        $notifications = $user->notifications()->latest()->paginate(20);
+        $needsActionItems = app(EventNotificationService::class)->needsActionItemsForUser($user, 8);
+        $eventIds = $notifications->getCollection()->pluck('data.event_id')
+            ->filter(fn ($id): bool => Str::isUuid($id))
+            ->unique();
+
         return view('livewire.dashboard.notification-center', [
-            'notifications' => $user->notifications()->latest()->paginate(20),
-            'needsActionItems' => app(EventNotificationService::class)->needsActionItemsForUser($user, 8),
+            'notifications' => $notifications,
+            'needsActionItems' => $needsActionItems,
+            'events' => Event::with('organization')->whereKey($eventIds->all())->get()->keyBy('id'),
             'unreadCount' => $user->unreadNotifications()->count(),
         ]);
     }

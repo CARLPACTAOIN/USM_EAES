@@ -1,0 +1,356 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="417pt" height="555pt" viewBox="0 0 417 555" font-family="Arial, Helvetica, sans-serif"><defs>
+<marker id="arr" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0.8 L10,5 L0,9.2 z"/></marker>
+<marker id="open" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="7" markerHeight="7" orient="auto" markerUnits="userSpaceOnUse"><path d="M0.5,0.8 L9.5,5 L0.5,9.2" fill="none" stroke="#000" stroke-width="1.1"/></marker>
+<marker id="tri" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="9" markerHeight="9" orient="auto" markerUnits="userSpaceOnUse"><path d="M0.5,0.5 L9.5,5 L0.5,9.5 z" fill="#fff" stroke="#000"/></marker>
+<marker id="dia" viewBox="0 0 14 10" refX="13.5" refY="5" markerWidth="11" markerHeight="8" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0.5,5 L7,0.8 L13.5,5 L7,9.2 z"/></marker>
+</defs><rect width="100%" height="100%" fill="#fff"/>
+<rect x="22.0" y="4.0" width="156.5" height="390.1" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="22.0" y="4.0" width="156.5" height="13.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="100.2" y="13.3" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">events</text>
+<text x="24.5" y="24.1" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">PK</text>
+<text x="42.0" y="24.1" font-size="6.90" text-anchor="start" fill="#000" text-decoration="underline">id</text>
+<text x="176.0" y="24.1" font-size="6.00" text-anchor="end" fill="#333">uuid</text>
+<text x="24.5" y="32.8" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="42.0" y="32.8" font-size="6.90" text-anchor="start" fill="#000">organization_id</text>
+<text x="176.0" y="32.8" font-size="6.00" text-anchor="end" fill="#333">→ organizations</text>
+<text x="24.5" y="41.5" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="42.0" y="41.5" font-size="6.90" text-anchor="start" fill="#000">parent_event_id</text>
+<text x="176.0" y="41.5" font-size="6.00" text-anchor="end" fill="#333">uuid ?</text>
+<text x="24.5" y="50.2" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="50.2" font-size="6.90" text-anchor="start" fill="#000">title</text>
+<text x="176.0" y="50.2" font-size="6.00" text-anchor="end" fill="#333">varchar ?</text>
+<text x="24.5" y="58.9" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="58.9" font-size="6.90" text-anchor="start" fill="#000">status</text>
+<text x="176.0" y="58.9" font-size="6.00" text-anchor="end" fill="#333">varchar</text>
+<text x="24.5" y="67.6" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="67.6" font-size="6.90" text-anchor="start" fill="#000">start_date</text>
+<text x="176.0" y="67.6" font-size="6.00" text-anchor="end" fill="#333">date ?</text>
+<text x="24.5" y="76.3" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="76.3" font-size="6.90" text-anchor="start" fill="#000">end_date</text>
+<text x="176.0" y="76.3" font-size="6.00" text-anchor="end" fill="#333">date ?</text>
+<text x="24.5" y="85.0" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="85.0" font-size="6.90" text-anchor="start" fill="#000">location_type</text>
+<text x="176.0" y="85.0" font-size="6.00" text-anchor="end" fill="#333">varchar ?</text>
+<text x="24.5" y="93.7" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="93.7" font-size="6.90" text-anchor="start" fill="#000">location_details</text>
+<text x="176.0" y="93.7" font-size="6.00" text-anchor="end" fill="#333">varchar ?</text>
+<text x="24.5" y="102.4" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="102.4" font-size="6.90" text-anchor="start" fill="#000">target_demographics</text>
+<text x="176.0" y="102.4" font-size="6.00" text-anchor="end" fill="#333">jsonb ?</text>
+<text x="24.5" y="111.1" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="111.1" font-size="6.90" text-anchor="start" fill="#000">budget_allocations</text>
+<text x="176.0" y="111.1" font-size="6.00" text-anchor="end" fill="#333">jsonb ?</text>
+<text x="24.5" y="119.8" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="119.8" font-size="6.90" text-anchor="start" fill="#000">society_late_threshold_min</text>
+<text x="176.0" y="119.8" font-size="6.00" text-anchor="end" fill="#333">integer</text>
+<text x="24.5" y="128.5" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="128.5" font-size="6.90" text-anchor="start" fill="#000">general_competition_threshold_min</text>
+<text x="176.0" y="128.5" font-size="6.00" text-anchor="end" fill="#333">integer</text>
+<text x="24.5" y="137.2" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="137.2" font-size="6.90" text-anchor="start" fill="#000">left_early_buffer_min</text>
+<text x="176.0" y="137.2" font-size="6.00" text-anchor="end" fill="#333">integer</text>
+<text x="24.5" y="145.9" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="145.9" font-size="6.90" text-anchor="start" fill="#000">evaluation_open</text>
+<text x="176.0" y="145.9" font-size="6.00" text-anchor="end" fill="#333">boolean</text>
+<text x="24.5" y="154.6" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="154.6" font-size="6.90" text-anchor="start" fill="#000">proposal_category</text>
+<text x="176.0" y="154.6" font-size="6.00" text-anchor="end" fill="#333">varchar ?</text>
+<text x="24.5" y="163.3" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="163.3" font-size="6.90" text-anchor="start" fill="#000">proposal_document_path</text>
+<text x="176.0" y="163.3" font-size="6.00" text-anchor="end" fill="#333">varchar ?</text>
+<text x="24.5" y="172.0" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="172.0" font-size="6.83" text-anchor="start" fill="#000">proposal_document_original_name</text>
+<text x="176.0" y="172.0" font-size="5.94" text-anchor="end" fill="#333">varchar ?</text>
+<text x="24.5" y="180.7" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="180.7" font-size="6.90" text-anchor="start" fill="#000">resolution_number</text>
+<text x="176.0" y="180.7" font-size="6.00" text-anchor="end" fill="#333">varchar ?</text>
+<text x="24.5" y="189.4" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="189.4" font-size="6.90" text-anchor="start" fill="#000">lifecycle_phase</text>
+<text x="176.0" y="189.4" font-size="6.00" text-anchor="end" fill="#333">varchar</text>
+<text x="24.5" y="198.1" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="198.1" font-size="6.90" text-anchor="start" fill="#000">event_domain</text>
+<text x="176.0" y="198.1" font-size="6.00" text-anchor="end" fill="#333">varchar</text>
+<text x="24.5" y="206.8" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="206.8" font-size="6.90" text-anchor="start" fill="#000">event_late_cutoff_min</text>
+<text x="176.0" y="206.8" font-size="6.00" text-anchor="end" fill="#333">integer ?</text>
+<text x="24.5" y="215.5" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="42.0" y="215.5" font-size="5.48" text-anchor="start" fill="#000">evaluation_form_version_id</text>
+<text x="176.0" y="215.5" font-size="4.77" text-anchor="end" fill="#333">→ evaluation_form_versions ?</text>
+<text x="24.5" y="224.2" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="42.0" y="224.2" font-size="6.90" text-anchor="start" fill="#000">venue_id</text>
+<text x="176.0" y="224.2" font-size="6.00" text-anchor="end" fill="#333">uuid ?</text>
+<text x="24.5" y="232.9" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="232.9" font-size="6.90" text-anchor="start" fill="#000">venue_confirmation_office</text>
+<text x="176.0" y="232.9" font-size="6.00" text-anchor="end" fill="#333">varchar ?</text>
+<text x="24.5" y="241.6" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="241.6" font-size="6.90" text-anchor="start" fill="#000">venue_confirmation_date</text>
+<text x="176.0" y="241.6" font-size="6.00" text-anchor="end" fill="#333">date ?</text>
+<text x="24.5" y="250.3" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="250.3" font-size="6.24" text-anchor="start" fill="#000">venue_confirmation_reference_number</text>
+<text x="176.0" y="250.3" font-size="5.42" text-anchor="end" fill="#333">varchar ?</text>
+<text x="24.5" y="259.0" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="259.0" font-size="6.64" text-anchor="start" fill="#000">venue_confirmation_document_path</text>
+<text x="176.0" y="259.0" font-size="5.77" text-anchor="end" fill="#333">varchar ?</text>
+<text x="24.5" y="267.7" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="267.7" font-size="5.45" text-anchor="start" fill="#000">venue_confirmation_document_original_name</text>
+<text x="176.0" y="267.7" font-size="4.74" text-anchor="end" fill="#333">varchar ?</text>
+<text x="24.5" y="276.4" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="276.4" font-size="6.90" text-anchor="start" fill="#000">permit_version</text>
+<text x="176.0" y="276.4" font-size="6.00" text-anchor="end" fill="#333">integer</text>
+<text x="24.5" y="285.1" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="285.1" font-size="6.90" text-anchor="start" fill="#000">pending_venue_amendment_reason</text>
+<text x="176.0" y="285.1" font-size="6.00" text-anchor="end" fill="#333">text ?</text>
+<text x="24.5" y="293.8" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="42.0" y="293.8" font-size="6.90" text-anchor="start" fill="#000">school_year_id</text>
+<text x="176.0" y="293.8" font-size="6.00" text-anchor="end" fill="#333">→ school_years ?</text>
+<text x="24.5" y="302.5" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="302.5" font-size="6.90" text-anchor="start" fill="#000">college_name_snapshot</text>
+<text x="176.0" y="302.5" font-size="6.00" text-anchor="end" fill="#333">varchar ?</text>
+<text x="24.5" y="311.2" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="311.2" font-size="6.90" text-anchor="start" fill="#000">department_name_snapshot</text>
+<text x="176.0" y="311.2" font-size="6.00" text-anchor="end" fill="#333">varchar ?</text>
+<text x="24.5" y="319.9" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="319.9" font-size="6.90" text-anchor="start" fill="#000">program_name_snapshot</text>
+<text x="176.0" y="319.9" font-size="6.00" text-anchor="end" fill="#333">varchar ?</text>
+<text x="24.5" y="328.6" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="328.6" font-size="6.90" text-anchor="start" fill="#000">organization_name_snapshot</text>
+<text x="176.0" y="328.6" font-size="6.00" text-anchor="end" fill="#333">varchar ?</text>
+<text x="24.5" y="337.3" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="337.3" font-size="6.90" text-anchor="start" fill="#000">proponent_name_snapshot</text>
+<text x="176.0" y="337.3" font-size="6.00" text-anchor="end" fill="#333">varchar ?</text>
+<text x="24.5" y="346.0" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="42.0" y="346.0" font-size="6.90" text-anchor="start" fill="#000">proponent_user_id</text>
+<text x="176.0" y="346.0" font-size="6.00" text-anchor="end" fill="#333">→ users ?</text>
+<text x="24.5" y="354.7" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="42.0" y="354.7" font-size="6.90" text-anchor="start" fill="#000">org_head_user_id</text>
+<text x="176.0" y="354.7" font-size="6.00" text-anchor="end" fill="#333">→ users ?</text>
+<text x="24.5" y="363.4" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="42.0" y="363.4" font-size="6.90" text-anchor="start" fill="#000">dept_chair_user_id</text>
+<text x="176.0" y="363.4" font-size="6.00" text-anchor="end" fill="#333">→ users ?</text>
+<text x="24.5" y="372.1" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="42.0" y="372.1" font-size="6.90" text-anchor="start" fill="#000">college_dean_user_id</text>
+<text x="176.0" y="372.1" font-size="6.00" text-anchor="end" fill="#333">→ users ?</text>
+<text x="24.5" y="380.8" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="42.0" y="380.8" font-size="6.90" text-anchor="start" fill="#000">governance_snapshots</text>
+<text x="176.0" y="380.8" font-size="6.00" text-anchor="end" fill="#333">jsonb ?</text>
+<text x="24.5" y="389.5" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="42.0" y="389.5" font-size="6.90" text-anchor="start" fill="#000">department_id</text>
+<text x="176.0" y="389.5" font-size="6.00" text-anchor="end" fill="#333">→ departments ?</text>
+<rect x="238.5" y="4.0" width="156.5" height="68.2" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="238.5" y="4.0" width="156.5" height="13.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="316.8" y="13.3" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">event_days</text>
+<text x="241.0" y="24.1" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">PK</text>
+<text x="258.5" y="24.1" font-size="6.90" text-anchor="start" fill="#000" text-decoration="underline">id</text>
+<text x="392.5" y="24.1" font-size="6.00" text-anchor="end" fill="#333">uuid</text>
+<text x="241.0" y="32.8" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="258.5" y="32.8" font-size="6.90" text-anchor="start" fill="#000">event_id</text>
+<text x="392.5" y="32.8" font-size="6.00" text-anchor="end" fill="#333">uuid</text>
+<text x="241.0" y="41.5" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="41.5" font-size="6.90" text-anchor="start" fill="#000">day_number</text>
+<text x="392.5" y="41.5" font-size="6.00" text-anchor="end" fill="#333">integer</text>
+<text x="241.0" y="50.2" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="50.2" font-size="6.90" text-anchor="start" fill="#000">date</text>
+<text x="392.5" y="50.2" font-size="6.00" text-anchor="end" fill="#333">date</text>
+<text x="241.0" y="58.9" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="58.9" font-size="6.90" text-anchor="start" fill="#000">start_time</text>
+<text x="392.5" y="58.9" font-size="6.00" text-anchor="end" fill="#333">time</text>
+<text x="241.0" y="67.6" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="67.6" font-size="6.90" text-anchor="start" fill="#000">end_time</text>
+<text x="392.5" y="67.6" font-size="6.00" text-anchor="end" fill="#333">time</text>
+<rect x="238.5" y="85.2" width="156.5" height="76.9" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="238.5" y="85.2" width="156.5" height="13.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="316.8" y="94.5" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">event_day_sessions</text>
+<text x="241.0" y="105.3" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">PK</text>
+<text x="258.5" y="105.3" font-size="6.90" text-anchor="start" fill="#000" text-decoration="underline">id</text>
+<text x="392.5" y="105.3" font-size="6.00" text-anchor="end" fill="#333">uuid</text>
+<text x="241.0" y="114.0" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="258.5" y="114.0" font-size="6.90" text-anchor="start" fill="#000">event_day_id</text>
+<text x="392.5" y="114.0" font-size="6.00" text-anchor="end" fill="#333">uuid</text>
+<text x="241.0" y="122.7" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="122.7" font-size="6.90" text-anchor="start" fill="#000">session_number</text>
+<text x="392.5" y="122.7" font-size="6.00" text-anchor="end" fill="#333">integer</text>
+<text x="241.0" y="131.4" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="131.4" font-size="6.90" text-anchor="start" fill="#000">name</text>
+<text x="392.5" y="131.4" font-size="6.00" text-anchor="end" fill="#333">varchar</text>
+<text x="241.0" y="140.1" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="140.1" font-size="6.90" text-anchor="start" fill="#000">start_time</text>
+<text x="392.5" y="140.1" font-size="6.00" text-anchor="end" fill="#333">time</text>
+<text x="241.0" y="148.8" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="148.8" font-size="6.90" text-anchor="start" fill="#000">end_time</text>
+<text x="392.5" y="148.8" font-size="6.00" text-anchor="end" fill="#333">time</text>
+<text x="241.0" y="157.5" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="157.5" font-size="6.90" text-anchor="start" fill="#000">required_for_attendance</text>
+<text x="392.5" y="157.5" font-size="6.00" text-anchor="end" fill="#333">boolean</text>
+<rect x="238.5" y="175.1" width="156.5" height="277.0" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="238.5" y="175.1" width="156.5" height="13.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="316.8" y="184.4" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">event_participation_scopes</text>
+<text x="241.0" y="195.2" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">PK</text>
+<text x="258.5" y="195.2" font-size="6.90" text-anchor="start" fill="#000" text-decoration="underline">id</text>
+<text x="392.5" y="195.2" font-size="6.00" text-anchor="end" fill="#333">uuid</text>
+<text x="241.0" y="203.9" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="258.5" y="203.9" font-size="6.90" text-anchor="start" fill="#000">event_id</text>
+<text x="392.5" y="203.9" font-size="6.00" text-anchor="end" fill="#333">uuid</text>
+<text x="241.0" y="212.6" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="258.5" y="212.6" font-size="6.90" text-anchor="start" fill="#000">parent_scope_id</text>
+<text x="392.5" y="212.6" font-size="6.00" text-anchor="end" fill="#333">uuid ?</text>
+<text x="241.0" y="221.3" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="258.5" y="221.3" font-size="6.90" text-anchor="start" fill="#000">linked_event_id</text>
+<text x="392.5" y="221.3" font-size="6.00" text-anchor="end" fill="#333">uuid ?</text>
+<text x="241.0" y="230.0" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="230.0" font-size="6.90" text-anchor="start" fill="#000">participation_role</text>
+<text x="392.5" y="230.0" font-size="6.00" text-anchor="end" fill="#333">varchar</text>
+<text x="241.0" y="238.7" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="238.7" font-size="6.90" text-anchor="start" fill="#000">participant_type</text>
+<text x="392.5" y="238.7" font-size="6.00" text-anchor="end" fill="#333">varchar</text>
+<text x="241.0" y="247.4" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="258.5" y="247.4" font-size="6.90" text-anchor="start" fill="#000">organization_id</text>
+<text x="392.5" y="247.4" font-size="6.00" text-anchor="end" fill="#333">→ organizations ?</text>
+<text x="241.0" y="256.1" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="258.5" y="256.1" font-size="6.90" text-anchor="start" fill="#000">college_id</text>
+<text x="392.5" y="256.1" font-size="6.00" text-anchor="end" fill="#333">→ colleges ?</text>
+<text x="241.0" y="264.8" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="258.5" y="264.8" font-size="6.90" text-anchor="start" fill="#000">program_id</text>
+<text x="392.5" y="264.8" font-size="6.00" text-anchor="end" fill="#333">→ programs ?</text>
+<text x="241.0" y="273.5" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="273.5" font-size="6.90" text-anchor="start" fill="#000">participant_name_snapshot</text>
+<text x="392.5" y="273.5" font-size="6.00" text-anchor="end" fill="#333">varchar ?</text>
+<text x="241.0" y="282.2" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="282.2" font-size="6.90" text-anchor="start" fill="#000">ppa_required</text>
+<text x="392.5" y="282.2" font-size="6.00" text-anchor="end" fill="#333">boolean</text>
+<text x="241.0" y="290.9" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="290.9" font-size="6.90" text-anchor="start" fill="#000">ppa_status</text>
+<text x="392.5" y="290.9" font-size="6.00" text-anchor="end" fill="#333">varchar</text>
+<text x="241.0" y="299.6" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="299.6" font-size="6.90" text-anchor="start" fill="#000">ppa_softcopy_path</text>
+<text x="392.5" y="299.6" font-size="6.00" text-anchor="end" fill="#333">varchar ?</text>
+<text x="241.0" y="308.3" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="308.3" font-size="6.90" text-anchor="start" fill="#000">ppa_softcopy_original_name</text>
+<text x="392.5" y="308.3" font-size="6.00" text-anchor="end" fill="#333">varchar ?</text>
+<text x="241.0" y="317.0" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="258.5" y="317.0" font-size="6.90" text-anchor="start" fill="#000">submitted_by</text>
+<text x="392.5" y="317.0" font-size="6.00" text-anchor="end" fill="#333">→ users ?</text>
+<text x="241.0" y="325.7" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="325.7" font-size="6.90" text-anchor="start" fill="#000">submitted_at</text>
+<text x="392.5" y="325.7" font-size="6.00" text-anchor="end" fill="#333">timestamp ?</text>
+<text x="241.0" y="334.4" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="258.5" y="334.4" font-size="6.90" text-anchor="start" fill="#000">reviewed_by</text>
+<text x="392.5" y="334.4" font-size="6.00" text-anchor="end" fill="#333">→ users ?</text>
+<text x="241.0" y="343.1" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="343.1" font-size="6.90" text-anchor="start" fill="#000">reviewed_at</text>
+<text x="392.5" y="343.1" font-size="6.00" text-anchor="end" fill="#333">timestamp ?</text>
+<text x="241.0" y="351.8" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="351.8" font-size="6.90" text-anchor="start" fill="#000">review_remarks</text>
+<text x="392.5" y="351.8" font-size="6.00" text-anchor="end" fill="#333">text ?</text>
+<text x="241.0" y="360.5" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="360.5" font-size="6.90" text-anchor="start" fill="#000">approved_at</text>
+<text x="392.5" y="360.5" font-size="6.00" text-anchor="end" fill="#333">timestamp ?</text>
+<text x="241.0" y="369.2" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="369.2" font-size="6.90" text-anchor="start" fill="#000">capture_mode</text>
+<text x="392.5" y="369.2" font-size="6.00" text-anchor="end" fill="#333">varchar</text>
+<text x="241.0" y="377.9" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="258.5" y="377.9" font-size="6.53" text-anchor="start" fill="#000">delegated_to_organization_id</text>
+<text x="392.5" y="377.9" font-size="5.68" text-anchor="end" fill="#333">→ organizations ?</text>
+<text x="241.0" y="386.6" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="386.6" font-size="6.90" text-anchor="start" fill="#000">analytics_rollup_enabled</text>
+<text x="392.5" y="386.6" font-size="6.00" text-anchor="end" fill="#333">boolean</text>
+<text x="241.0" y="395.3" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="395.3" font-size="6.90" text-anchor="start" fill="#000">status</text>
+<text x="392.5" y="395.3" font-size="6.00" text-anchor="end" fill="#333">varchar</text>
+<text x="241.0" y="404.0" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="404.0" font-size="6.90" text-anchor="start" fill="#000">invitation_acknowledged_at</text>
+<text x="392.5" y="404.0" font-size="6.00" text-anchor="end" fill="#333">timestamp ?</text>
+<text x="241.0" y="412.7" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="258.5" y="412.7" font-size="6.90" text-anchor="start" fill="#000">invitation_acknowledged_by</text>
+<text x="392.5" y="412.7" font-size="6.00" text-anchor="end" fill="#333">→ users ?</text>
+<text x="241.0" y="421.4" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="421.4" font-size="6.90" text-anchor="start" fill="#000">invitation_last_reminded_at</text>
+<text x="392.5" y="421.4" font-size="6.00" text-anchor="end" fill="#333">timestamp ?</text>
+<text x="241.0" y="430.1" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="430.1" font-size="6.90" text-anchor="start" fill="#000">late_cutoff_min</text>
+<text x="392.5" y="430.1" font-size="6.00" text-anchor="end" fill="#333">integer ?</text>
+<text x="241.0" y="438.8" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="258.5" y="438.8" font-size="6.90" text-anchor="start" fill="#000">school_year_id</text>
+<text x="392.5" y="438.8" font-size="6.00" text-anchor="end" fill="#333">→ school_years ?</text>
+<text x="241.0" y="447.5" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="258.5" y="447.5" font-size="6.90" text-anchor="start" fill="#000">department_id</text>
+<text x="392.5" y="447.5" font-size="6.00" text-anchor="end" fill="#333">→ departments ?</text>
+<rect x="238.5" y="465.1" width="156.5" height="85.6" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="238.5" y="465.1" width="156.5" height="13.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="316.8" y="474.4" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">venues</text>
+<text x="241.0" y="485.2" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">PK</text>
+<text x="258.5" y="485.2" font-size="6.90" text-anchor="start" fill="#000" text-decoration="underline">id</text>
+<text x="392.5" y="485.2" font-size="6.00" text-anchor="end" fill="#333">uuid</text>
+<text x="241.0" y="493.9" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="493.9" font-size="6.90" text-anchor="start" fill="#000">name</text>
+<text x="392.5" y="493.9" font-size="6.00" text-anchor="end" fill="#333">varchar</text>
+<text x="241.0" y="502.6" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="502.6" font-size="6.90" text-anchor="start" fill="#000">campus_location</text>
+<text x="392.5" y="502.6" font-size="6.00" text-anchor="end" fill="#333">varchar</text>
+<text x="241.0" y="511.3" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">FK</text>
+<text x="258.5" y="511.3" font-size="6.90" text-anchor="start" fill="#000">college_id</text>
+<text x="392.5" y="511.3" font-size="6.00" text-anchor="end" fill="#333">→ colleges ?</text>
+<text x="241.0" y="520.0" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="520.0" font-size="6.90" text-anchor="start" fill="#000">managing_office</text>
+<text x="392.5" y="520.0" font-size="6.00" text-anchor="end" fill="#333">varchar</text>
+<text x="241.0" y="528.7" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="528.7" font-size="6.90" text-anchor="start" fill="#000">inquiry_instructions</text>
+<text x="392.5" y="528.7" font-size="6.00" text-anchor="end" fill="#333">text ?</text>
+<text x="241.0" y="537.4" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="537.4" font-size="6.90" text-anchor="start" fill="#000">is_active</text>
+<text x="392.5" y="537.4" font-size="6.00" text-anchor="end" fill="#333">boolean</text>
+<text x="241.0" y="546.1" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold"></text>
+<text x="258.5" y="546.1" font-size="6.90" text-anchor="start" fill="#000">retired_at</text>
+<text x="392.5" y="546.1" font-size="6.00" text-anchor="end" fill="#333">timestamp ?</text>
+<polyline points="6.5,22.2 6.5,39.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="22.0,22.2 6.5,22.2" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="18.5,19.6 18.5,24.8" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<circle cx="15.2" cy="22.2" r="1.7" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<polyline points="22.0,39.5 6.5,39.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="22.0,36.8 17.0,39.5 22.0,42.3" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<circle cx="15.2" cy="39.5" r="1.7" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<circle cx="6.5" cy="39.5" r="0.9" fill="#000" stroke="#000" stroke-width="0.1"/>
+<polyline points="208.5,20.2 208.5,201.9" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="178.5,20.2 208.5,20.2" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="182.0,17.6 182.0,22.8" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="184.2,17.6 184.2,22.8" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="238.5,30.8 208.5,30.8" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="238.5,28.0 233.5,30.8 238.5,33.6" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<circle cx="231.7" cy="30.8" r="1.7" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<circle cx="208.5" cy="30.8" r="0.9" fill="#000" stroke="#000" stroke-width="0.1"/>
+<polyline points="238.5,201.9 208.5,201.9" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="238.5,199.1 233.5,201.9 238.5,204.7" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<circle cx="231.7" cy="201.9" r="1.7" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<circle cx="208.5" cy="201.9" r="0.9" fill="#000" stroke="#000" stroke-width="0.1"/>
+<polyline points="197.2,25.2 197.2,219.3" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="178.5,25.2 197.2,25.2" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="182.0,22.6 182.0,27.8" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<circle cx="185.3" cy="25.2" r="1.7" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<polyline points="238.5,219.3 197.2,219.3" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="238.5,216.5 233.5,219.3 238.5,222.1" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<circle cx="231.7" cy="219.3" r="1.7" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<circle cx="197.2" cy="219.3" r="0.9" fill="#000" stroke="#000" stroke-width="0.1"/>
+<polyline points="219.8,222.2 219.8,483.2" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="238.5,483.2 219.8,483.2" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="235.0,480.6 235.0,485.9" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<circle cx="231.7" cy="483.2" r="1.7" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<polyline points="178.5,222.2 219.8,222.2" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="178.5,219.4 183.5,222.2 178.5,225.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<circle cx="185.3" cy="222.2" r="1.7" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<circle cx="219.8" cy="222.2" r="0.9" fill="#000" stroke="#000" stroke-width="0.1"/>
+<polyline points="408.2,22.2 408.2,112.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="395.0,22.2 408.2,22.2" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="398.5,19.6 398.5,24.8" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="400.7,19.6 400.7,24.8" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="395.0,112.0 408.2,112.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="395.0,109.2 400.0,112.0 395.0,114.8" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<circle cx="401.8" cy="112.0" r="1.7" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<circle cx="408.2" cy="112.0" r="0.9" fill="#000" stroke="#000" stroke-width="0.1"/>
+<polyline points="412.8,193.2 412.8,210.6" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="395.0,193.2 412.8,193.2" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="398.5,190.6 398.5,195.8" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<circle cx="401.8" cy="193.2" r="1.7" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<polyline points="395.0,210.6 412.8,210.6" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="395.0,207.8 400.0,210.6 395.0,213.4" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<circle cx="401.8" cy="210.6" r="1.7" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<circle cx="412.8" cy="210.6" r="0.9" fill="#000" stroke="#000" stroke-width="0.1"/>
+</svg>

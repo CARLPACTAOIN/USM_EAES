@@ -1,0 +1,164 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="417pt" height="451pt" viewBox="0 0 417 451" font-family="Arial, Helvetica, sans-serif"><defs>
+<marker id="arr" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0.8 L10,5 L0,9.2 z"/></marker>
+<marker id="open" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="7" markerHeight="7" orient="auto" markerUnits="userSpaceOnUse"><path d="M0.5,0.8 L9.5,5 L0.5,9.2" fill="none" stroke="#000" stroke-width="1.1"/></marker>
+<marker id="tri" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="9" markerHeight="9" orient="auto" markerUnits="userSpaceOnUse"><path d="M0.5,0.5 L9.5,5 L0.5,9.5 z" fill="#fff" stroke="#000"/></marker>
+<marker id="dia" viewBox="0 0 14 10" refX="13.5" refY="5" markerWidth="11" markerHeight="8" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0.5,5 L7,0.8 L13.5,5 L7,9.2 z"/></marker>
+</defs><rect width="100%" height="100%" fill="#fff"/>
+<rect x="1.0" y="2.0" width="117.0" height="34.3" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="1.0" y="2.0" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="59.5" y="11.5" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">University</text>
+<text x="4.0" y="23.9" font-size="6.70" text-anchor="start" fill="#000">+ name: string</text>
+<text x="4.0" y="32.3" font-size="6.70" text-anchor="start" fill="#000">+ domain: string</text>
+<rect x="150.0" y="2.0" width="117.0" height="34.3" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="150.0" y="2.0" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="208.5" y="11.5" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">College</text>
+<text x="153.0" y="23.9" font-size="6.70" text-anchor="start" fill="#000">+ name: string</text>
+<text x="153.0" y="32.3" font-size="6.70" text-anchor="start" fill="#000">+ code: string</text>
+<rect x="299.0" y="2.0" width="117.0" height="42.7" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="299.0" y="2.0" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="357.5" y="11.5" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">Department</text>
+<text x="302.0" y="23.9" font-size="6.70" text-anchor="start" fill="#000">+ name: string</text>
+<text x="302.0" y="32.3" font-size="6.70" text-anchor="start" fill="#000">+ code: string</text>
+<text x="302.0" y="40.7" font-size="6.70" text-anchor="start" fill="#000">+ status: string</text>
+<rect x="1.0" y="71.7" width="117.0" height="63.5" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="1.0" y="71.7" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="59.5" y="81.2" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">Venue</text>
+<text x="4.0" y="93.6" font-size="6.70" text-anchor="start" fill="#000">+ name: string</text>
+<text x="4.0" y="102.0" font-size="6.70" text-anchor="start" fill="#000">+ campus_location: string</text>
+<text x="4.0" y="110.4" font-size="6.70" text-anchor="start" fill="#000">+ managing_office: string</text>
+<text x="4.0" y="118.8" font-size="6.70" text-anchor="start" fill="#000">+ is_active: boolean</text>
+<polyline points="1.0,122.8 118.0,122.8" fill="none" stroke="#000" stroke-width="0.6" stroke-linejoin="round"/>
+<text x="4.0" y="131.2" font-size="6.70" text-anchor="start" fill="#000">+ displayName(): string</text>
+<rect x="150.0" y="71.7" width="117.0" height="63.5" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="150.0" y="71.7" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="208.5" y="81.2" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">Organization</text>
+<text x="153.0" y="93.6" font-size="6.70" text-anchor="start" fill="#000">+ name: string</text>
+<text x="153.0" y="102.0" font-size="6.70" text-anchor="start" fill="#000">+ acronym: string</text>
+<text x="153.0" y="110.4" font-size="6.70" text-anchor="start" fill="#000">+ type: string</text>
+<text x="153.0" y="118.8" font-size="6.70" text-anchor="start" fill="#000">+ status: string</text>
+<polyline points="150.0,122.8 267.0,122.8" fill="none" stroke="#000" stroke-width="0.6" stroke-linejoin="round"/>
+<text x="153.0" y="131.2" font-size="6.70" text-anchor="start" fill="#000">+ resolvedCollege(): College</text>
+<rect x="299.0" y="71.7" width="117.0" height="34.3" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="299.0" y="71.7" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="357.5" y="81.2" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">Program</text>
+<text x="302.0" y="93.6" font-size="6.70" text-anchor="start" fill="#000">+ name: string</text>
+<text x="302.0" y="102.0" font-size="6.70" text-anchor="start" fill="#000">+ code: string</text>
+<rect x="1.0" y="162.2" width="117.0" height="51.1" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="1.0" y="162.2" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="59.5" y="171.7" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">OrganizationMembership</text>
+<text x="4.0" y="184.1" font-size="6.70" text-anchor="start" fill="#000">+ membership_type: string</text>
+<text x="4.0" y="192.5" font-size="6.70" text-anchor="start" fill="#000">+ status: string</text>
+<text x="4.0" y="200.9" font-size="6.70" text-anchor="start" fill="#000">+ year_level: string</text>
+<text x="4.0" y="209.3" font-size="6.70" text-anchor="start" fill="#000">+ verified_at: datetime</text>
+<rect x="150.0" y="162.2" width="117.0" height="76.3" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="150.0" y="162.2" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="208.5" y="171.7" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">User</text>
+<text x="153.0" y="184.1" font-size="6.70" text-anchor="start" fill="#000">+ name: string</text>
+<text x="153.0" y="192.5" font-size="6.70" text-anchor="start" fill="#000">+ email: string</text>
+<text x="153.0" y="200.9" font-size="6.70" text-anchor="start" fill="#000">+ google_sub: string</text>
+<text x="153.0" y="209.3" font-size="6.70" text-anchor="start" fill="#000">+ user_type: string</text>
+<text x="153.0" y="217.7" font-size="6.70" text-anchor="start" fill="#000">+ student_id_number: string</text>
+<text x="153.0" y="226.1" font-size="6.70" text-anchor="start" fill="#000">+ qr_code_value: string</text>
+<text x="153.0" y="234.5" font-size="6.70" text-anchor="start" fill="#000">+ year_level: string</text>
+<rect x="299.0" y="162.2" width="117.0" height="80.3" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="299.0" y="162.2" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="357.5" y="171.7" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">SchoolYear</text>
+<text x="302.0" y="184.1" font-size="6.70" text-anchor="start" fill="#000">+ label: string</text>
+<text x="302.0" y="192.5" font-size="6.70" text-anchor="start" fill="#000">+ starts_on: date</text>
+<text x="302.0" y="200.9" font-size="6.70" text-anchor="start" fill="#000">+ ends_on: date</text>
+<text x="302.0" y="209.3" font-size="6.70" text-anchor="start" fill="#000">+ status: string</text>
+<text x="302.0" y="217.7" font-size="6.70" text-anchor="start" fill="#000">+ transition_ends_at: datetime</text>
+<polyline points="299.0,221.7 416.0,221.7" fill="none" stroke="#000" stroke-width="0.6" stroke-linejoin="round"/>
+<text x="302.0" y="230.1" font-size="6.70" text-anchor="start" fill="#000">+ active(): SchoolYear</text>
+<text x="302.0" y="238.5" font-size="6.70" text-anchor="start" fill="#000">+ isTransitionOpen(): boolean</text>
+<rect x="1.0" y="269.5" width="117.0" height="34.4" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="1.0" y="269.5" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="59.5" y="277.5" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«service»</text>
+<text x="59.5" y="287.5" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">StudentProfileService</text>
+<text x="4.0" y="299.9" font-size="6.70" text-anchor="start" fill="#000">+ update(user, data)</text>
+<rect x="150.0" y="269.5" width="117.0" height="80.3" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="150.0" y="269.5" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="208.5" y="279.0" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">AdminAssignment</text>
+<text x="153.0" y="291.4" font-size="6.70" text-anchor="start" fill="#000">+ role_name: string</text>
+<text x="153.0" y="299.8" font-size="6.70" text-anchor="start" fill="#000">+ position_title: string</text>
+<text x="153.0" y="308.2" font-size="6.70" text-anchor="start" fill="#000">+ status: string</text>
+<text x="153.0" y="316.6" font-size="6.70" text-anchor="start" fill="#000">+ source_type: string</text>
+<text x="153.0" y="325.0" font-size="6.70" text-anchor="start" fill="#000">+ term_start: date</text>
+<text x="153.0" y="333.4" font-size="6.70" text-anchor="start" fill="#000">+ term_end: date</text>
+<polyline points="150.0,337.4 267.0,337.4" fill="none" stroke="#000" stroke-width="0.6" stroke-linejoin="round"/>
+<text x="153.0" y="345.8" font-size="6.70" text-anchor="start" fill="#000">+ scopeCurrentlyEffective()</text>
+<rect x="299.0" y="269.5" width="117.0" height="59.6" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="299.0" y="269.5" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="357.5" y="277.5" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«service»</text>
+<text x="357.5" y="287.5" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">SchoolYearLifecycleService</text>
+<text x="302.0" y="299.9" font-size="6.70" text-anchor="start" fill="#000">+ create()</text>
+<text x="302.0" y="308.3" font-size="6.70" text-anchor="start" fill="#000">+ activate()</text>
+<text x="302.0" y="316.7" font-size="6.70" text-anchor="start" fill="#000">+ openTransition()</text>
+<text x="302.0" y="325.1" font-size="6.70" text-anchor="start" fill="#000">+ closeTransition()</text>
+<rect x="1.0" y="376.8" width="117.0" height="71.9" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="1.0" y="376.8" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="59.5" y="386.3" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">AdminScope</text>
+<text x="4.0" y="398.7" font-size="6.70" text-anchor="start" fill="#000">+ roleName: string</text>
+<text x="4.0" y="407.1" font-size="6.70" text-anchor="start" fill="#000">+ schoolYearId: string</text>
+<polyline points="1.0,411.1 118.0,411.1" fill="none" stroke="#000" stroke-width="0.6" stroke-linejoin="round"/>
+<text x="4.0" y="419.5" font-size="6.70" text-anchor="start" fill="#000">+ isSuperAdmin(): boolean</text>
+<text x="4.0" y="427.9" font-size="6.70" text-anchor="start" fill="#000">+ canAccessOrganization()</text>
+<text x="4.0" y="436.3" font-size="6.70" text-anchor="start" fill="#000">+ canAccessDepartment()</text>
+<text x="4.0" y="444.7" font-size="6.70" text-anchor="start" fill="#000">+ canAccessEvent(): boolean</text>
+<rect x="150.0" y="376.8" width="117.0" height="51.2" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="150.0" y="376.8" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="208.5" y="384.8" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«service»</text>
+<text x="208.5" y="394.8" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">AdminScopeService</text>
+<text x="153.0" y="407.2" font-size="6.70" text-anchor="start" fill="#000">+ forUser(): AdminScope</text>
+<text x="153.0" y="415.6" font-size="6.70" text-anchor="start" fill="#000">+ availableAssignmentsFor()</text>
+<text x="153.0" y="424.0" font-size="6.70" text-anchor="start" fill="#000">+ requiresSelection(): boolean</text>
+<rect x="299.0" y="376.8" width="117.0" height="59.6" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="299.0" y="376.8" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
+<text x="357.5" y="384.8" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«service»</text>
+<text x="357.5" y="394.8" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">AdminAssignmentService</text>
+<text x="302.0" y="407.2" font-size="6.70" text-anchor="start" fill="#000">+ createAssignment()</text>
+<text x="302.0" y="415.6" font-size="6.70" text-anchor="start" fill="#000">+ revokeAssignment()</text>
+<text x="302.0" y="424.0" font-size="6.70" text-anchor="start" fill="#000">+ expireAssignment()</text>
+<text x="302.0" y="432.4" font-size="6.70" text-anchor="start" fill="#000">+ syncUserProjection()</text>
+<polyline points="118.0,19.1 150.0,19.1" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-start="url(#dia)"/>
+<text x="126.0" y="16.3" font-size="6.20" text-anchor="start" fill="#000">1</text>
+<text x="148.5" y="16.3" font-size="6.20" text-anchor="end" fill="#000">0..*</text>
+<polyline points="267.0,14.0 299.0,14.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-start="url(#dia)"/>
+<text x="275.0" y="11.2" font-size="6.20" text-anchor="start" fill="#000">1</text>
+<text x="297.5" y="11.2" font-size="6.20" text-anchor="end" fill="#000">0..*</text>
+<polyline points="208.5,36.3 208.5,71.7" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<text x="211.0" y="43.8" font-size="6.20" text-anchor="start" fill="#000">0..1</text>
+<text x="211.0" y="68.7" font-size="6.20" text-anchor="start" fill="#000">0..*</text>
+<polyline points="168.5,36.3 168.5,58.7 59.5,58.7 59.5,71.7" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<text x="171.0" y="43.8" font-size="6.20" text-anchor="start" fill="#000">0..1</text>
+<text x="62.0" y="68.7" font-size="6.20" text-anchor="start" fill="#000">0..*</text>
+<polyline points="382.5,44.7 382.5,71.7" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-start="url(#dia)"/>
+<text x="385.0" y="58.7" font-size="6.20" text-anchor="start" fill="#000">1</text>
+<text x="385.0" y="68.7" font-size="6.20" text-anchor="start" fill="#000">0..*</text>
+<polyline points="327.5,44.7 327.5,58.7 248.5,58.7 248.5,71.7" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<text x="330.0" y="52.2" font-size="6.20" text-anchor="start" fill="#000">0..1</text>
+<text x="251.0" y="68.7" font-size="6.20" text-anchor="start" fill="#000">0..*</text>
+<polyline points="267.0,88.8 299.0,88.8" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<text x="269.5" y="86.0" font-size="6.20" text-anchor="start" fill="#000">0..*</text>
+<text x="297.5" y="86.0" font-size="6.20" text-anchor="end" fill="#000">0..*</text>
+<polyline points="208.5,135.2 208.5,162.2" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<text x="211.0" y="142.7" font-size="6.20" text-anchor="start" fill="#000">0..1</text>
+<text x="211.0" y="159.2" font-size="6.20" text-anchor="start" fill="#000">0..*</text>
+<polyline points="168.5,135.2 168.5,149.2 59.5,149.2 59.5,162.2" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<text x="171.0" y="142.7" font-size="6.20" text-anchor="start" fill="#000">1</text>
+<text x="62.0" y="159.2" font-size="6.20" text-anchor="start" fill="#000">0..*</text>
+<polyline points="150.0,187.8 118.0,187.8" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<text x="147.5" y="184.9" font-size="6.20" text-anchor="end" fill="#000">1</text>
+<text x="119.5" y="184.9" font-size="6.20" text-anchor="start" fill="#000">0..*</text>
+<polyline points="208.5,238.5 208.5,269.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<text x="211.0" y="246.0" font-size="6.20" text-anchor="start" fill="#000">1</text>
+<text x="211.0" y="266.5" font-size="6.20" text-anchor="start" fill="#000">0..*</text>
+<polyline points="327.5,242.5 327.5,256.5 248.5,256.5 248.5,269.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<text x="330.0" y="250.0" font-size="6.20" text-anchor="start" fill="#000">0..1</text>
+<text x="251.0" y="266.5" font-size="6.20" text-anchor="start" fill="#000">0..*</text>
+<polyline points="59.5,269.5 59.5,256.5 173.5,256.5 173.5,238.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="377.5,269.5 377.5,242.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="208.5,376.8 208.5,349.8" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="150.0,402.4 118.0,402.4" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="357.5,376.8 357.5,363.8 243.5,363.8 243.5,349.8" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+</svg>

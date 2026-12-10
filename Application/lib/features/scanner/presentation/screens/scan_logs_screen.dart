@@ -273,6 +273,9 @@ class _ScanLogTile extends StatelessWidget {
     final isTimeIn = scan.scanType == ScanType.timeIn;
     final isSynced = scan.syncedAt != null;
     final isFailed = scan.syncStatus == ScanSyncStatus.failed;
+    final rejection = isFailed
+        ? scanRejectionMessage(scan.failureReason ?? '')
+        : null;
     final isUnresolved = scan.resolutionStatus == 'pending_server_lookup';
     final isManual = scan.manualEntry;
 
@@ -292,7 +295,9 @@ class _ScanLogTile extends StatelessWidget {
         ? _usmGold
         : c.onSurfaceMuted;
 
-    final syncLabel = isFailed
+    final syncLabel = rejection != null
+        ? 'Rejected'
+        : isFailed
         ? 'Failed'
         : isSynced
         ? 'Synced'
@@ -429,7 +434,7 @@ class _ScanLogTile extends StatelessWidget {
                 if (isFailed && scan.failureReason != null) ...[
                   const SizedBox(height: 4),
                   Text(
-                    _failureMessage(scan.failureReason!),
+                    rejection ?? _failureMessage(scan.failureReason!),
                     style: TextStyle(fontSize: 12, color: syncColor),
                   ),
                 ],
@@ -462,13 +467,6 @@ class _ScanLogTile extends StatelessWidget {
   }
 
   String _failureMessage(String reason) => switch (reason) {
-    'invalid_time_anchor' =>
-      'Capture time evidence is invalid for this session.',
-    'legacy_capture_after_cutover' =>
-      'New captures require trusted time evidence.',
-    'device_mismatch' => 'Scan belongs to another device.',
-    'outside_scanner_session' => 'Capture was outside this scanner session.',
-    'out_of_scope' => 'The attendee is outside this scanner scope.',
     'unconfirmed' => 'The server did not confirm this scan. Retry sync.',
     'network_error' => 'Connection failed. Retry sync.',
     _ => reason.replaceAll('_', ' '),
