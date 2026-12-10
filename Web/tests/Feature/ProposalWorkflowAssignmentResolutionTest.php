@@ -775,6 +775,12 @@ class ProposalWorkflowAssignmentResolutionTest extends TestCase
             $task = $tasks[$step]->fresh();
             if (in_array($step, ['president', 'adviser'], true)) {
                 $this->assertFalse($service->userCanViewTask($context[$step], $task));
+                try {
+                    $service->decide($task, $context[$step], 'approved');
+                    $this->fail('An outgoing officer decided a closed-year step.');
+                } catch (HttpException $exception) {
+                    $this->assertSame(403, $exception->getStatusCode());
+                }
             }
             $service->reassign($task, $next[$step], $context['osa'], 'School Year rollover.');
             $this->assertSame($next[$step]->id, $service->decide($task->fresh(), $next[$step], 'approved')->actor_id);

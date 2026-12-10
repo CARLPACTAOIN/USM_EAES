@@ -1,6 +1,6 @@
 # Progress
 
-**Next:** All four groups of the approved plan are implemented and uncommitted: group 1 (F-010, F-014, F-018), group 3 polish (8 findings), group 4 closures, and the F-017 limitation draft. Full suite: 740 passed, 1 failed; the failure (F-093) also fails at committed HEAD. New data migration `2026_12_10_141115_remove_school_year_end_from_open_officer_terms` is not yet run on the local `eaes` database. **Waiting on:** owner (commit approval, running the migration locally, F-017 draft review, whether to trace F-093).
+**Next:** The approved post-walkthrough plan is complete and committed. All findings except F-053 (UI pass) and the open remainders of F-073 and F-083 are closed. Full suite: 741 passed. Local DB backup before the officer-term migration: `tmp/db-backups/eaes-2026-12-10-before-officer-terms.dump`. **Waiting on:** owner review of `F-017-LIMITATION-DRAFT.md`; next initiative (post-walkthrough UI pass) on owner's call.
 
 | Date | Task | Result |
 | --- | --- | --- |
@@ -78,5 +78,6 @@
 | 2026-12-10 | F-092 fix (Claude) | Owner approved the confirmation prompt. `StudentProfileService::schoolYearAwaitingConfirmation`; portal home callout and profile checklist item; profile counts as incomplete until saved. New WebPortalTest case; 128 portal tests and 79 related tests (AdminOnboarding, OfficerRoster, SidebarNavigation) pass, pint clean. Live scenario students keep the copied 2027-2028 memberships from the phone session, so the prompt does not show for them |
 | 2026-12-10 | Post-walkthrough plan | Owner approved all four groups. F-092 committed; group 4 closed; F-017 limitation drafted; groups 1 and 3 delegated to Codex |
 | 2026-12-10 | Groups 1 and 3 (Codex), review (Claude) | All 11 fixes in; Claude fixed a stale "Late cutoff" assertion. 740 of 741 tests pass; F-093 logged as an older failure. Local OSA keeps an effective assignment; no active assignment is past its term |
+| 2026-12-10 | Commit, migration, F-093 (Claude) | DB backed up, migration ran (4 officer terms opened), access checked in browser (OSA, Nico, Janelle), committed `c1b911a`. F-093 fixed: OSA-reassigned closed-year officer steps can be decided; 741 tests pass |
 
 Resume: read ROADMAP, this file, TEST-ACCOUNTS, then FINDINGS.

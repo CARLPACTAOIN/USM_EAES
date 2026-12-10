@@ -328,7 +328,9 @@ class ProposalWorkflowTaskService
             $lockedTask->setRelation('workflowRun', $run);
 
             abort_if(in_array($lockedTask->assigned_role, self::OFFICER_ROLES, true)
-                && ! $actor->hasEffectiveOsaAuthority() && $event->isFromClosedSchoolYear(), 403);
+                && ! $actor->hasEffectiveOsaAuthority()
+                && $event->isFromClosedSchoolYear()
+                && ! $this->wasReassignedByOsaTo($lockedTask, $actor), 403);
 
             $normalizedRevisionTargets = $this->normalizeRevisionTargets($lockedTask, $decision, $revisionTargets);
             $normalizedRevisionTarget = $normalizedRevisionTargets[0] ?? null;
@@ -503,6 +505,19 @@ class ProposalWorkflowTaskService
         }
 
         return true;
+    }
+
+    /** OSA's explicit reassignment lets the new assignee decide a closed-year officer step. */
+    private function wasReassignedByOsaTo(ProposalWorkflowTask $task, User $actor): bool
+    {
+        if ($task->assigned_user_id !== $actor->id) {
+            return false;
+        }
+
+        return $task->assignmentHistory()
+            ->reorder()
+            ->latest('reassigned_at')
+            ->value('new_assignee_id') === $actor->id;
     }
 
     /** Until the President endorses, a submission stays internal to the organization. */
