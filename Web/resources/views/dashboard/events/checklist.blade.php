@@ -234,7 +234,22 @@
                     <section class="card p-5" aria-labelledby="approval-trail-heading">
                         <h2 id="approval-trail-heading" class="font-semibold text-(--color-text-primary)">Decision history</h2>
                         <div class="mt-4 space-y-3">
-                            @forelse($workflowRun->approvalTrails as $trail)
+                            @php($historyEntries = $workflowRun->approvalTrails->map(fn ($trail) => ['at' => $trail->decided_at, 'trail' => $trail])
+                                ->concat(($venueAmendmentStarts ?? collect())->map(fn ($log) => ['at' => $log->created_at, 'amendment' => $log]))
+                                ->sortByDesc(fn ($entry) => $entry['at']?->getTimestamp() ?? 0)->values())
+                            @forelse($historyEntries as $entry)
+                                @if(isset($entry['amendment']))
+                                    <article class="rounded-md border border-amber-200 bg-amber-50 p-3">
+                                        <p class="text-sm font-semibold text-(--color-text-primary)">Venue change started</p>
+                                        <p class="text-xs text-(--color-text-tertiary)">{{ $entry['amendment']->admin?->name ?? 'Organizer' }} · {{ $entry['at']?->format('M d, Y g:i A') }}</p>
+                                        @if(data_get($entry['amendment']->details, 'reason'))
+                                            <p class="mt-2 text-sm text-(--color-text-secondary)">{{ data_get($entry['amendment']->details, 'reason') }}</p>
+                                        @endif
+                                        <p class="mt-1 text-xs text-(--color-text-tertiary)">The approved permit was superseded and the venue reviewers were asked to review again.</p>
+                                    </article>
+                                    @continue
+                                @endif
+                                @php($trail = $entry['trail'])
                                 <article id="approval-trail-{{ $trail->id }}" tabindex="-1" class="rounded-md border border-slate-200 p-3">
                                     <div class="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
                                         <div>

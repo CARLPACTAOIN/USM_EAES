@@ -458,6 +458,14 @@ class VenueConfirmationTest extends TestCase
         $this->assertSame(Event::STATUS_REVISION_REQUESTED, $event->fresh()->status);
         $this->assertSame($taskStatuses, $amending->workflowRun->tasks()->pluck('status', 'id')->all());
         $this->assertSame($osaNotifications, $osa->notifications()->count());
+
+        $this->actingAs($organizer)->get(route('dashboard.events.permit-preview', $event))
+            ->assertOk()
+            ->assertSee('Venue change in progress.')
+            ->assertSee('(superseded)');
+        $this->actingAs($organizer)->get(route('dashboard.events.checklist', $event))
+            ->assertOk()
+            ->assertSeeInOrder(['Decision history', 'Venue change started', 'Gym is booked.']);
     }
 
     public function test_legacy_bound_run_gets_custodian_gate_when_amending_to_a_managed_venue(): void

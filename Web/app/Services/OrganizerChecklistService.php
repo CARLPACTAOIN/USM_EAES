@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\ApprovalTrail;
+use App\Models\AuditLog;
 use App\Models\Event;
 use App\Models\ProposalRevisionCycle;
 use App\Models\ProposalRevisionItem;
@@ -94,6 +95,11 @@ class OrganizerChecklistService
             'returnedTasks' => $returnedTasks,
             'revisionTargets' => $revisionTargets,
             'latestDecision' => $latestDecision,
+            'venueAmendmentStarts' => AuditLog::query()
+                ->with('admin')
+                ->where('target_id', $event->id)
+                ->where('action', 'venue-amendment-initiated')
+                ->get(),
             'nextExpectedAction' => $this->nextExpectedAction($tasks, $actionableTasks, $returnedTasks),
             'focusedTask' => $focusedTask,
             'organizerScope' => $event->organizerParticipationScope,

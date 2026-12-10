@@ -11,7 +11,11 @@
         </div>
     </div>
 
-    @if($event->permit_version < 1)
+    @if(filled($event->pending_venue_amendment_reason))
+        <div class="rounded-lg bg-(--color-warning-light) px-4 py-3 text-sm text-(--color-warning)" role="status">
+            Venue change in progress. Permit version v{{ $event->permit_version }} is superseded and no longer valid. A new permit is issued after the new venue is approved.
+        </div>
+    @elseif($event->permit_version < 1)
         <div class="rounded-lg bg-(--color-warning-light) px-4 py-3 text-sm text-(--color-warning)" role="status">
             Preview only — this is not an issued permit. It becomes an official Digital Permit only after every required gate is complete and OSA gives final approval.
         </div>
@@ -82,7 +86,7 @@
                 <div class="proposal-detail-item"><span class="proposal-detail-label">Proponent</span><span class="proposal-detail-value">{{ $packet->proponent_name }}</span></div>
                 <div class="proposal-detail-item"><span class="proposal-detail-label">Approval</span><span class="proposal-detail-value">Head of Organization</span></div>
                 <div class="proposal-detail-item"><span class="proposal-detail-label">Noted by</span><span class="proposal-detail-value">Adviser</span></div>
-                <div class="proposal-detail-item"><span class="proposal-detail-label">Permit version</span><span class="proposal-detail-value">{{ $event->permit_version > 0 ? 'v'.$event->permit_version : 'Pending approval' }}</span></div>
+                <div class="proposal-detail-item"><span class="proposal-detail-label">Permit version</span><span class="proposal-detail-value">{{ $event->permit_version > 0 ? 'v'.$event->permit_version.(filled($event->pending_venue_amendment_reason) ? ' (superseded)' : '') : 'Pending approval' }}</span></div>
             </div>
         </section>
     </div>

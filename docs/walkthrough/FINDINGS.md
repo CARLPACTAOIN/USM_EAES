@@ -432,6 +432,7 @@ Evidence: **Run** = observed in execution. **Code** = read in source, not reprod
 - **Expected / actual:** the event page shows that scanning is locked until the replacement permit is approved / Nico's card still reads "Active, 0 active sessions" with no lock note. The checklist banner says "Scanning stays locked", but the scanner section does not.
 
 ## F-058 Permit preview during a venue change looks like a valid permit
+- **Status:** Fixed 2026-12-10 (Claude; owner approved). While a venue change is pending, the permit preview shows "Venue change in progress. Permit version vN is superseded and no longer valid..." and the version reads "vN (superseded)". Decision history shows a "Venue change started" entry with the reason, read from the existing `venue-amendment-initiated` audit records (no new approval trail rows). Assertions in `VenueConfirmationTest`; 741 tests pass.
 - **Module / role:** Permit / organizer. **Severity:** Low. **Evidence:** Run (Task 14.1 D)
 - **Expected / actual:** a superseded or pending notice / the preview shows the old venue and "Permit version v1" with no notice. The certificate route correctly returns 404 and the event page hides the certificate link; Permit history marks v1 Superseded.
 - **Also:** the checklist's Decision history has no entry for the amendment start (it is in the audit log as `venue-amendment-initiated` and in the banner), so the three "Revision requested" steps appear without a matching history line.
