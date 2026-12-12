@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\AdminAssignment;
+use App\Models\AuditLog;
 use App\Models\CanonicalPpaPacket;
 use App\Models\College;
 use App\Models\Department;
@@ -49,6 +50,111 @@ class ProposalProcessTemplateManagementTest extends TestCase
             'email' => 'osa.templates@usm.edu.ph',
         ]);
         $this->grantOsaAuthority($this->osa);
+    }
+
+    public function test_osa_can_delete_a_draft_version_its_definition_and_its_empty_template(): void
+    {
+        $version = $this->createDraftVersion(overrides: [
+            'rules' => [['priority' => 0, 'status' => ProposalTemplateApplicabilityRule::STATUS_INACTIVE]],
+        ]);
+        $template = $version->template;
+        $steps = $version->steps;
+        $dependency = ProposalProcessStepDependency::whereIn('step_id', $steps->modelKeys())->firstOrFail();
+        $rule = $version->applicabilityRules()->firstOrFail();
+        $url = route('dashboard.proposal-process-template-versions.destroy', $version);
+
+        $this->get(route('dashboard.proposal-process-templates.index', ['version' => $version->id]))
+            ->assertOk()->assertSee('action="'.$url.'"', false)->assertSee('data-confirm-action="Delete draft"', false);
+        $this->delete($url)
+            ->assertRedirect(route('dashboard.proposal-process-templates.index'))
+            ->assertSessionHas('success', 'Approval route draft deleted.');
+
+        foreach ([$template, $version, ...$steps, $dependency, $rule] as $record) {
+            $this->assertModelMissing($record);
+        }
+        $audit = AuditLog::where('target_id', $version->id)->where('action', 'delete-proposal-process-template-draft-version')->sole();
+        $this->assertSame($this->osa->id, $audit->admin_id);
+        $this->assertSame($template->id, $audit->details['template_id']);
+        $this->assertSame($template->name, $audit->details['template_name']);
+        $this->assertSame('draft deleted', $audit->details['reason']);
+    }
+
+    public function test_deleting_a_template_draft_preserves_other_versions(): void
+    {
+        $published = ProposalProcessTemplateVersion::factory()->published()->create();
+        $draft = ProposalProcessTemplateVersion::factory()->create([
+            'template_id' => $published->template_id,
+            'version_number' => $published->version_number + 1,
+        ]);
+
+        $this->actingAs($this->osa)
+            ->delete(route('dashboard.proposal-process-template-versions.destroy', $draft))
+            ->assertSessionHasNoErrors();
+
+        $this->assertModelMissing($draft);
+        $this->assertModelExists($published);
+        $this->assertModelExists($published->template);
+    }
+
+    public function test_an_empty_template_is_preserved_when_publication_history_exists(): void
+    {
+        $draft = ProposalProcessTemplateVersion::factory()->create();
+        AuditLog::create([
+            'target_id' => fake()->uuid(),
+            'admin_id' => $this->osa->id,
+            'action' => 'publish-proposal-process-template-version',
+            'details' => ['template_id' => $draft->template_id],
+        ]);
+
+        $this->actingAs($this->osa)
+            ->delete(route('dashboard.proposal-process-template-versions.destroy', $draft))
+            ->assertSessionHasNoErrors();
+
+        $this->assertModelMissing($draft);
+        $this->assertModelExists($draft->template);
+    }
+
+    #[DataProvider('protectedTemplateVersions')]
+    public function test_protected_template_versions_cannot_be_deleted(string $state): void
+    {
+        $version = $state === 'published' || $state === 'retired'
+            ? ProposalProcessTemplateVersion::factory()->published()->create()
+            : ProposalProcessTemplateVersion::factory()->create();
+        match ($state) {
+            'retired' => $version->update(['status' => ProposalProcessTemplateVersion::STATUS_RETIRED, 'retired_at' => now()]),
+            'run' => ProposalWorkflowRun::factory()->for(Event::factory()->for(Organization::create([
+                'name' => 'Run Organizer',
+                'acronym' => 'RO',
+                'type' => 'academic_unit',
+            ])))->create(['template_version_id' => $version->id]),
+            'active rule' => ProposalTemplateApplicabilityRule::factory()->create(['template_version_id' => $version->id]),
+            'publication marker' => $version->update(['published_at' => now()]),
+            default => null,
+        };
+        $url = route('dashboard.proposal-process-template-versions.destroy', $version);
+
+        $this->actingAs($this->osa)
+            ->get(route('dashboard.proposal-process-templates.index', ['version' => $version->id]))
+            ->assertOk()->assertDontSee('action="'.$url.'"', false);
+        $this->deleteJson($url)->assertUnprocessable()->assertJsonValidationErrors('version');
+        $this->assertModelExists($version);
+    }
+
+    public static function protectedTemplateVersions(): array
+    {
+        return [['published'], ['retired'], ['run'], ['active rule'], ['publication marker']];
+    }
+
+    public function test_non_osa_cannot_delete_a_template_draft(): void
+    {
+        $version = ProposalProcessTemplateVersion::factory()->create();
+        $student = User::factory()->create()->assignRole('Student');
+
+        $this->actingAs($student)
+            ->delete(route('dashboard.proposal-process-template-versions.destroy', $version))
+            ->assertForbidden();
+
+        $this->assertModelExists($version);
     }
 
     public function test_osa_can_create_and_edit_a_template_draft_with_steps_prerequisites_and_rules(): void

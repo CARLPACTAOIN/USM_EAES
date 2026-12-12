@@ -791,7 +791,7 @@ class DemoScenarioSeeder extends Seeder
             $organization = $this->organization($name.' (Demo)', 'PPA-'.strtoupper($status), 'administrative_office', $department);
             $proponent = $this->account('scenario.ppa.'.$status.'@usm.edu.ph', $name.' Coordinator');
             $this->assignment($proponent, 'Office Event Admin', $event->schoolYear, $osa, $organization);
-            $scopes->createParticipantScopes($event, 'organization', [$organization->id], [], 'self_scanning', $status !== 'not_required', true);
+            $scopes->createParticipantScopes($event, $officeAdmin, 'organization', [$organization->id], [], 'self_scanning', $status !== 'not_required', true);
             $scope = $event->participationScopes()->where('organization_id', $organization->id)->sole();
             if ($status === 'not_required') {
                 continue;

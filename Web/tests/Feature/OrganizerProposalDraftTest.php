@@ -2,12 +2,17 @@
 
 namespace Tests\Feature;
 
+use App\Models\AuditLog;
+use App\Models\CanonicalPpaAttachment;
 use App\Models\CanonicalPpaPacket;
 use App\Models\College;
 use App\Models\Event;
+use App\Models\EventParticipationScope;
+use App\Models\EventPermitVersion;
 use App\Models\Organization;
 use App\Models\OrganizationOfficer;
 use App\Models\OrganizationOfficerRoster;
+use App\Models\ProposalWorkflowRun;
 use App\Models\SchoolYear;
 use App\Models\University;
 use App\Models\User;
@@ -18,8 +23,11 @@ use App\Support\EventEvaluationForm;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class OrganizerProposalDraftTest extends TestCase
@@ -64,6 +72,159 @@ class OrganizerProposalDraftTest extends TestCase
         ]);
 
         $this->organizerAdmin = $this->createOrganizerAdmin($this->organizer, 'organizer');
+    }
+
+    public function test_a_verified_officer_can_delete_a_private_draft_and_its_files_and_keep_the_audit(): void
+    {
+        Storage::fake('local');
+        $event = $this->startDraft();
+        $this->verifyDraftOfficer($event);
+        $paths = ['proposal-documents/draft.pdf', 'venue-confirmations/draft.pdf', 'ppa-attachments/draft.pdf'];
+        foreach ($paths as $path) {
+            Storage::put($path, 'draft content');
+        }
+        $event->update([
+            'title' => 'Draft for deletion',
+            'proposal_document_path' => $paths[0],
+            'venue_confirmation_document_path' => $paths[1],
+        ]);
+        $packet = $event->canonicalPpaPacket;
+        $attachment = CanonicalPpaAttachment::factory()->for($packet, 'packet')->create(['path' => $paths[2]]);
+        $scope = $event->participationScopes()->create([
+            'organization_id' => $event->organization_id,
+            'participation_role' => EventParticipationScope::ROLE_ORGANIZER,
+            'ppa_status' => EventParticipationScope::PPA_DRAFT,
+        ]);
+        $day = $event->eventDays()->create(['day_number' => 1, 'date' => today(), 'start_time' => '08:00', 'end_time' => '12:00']);
+        $session = $day->sessions()->create([
+            'session_number' => 1,
+            'name' => 'Morning session',
+            'start_time' => '08:00',
+            'end_time' => '12:00',
+        ]);
+        $url = route('dashboard.proposal-drafts.destroy', $event);
+
+        $this->get(route('dashboard.proposal-drafts.edit', $event))
+            ->assertOk()->assertSee('action="'.$url.'"', false)->assertSee('data-confirm-destructive', false);
+        $this->delete($url)
+            ->assertRedirect(route('dashboard.events'))->assertSessionHas('success', 'Proposal draft deleted.');
+
+        foreach ([$event, $packet, $attachment, $scope, $day, $session] as $record) {
+            $this->assertModelMissing($record);
+        }
+        Storage::assertMissing($paths);
+        $audit = AuditLog::where('target_id', $event->id)->where('action', 'delete-organizer-proposal-draft')->sole();
+        $this->assertSame($this->organizerAdmin->id, $audit->admin_id);
+        $this->assertSame($event->title, $audit->details['title']);
+        $this->assertSame($this->organizer->id, $audit->details['organization_id']);
+        $this->assertSame('draft deleted', $audit->details['reason']);
+    }
+
+    #[DataProvider('protectedDraftStates')]
+    public function test_a_protected_proposal_cannot_be_deleted(string $state): void
+    {
+        $event = $this->startDraft();
+        $this->verifyDraftOfficer($event, OrganizationOfficer::POSITION_PRESIDENT);
+
+        match ($state) {
+            'run' => ProposalWorkflowRun::factory()->for($event)->create(),
+            'submission marker' => $event->participationScopes()->create([
+                'organization_id' => $event->organization_id,
+                'participation_role' => EventParticipationScope::ROLE_ORGANIZER,
+                'submitted_at' => now(),
+            ]),
+            'submission audit' => AuditLog::create([
+                'target_id' => $event->id,
+                'admin_id' => $this->organizerAdmin->id,
+                'action' => 'event-proposal-submitted',
+            ]),
+            'invitation' => $event->participationScopes()->create([
+                'participation_role' => EventParticipationScope::ROLE_PARTICIPANT,
+                'status' => EventParticipationScope::STATUS_REVOKED,
+            ]),
+            'notification' => $this->organizerAdmin->notifications()->forceCreate([
+                'id' => (string) Str::uuid(),
+                'id' => (string) Str::uuid(),
+                'type' => 'event-update',
+                'data' => ['event_id' => $event->id],
+            ]),
+            default => $event->update(['status' => $state]),
+        };
+
+        $url = route('dashboard.proposal-drafts.destroy', $event);
+        $this->get(route('dashboard.proposal-drafts.edit', $event))->assertOk()->assertDontSee('action="'.$url.'"', false);
+        $this->deleteJson($url)->assertUnprocessable()->assertJsonValidationErrors('delete_draft');
+        $this->assertModelExists($event);
+        $this->assertDatabaseMissing('audit_logs', ['target_id' => $event->id, 'action' => 'delete-organizer-proposal-draft']);
+    }
+
+    public static function protectedDraftStates(): array
+    {
+        return [
+            [Event::STATUS_SUBMITTED],
+            [Event::STATUS_REVISION_REQUESTED],
+            [Event::STATUS_APPROVED],
+            ['run'],
+            ['submission marker'],
+            ['submission audit'],
+            ['invitation'],
+            ['notification'],
+        ];
+    }
+
+    public function test_only_a_verified_officer_with_editor_access_can_delete_a_draft(): void
+    {
+        $event = $this->startDraft();
+        $url = route('dashboard.proposal-drafts.destroy', $event);
+        $this->get(route('dashboard.proposal-drafts.edit', $event))->assertOk()->assertDontSee('action="'.$url.'"', false);
+        $this->delete($url)->assertForbidden();
+        $this->verifyDraftOfficer($event);
+
+        $outsider = $this->createOrganizerAdmin(Organization::create([
+            'college_id' => $this->organizer->college_id,
+            'name' => 'Other Society',
+            'acronym' => 'OS',
+            'type' => 'society',
+            'status' => 'active',
+        ]), 'outsider');
+        $osa = $this->grantOsaAuthority(User::factory()->create());
+        $student = User::factory()->create()->assignRole('Student');
+        foreach ([$outsider, $osa, $student] as $user) {
+            $this->actingAs($user)->delete($url)->assertForbidden();
+        }
+        $this->assertModelExists($event);
+    }
+
+    public function test_deleting_a_draft_preserves_files_referenced_by_another_record(): void
+    {
+        Storage::fake('local');
+        $event = $this->startDraft();
+        $this->verifyDraftOfficer($event);
+        $path = 'ppa-attachments/shared.pdf';
+        Storage::put($path, 'shared');
+        $event->update(['proposal_document_path' => $path]);
+        $otherEvent = Event::factory()->create();
+        $otherEvent->participationScopes()->create(['ppa_softcopy_path' => $path]);
+
+        $this->delete(route('dashboard.proposal-drafts.destroy', $event))->assertSessionHasNoErrors();
+
+        $this->assertModelMissing($event);
+        Storage::assertExists($path);
+    }
+
+    private function verifyDraftOfficer(Event $event, string $position = OrganizationOfficer::POSITION_SECRETARY): void
+    {
+        $roster = OrganizationOfficerRoster::create([
+            'organization_id' => $event->organization_id,
+            'school_year_id' => $event->school_year_id,
+            'status' => OrganizationOfficerRoster::STATUS_VERIFIED,
+            'verified_at' => now(),
+        ]);
+        $roster->officers()->create([
+            'user_id' => $this->organizerAdmin->id,
+            'position_key' => $position,
+            'position_title' => ucfirst($position),
+        ]);
     }
 
     public function test_an_organizer_can_start_an_empty_draft_without_creating_downstream_records(): void
@@ -370,6 +531,92 @@ class OrganizerProposalDraftTest extends TestCase
         $this->assertSame('on-campus', $event->location_type);
         $this->assertSame($venue->id, $event->venue_id);
         $this->assertNull($event->venue_confirmation_office);
+    }
+
+    public function test_switching_a_draft_to_campus_clears_evidence_and_deletes_files_after_commit(): void
+    {
+        Storage::fake('local');
+        $event = $this->startDraft();
+        $save = route('dashboard.proposal-drafts.save', $event);
+
+        $this->actingAs($this->organizerAdmin)->patchJson($save, [
+            'location_type' => 'off-campus',
+            'venue_confirmation_office' => 'External office',
+            'venue_confirmation_date' => today()->toDateString(),
+            'venue_confirmation_reference_number' => 'VC-120',
+            'venue_confirmation_document' => UploadedFile::fake()->create('external-evidence.pdf', 10, 'application/pdf'),
+        ])->assertOk();
+
+        $event->refresh();
+        $packet = $event->canonicalPpaPacket;
+        $path = $event->venue_confirmation_document_path;
+        $this->assertSame($path, $packet->venue_confirmation_document_path);
+
+        DB::transaction(function () use ($save, $path): void {
+            $this->patchJson($save, [
+                'canonical_packet' => ['location_type' => 'on-campus'],
+                'venue_confirmation_office' => 'Ignore this',
+                'venue_confirmation_document' => UploadedFile::fake()->create('ignore-this.pdf'),
+            ])->assertOk();
+
+            Storage::assertExists($path);
+        });
+
+        $event->refresh();
+        $this->assertSame('on-campus', $event->location_type);
+        $this->assertSame('on-campus', $event->canonicalPpaPacket->location_type);
+        foreach (['office', 'date', 'reference_number', 'document_path', 'document_original_name'] as $field) {
+            $this->assertNull($event->{'venue_confirmation_'.$field});
+            $this->assertNull($event->canonicalPpaPacket->{'venue_confirmation_'.$field});
+        }
+        $this->assertFalse($packet->attachments()->where('attachment_type', CanonicalPpaAttachment::TYPE_VENUE_CONFIRMATION)->exists());
+        Storage::assertMissing($path);
+        $this->assertSame([], Storage::allFiles());
+    }
+
+    public function test_switching_a_revision_preserves_evidence_referenced_only_by_a_historical_snapshot(): void
+    {
+        Storage::fake('local');
+        $event = $this->startDraft();
+        $event->update(['status' => Event::STATUS_REVISION_REQUESTED, 'location_type' => 'off-campus']);
+        $path = 'events/venue-confirmations/historical.pdf';
+        Storage::put($path, 'original confirmation');
+        $event->canonicalPpaPacket->update([
+            'location_type' => 'off-campus',
+            'venue_confirmation_document_path' => $path,
+            'venue_confirmation_document_original_name' => 'historical.pdf',
+        ]);
+        $historical = EventPermitVersion::factory()->for($event)->create([
+            'location_type' => 'off-campus',
+            'confirmation_document_path' => null,
+            'evidence_snapshot' => ['attachments' => [['attachment_type' => 'venue_confirmation', 'path' => $path]]],
+            'superseded_at' => now(),
+        ]);
+
+        Sanctum::actingAs($this->organizerAdmin);
+        $this->patchJson('/api/v1/proposal-drafts/'.$event->id, ['location_type' => 'online'])->assertOk();
+
+        $this->assertNull($event->fresh()->canonicalPpaPacket->venue_confirmation_document_path);
+        $this->assertSame($path, $historical->fresh()->evidence_snapshot['attachments'][0]['path']);
+        Storage::assertExists($path);
+    }
+
+    public function test_previews_ignore_legacy_confirmation_evidence_on_an_on_campus_draft(): void
+    {
+        $event = $this->startDraft();
+        $event->update(['title' => 'Campus Draft', 'location_type' => 'on-campus']);
+        $packet = $event->canonicalPpaPacket;
+        $packet->update(['location_type' => 'off-campus', 'venue_confirmation_office' => 'Stale Evidence Office']);
+        $packet->attachments()->create([
+            'attachment_type' => CanonicalPpaAttachment::TYPE_VENUE_CONFIRMATION,
+            'path' => 'venue-confirmations/stale-evidence.pdf',
+            'original_name' => 'stale-evidence.pdf',
+        ]);
+
+        foreach (['proposal-preview', 'permit-preview'] as $preview) {
+            $this->actingAs($this->organizerAdmin)->get(route('dashboard.events.'.$preview, $event))
+                ->assertOk()->assertDontSee('Stale Evidence Office')->assertDontSee('stale-evidence.pdf');
+        }
     }
 
     public function test_supporting_and_proposal_document_uploads_and_clearing(): void

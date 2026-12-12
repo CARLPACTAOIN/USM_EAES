@@ -18,7 +18,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -253,7 +253,7 @@ class AdminAccessController extends Controller
             'college_id' => ['nullable', 'uuid', 'exists:colleges,id'],
             'academic_year' => ['nullable', 'string', 'max:20'],
             'term_start' => ['nullable', 'date'],
-            'term_end' => ['nullable', 'date', 'after_or_equal:term_start'],
+            'term_end' => ['nullable', 'date', ...($request->input('role') === 'Venue Custodian' ? [] : ['after_or_equal:term_start'])],
             'position_title' => ['nullable', 'string', 'max:120'],
             'is_primary_admin' => ['nullable', 'boolean'],
         ]);
@@ -269,21 +269,23 @@ class AdminAccessController extends Controller
             return redirect()->back()->withErrors($validator)->withInput();
         }
 
-        $targetUser = $this->resolveOrCreateUser($request);
-        [$organization, $college] = $this->resolveAssignmentScope($request);
+        DB::transaction(function () use ($defaultYear, $request, $service, $validator): void {
+            $targetUser = $this->resolveOrCreateUser($request);
+            [$organization, $college] = $this->resolveAssignmentScope($request);
 
-        $service->createAssignment(
-            user: $targetUser,
-            roleName: $request->input('role'),
-            organization: $organization,
-            college: $college,
-            academicYear: $validator->validated()['academic_year'] ?? $defaultYear ?? AdminAssignment::YEAR_UNASSIGNED,
-            termStart: $request->input('term_start'),
-            termEnd: $request->input('term_end'),
-            positionTitle: $request->input('position_title'),
-            approvedBy: $request->user(),
-            isPrimaryAdmin: $request->input('role') === 'Venue Custodian' ? false : $request->boolean('is_primary_admin', true)
-        );
+            $service->createAssignment(
+                user: $targetUser,
+                roleName: $request->input('role'),
+                organization: $organization,
+                college: $college,
+                academicYear: $validator->validated()['academic_year'] ?? $defaultYear ?? AdminAssignment::YEAR_UNASSIGNED,
+                termStart: $request->input('term_start'),
+                termEnd: $request->input('term_end'),
+                positionTitle: $request->input('position_title'),
+                approvedBy: $request->user(),
+                isPrimaryAdmin: $request->input('role') === 'Venue Custodian' ? false : $request->boolean('is_primary_admin', true)
+            );
+        });
 
         return redirect()->route('dashboard.admin-users', ['tab' => $request->input('role') === 'Venue Custodian' ? 'approvers' : 'organization-admins'])
             ->with('success', 'Admin assignment activated.');
@@ -522,12 +524,9 @@ class AdminAccessController extends Controller
         }
 
         if ($role === 'Venue Custodian') {
-            $academicYear = $request->input('academic_year') ?? $defaultYear;
+            $academicYear = $request->input('academic_year', $defaultYear);
             if (! is_string($academicYear) || ! SchoolYear::where('label', $academicYear)->exists()) {
                 $validator->errors()->add('academic_year', 'Select an existing School Year for the Custodian assignment.');
-            }
-            if ($request->filled('term_start') && ! $validator->errors()->has('term_start') && Carbon::parse($request->input('term_start'))->isFuture()) {
-                $validator->errors()->add('term_start', 'Custodian assignments must start today or earlier.');
             }
         }
 

@@ -24,6 +24,24 @@ class ParticipationScopeService
         private readonly EventNotificationService $notifications,
     ) {}
 
+    public function canInviteParticipants(Event $event, User $actor): bool
+    {
+        if (! $this->organizerTypeCanInvite($event)
+            || ! $actor->can('invite-participant-scopes')
+            || ! $actor->can('create-proposals')) {
+            return false;
+        }
+
+        $scope = $this->adminScopes->forUser($actor);
+
+        return $scope !== null && $scope->organizationId === $event->organization_id && $scope->canAccessEvent($event);
+    }
+
+    private function organizerTypeCanInvite(Event $event): bool
+    {
+        return in_array($event->organization?->type, ['usg', 'lsg', 'academic_unit', 'administrative_office'], true);
+    }
+
     public function ensureOrganizerScope(Event $event): EventParticipationScope
     {
         $event->loadMissing('organization');
@@ -74,6 +92,7 @@ class ParticipationScopeService
      */
     public function createParticipantScopes(
         Event $event,
+        User $actor,
         string $audienceMode,
         array $organizationIds,
         array $collegeIds,
@@ -84,6 +103,8 @@ class ParticipationScopeService
         ?string $participantNameSnapshot = null,
         array $departmentIds = [],
     ): array {
+        abort_unless($this->canInviteParticipants($event, $actor), 403);
+
         $organizationIds = collect($organizationIds)->filter()->unique()->values();
         $collegeIds = collect($collegeIds)->filter()->unique()->values();
         $departmentIds = collect($departmentIds)->filter()->unique()->values();
@@ -264,7 +285,7 @@ class ParticipationScopeService
         ];
     }
 
-    public function syncParticipantScopeFromLinkedEvent(Event $parentEvent, Event $linkedEvent): EventParticipationScope
+    public function syncParticipantScopeFromLinkedEvent(Event $parentEvent, Event $linkedEvent, User $actor): EventParticipationScope
     {
         $linkedEvent->loadMissing('organization');
         $organization = $linkedEvent->organization;
@@ -273,30 +294,43 @@ class ParticipationScopeService
             throw new DomainException('The linked event must have an organizer before it can join a parent permit.');
         }
 
+        if ($organization->id === $parentEvent->organization_id || $linkedEvent->id === $parentEvent->id) {
+            throw new DomainException('The organizer is already included through the organizer attendance scope.');
+        }
+
+        abort_unless($this->organizerTypeCanInvite($parentEvent), 403);
+
         try {
-            return DB::transaction(function () use ($linkedEvent, $organization, $parentEvent): EventParticipationScope {
-                $parentScope = $this->ensureOrganizerScope($parentEvent);
-                $participantScope = $parentEvent->participationScopes()->firstOrCreate([
+            return DB::transaction(function () use ($actor, $linkedEvent, $organization, $parentEvent): EventParticipationScope {
+                $identity = [
                     'participation_role' => EventParticipationScope::ROLE_PARTICIPANT,
                     'organization_id' => $organization->id,
                     'status' => EventParticipationScope::STATUS_ACTIVE,
-                ], [
-                    'parent_scope_id' => $parentScope->id,
-                    'linked_event_id' => $linkedEvent->id,
-                    'school_year_id' => $parentEvent->school_year_id ?: $linkedEvent->school_year_id,
-                    'participant_type' => $this->participantTypeForOrganization($organization),
-                    'college_id' => $organization->college_id,
-                    'department_id' => $linkedEvent->department_id ?: $organization->department_id,
-                    'participant_name_snapshot' => $this->participantName($organization, 'Participant'),
-                    'ppa_required' => true,
-                    'ppa_status' => $this->ppaStatusFromEventStatus($linkedEvent->status),
-                    'ppa_softcopy_path' => $linkedEvent->proposal_document_path,
-                    'ppa_softcopy_original_name' => $linkedEvent->proposal_document_original_name,
-                    'late_cutoff_min' => $linkedEvent->event_late_cutoff_min,
-                    'approved_at' => in_array($linkedEvent->status, [Event::STATUS_APPROVED, Event::STATUS_COMPLETED], true) ? now() : null,
-                    'capture_mode' => 'self_scanning',
-                    'analytics_rollup_enabled' => true,
-                ]);
+                ];
+                $participantScope = $parentEvent->participationScopes()->where($identity)->first();
+
+                if (! $participantScope) {
+                    // Linking may fulfill an existing invitation. Creating one requires parent organizer authority.
+                    abort_unless($this->canInviteParticipants($parentEvent, $actor), 403);
+                    $parentScope = $this->ensureOrganizerScope($parentEvent);
+                    $participantScope = $parentEvent->participationScopes()->firstOrCreate($identity, [
+                        'parent_scope_id' => $parentScope->id,
+                        'linked_event_id' => $linkedEvent->id,
+                        'school_year_id' => $parentEvent->school_year_id ?: $linkedEvent->school_year_id,
+                        'participant_type' => $this->participantTypeForOrganization($organization),
+                        'college_id' => $organization->college_id,
+                        'department_id' => $linkedEvent->department_id ?: $organization->department_id,
+                        'participant_name_snapshot' => $this->participantName($organization, 'Participant'),
+                        'ppa_required' => true,
+                        'ppa_status' => $this->ppaStatusFromEventStatus($linkedEvent->status),
+                        'ppa_softcopy_path' => $linkedEvent->proposal_document_path,
+                        'ppa_softcopy_original_name' => $linkedEvent->proposal_document_original_name,
+                        'late_cutoff_min' => $linkedEvent->event_late_cutoff_min,
+                        'approved_at' => in_array($linkedEvent->status, [Event::STATUS_APPROVED, Event::STATUS_COMPLETED], true) ? now() : null,
+                        'capture_mode' => 'self_scanning',
+                        'analytics_rollup_enabled' => true,
+                    ]);
+                }
 
                 if ($participantScope->wasRecentlyCreated || $participantScope->linked_event_id === $linkedEvent->id) {
                     return $participantScope;

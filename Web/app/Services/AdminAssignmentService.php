@@ -10,6 +10,7 @@ use App\Models\Organization;
 use App\Models\SchoolYear;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -274,13 +275,20 @@ class AdminAssignmentService
                 }
             }
 
-            if ($isPrimaryAdmin) {
-                $this->assertPrimarySlotAvailable($roleName, $organization, $college, $academicYear);
-            }
+            $schoolYear = SchoolYear::firstWhere('label', $academicYear);
 
-            $schoolYear = in_array($academicYear, [self::INSTITUTIONAL_TERM, AdminAssignment::YEAR_UNASSIGNED], true)
-                ? null
-                : (SchoolYear::firstWhere('label', $academicYear) ?? SchoolYear::active());
+            if ($roleName === 'Venue Custodian') {
+                [$termStart, $termEnd] = $this->prepareCustodianAssignment($user, $schoolYear, $termStart, $termEnd);
+                $isPrimaryAdmin = false;
+            } else {
+                $schoolYear = in_array($academicYear, [self::INSTITUTIONAL_TERM, AdminAssignment::YEAR_UNASSIGNED], true)
+                    ? null
+                    : ($schoolYear ?? SchoolYear::active());
+
+                if ($isPrimaryAdmin) {
+                    $this->assertPrimarySlotAvailable($roleName, $organization, $college, $academicYear);
+                }
+            }
 
             $assignment = AdminAssignment::create([
                 'user_id' => $user->id,
@@ -319,6 +327,44 @@ class AdminAssignmentService
 
             return $assignment;
         });
+    }
+
+    /** Validate a custodian grant while holding the target user's lock in the caller's transaction. */
+    public function prepareCustodianAssignment(User $user, ?SchoolYear $schoolYear, ?string $termStart, ?string $termEnd, string $personField = 'email'): array
+    {
+        if (! $schoolYear) {
+            throw ValidationException::withMessages(['academic_year' => 'Select an existing School Year for the Custodian assignment.']);
+        }
+
+        $start = $termStart === null ? $schoolYear->starts_on : Carbon::parse($termStart)->startOfDay();
+        $end = $termEnd === null ? $schoolYear->ends_on : Carbon::parse($termEnd)->startOfDay();
+        $errors = [];
+
+        if ($start->lt($schoolYear->starts_on)) {
+            $errors['term_start'] = 'The term start must be on or after the School Year starts.';
+        }
+        if ($end->gt($schoolYear->ends_on)) {
+            $errors['term_end'] = 'The term end must be on or before the School Year ends.';
+        } elseif ($end->lt($start)) {
+            $errors['term_end'] = 'The term end must be on or after the term start.';
+        }
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        User::whereKey($user->id)->lockForUpdate()->firstOrFail();
+
+        if (AdminAssignment::query()
+            ->where('user_id', $user->id)
+            ->where('role_name', 'Venue Custodian')
+            ->where('status', AdminAssignment::STATUS_ACTIVE)
+            ->where(fn (Builder $query) => $query->where('school_year_id', $schoolYear->id)
+                ->orWhere(fn (Builder $legacy) => $legacy->whereNull('school_year_id')->where('academic_year', $schoolYear->label)))
+            ->exists()) {
+            throw ValidationException::withMessages([$personField => 'This person already has an active Venue Custodian assignment for this School Year.']);
+        }
+
+        return [$start->toDateString(), $end->toDateString()];
     }
 
     public function revokeAssignment(AdminAssignment $assignment, User $revokedBy, ?string $reason = null): void

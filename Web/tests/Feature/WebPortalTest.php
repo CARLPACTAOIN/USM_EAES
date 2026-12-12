@@ -77,7 +77,7 @@ class WebPortalTest extends TestCase
     {
         $permissions = [
             'manage-organizations', 'approve-proposals', 'approve-security-clearance', 'view-all-analytics',
-            'manage-global-settings', 'create-proposals',
+            'manage-global-settings', 'create-proposals', 'invite-participant-scopes',
             'assign-scanners-own', 'set-attendance-policy', 'set-late-threshold', 'view-own-analytics',
             'view-college-analytics', 'view-constituent-data',
             'scan-qr-codes', 'manual-entry-id', 'register-profile',
@@ -98,6 +98,8 @@ class WebPortalTest extends TestCase
             ->syncPermissions(['create-proposals', 'assign-scanners-own', 'set-attendance-policy', 'view-own-analytics']);
         Role::firstOrCreate(['name' => 'LSG Admin', 'guard_name' => 'web'])
             ->syncPermissions(['create-proposals', 'set-attendance-policy', 'view-college-analytics', 'view-constituent-data']);
+        Role::firstOrCreate(['name' => 'Academic Unit Admin', 'guard_name' => 'web'])
+            ->syncPermissions(['create-proposals', 'invite-participant-scopes', 'assign-scanners-own', 'set-attendance-policy', 'view-college-analytics', 'view-constituent-data']);
         Role::firstOrCreate(['name' => 'Chief Security', 'guard_name' => 'web'])
             ->syncPermissions(['approve-security-clearance']);
     }
@@ -3175,7 +3177,8 @@ class WebPortalTest extends TestCase
     public function test_participant_audience_builder_renders_batch_controls(): void
     {
         $h = $this->createHierarchy();
-        $organizerAdmin = $this->createAdmin('Society Admin', $h['org']);
+        $h['org']->update(['type' => 'academic_unit']);
+        $organizerAdmin = $this->createAdmin('Academic Unit Admin', $h['org']);
 
         $event = Event::create([
             'organization_id' => $h['org']->id,
@@ -3254,7 +3257,8 @@ class WebPortalTest extends TestCase
     public function test_participant_audience_builder_creates_org_college_and_all_scopes(): void
     {
         $h = $this->createHierarchy();
-        $organizerAdmin = $this->createAdmin('Society Admin', $h['org']);
+        $h['org']->update(['type' => 'academic_unit']);
+        $organizerAdmin = $this->createAdmin('Academic Unit Admin', $h['org']);
 
         $otherCollege = College::create([
             'university_id' => $h['uni']->id,
@@ -3857,7 +3861,8 @@ class WebPortalTest extends TestCase
     public function test_participant_scope_invitation_creates_in_app_notification_for_invited_admin(): void
     {
         $h = $this->createHierarchy();
-        $organizerAdmin = $this->createAdmin('Society Admin', $h['org']);
+        $h['org']->update(['type' => 'academic_unit']);
+        $organizerAdmin = $this->createAdmin('Academic Unit Admin', $h['org']);
         $partnerOrg = Organization::create([
             'college_id' => $h['college']->id,
             'name' => 'Notification Partner Society',
@@ -3904,7 +3909,8 @@ class WebPortalTest extends TestCase
     public function test_draft_participant_scope_notifications_wait_until_parent_submission(): void
     {
         $h = $this->createHierarchy();
-        $organizerAdmin = $this->createAdmin('Society Admin', $h['org']);
+        $h['org']->update(['type' => 'academic_unit']);
+        $organizerAdmin = $this->createAdmin('Academic Unit Admin', $h['org']);
         $partnerOrg = Organization::create([
             'college_id' => $h['college']->id,
             'name' => 'Deferred Partner Society',
@@ -4254,7 +4260,8 @@ class WebPortalTest extends TestCase
     public function test_livewire_participant_scope_builder_creates_organization_scopes(): void
     {
         $h = $this->createHierarchy();
-        $organizerAdmin = $this->createAdmin('Society Admin', $h['org']);
+        $h['org']->update(['type' => 'academic_unit']);
+        $organizerAdmin = $this->createAdmin('Academic Unit Admin', $h['org']);
         $partnerOrg = Organization::create([
             'college_id' => $h['college']->id,
             'name' => 'Livewire Builder Partner',
@@ -4304,7 +4311,8 @@ class WebPortalTest extends TestCase
     public function test_livewire_participant_scope_builder_creates_college_and_all_scopes(): void
     {
         $h = $this->createHierarchy();
-        $organizerAdmin = $this->createAdmin('Society Admin', $h['org']);
+        $h['org']->update(['type' => 'academic_unit']);
+        $organizerAdmin = $this->createAdmin('Academic Unit Admin', $h['org']);
         $otherCollege = College::create([
             'university_id' => $h['uni']->id,
             'name' => 'College of Livewire Arts',
@@ -4778,13 +4786,13 @@ class WebPortalTest extends TestCase
         $h = $this->createHierarchy();
         $organizerOrg = Organization::create([
             'college_id' => $h['college']->id,
-            'name' => 'Organizer Society',
+            'name' => 'Organizer Academic Unit',
             'acronym' => 'ORGZ',
-            'type' => 'society',
+            'type' => 'academic_unit',
         ]);
         $organizerOrg->programs()->attach($h['program']->id);
 
-        $admin = $this->createAdmin('Society Admin', $organizerOrg);
+        $admin = $this->createAdmin('Academic Unit Admin', $organizerOrg);
         $student = $this->createStudent($organizerOrg);
         $student->update([
             'student_id_number' => '2024-03001',

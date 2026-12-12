@@ -90,6 +90,8 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/', [PortalController::class, 'index'])->name('portal');
         Route::get('/profile', [PortalController::class, 'profile'])->name('portal.profile');
         Route::post('/profile', [PortalController::class, 'updateProfile'])->name('portal.profile.update');
+        Route::post('/profile/organizations', [PortalController::class, 'addOtherOrganization'])->name('portal.profile.organizations.store');
+        Route::delete('/profile/organizations/{membership}', [PortalController::class, 'removeOtherOrganization'])->whereUuid('membership')->name('portal.profile.organizations.destroy');
         Route::get('/evaluations', [PortalController::class, 'evaluations'])->name('portal.evaluations');
         Route::get('/evaluations/{event}', [PortalController::class, 'evaluation'])->name('portal.evaluation');
         Route::post('/evaluations', [PortalController::class, 'submitEvaluation'])->name('portal.evaluation.submit');
@@ -122,6 +124,7 @@ Route::middleware(['auth'])->group(function () {
             Route::post('/proposal-drafts', [OrganizerProposalDraftController::class, 'start'])->name('dashboard.proposal-drafts.start');
             Route::get('/proposal-drafts/{event}/edit', [OrganizerProposalDraftController::class, 'edit'])->name('dashboard.proposal-drafts.edit');
             Route::patch('/proposal-drafts/{event}', [OrganizerProposalDraftController::class, 'save'])->name('dashboard.proposal-drafts.save');
+            Route::delete('/proposal-drafts/{event}', [OrganizerProposalDraftController::class, 'destroy'])->name('dashboard.proposal-drafts.destroy');
             Route::post('/events', [DashboardController::class, 'createEvent'])->name('dashboard.events.create');
             Route::post('/events/{event}/update', [DashboardController::class, 'updateEvent'])->name('dashboard.events.update');
             Route::post('/events/{event}/submit', [DashboardController::class, 'submitEvent'])->name('dashboard.events.submit');
@@ -175,6 +178,7 @@ Route::middleware(['auth'])->group(function () {
             Route::get('/proposal-process-templates', [ProposalProcessTemplateController::class, 'index'])->name('dashboard.proposal-process-templates.index');
             Route::post('/proposal-process-templates', [ProposalProcessTemplateController::class, 'store'])->name('dashboard.proposal-process-templates.store');
             Route::put('/proposal-process-template-versions/{version}', [ProposalProcessTemplateController::class, 'update'])->name('dashboard.proposal-process-template-versions.update');
+            Route::delete('/proposal-process-template-versions/{version}', [ProposalProcessTemplateController::class, 'destroy'])->name('dashboard.proposal-process-template-versions.destroy');
             Route::post('/proposal-process-template-versions/{version}/publish', [ProposalProcessTemplateController::class, 'publish'])->name('dashboard.proposal-process-template-versions.publish');
             Route::post('/proposal-process-template-versions/{version}/retire', [ProposalProcessTemplateController::class, 'retire'])->name('dashboard.proposal-process-template-versions.retire');
             Route::post('/proposal-process-template-versions/{version}/draft', [ProposalProcessTemplateController::class, 'createDraft'])->name('dashboard.proposal-process-template-versions.draft');

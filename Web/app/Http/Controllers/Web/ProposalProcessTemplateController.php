@@ -151,6 +151,18 @@ class ProposalProcessTemplateController extends Controller
             ->with('success', 'Approval route version published successfully and is now active.');
     }
 
+    public function destroy(
+        Request $request,
+        ProposalProcessTemplateVersion $version,
+        ProposalProcessTemplateManagementService $service
+    ): RedirectResponse {
+        $this->authorizeOsa($request);
+        $service->deleteDraft($version, $request->user());
+
+        return redirect()->route('dashboard.proposal-process-templates.index')
+            ->with('success', 'Approval route draft deleted.');
+    }
+
     public function retire(
         Request $request,
         ProposalProcessTemplateVersion $version,

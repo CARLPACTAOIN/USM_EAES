@@ -11,6 +11,7 @@ use App\Models\Evaluation;
 use App\Models\Event;
 use App\Models\Organization;
 use App\Models\Program;
+use App\Models\SchoolYear;
 use App\Models\User;
 use App\Services\StudentProfileService;
 use App\Support\EvaluationAnswers;
@@ -19,6 +20,7 @@ use App\Support\EvaluationWindow;
 use App\Support\EventEvaluationForm;
 use App\Support\YearLevels;
 use Carbon\Carbon;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 
@@ -74,6 +76,14 @@ class PortalController extends Controller
     {
         $yearToConfirm = $profiles->schoolYearAwaitingConfirmation($request->user());
         $user = $request->user()->load(['organization', 'college', 'department', 'program.department']);
+        $membershipSchoolYear = $yearToConfirm ?? SchoolYear::active();
+        $otherMemberships = $membershipSchoolYear
+            ? $profiles->otherMemberships($user, $membershipSchoolYear)->with('organization')->get()->sortBy('organization.name')
+            : collect();
+        $canAddOtherMemberships = $membershipSchoolYear && ! $yearToConfirm && $user->college_id && $user->department_id && $user->program_id;
+        $availableOtherOrganizations = $canAddOtherMemberships
+            ? $profiles->availableOtherOrganizations($user, $membershipSchoolYear)->orderBy('name')->get()
+            : collect();
         $colleges = College::orderBy('name')->get();
 
         $departmentsByCollege = [];
@@ -131,7 +141,10 @@ class PortalController extends Controller
 
         $yearLevelOptions = YearLevels::options();
 
-        return view('portal.profile', compact('user', 'colleges', 'departmentsByCollege', 'programsByDepartment', 'orgsByProgram', 'yearLevelOptions', 'yearToConfirm'));
+        return view('portal.profile', compact(
+            'user', 'colleges', 'departmentsByCollege', 'programsByDepartment', 'orgsByProgram', 'yearLevelOptions',
+            'yearToConfirm', 'membershipSchoolYear', 'otherMemberships', 'canAddOtherMemberships', 'availableOtherOrganizations'
+        ));
     }
 
     /**
@@ -143,6 +156,27 @@ class PortalController extends Controller
 
         return redirect()->route('portal.profile')
             ->with('success', 'Profile updated successfully.');
+    }
+
+    public function addOtherOrganization(Request $request, StudentProfileService $profiles): RedirectResponse
+    {
+        $data = $request->validateWithBag('otherOrganizations', [
+            'other_organization_id' => ['required', 'uuid'],
+        ], [
+            'other_organization_id.required' => 'Choose an organization to add.',
+            'other_organization_id.uuid' => 'Choose an organization available to you.',
+        ]);
+
+        $profiles->addOtherOrganization($request->user(), $data['other_organization_id']);
+
+        return redirect()->to(route('portal.profile').'#other-organizations')->with('success', 'Organization added.');
+    }
+
+    public function removeOtherOrganization(Request $request, StudentProfileService $profiles, string $membership): RedirectResponse
+    {
+        $profiles->removeOtherOrganization($request->user(), $membership);
+
+        return redirect()->to(route('portal.profile').'#other-organizations')->with('success', 'Organization removed.');
     }
 
     /**

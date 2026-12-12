@@ -336,6 +336,15 @@
                                                     <span>Publish version</span>
                                                 </button>
                                             </form>
+                                            @if($templateManagement->draftDeletionError($version) === null)
+                                                <form method="POST" action="{{ route('dashboard.proposal-process-template-versions.destroy', $version) }}"
+                                                      data-confirm-title="Delete this approval route draft?" data-confirm-action="Delete draft"
+                                                      data-confirm="This draft version, its steps, and its rules will be deleted permanently." data-confirm-destructive>
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit" class="btn btn-destructive btn-sm">Delete draft</button>
+                                                </form>
+                                            @endif
                                         @else
                                             <form method="POST" action="{{ route('dashboard.proposal-process-template-versions.draft', $version) }}">
                                                 @csrf

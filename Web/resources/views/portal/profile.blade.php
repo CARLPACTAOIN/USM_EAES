@@ -320,6 +320,7 @@
                         </button>
                     </div>
                 </form>
+                @include('portal.partials.other-organizations')
             </div>
 
             <!-- Right Column: Sidebar (Progress and Info) -->

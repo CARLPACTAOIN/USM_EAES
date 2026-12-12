@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Models\Venue;
 use App\Notifications\EventWorkflowNotification;
 use App\Support\EventEvaluationForm;
+use App\Support\VenueConfirmationEvidence;
 use DomainException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -166,13 +167,18 @@ class EventProposalDraftService
         $newDocumentPath = $proposalDocument?->store('proposal-documents');
         $newConfirmationPath = $confirmationDocument?->store('venue-confirmations');
         $oldDocumentPath = $event->proposal_document_path;
-        $oldConfirmationPath = $event->venue_confirmation_document_path;
-        $finalConfirmationPath = $data['location_type'] === 'off-campus'
-            ? ($newConfirmationPath ?: $oldConfirmationPath)
-            : null;
-
         try {
-            $updatedEvent = DB::transaction(function () use ($actor, $confirmationDocument, $data, $event, $isHrEvent, $newConfirmationPath, $newDocumentPath, $oldConfirmationPath, $proposalDocument, $venueData): Event {
+            $updatedEvent = DB::transaction(function () use ($actor, $confirmationDocument, $data, $event, $isHrEvent, $newConfirmationPath, $newDocumentPath, $proposalDocument, $venueData): Event {
+                $event = Event::query()->lockForUpdate()->findOrFail($event->id);
+                if (! in_array($event->status, [Event::STATUS_DRAFT, Event::STATUS_REVISION_REQUESTED], true)) {
+                    throw new DomainException('Only draft or revision-requested proposals can be edited.');
+                }
+
+                $oldConfirmationPath = $event->venue_confirmation_document_path;
+                if ($isHrEvent || $data['location_type'] !== 'off-campus' || $newConfirmationPath) {
+                    VenueConfirmationEvidence::discardAfterCommit($event, $event->canonicalPpaPacket()->first());
+                }
+
                 $documentPath = $newDocumentPath ?: $event->proposal_document_path;
                 $documentOriginalName = $proposalDocument
                     ? $proposalDocument->getClientOriginalName()
@@ -245,10 +251,6 @@ class EventProposalDraftService
 
         if ($newDocumentPath && $oldDocumentPath && $oldDocumentPath !== $newDocumentPath && ! $this->isVersionedFile($oldDocumentPath, 'ppa_document_path')) {
             Storage::delete($oldDocumentPath);
-        }
-
-        if ($oldConfirmationPath && $oldConfirmationPath !== $finalConfirmationPath && ! $this->isVersionedFile($oldConfirmationPath, 'confirmation_document_path')) {
-            Storage::delete($oldConfirmationPath);
         }
 
         return $updatedEvent;
@@ -426,9 +428,9 @@ class EventProposalDraftService
                 'location_type' => $data['location_type'],
                 'venue_id' => $event->venue_id,
                 'location_details' => $this->blankToNull($event->location_details),
-                'venue_confirmation_office' => $this->blankToNull($data['venue_confirmation_office'] ?? null),
-                'venue_confirmation_date' => $this->blankToNull($data['venue_confirmation_date'] ?? null),
-                'venue_confirmation_reference_number' => $this->blankToNull($data['venue_confirmation_reference_number'] ?? null),
+                'venue_confirmation_office' => $this->blankToNull($event->venue_confirmation_office),
+                'venue_confirmation_date' => $event->venue_confirmation_date,
+                'venue_confirmation_reference_number' => $this->blankToNull($event->venue_confirmation_reference_number),
                 'venue_confirmation_document_path' => $this->blankToNull($event->venue_confirmation_document_path),
                 'venue_confirmation_document_original_name' => $this->blankToNull($event->venue_confirmation_document_original_name),
                 'rationale' => $this->blankToNull($packet['rationale'] ?? null),
@@ -443,7 +445,7 @@ class EventProposalDraftService
                 'beneficiaries' => $this->blankToNull($packet['beneficiaries'] ?? ($target['target_participants'] ?? null)),
                 'budget_breakdown' => $this->normalizeBudgetBreakdown($packet['budget_breakdown'] ?? [], $budget),
                 'schedule_summary' => $this->scheduleSummary($data),
-                'venue_summary' => $this->venueSummary($data),
+                'venue_summary' => $this->venueSummary($event),
                 'prepared_by_user_id' => $existingPacket ? $existingPacket->prepared_by_user_id : $actor->id,
             ]
         );
@@ -640,20 +642,16 @@ class EventProposalDraftService
         ];
     }
 
-    /**
-     * @param  array<string, mixed>  $data
-     * @return array<string, mixed>
-     */
-    private function venueSummary(array $data): array
+    /** @return array<string, mixed> */
+    private function venueSummary(Event $event): array
     {
         return [
-            'location_type' => $data['location_type'],
-            'venue_id' => $data['venue_id'] ?? null,
-            'location_details' => $data['location_details'] ?? null,
-            'confirmation_office' => $data['venue_confirmation_office'] ?? null,
-            'confirmation_date' => $data['venue_confirmation_date'] ?? null,
-            'confirmation_reference_number' => $data['venue_confirmation_reference_number'] ?? null,
-            'confirmation_document_path' => $data['venue_confirmation_document_path'] ?? null,
+            'location_type' => $event->location_type,
+            'venue_id' => $event->venue_id,
+            'location_details' => $event->location_details,
+            'confirmation_office' => $event->venue_confirmation_office,
+            'confirmation_date' => $event->venue_confirmation_date?->toDateString(),
+            'confirmation_reference_number' => $event->venue_confirmation_reference_number,
         ];
     }
 }

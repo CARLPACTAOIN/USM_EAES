@@ -63,10 +63,7 @@ class VenueCatalog extends Component
     {
         $this->authorizeAction();
         $validated = $this->validate([
-            'name' => [
-                'required', 'string', 'max:255',
-                Rule::unique('venues', 'name')->where(fn ($query) => $query->where('campus_location', trim($this->campusLocation)))->ignore($this->venueId),
-            ],
+            'name' => ['required', 'string', 'max:255'],
             'campusLocation' => ['required', 'string', 'max:255'],
             'collegeId' => ['nullable', 'uuid', 'exists:colleges,id'],
             'managingOffice' => ['required', 'string', 'max:255'],
@@ -144,7 +141,10 @@ class VenueCatalog extends Component
         return view('livewire.dashboard.venue-catalog', [
             'venues' => $venues,
             'colleges' => College::orderBy('name')->get(),
-            'custodianAssignments' => AdminAssignment::query()->with('user')->currentlyEffective()->where('role_name', 'Venue Custodian')->get(),
+            'custodianAssignments' => AdminAssignment::query()->with('user')->currentlyEffective()
+                ->where('role_name', 'Venue Custodian')
+                ->orderBy('created_at')->orderBy('id')->get()
+                ->unique(fn (AdminAssignment $assignment) => $assignment->user_id.':'.$assignment->academic_year),
         ]);
     }
 

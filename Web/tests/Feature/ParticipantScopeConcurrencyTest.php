@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\Dashboard\EventParticipantScopes;
 use App\Models\College;
 use App\Models\Department;
 use App\Models\Event;
@@ -16,7 +17,10 @@ use Database\Seeders\RolePermissionSeeder;
 use DomainException;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class ParticipantScopeConcurrencyTest extends TestCase
@@ -28,6 +32,98 @@ class ParticipantScopeConcurrencyTest extends TestCase
         parent::setUp();
 
         $this->seed(RolePermissionSeeder::class);
+    }
+
+    #[DataProvider('organizerInvitationCases')]
+    public function test_participant_invitations_require_both_an_eligible_organizer_type_and_permission(
+        string $type, string $role, bool $extraPermission, bool $allowed
+    ): void {
+        $hierarchy = $this->createHierarchy();
+        $organizer = $hierarchy['organizer'];
+        $organizer->update(['type' => $type]);
+        $actor = $this->createAdmin($organizer, $role);
+        if ($extraPermission) {
+            // A grant from another role cannot make this event's organizer type eligible.
+            $actor->givePermissionTo('invite-participant-scopes');
+        }
+
+        $event = $this->createEvent($organizer);
+        $webPartner = $this->createOrganization($hierarchy['college'], 'Web Invitee', 'WEB');
+        $livewirePartner = $this->createOrganization($hierarchy['college'], 'Livewire Invitee', 'WIRE');
+        $response = $this->actingAs($actor)->post(route('dashboard.events.participant-scopes.store', $event), [
+            'organization_id' => $webPartner->id,
+            'capture_mode' => 'self_scanning',
+        ]);
+        $component = Livewire::actingAs($actor)->test(EventParticipantScopes::class, ['eventId' => $event->id]);
+
+        if ($allowed) {
+            $response->assertSessionHas('success');
+            $component->assertSee('wire:submit="addParticipantScopes"', false)
+                ->set('audienceMode', 'organization')
+                ->set('selectedOrganizationIds', [$livewirePartner->id])
+                ->call('addParticipantScopes')
+                ->assertHasNoErrors();
+        } else {
+            $response->assertForbidden();
+            $component->assertDontSee('wire:submit="addParticipantScopes"', false)
+                ->call('addParticipantScopes')->assertForbidden();
+        }
+
+        $this->assertSame($allowed ? 2 : 0, $event->participationScopes()
+            ->where('participation_role', EventParticipationScope::ROLE_PARTICIPANT)->count());
+    }
+
+    public static function organizerInvitationCases(): array
+    {
+        return [
+            'USG' => ['usg', 'USG Admin', false, true],
+            'LSG' => ['lsg', 'LSG Admin', false, true],
+            'academic unit' => ['academic_unit', 'Academic Unit Admin', false, true],
+            'office' => ['administrative_office', 'Office Event Admin', false, true],
+            'society with permission' => ['society', 'Society Admin', true, false],
+            'non-academic organization with permission' => ['non_academic_org', 'Society Admin', true, false],
+            'HR with permission' => ['hr_unit', 'HR Admin', true, false],
+            'eligible type without permission' => ['academic_unit', 'Society Admin', false, false],
+        ];
+    }
+
+    public function test_event_linking_cannot_create_an_uninvited_scope_for_another_organizer(): void
+    {
+        $hierarchy = $this->createHierarchy();
+        $partner = $hierarchy['organizer'];
+        $actor = $this->createAdmin($partner);
+        $actor->givePermissionTo('invite-participant-scopes');
+        $linkedEvent = $this->createEvent($partner);
+        $parentOrganizer = $this->createOrganization($hierarchy['college'], 'Parent LSG', 'PLSG', 'lsg');
+        $parentEvent = $this->createEvent($parentOrganizer);
+        $payload = ['parent_event_id' => $parentEvent->id];
+
+        $this->actingAs($actor)->post(route('dashboard.events.link', $linkedEvent), $payload)->assertForbidden();
+        $this->actingAs($actor, 'sanctum')->postJson("/api/v1/events/{$linkedEvent->id}/link", $payload)->assertForbidden();
+
+        $this->assertNull($linkedEvent->fresh()->parent_event_id);
+        $this->assertFalse($parentEvent->participationScopes()->exists());
+    }
+
+    public function test_invitation_migration_updates_both_guards_on_existing_databases(): void
+    {
+        $migration = require database_path('migrations/2026_12_12_171501_grant_participant_invitation_permissions.php');
+        $migration->down();
+
+        foreach (['web', 'api'] as $guard) {
+            foreach (['USG Admin', 'LSG Admin'] as $role) {
+                $this->assertFalse(Role::findByName($role, $guard)->hasPermissionTo('invite-participant-scopes'));
+            }
+        }
+
+        $migration->up();
+
+        foreach (['web', 'api'] as $guard) {
+            foreach (['USG Admin', 'LSG Admin'] as $role) {
+                $this->assertTrue(Role::findByName($role, $guard)->hasPermissionTo('invite-participant-scopes'));
+            }
+            $this->assertFalse(Role::findByName('Society Admin', $guard)->hasPermissionTo('invite-participant-scopes'));
+        }
     }
 
     public function test_active_scope_unique_indexes_reject_duplicate_identities(): void
@@ -108,6 +204,8 @@ class ParticipantScopeConcurrencyTest extends TestCase
     public function test_participant_scope_creation_is_idempotent_and_preserves_first_writer_configuration(): void
     {
         $hierarchy = $this->createHierarchy();
+        $hierarchy['organizer']->update(['type' => 'academic_unit']);
+        $actor = $this->createAdmin($hierarchy['organizer'], 'Academic Unit Admin');
         $event = $this->createEvent($hierarchy['organizer'], 'Idempotent Audience Event');
         $partner = $this->createOrganization($hierarchy['college'], 'Idempotent Partner', 'IDEMP');
         $recipient = $this->createAdmin($partner);
@@ -115,6 +213,7 @@ class ParticipantScopeConcurrencyTest extends TestCase
 
         $first = $service->createParticipantScopes(
             event: $event,
+            actor: $actor,
             audienceMode: 'organization',
             organizationIds: [$partner->id],
             collegeIds: [],
@@ -124,6 +223,7 @@ class ParticipantScopeConcurrencyTest extends TestCase
         );
         $second = $service->createParticipantScopes(
             event: $event,
+            actor: $actor,
             audienceMode: 'organization',
             organizationIds: [$partner->id],
             collegeIds: [],
@@ -153,13 +253,15 @@ class ParticipantScopeConcurrencyTest extends TestCase
     public function test_mixed_audience_batches_create_non_conflicting_scopes_and_skip_existing_ones(): void
     {
         $hierarchy = $this->createHierarchy();
+        $hierarchy['organizer']->update(['type' => 'academic_unit']);
+        $actor = $this->createAdmin($hierarchy['organizer'], 'Academic Unit Admin');
         $event = $this->createEvent($hierarchy['organizer']);
         $existingPartner = $this->createOrganization($hierarchy['college'], 'Existing Partner', 'EXIST');
         $newPartner = $this->createOrganization($hierarchy['college'], 'New Partner', 'NEW');
         $service = app(ParticipationScopeService::class);
 
-        $service->createParticipantScopes($event, 'organization', [$existingPartner->id], [], 'self_scanning', true, true);
-        $result = $service->createParticipantScopes($event, 'organization', [$existingPartner->id, $newPartner->id], [], 'central_gate', false, false);
+        $service->createParticipantScopes($event, $actor, 'organization', [$existingPartner->id], [], 'self_scanning', true, true);
+        $result = $service->createParticipantScopes($event, $actor, 'organization', [$existingPartner->id, $newPartner->id], [], 'central_gate', false, false);
 
         $this->assertSame(['created_count' => 1, 'skipped_organizer_count' => 0, 'skipped_existing_count' => 1], $result);
         $this->assertSame(2, EventParticipationScope::query()
@@ -172,15 +274,17 @@ class ParticipantScopeConcurrencyTest extends TestCase
     public function test_linked_event_sync_reuses_manual_scope_and_rejects_another_linked_event_for_the_same_organization(): void
     {
         $hierarchy = $this->createHierarchy();
+        $hierarchy['organizer']->update(['type' => 'academic_unit']);
+        $actor = $this->createAdmin($hierarchy['organizer'], 'Academic Unit Admin');
         $parentEvent = $this->createEvent($hierarchy['organizer'], 'Parent Permit');
         $partner = $this->createOrganization($hierarchy['college'], 'Linked Partner', 'LINK');
         $linkedEvent = $this->createEvent($partner, 'Linked Proposal');
         $conflictingLinkedEvent = $this->createEvent($partner, 'Conflicting Linked Proposal');
         $service = app(ParticipationScopeService::class);
 
-        $service->createParticipantScopes($parentEvent, 'organization', [$partner->id], [], 'central_gate', false, false);
-        $scope = $service->syncParticipantScopeFromLinkedEvent($parentEvent, $linkedEvent);
-        $repeatedScope = $service->syncParticipantScopeFromLinkedEvent($parentEvent, $linkedEvent);
+        $service->createParticipantScopes($parentEvent, $actor, 'organization', [$partner->id], [], 'central_gate', false, false);
+        $scope = $service->syncParticipantScopeFromLinkedEvent($parentEvent, $linkedEvent, $actor);
+        $repeatedScope = $service->syncParticipantScopeFromLinkedEvent($parentEvent, $linkedEvent, $actor);
 
         $this->assertFalse($scope->wasRecentlyCreated);
         $this->assertSame($linkedEvent->id, $scope->linked_event_id);
@@ -191,7 +295,7 @@ class ParticipantScopeConcurrencyTest extends TestCase
         $this->expectException(DomainException::class);
         $this->expectExceptionMessage('already participates through another event');
 
-        $service->syncParticipantScopeFromLinkedEvent($parentEvent, $conflictingLinkedEvent);
+        $service->syncParticipantScopeFromLinkedEvent($parentEvent, $conflictingLinkedEvent, $actor);
     }
 
     public function test_migration_aborts_before_creating_indexes_when_duplicate_audiences_exist(): void
@@ -233,7 +337,7 @@ class ParticipantScopeConcurrencyTest extends TestCase
         $apiRequestedEvent = $this->createEvent($partner, 'API Conflict Proposal');
         $service = app(ParticipationScopeService::class);
 
-        $service->syncParticipantScopeFromLinkedEvent($parentEvent, $alreadyLinkedEvent);
+        $service->syncParticipantScopeFromLinkedEvent($parentEvent, $alreadyLinkedEvent, $this->createAdmin($parentOrganizer, 'LSG Admin'));
 
         $this->actingAs($admin)
             ->post(route('dashboard.events.link', $webRequestedEvent), ['parent_event_id' => $parentEvent->id])
@@ -286,7 +390,7 @@ class ParticipantScopeConcurrencyTest extends TestCase
         ]);
     }
 
-    private function createAdmin(Organization $organization): User
+    private function createAdmin(Organization $organization, string $role = 'Society Admin'): User
     {
         $user = User::create([
             'name' => 'Participant Admin',
@@ -296,7 +400,7 @@ class ParticipantScopeConcurrencyTest extends TestCase
 
         app(AdminAssignmentService::class)->createAssignment(
             user: $user,
-            roleName: 'Society Admin',
+            roleName: $role,
             organization: $organization,
             college: $organization->college,
             academicYear: '2026-2027',

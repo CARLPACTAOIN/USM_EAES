@@ -16,6 +16,7 @@ use App\Models\ProposalWorkflowTask;
 use App\Models\ScannerSession;
 use App\Models\User;
 use App\Support\EventEvaluationForm;
+use App\Support\VenueConfirmationEvidence;
 use DomainException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -164,6 +165,7 @@ class EventPermitService
 
             $lockedEvent->permitVersions()->whereNull('superseded_at')->update(['superseded_at' => $approvedAt]);
 
+            $offCampus = $lockedEvent->location_type === 'off-campus';
             $permitVersion = EventPermitVersion::create([
                 'event_id' => $lockedEvent->id,
                 'workflow_run_id' => $run->id,
@@ -173,11 +175,11 @@ class EventPermitService
                 'venue_location_snapshot' => $lockedEvent->venue?->campus_location,
                 'location_type' => $lockedEvent->location_type,
                 'location_details' => $lockedEvent->location_details,
-                'confirmation_office' => $lockedEvent->venue_confirmation_office,
-                'confirmation_date' => $lockedEvent->venue_confirmation_date,
-                'confirmation_reference_number' => $lockedEvent->venue_confirmation_reference_number,
-                'confirmation_document_path' => $lockedEvent->venue_confirmation_document_path,
-                'confirmation_document_original_name' => $lockedEvent->venue_confirmation_document_original_name,
+                'confirmation_office' => $offCampus ? $lockedEvent->venue_confirmation_office : null,
+                'confirmation_date' => $offCampus ? $lockedEvent->venue_confirmation_date : null,
+                'confirmation_reference_number' => $offCampus ? $lockedEvent->venue_confirmation_reference_number : null,
+                'confirmation_document_path' => $offCampus ? $lockedEvent->venue_confirmation_document_path : null,
+                'confirmation_document_original_name' => $offCampus ? $lockedEvent->venue_confirmation_document_original_name : null,
                 'ppa_document_path' => $lockedEvent->proposal_document_path,
                 'ppa_document_original_name' => $lockedEvent->proposal_document_original_name,
                 'amendment_reason' => $lockedEvent->pending_venue_amendment_reason,
@@ -269,16 +271,15 @@ class EventPermitService
             })->get()
                 ->each(fn (ScannerSession $session) => $this->scannerSessions->revoke($session, $actor, 'Venue amendment started; approved permit superseded.'));
 
-            if ($packet = $event->canonicalPpaPacket()->first()) {
+            $packet = $event->canonicalPpaPacket()->first();
+            VenueConfirmationEvidence::discardAfterCommit($event, $packet);
+            if ($packet) {
                 // The replacement venue is not chosen yet, so readiness and the submission guard must see it as missing (F-056).
                 $packet->update([
                     'venue_id' => null,
                     'location_details' => null,
-                    'venue_confirmation_office' => null,
-                    'venue_confirmation_date' => null,
-                    'venue_confirmation_reference_number' => null,
-                    'venue_confirmation_document_path' => null,
-                    'venue_confirmation_document_original_name' => null,
+                    ...VenueConfirmationEvidence::EMPTY_ATTRIBUTES,
+                    'venue_summary' => VenueConfirmationEvidence::withoutConfirmation($packet->venue_summary),
                 ]);
                 $packet->attachments()->where('attachment_type', CanonicalPpaAttachment::TYPE_VENUE_CONFIRMATION)->delete();
             }
@@ -288,11 +289,7 @@ class EventPermitService
                 'pending_venue_amendment_reason' => trim($reason),
                 'venue_id' => null,
                 'location_details' => null,
-                'venue_confirmation_office' => null,
-                'venue_confirmation_date' => null,
-                'venue_confirmation_reference_number' => null,
-                'venue_confirmation_document_path' => null,
-                'venue_confirmation_document_original_name' => null,
+                ...VenueConfirmationEvidence::EMPTY_ATTRIBUTES,
                 'proposal_document_path' => null,
                 'proposal_document_original_name' => null,
             ]);
@@ -482,16 +479,17 @@ class EventPermitService
     {
         $packet = $event->canonicalPpaPacket;
         $packet?->loadMissing('attachments');
+        $offCampus = $event->location_type === 'off-campus';
 
         return [
-            'venue_confirmation_office' => $event->venue_confirmation_office,
-            'venue_confirmation_date' => $event->venue_confirmation_date?->toDateString(),
-            'venue_confirmation_reference_number' => $event->venue_confirmation_reference_number,
-            'venue_confirmation_document_path' => $event->venue_confirmation_document_path,
-            'venue_confirmation_document_original_name' => $event->venue_confirmation_document_original_name,
+            'venue_confirmation_office' => $offCampus ? $event->venue_confirmation_office : null,
+            'venue_confirmation_date' => $offCampus ? $event->venue_confirmation_date?->toDateString() : null,
+            'venue_confirmation_reference_number' => $offCampus ? $event->venue_confirmation_reference_number : null,
+            'venue_confirmation_document_path' => $offCampus ? $event->venue_confirmation_document_path : null,
+            'venue_confirmation_document_original_name' => $offCampus ? $event->venue_confirmation_document_original_name : null,
             'ppa_document_path' => $event->proposal_document_path,
             'ppa_document_original_name' => $event->proposal_document_original_name,
-            'attachments' => $packet?->attachments->map(fn ($attachment): array => [
+            'attachments' => $packet?->attachmentsForLocation($event->location_type)->map(fn ($attachment): array => [
                 'attachment_type' => $attachment->attachment_type,
                 'path' => $attachment->getRawOriginal('path'),
                 'original_name' => $attachment->original_name,
@@ -510,13 +508,20 @@ class EventPermitService
             return null;
         }
 
-        $packet->makeVisible([
-            'venue_confirmation_document_path',
-            'supporting_document_path',
-        ]);
-        $packet->attachments->each(fn ($attachment) => $attachment->makeVisible('path'));
+        $snapshot = $packet->attributesToArray();
+        $snapshot['supporting_document_path'] = $packet->supporting_document_path;
+        $snapshot['venue_confirmation_document_path'] = $packet->venue_confirmation_document_path;
+        $snapshot['attachments'] = $packet->attachmentsForLocation($event->location_type)
+            ->map(fn (CanonicalPpaAttachment $attachment): array => $attachment->toArray() + ['path' => $attachment->path])
+            ->all();
 
-        return $packet->toArray();
+        if ($event->location_type !== 'off-campus') {
+            $snapshot = array_replace($snapshot, VenueConfirmationEvidence::EMPTY_ATTRIBUTES, [
+                'venue_summary' => VenueConfirmationEvidence::withoutConfirmation($packet->venue_summary),
+            ]);
+        }
+
+        return $snapshot;
     }
 
     private function createPermitCopyOwners(EventPermitVersion $permitVersion, Event $event, \DateTimeInterface $assignedAt): void

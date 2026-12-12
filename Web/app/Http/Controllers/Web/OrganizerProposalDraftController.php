@@ -59,7 +59,15 @@ class OrganizerProposalDraftController extends Controller
             'isRevision' => $isRevision,
             'revisionCycle' => $revisionCycle,
             'returnedTasks' => $returnedTasks,
+            'canDeleteDraft' => $this->drafts->canDelete($eventData, $request->user()),
         ]);
+    }
+
+    public function destroy(Request $request, Event $event): RedirectResponse
+    {
+        $this->drafts->delete($event, $request->user());
+
+        return redirect()->route('dashboard.events')->with('success', 'Proposal draft deleted.');
     }
 
     public function save(UpdateOrganizerProposalDraftRequest $request, Event $event): JsonResponse|RedirectResponse

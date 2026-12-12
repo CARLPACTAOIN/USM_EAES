@@ -1108,9 +1108,10 @@ class ProposalWorkflowTest extends TestCase
                 $this->assertSame($visible, $service->inboxFor($user)->getCollection()->contains('id', $task->id), "inbox: {$role}");
                 $this->actingAs($user);
                 $this->assertSame($status, $this->get(route('dashboard.workflow-tasks.show', $task))->status(), "task: {$role}");
-                foreach (['proposal-preview', 'permit-preview', 'checklist', 'proposal-document', 'venue-evidence'] as $page) {
+                foreach (['proposal-preview', 'permit-preview', 'checklist', 'proposal-document'] as $page) {
                     $this->assertSame($status, $this->get(route('dashboard.events.'.$page, $event))->getStatusCode(), "{$page}: {$role}");
                 }
+                $this->assertSame($visible ? 404 : 403, $this->get(route('dashboard.events.venue-evidence', $event))->getStatusCode(), "venue-evidence: {$role}");
             }
         };
 

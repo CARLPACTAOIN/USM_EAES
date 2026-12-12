@@ -28,7 +28,7 @@
         initialProgramActivities: @js($packet?->program_activities ?? []),
         initialProposalCategory: @js($event->proposal_category),
         isRevision: @js($isRevision),
-        submissionFailed: @js(session()->has('error') || $errors->any()),
+        submissionFailed: @js(session()->has('error') || ($errors->any() && ! $errors->has('delete_draft'))),
     })">
         <p class="sr-only" role="alert" aria-live="assertive" x-text="focusedIssue"></p>
         <x-breadcrumb :items="[
@@ -48,10 +48,19 @@
             <div class="page-header-actions">
                 <button type="button" @click="flushPendingBefore('{{ route('dashboard.events.proposal-preview', $event) }}')" class="btn btn-secondary">Proposal preview</button>
                 <button type="button" @click="flushPendingBefore('{{ route('dashboard.events.permit-preview', $event) }}')" class="btn btn-secondary">Permit preview</button>
+                @if($canDeleteDraft)
+                    <form method="POST" action="{{ route('dashboard.proposal-drafts.destroy', $event) }}"
+                          data-confirm-title="Delete this proposal draft?" data-confirm-action="Delete draft"
+                          data-confirm="The draft, its schedule, and its attachments will be deleted permanently." data-confirm-destructive>
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="btn btn-destructive">Delete draft</button>
+                    </form>
+                @endif
             </div>
         </header>
 
-        <x-error-summary :title="$isRevision ? 'The proposal was not resubmitted.' : 'The proposal was not submitted.'" />
+        <x-error-summary :title="$errors->has('delete_draft') ? 'Draft deletion blocked' : ($isRevision ? 'The proposal was not resubmitted.' : 'The proposal was not submitted.')" />
 
         @if($isRevision)
             <section class="card revision-note p-5 space-y-3" aria-labelledby="returned-proposal-heading">

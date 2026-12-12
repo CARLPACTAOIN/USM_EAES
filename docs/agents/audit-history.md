@@ -4,6 +4,10 @@ See the [PRD Progress Audit](../../PRD_PROGRESS_AUDIT.md) for current status, ev
 
 ## Sprint Notes
 
+- **2026-12-12 (F-047, PRD Feature 1.2 and §7).** Eventia students can manage active-year secondary and non-academic memberships from their profiles. A College change deactivates LSG and College-scoped club memberships that the student can no longer join. A verified active office in an affected organization blocks the change until the office is resolved. University-wide clubs and USG memberships stay active.
+  - A read-only PostgreSQL query found zero duplicate active student, organization, and School Year groups. The migration adds a partial unique index supported by PostgreSQL and SQLite. The tests applied it on SQLite.
+  - Overlapping scope eligibility creates one record for an in/out pair captured in a single scope, including when the job reruns. Actual captures in different scopes retain PRD §5.1's scope-specific identity.
+
 - **2026-11-30 (Web UI/UX redesign):**
   - Redesigned the proposal editor, workflow tasks, organizer checklist, workflow templates, admin access, organization and student profiles, evaluations, event and organization analytics, event dialogs, and authority switching. Approval semantics, role authorization, and schema are unchanged. See the [design system](design-system.md).
   - Attendance rates (PRD Epic 6) use the expected-audience intersection; walk-ins are reported separately. The overview average skips organizations without completed events. The demo seeder now gives baseline students active School Year memberships, so event and organization pages report the same rate.

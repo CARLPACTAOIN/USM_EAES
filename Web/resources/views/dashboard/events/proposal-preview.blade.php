@@ -129,14 +129,15 @@
             <span id="attachment-requirement-venue-confirmation" class="scroll-mt-24"></span>
             <span id="attachment-requirement-supporting" class="scroll-mt-24"></span>
             <h2 class="text-lg font-semibold">Supporting documents</h2>
-            @if($packet->attachments->isEmpty())
+            @php $attachments = $packet->attachmentsForLocation($event->location_type); @endphp
+            @if($attachments->isEmpty())
                 <p class="mt-4 text-sm text-slate-600">No packet attachments are currently available.</p>
             @else
                 <div class="table-responsive mt-4">
                     <table class="data-table">
                         <thead><tr><th>Requirement</th><th>File</th><th>Status</th><th></th></tr></thead>
                         <tbody>
-                            @foreach($packet->attachments as $attachment)
+                            @foreach($attachments as $attachment)
                                 @php
                                     $attachmentLabel = match ($attachment->attachment_type) {
                                         \App\Models\CanonicalPpaAttachment::TYPE_PROPOSAL => 'PPA proposal',

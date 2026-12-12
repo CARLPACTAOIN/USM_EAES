@@ -615,15 +615,11 @@ class DashboardController extends Controller
         }
 
         $parentEvent = Event::with('organization')->findOrFail($request->parent_event_id);
-        if (! in_array($parentEvent->organization?->type, ['usg', 'lsg', 'academic_unit', 'administrative_office'], true)) {
-            return redirect()->back()->with('error', 'Sub-events can only be linked to USG or LSG parent events.');
-        }
-
         try {
-            $participantScope = DB::transaction(function () use ($event, $parentEvent): EventParticipationScope {
+            $participantScope = DB::transaction(function () use ($event, $parentEvent, $request): EventParticipationScope {
                 $event->update(['parent_event_id' => $parentEvent->id]);
 
-                return $this->participationScopes->syncParticipantScopeFromLinkedEvent($parentEvent, $event);
+                return $this->participationScopes->syncParticipantScopeFromLinkedEvent($parentEvent, $event, $request->user());
             });
         } catch (DomainException $exception) {
             return redirect()->back()->with('error', $exception->getMessage());
@@ -638,7 +634,7 @@ class DashboardController extends Controller
 
     public function storeParticipantScope(Request $request, Event $event): RedirectResponse
     {
-        abort_unless($request->user()->can('create-proposals') && ! $request->user()->hasRole('Super Admin (OSA)'), 403);
+        abort_unless($this->participationScopes->canInviteParticipants($event, $request->user()), 403);
 
         $this->eventAccess->authorize($event, $request->user());
 
@@ -706,6 +702,7 @@ class DashboardController extends Controller
         $captureMode = $validated['capture_mode'];
         $result = $this->participationScopes->createParticipantScopes(
             event: $event,
+            actor: $request->user(),
             audienceMode: $audienceMode,
             organizationIds: $organizationIds->all(),
             collegeIds: $collegeIds->all(),
@@ -1126,6 +1123,7 @@ class DashboardController extends Controller
         } else {
             $this->eventAccess->authorize($event, $request->user());
         }
+        abort_if($attachment->attachment_type === CanonicalPpaAttachment::TYPE_VENUE_CONFIRMATION && $event->location_type !== 'off-campus', 404);
         abort_unless(Storage::exists($attachment->path), 404, 'PPA attachment not found.');
 
         return Storage::download($attachment->path, $attachment->original_name);

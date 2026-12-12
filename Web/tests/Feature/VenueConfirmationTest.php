@@ -42,7 +42,9 @@ use DomainException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -167,7 +169,8 @@ class VenueConfirmationTest extends TestCase
     public function test_add_venue_clears_ownership_fields_and_displays_the_assigned_custodian(): void
     {
         $osa = $this->admin('Super Admin (OSA)');
-        [$college] = $this->hierarchy();
+        [$college, $organization] = $this->hierarchy();
+        $this->admin('Society Admin', $organization);
         $custodian = User::factory()->create(['name' => 'Test Venue Custodian']);
         $assignment = app(AdminAssignmentService::class)->createAssignment($custodian, 'Venue Custodian', null, null, '2026-2027', null, null, 'Custodian', $osa, false);
 
@@ -187,6 +190,75 @@ class VenueConfirmationTest extends TestCase
         $venue = Venue::where('name', 'New Hall')->sole();
         $this->assertSame($college->id, $venue->college_id);
         $this->assertSame($assignment->id, $venue->custodianAssignments()->sole()->id);
+    }
+
+    public function test_venue_catalog_compares_normalized_names_and_campuses_and_allows_unchanged_edits(): void
+    {
+        $osa = $this->admin('Super Admin (OSA)');
+        $venue = Venue::factory()->create(['name' => ' USM Gymnasium. ', 'campus_location' => 'Main Campus']);
+
+        $this->assertSame('USM Gymnasium.', $venue->name);
+        foreach (['usm  gymnasium', 'USM Gymnasium'] as $duplicate) {
+            Livewire::actingAs($osa)->test(VenueCatalog::class)
+                ->set('name', $duplicate)
+                ->set('campusLocation', ' main  Campus! ')
+                ->set('managingOffice', 'Facilities')
+                ->call('save')
+                ->assertHasErrors('name')
+                ->assertSee(Venue::DUPLICATE_NAME_MESSAGE);
+        }
+
+        $catalog = Livewire::actingAs($osa)->test(VenueCatalog::class);
+        $catalog->call('edit', $venue->id)
+            ->set('managingOffice', 'Campus Facilities')
+            ->call('save')
+            ->assertHasNoErrors();
+        $this->assertSame('Campus Facilities', $venue->fresh()->managing_office);
+
+        $catalog->set('name', 'USM Gymnasium')
+            ->set('campusLocation', 'Other Campus')
+            ->set('managingOffice', 'Facilities')
+            ->call('save')
+            ->assertHasNoErrors();
+        $this->assertDatabaseCount('venues', 2);
+    }
+
+    public function test_walkthrough_migrations_keep_legacy_venue_ids_and_revoke_duplicate_custodian_grants(): void
+    {
+        $venueMigration = require database_path('migrations/2026_12_12_171500_normalize_venue_catalog_names.php');
+        $venueMigration->down();
+        $earliestVenue = (string) Str::uuid();
+        $laterVenue = (string) Str::uuid();
+        DB::table('venues')->insert([
+            ['id' => $earliestVenue, 'name' => 'USM Gymnasium.', 'campus_location' => 'Main Campus', 'managing_office' => 'Facilities', 'created_at' => now()->subDay()],
+            ['id' => $laterVenue, 'name' => 'USM Gymnasium', 'campus_location' => 'Main Campus', 'managing_office' => 'Facilities', 'created_at' => now()],
+        ]);
+
+        $venueMigration->up();
+        $this->assertDatabaseHas('venues', ['id' => $earliestVenue, 'normalized_name' => 'usm gymnasium', 'legacy_name_collision' => false]);
+        $this->assertDatabaseHas('venues', ['id' => $laterVenue, 'normalized_name' => 'usm gymnasium', 'legacy_name_collision' => true]);
+        Venue::findOrFail($laterVenue)->update(['managing_office' => 'Campus Facilities']);
+
+        $custodianMigration = require database_path('migrations/2026_12_12_171500_enforce_unique_active_venue_custodian_assignments.php');
+        $custodianMigration->down();
+        $year = SchoolYear::factory()->create();
+        $person = User::factory()->create();
+        $assignment = [
+            'user_id' => $person->id, 'role_name' => 'Venue Custodian', 'status' => AdminAssignment::STATUS_ACTIVE,
+            'school_year_id' => $year->id, 'academic_year' => $year->label, 'is_primary_admin' => false,
+        ];
+        $kept = AdminAssignment::create($assignment);
+        $kept->forceFill(['created_at' => now()->subDay()])->save();
+        $duplicate = AdminAssignment::create($assignment);
+        Venue::findOrFail($laterVenue)->custodianAssignments()->attach($duplicate);
+
+        $custodianMigration->up();
+
+        $this->assertSame(AdminAssignment::STATUS_ACTIVE, $kept->fresh()->status);
+        $this->assertSame(AdminAssignment::STATUS_REVOKED, $duplicate->fresh()->status);
+        $this->assertStringContainsString($kept->id, $duplicate->fresh()->revocation_reason);
+        $this->assertSame(2, Venue::findOrFail($laterVenue)->custodianAssignments()->count());
+        $this->assertDatabaseHas('venue_custodian_assignments', ['venue_id' => $laterVenue, 'admin_assignment_id' => $kept->id]);
     }
 
     public function test_valid_confirmation_creates_immutable_permit_version(): void
@@ -305,7 +377,7 @@ class VenueConfirmationTest extends TestCase
         $outsider = $this->admin('Society Admin', $otherOrganization);
         $venue = Venue::factory()->create();
         Storage::put('venue-confirmations/evidence.pdf', 'evidence');
-        $event = $this->confirmedEvent($organization, $venue, ['venue_confirmation_document_path' => 'venue-confirmations/evidence.pdf']);
+        $event = $this->confirmedEvent($organization, $venue, ['location_type' => 'off-campus', 'venue_id' => null, 'venue_confirmation_document_path' => 'venue-confirmations/evidence.pdf']);
 
         $this->get(route('dashboard.events.venue-evidence', $event))->assertRedirect();
         $this->actingAs($outsider)->get(route('dashboard.events.venue-evidence', $event))->assertForbidden();
@@ -318,7 +390,7 @@ class VenueConfirmationTest extends TestCase
         $organizer = $this->admin('Society Admin', $organization);
         $osa = $this->admin('Super Admin (OSA)');
         $oldVenue = Venue::factory()->create();
-        $event = $this->confirmedEvent($organization, $oldVenue);
+        $event = $this->confirmedEvent($organization, $oldVenue, ['location_type' => 'off-campus', 'venue_id' => null]);
         EventEvaluationForm::createForEvent($event, $organizer, EvaluationQuestions::defaultSchema(), 'Evaluation');
         $this->approveThroughAssignedOsaTask($event, $osa);
         $oldPermit = $event->fresh()->permitVersions()->firstOrFail();
@@ -785,10 +857,40 @@ class VenueConfirmationTest extends TestCase
         $this->withToken($token)->getJson('/api/v1/events')
             ->assertOk()
             ->assertJsonPath('events.0.venue.id', $activeVenue->id)
-            ->assertJsonPath('events.0.venue_confirmation.office', $activeVenue->managing_office)
+            ->assertJsonPath('events.0.venue_confirmation.office', null)
+            ->assertJsonPath('events.0.venue_confirmation.evidence_available', false)
             ->assertJsonPath('events.0.permit_version', 0)
             ->assertJsonPath('events.0.amendment_pending', false)
             ->assertJsonMissingPath('events.0.venue_confirmation_document_path');
+    }
+
+    public function test_compatibility_api_update_clears_off_campus_evidence_from_a_draft(): void
+    {
+        [, $organization] = $this->hierarchy();
+        $organizer = $this->admin('Society Admin', $organization);
+        $data = array_replace($this->proposalData($organization), [
+            'location_type' => 'off-campus',
+            'location_details' => 'External venue',
+            'venue_confirmation_office' => 'External office',
+            'venue_confirmation_date' => today()->toDateString(),
+        ]);
+        $event = app(EventProposalDraftService::class)->create(
+            $organizer, $data, null, UploadedFile::fake()->create('external.pdf', 10, 'application/pdf'),
+        );
+        $path = $event->venue_confirmation_document_path;
+        Storage::assertExists($path);
+
+        $venue = Venue::factory()->create();
+        $token = $organizer->createToken('venue-update')->plainTextToken;
+        $this->withToken($token)->patchJson('/api/v1/events/'.$event->id, $this->proposalData($organization, $venue))
+            ->assertOk()
+            ->assertJsonPath('event.venue_confirmation.evidence_available', false);
+
+        $event->refresh();
+        $this->assertNull($event->venue_confirmation_document_path);
+        $this->assertNull($event->canonicalPpaPacket->venue_confirmation_document_path);
+        $this->assertNull($event->canonicalPpaPacket->venue_confirmation_office);
+        Storage::assertMissing($path);
     }
 
     public function test_failed_draft_transaction_removes_new_uploads(): void

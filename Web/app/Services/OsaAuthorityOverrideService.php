@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\College;
 use App\Models\Organization;
 use App\Models\OsaAuthorityOverride;
+use App\Models\SchoolYear;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -95,7 +96,21 @@ class OsaAuthorityOverrideService
         $target = User::findOrFail($override->target_user_id);
         AdminAssignmentService::assertInstitutionalAccount($target, 'target_user_id');
 
-        if ($replace) {
+        $isCustodian = $override->role_name === 'Venue Custodian';
+        if ($isCustodian) {
+            $year = $override->school_year_id
+                ? SchoolYear::find($override->school_year_id)
+                : SchoolYear::firstWhere('label', $override->academic_year);
+            [$start, $end] = $this->assignments->prepareCustodianAssignment(
+                $target, $year, $override->term_start?->toDateString(), $override->term_end?->toDateString(), 'target_user_id',
+            );
+            $override->update([
+                'school_year_id' => $year->id,
+                'academic_year' => $year->label,
+                'term_start' => $start,
+                'term_end' => $end,
+            ]);
+        } elseif ($replace) {
             $this->revokeActivePrimaryAssignmentsInScope($override, $actor);
         } elseif (($data['is_primary_admin'] ?? true) && $this->activePrimaryAssignmentExists($override)) {
             throw ValidationException::withMessages([
@@ -117,7 +132,7 @@ class OsaAuthorityOverrideService
             'source_type' => AdminAssignment::SOURCE_OSA_OVERRIDE,
             'source_id' => $override->id,
             'status' => AdminAssignment::STATUS_ACTIVE,
-            'is_primary_admin' => (bool) ($data['is_primary_admin'] ?? true),
+            'is_primary_admin' => ! $isCustodian && (bool) ($data['is_primary_admin'] ?? true),
             'approved_by' => $actor->id,
             'approved_at' => now(),
         ]);

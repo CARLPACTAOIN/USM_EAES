@@ -139,7 +139,7 @@ class ScannerAccessReconciliationTest extends TestCase
         $this->upload($lost, $event, [$confirmed, $afterClosure])->assertOk()
             ->assertJsonPath('scan_results.0.status', 'accepted')
             ->assertJsonPath('scan_results.1.reason', 'outside_scanner_session');
-        $this->artisan('queue:work', ['--stop-when-empty' => true, '--queue' => 'attendance'])->assertExitCode(0);
+        $this->artisan('queue:work', ['--stop-when-empty' => true, '--memory' => 1024, '--queue' => 'attendance'])->assertExitCode(0);
         $record = AttendanceRecord::query()->where('event_participation_scope_id', $scope->id)->sole();
         $this->assertSame($day->sessions()->sole()->id, $record->event_day_session_id);
         $this->assertSame('09:00', $record->time_in->format('H:i'));
@@ -171,7 +171,7 @@ class ScannerAccessReconciliationTest extends TestCase
 
         $earlierScan = $this->scan($working, $lostScanner, 'earlier-working-gate');
         $this->upload($working, $event, [$earlierScan])->assertOk()->assertJsonPath('scan_results.0.status', 'accepted');
-        $this->artisan('queue:work', ['--once' => true, '--queue' => 'attendance'])->assertExitCode(0);
+        $this->artisan('queue:work', ['--once' => true, '--memory' => 1024, '--queue' => 'attendance'])->assertExitCode(0);
         $this->assertSame('08:00', $record->fresh()->time_in->format('H:i'));
         $this->assertDatabaseHas('raw_scans', ['dedup_key' => 'confirmed-before-closure', 'scanner_session_id' => $lostSession]);
         $this->assertDatabaseMissing('pending_student_links', ['event_id' => $event->id]);
@@ -199,7 +199,7 @@ class ScannerAccessReconciliationTest extends TestCase
         $this->travelTo($deadline);
         $this->upload($activation, $event, [$this->scan($activation, $scanner, 'at-deadline')])->assertOk()
             ->assertJsonPath('scan_results.0.status', 'accepted');
-        $this->artisan('queue:work', ['--once' => true, '--queue' => 'attendance'])->assertExitCode(0);
+        $this->artisan('queue:work', ['--once' => true, '--memory' => 1024, '--queue' => 'attendance'])->assertExitCode(0);
         $this->assertSame('09:00', AttendanceRecord::where('student_id', $scanner->id)->sole()->time_in->format('H:i'));
 
         Livewire::actingAs($admin)->test(EventScannerAccess::class, ['eventId' => $event->id])

@@ -103,6 +103,7 @@ class EventParticipantScopes extends Component
 
         $result = $participationScopes->createParticipantScopes(
             event: $event,
+            actor: auth()->user(),
             audienceMode: $this->audienceMode,
             organizationIds: $this->selectedOrganizationIds,
             collegeIds: $this->selectedCollegeIds,
@@ -432,13 +433,10 @@ class EventParticipantScopes extends Component
     private function canAddScopes(Event $event): bool
     {
         $user = auth()->user();
-        $adminScope = $this->adminScope();
 
-        return (bool) ($user
+        return $user !== null
             && ! $this->isParticipatingWorkspace
-            && ! $user->hasEffectiveOsaAuthority()
-            && $user->can('create-proposals')
-            && $adminScope?->canAccessEvent($event));
+            && app(ParticipationScopeService::class)->canInviteParticipants($event, $user);
     }
 
     private function addScopeRules(): array

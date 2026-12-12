@@ -2,18 +2,22 @@
 
 namespace App\Services;
 
+use App\Models\AuditLog;
 use App\Models\CanonicalPpaAttachment;
 use App\Models\CanonicalPpaPacket;
 use App\Models\Event;
+use App\Models\EventParticipationScope;
 use App\Models\Organization;
 use App\Models\User;
 use App\Models\Venue;
+use App\Support\VenueConfirmationEvidence;
 use DomainException;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 class OrganizerProposalDraftService
 {
@@ -148,11 +152,6 @@ class OrganizerProposalDraftService
                 if ($locType === 'off-campus' || $locType === 'online') {
                     $eventUpdates['venue_id'] = null;
                 }
-                if ($locType === 'on-campus' || $locType === 'online') {
-                    $eventUpdates['venue_confirmation_office'] = null;
-                    $eventUpdates['venue_confirmation_date'] = null;
-                    $eventUpdates['venue_confirmation_reference_number'] = null;
-                }
             }
 
             if (array_key_exists('venue_id', $eventUpdates) && $eventUpdates['venue_id']) {
@@ -188,15 +187,20 @@ class OrganizerProposalDraftService
                 $eventUpdates['proposal_document_original_name'] = null;
             }
 
-            if (isset($data['venue_confirmation_document']) && $data['venue_confirmation_document'] instanceof UploadedFile) {
+            $packet = $event->canonicalPpaPacket()->firstOrFail();
+            $locationType = array_key_exists('location_type', $eventUpdates) ? $eventUpdates['location_type'] : $event->location_type;
+
+            if ($locationType !== 'off-campus') {
+                VenueConfirmationEvidence::discardAfterCommit($event, $packet);
+                $eventUpdates = array_replace($eventUpdates, VenueConfirmationEvidence::EMPTY_ATTRIBUTES);
+            } elseif (isset($data['venue_confirmation_document']) && $data['venue_confirmation_document'] instanceof UploadedFile) {
+                VenueConfirmationEvidence::discardAfterCommit($event, $packet);
                 $file = $data['venue_confirmation_document'];
                 $path = $file->store('events/venue-confirmations');
                 $eventUpdates['venue_confirmation_document_path'] = $path;
                 $eventUpdates['venue_confirmation_document_original_name'] = $file->getClientOriginalName();
             } elseif ($this->booleanFlag($data, 'clear_venue_confirmation_document')) {
-                if ($event->venue_confirmation_document_path) {
-                    Storage::delete($event->venue_confirmation_document_path);
-                }
+                VenueConfirmationEvidence::discardAfterCommit($event, $packet);
                 $eventUpdates['venue_confirmation_document_path'] = null;
                 $eventUpdates['venue_confirmation_document_original_name'] = null;
             }
@@ -205,8 +209,12 @@ class OrganizerProposalDraftService
                 $event->update($eventUpdates);
             }
 
-            $packet = $event->canonicalPpaPacket()->firstOrFail();
             $packetUpdates = $this->packetUpdates($data, $eventUpdates);
+            if ($locationType !== 'off-campus') {
+                $packetUpdates['venue_summary'] = VenueConfirmationEvidence::withoutConfirmation(
+                    array_key_exists('venue_summary', $packetUpdates) ? $packetUpdates['venue_summary'] : $packet->venue_summary,
+                );
+            }
             if ($scheduleChanged) {
                 $packetUpdates['schedule_summary'] = [
                     'start_date' => $event->start_date?->toDateString(),
@@ -267,6 +275,119 @@ class OrganizerProposalDraftService
         ]);
     }
 
+    public function canDelete(Event $event, User $actor): bool
+    {
+        try {
+            $this->authorizeDeletion($event, $actor);
+        } catch (AuthorizationException) {
+            return false;
+        }
+
+        return $this->draftDeletionError($event) === null;
+    }
+
+    public function delete(Event $event, User $actor): void
+    {
+        DB::transaction(function () use ($event, $actor): void {
+            $event = Event::query()->lockForUpdate()->findOrFail($event->id);
+            $this->authorizeDeletion($event, $actor);
+
+            if ($error = $this->draftDeletionError($event)) {
+                throw ValidationException::withMessages(['delete_draft' => $error]);
+            }
+
+            $packet = $event->canonicalPpaPacket;
+            VenueConfirmationEvidence::discardUnreferencedAfterCommit(collect([
+                $event->proposal_document_path,
+                $event->venue_confirmation_document_path,
+                $packet?->supporting_document_path,
+                $packet?->venue_confirmation_document_path,
+                ...($packet?->attachments()->pluck('path')->all() ?? []),
+                ...$event->organizerParticipationScope()->pluck('ppa_softcopy_path')->all(),
+            ]));
+
+            AuditLog::create([
+                'target_id' => $event->id,
+                'admin_id' => $actor->id,
+                'action' => 'delete-organizer-proposal-draft',
+                'details' => [
+                    'event_id' => $event->id,
+                    'title' => $event->title,
+                    'organization_id' => $event->organization_id,
+                    'organization' => $event->organization?->name,
+                    'reason' => 'draft deleted',
+                ],
+            ]);
+
+            // The event cascades to its organizer packet, attachments, schedule, scope and unlocked evaluation form drafts.
+            $event->delete();
+        });
+    }
+
+    private function authorizeDeletion(Event $event, User $actor): void
+    {
+        $this->authorize($event, $actor);
+
+        if ($event->usesRosterProponent()
+            && ! $this->governance->activeOfficers($event->organization, $event->schoolYear, 'proponent')->contains('user_id', $actor->id)) {
+            throw new AuthorizationException('Only a verified President or Secretary can delete this proposal draft.');
+        }
+    }
+
+    private function draftDeletionError(Event $event): ?string
+    {
+        $scopes = DB::table('event_participation_scopes')->where('event_id', $event->id);
+
+        // The organizer scope and audit log can independently record submission. Revision cycles descend from the run.
+        if ($event->status !== Event::STATUS_DRAFT || $event->submitted_at !== null
+            || $event->permit_version > 0 || $event->pending_venue_amendment_reason !== null
+            || DB::table('proposal_workflow_runs')->where('event_id', $event->id)->exists()
+            || DB::table('approval_trails')->where('proposal_id', $event->id)->exists()
+            || DB::table('event_permit_versions')->where('event_id', $event->id)->exists()
+            || AuditLog::where('target_id', $event->id)->whereIn('action', [
+                'event-proposal-submitted', 'venue-amendment-submitted', 'event-proposal-approved',
+                'venue-amendment-initiated', 'venue-amendment-approved', 'permit-version-created', 'permit-version-superseded',
+            ])->exists()
+            || (clone $scopes)->where('participation_role', EventParticipationScope::ROLE_ORGANIZER)
+                ->where(fn ($query) => $query->whereNotNull('submitted_at')
+                    ->orWhereNotNull('submitted_by')->orWhereNotNull('reviewed_at')->orWhereNotNull('approved_at')
+                    ->orWhereNotIn('ppa_status', [EventParticipationScope::PPA_DRAFT, EventParticipationScope::PPA_NOT_REQUIRED]))
+                ->exists()) {
+            return 'Only drafts that have never been submitted can be deleted.';
+        }
+
+        if ((clone $scopes)->where(fn ($query) => $query
+            ->where('participation_role', '!=', EventParticipationScope::ROLE_ORGANIZER)
+            ->orWhereNull('organization_id')->orWhere('organization_id', '!=', $event->organization_id))->exists()
+            || $event->participantPpaPackets()->exists()
+            || $event->canonicalPpaPacket?->activity_role === CanonicalPpaPacket::ROLE_PARTICIPANT) {
+            return 'This draft has participant scopes or packets. Eventia keeps their invitation and proposal records.';
+        }
+
+        $scopeIds = (clone $scopes)->select('id');
+        $formVersions = DB::table('evaluation_form_versions')->where('event_id', $event->id);
+
+        if ($event->parent_event_id || Event::where('parent_event_id', $event->id)->exists()
+            || DB::table('event_participation_scopes')->where('linked_event_id', $event->id)->orWhereIn('parent_scope_id', $scopeIds)->exists()
+            || DB::table('participant_permit_versions')->whereIn('event_participation_scope_id', $scopeIds)->exists()
+            || (clone $formVersions)->whereNotNull('locked_at')->exists()
+            || Event::where('id', '!=', $event->id)->whereIn('evaluation_form_version_id', (clone $formVersions)->select('id'))->exists()
+            || DB::table('evaluations')->whereIn('evaluation_form_version_id', (clone $formVersions)->select('id'))->exists()
+            || DB::table('canonical_ppa_packets')->whereIn('event_participation_scope_id', $scopeIds)->exists()
+            || DB::table('notifications')->where('data->event_id', $event->id)
+                ->orWhereIn('data->participation_scope_id', (clone $scopes)->pluck('id'))->exists()) {
+            return 'This draft has linked records that must be preserved.';
+        }
+
+        foreach (['raw_scans', 'attendance_records', 'evaluations', 'pending_student_links', 'event_scanner_assignments', 'scanner_sessions', 'email_deliveries', 'permit_copy_owners'] as $table) {
+            if (DB::table($table)->where('event_id', $event->id)->exists()) {
+                return 'This draft has linked records that must be preserved.';
+            }
+        }
+
+        return null;
+    }
+
     private function authorize(Event $event, User $actor): void
     {
         $organization = $this->authorizedOrganization($actor);
@@ -309,7 +430,10 @@ class OrganizerProposalDraftService
         foreach (self::EVENT_FIELDS as $field) {
             if (Arr::has($data, $field)) {
                 $updates[$field] = $this->normalize($field, $data[$field]);
-            } elseif (in_array($field, ['start_date', 'end_date'], true) && Arr::has($data, 'canonical_packet.'.$field)) {
+            } elseif (in_array($field, [
+                'start_date', 'end_date', 'location_type', 'location_details', 'venue_id',
+                'venue_confirmation_office', 'venue_confirmation_date', 'venue_confirmation_reference_number',
+            ], true) && Arr::has($data, 'canonical_packet.'.$field)) {
                 $updates[$field] = $this->normalize($field, data_get($data, 'canonical_packet.'.$field));
             }
         }

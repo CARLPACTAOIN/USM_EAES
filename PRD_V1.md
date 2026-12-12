@@ -88,8 +88,8 @@ Using Spatie's conventions, roles are seeded with the following permissions:
 | Role Name (spatie\_roles) | Scoped Access boundaries | Core Spatie Permissions Assigned |
 | :---- | :---- | :---- |
 | **Super Admin (OSA)** | Universal (across all colleges and societies) | manage-organizations, approve-proposals, view-all-analytics, manage-global-settings |
-| **USG Admin** | University-wide events only | create-proposals, assign-scanners-own, set-attendance-policy, view-own-analytics |
-| **LSG Admin** | Constituent societies inside their College boundary | create-proposals, assign-scanners-own, set-attendance-policy, view-college-analytics, view-constituent-data |
+| **USG Admin** | University-wide events only | create-proposals, invite-participant-scopes, assign-scanners-own, set-attendance-policy, view-own-analytics |
+| **LSG Admin** | Constituent societies inside their College boundary | create-proposals, invite-participant-scopes, assign-scanners-own, set-attendance-policy, view-college-analytics, view-constituent-data |
 | **Society Admin** | Verified President/Secretary authority, strictly restricted to the exact Society or recognized organization and School Year | create-proposals, assign-scanners-own, set-attendance-policy, view-own-analytics |
 | **Academic Unit Admin** | Academic unit/college unit event organizer scope | create-proposals, invite-participant-scopes, assign-scanners-own, set-attendance-policy, view-college-analytics, view-constituent-data |
 | **Office Event Admin** | Administrative office event organizer scope | create-proposals, invite-participant-scopes, assign-scanners-own, set-attendance-policy, view-own-analytics |

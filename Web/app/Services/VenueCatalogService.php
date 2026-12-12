@@ -6,14 +6,16 @@ use App\Models\AuditLog;
 use App\Models\User;
 use App\Models\Venue;
 use App\Notifications\EventWorkflowNotification;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class VenueCatalogService
 {
     /** @param array<string, mixed> $data */
     public function create(User $actor, array $data, array $custodianAssignmentIds = []): Venue
     {
-        return DB::transaction(function () use ($actor, $data, $custodianAssignmentIds): Venue {
+        return $this->save(function () use ($actor, $data, $custodianAssignmentIds): Venue {
             $venue = Venue::create($data + ['is_active' => true]);
             $venue->custodianAssignments()->sync($custodianAssignmentIds);
             $this->auditAndNotify($actor, $venue, 'venue-created');
@@ -25,7 +27,7 @@ class VenueCatalogService
     /** @param array<string, mixed> $data */
     public function update(Venue $venue, User $actor, array $data, ?array $custodianAssignmentIds = null): Venue
     {
-        return DB::transaction(function () use ($venue, $actor, $data, $custodianAssignmentIds): Venue {
+        return $this->save(function () use ($venue, $actor, $data, $custodianAssignmentIds): Venue {
             $venue->update($data);
             if ($custodianAssignmentIds !== null) {
                 $formerUsers = $venue->custodianAssignments()->pluck('user_id');
@@ -54,6 +56,22 @@ class VenueCatalogService
         $this->auditAndNotify($actor, $venue, 'venue-reactivated');
 
         return $venue;
+    }
+
+    private function save(callable $callback): Venue
+    {
+        try {
+            return DB::transaction($callback);
+        } catch (UniqueConstraintViolationException $exception) {
+            if (str_contains($exception->getMessage(), 'venues_normalized_name_campus_unique')
+                || str_contains($exception->getMessage(), 'venues.normalized_name, venues.normalized_campus')
+                || str_contains($exception->getMessage(), 'venues_name_campus_location_unique')
+                || str_contains($exception->getMessage(), 'venues.name, venues.campus_location')) {
+                throw ValidationException::withMessages(['name' => Venue::DUPLICATE_NAME_MESSAGE]);
+            }
+
+            throw $exception;
+        }
     }
 
     private function auditAndNotify(User $actor, Venue $venue, string $action): void

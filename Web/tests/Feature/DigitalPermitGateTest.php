@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\AdminAssignment;
 use App\Models\ApprovalTrail;
+use App\Models\CanonicalPpaAttachment;
 use App\Models\CanonicalPpaPacket;
 use App\Models\College;
 use App\Models\Event;
@@ -202,6 +203,14 @@ class DigitalPermitGateTest extends TestCase
         $osa = $this->osaUser();
         $organizer = $this->organizerUser();
         $event = $this->eventReadyForApproval($osa, ['organization_name_snapshot' => 'Digital Permit Society']);
+        $event->canonicalPpaPacket->attachments()->create([
+            'attachment_type' => CanonicalPpaAttachment::TYPE_VENUE_CONFIRMATION,
+            'path' => $event->venue_confirmation_document_path,
+            'original_name' => $event->venue_confirmation_document_original_name,
+        ]);
+        $event->canonicalPpaPacket->update(['venue_summary' => [
+            'confirmation_document_path' => $event->venue_confirmation_document_path,
+        ]]);
         $run = $this->workflowRun($event, $osa);
         $securityStep = $this->step($run, 'security_clearance', 'Security Clearance', 1, isGate: true, role: 'chief_security');
         $osaStep = $this->step($run, 'osa_final_approval', 'OSA Final Permit Approval', 2, isGate: true);
@@ -225,7 +234,13 @@ class DigitalPermitGateTest extends TestCase
         $this->assertSame($osaTrail->reference_id, $version->verification_reference);
         $this->assertSame('Digital Permit Packet', data_get($version->canonical_packet_snapshot, 'title'));
         $this->assertSame($event->canonicalPpaPacket->program_activities, data_get($version->canonical_packet_snapshot, 'program_activities'));
-        $this->assertSame($event->venue_confirmation_document_path, data_get($version->evidence_snapshot, 'venue_confirmation_document_path'));
+        $this->assertNotNull($event->venue_confirmation_document_path);
+        $this->assertNull($version->confirmation_document_path);
+        $this->assertNull(data_get($version->evidence_snapshot, 'venue_confirmation_document_path'));
+        $this->assertSame([], $version->evidence_snapshot['attachments']);
+        $this->assertNull(data_get($version->canonical_packet_snapshot, 'venue_confirmation_document_path'));
+        $this->assertArrayNotHasKey('confirmation_document_path', $version->canonical_packet_snapshot['venue_summary']);
+        $this->assertSame([], $version->canonical_packet_snapshot['attachments']);
         $this->assertSame([$securityTrail->id, $osaTrail->id], collect($version->approval_metadata_snapshot)->pluck('approval_trail_id')->all());
         $this->assertDatabaseHas('permit_copy_owners', ['event_permit_version_id' => $version->id, 'owner_type' => 'osa', 'owner_name' => 'Office of Student Affairs']);
         $this->assertDatabaseHas('permit_copy_owners', ['event_permit_version_id' => $version->id, 'owner_type' => 'security', 'owner_name' => 'Office of Security']);

@@ -15,6 +15,7 @@ use App\Services\EventSessionScheduleService;
 use App\Services\ParticipationScopeService;
 use App\Support\EvaluationQuestions;
 use App\Support\EventTenantScope;
+use App\Support\VenueConfirmationEvidence;
 use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -387,6 +388,9 @@ class EventProposalController extends Controller
     {
         $event->loadMissing(['canonicalPpaPacket.attachments', 'organization', 'eventDays.sessions', 'venue']);
         $attributes = $event->toArray();
+        if ($event->location_type !== 'off-campus') {
+            $attributes = array_replace($attributes, VenueConfirmationEvidence::EMPTY_ATTRIBUTES);
+        }
         unset($attributes['proposal_document_path'], $attributes['venue_confirmation_document_path']);
 
         return [
@@ -398,12 +402,12 @@ class EventProposalController extends Controller
                 'managing_office' => $event->venue->managing_office,
                 'inquiry_instructions' => $event->venue->inquiry_instructions,
             ] : null,
-            'venue_confirmation' => [
+            'venue_confirmation' => $event->location_type === 'off-campus' ? [
                 'office' => $event->venue_confirmation_office,
                 'date' => $event->venue_confirmation_date?->toDateString(),
                 'reference_number' => $event->venue_confirmation_reference_number,
                 'evidence_available' => filled($event->venue_confirmation_document_path),
-            ],
+            ] : ['office' => null, 'date' => null, 'reference_number' => null, 'evidence_available' => false],
             'permit_version' => $event->permit_version,
             'amendment_pending' => filled($event->pending_venue_amendment_reason),
             'canonical_ppa_packet' => $event->canonicalPpaPacket?->makeHidden(['created_at', 'updated_at'])->toArray(),
@@ -431,19 +435,10 @@ class EventProposalController extends Controller
 
         $parentEvent = Event::findOrFail($request->parent_event_id);
 
-        // Verify the parent event belongs to a campus-wide organizer
-        $parentOrg = $parentEvent->organization;
-        if (! in_array($parentOrg->type, ['usg', 'lsg', 'academic_unit', 'administrative_office'], true)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Sub-events can only be linked to USG or LSG parent events.',
-            ], 422);
-        }
-
         try {
-            DB::transaction(function () use ($event, $parentEvent): void {
+            DB::transaction(function () use ($event, $parentEvent, $request): void {
                 $event->update(['parent_event_id' => $parentEvent->id]);
-                $this->participationScopes->syncParticipantScopeFromLinkedEvent($parentEvent, $event);
+                $this->participationScopes->syncParticipantScopeFromLinkedEvent($parentEvent, $event, $request->user());
             });
         } catch (DomainException $exception) {
             return response()->json([

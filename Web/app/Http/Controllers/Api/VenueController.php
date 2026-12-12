@@ -28,7 +28,7 @@ class VenueController extends Controller
     public function evidence(Request $request, Event $event): StreamedResponse
     {
         $this->authorizeEvent($request, $event);
-        abort_unless($event->venue_confirmation_document_path && Storage::exists($event->venue_confirmation_document_path), 404);
+        abort_unless($event->location_type === 'off-campus' && $event->venue_confirmation_document_path && Storage::exists($event->venue_confirmation_document_path), 404);
 
         return Storage::download($event->venue_confirmation_document_path, $event->venue_confirmation_document_original_name ?: 'venue-confirmation-evidence');
     }
@@ -67,7 +67,7 @@ class VenueController extends Controller
     {
         abort_unless($permitVersion->event_id === $event->id, 404);
         $this->authorizeEvent($request, $event);
-        abort_unless(Storage::exists($permitVersion->confirmation_document_path), 404);
+        abort_unless($permitVersion->confirmation_document_path && Storage::exists($permitVersion->confirmation_document_path), 404);
 
         return Storage::download($permitVersion->confirmation_document_path, $permitVersion->confirmation_document_original_name);
     }

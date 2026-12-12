@@ -1110,6 +1110,10 @@ Alpine.data('personPicker', (config) => ({
 /* ─── Admin Access Assignment Form ───────────────────────── */
 Alpine.data('adminAssignmentForm', (config) => ({
     searchUrl: config.searchUrl,
+    schoolYears: config.schoolYears || {},
+    academicYear: config.academicYear || '',
+    termStart: config.termStart || '',
+    termEnd: config.termEnd || '',
     organizations: config.organizations || [],
     colleges: config.colleges || [],
     role: config.oldRole || '',
@@ -1200,7 +1204,28 @@ Alpine.data('adminAssignmentForm', (config) => ({
         if (this.roleUsesCollege() && !this.collegeId) return 'Select college first';
         return 'Select organization';
     },
+    setAssignmentMode(isCustodian) {
+        if (isCustodian === (this.role === 'Venue Custodian')) return;
+
+        this.role = isCustodian ? 'Venue Custodian' : '';
+        if (!isCustodian || !Object.hasOwn(this.schoolYears, this.academicYear)) {
+            this.academicYear = config.defaultYear || '';
+        }
+        this.setCustodianTerm();
+        this.syncRole();
+    },
+    custodianYear() {
+        return this.role === 'Venue Custodian' ? this.schoolYears[this.academicYear] : null;
+    },
+    setCustodianTerm() {
+        this.termStart = this.custodianYear()?.start || '';
+        this.termEnd = this.custodianYear()?.end || '';
+    },
     syncRole() {
+        if (this.custodianYear()) {
+            this.termStart ||= this.custodianYear().start;
+            this.termEnd ||= this.custodianYear().end;
+        }
         if (!this.roleUsesCollege()) this.collegeId = '';
 
         if (!this.roleUsesOrganization()) {

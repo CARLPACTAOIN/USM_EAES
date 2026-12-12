@@ -114,6 +114,7 @@ class RolePermissionSeeder extends Seeder
         $usgAdmin = Role::firstOrCreate(['name' => 'USG Admin', 'guard_name' => 'web']);
         $usgAdmin->{$permissionMethod}([
             'create-proposals',
+            'invite-participant-scopes',
             'assign-scanners-own',
             'set-attendance-policy',
             'view-own-analytics',
@@ -121,6 +122,7 @@ class RolePermissionSeeder extends Seeder
         $usgAdminApi = Role::firstOrCreate(['name' => 'USG Admin', 'guard_name' => 'api']);
         $usgAdminApi->{$permissionMethod}([
             'create-proposals',
+            'invite-participant-scopes',
             'assign-scanners-own',
             'set-attendance-policy',
             'view-own-analytics',
@@ -130,6 +132,7 @@ class RolePermissionSeeder extends Seeder
         $lsgAdmin = Role::firstOrCreate(['name' => 'LSG Admin', 'guard_name' => 'web']);
         $lsgAdmin->{$permissionMethod}([
             'create-proposals',
+            'invite-participant-scopes',
             'assign-scanners-own',
             'set-attendance-policy',
             'view-college-analytics',
@@ -138,6 +141,7 @@ class RolePermissionSeeder extends Seeder
         $lsgAdminApi = Role::firstOrCreate(['name' => 'LSG Admin', 'guard_name' => 'api']);
         $lsgAdminApi->{$permissionMethod}([
             'create-proposals',
+            'invite-participant-scopes',
             'assign-scanners-own',
             'set-attendance-policy',
             'view-college-analytics',

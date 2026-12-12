@@ -40,10 +40,10 @@
         <section class="card p-5">
             <h2 class="text-lg font-semibold">Permit branch</h2>
             <div class="proposal-detail-grid mt-4">
-                @if($packet->location_type === 'on-campus')
+                @if($event->location_type === 'on-campus')
                     <div class="proposal-detail-item"><span class="proposal-detail-label">Campus venue mode</span><span class="proposal-detail-value">{{ $packet->venue_id ? 'OSA-managed venue' : 'Manual campus venue' }}</span></div>
                     <div class="proposal-detail-item"><span class="proposal-detail-label">Venue record</span><span class="proposal-detail-value">{{ $event->venue?->displayName() ?? $packet->location_details }}</span></div>
-                @elseif($packet->location_type === 'off-campus')
+                @elseif($event->location_type === 'off-campus')
                     <div class="proposal-detail-item proposal-detail-wide"><span class="proposal-detail-label">Off-campus venue address</span><span class="proposal-detail-value">{{ $packet->location_details }}</span></div>
                     <div class="proposal-detail-item"><span class="proposal-detail-label">Confirming office</span><span class="proposal-detail-value">{{ $packet->venue_confirmation_office }}</span></div>
                     <div class="proposal-detail-item"><span class="proposal-detail-label">Confirmation date</span><span class="proposal-detail-value">{{ $packet->venue_confirmation_date?->toFormattedDateString() }}</span></div>
@@ -66,11 +66,12 @@
 
         <section class="card p-5">
             <h2 class="text-lg font-semibold">Supporting document status</h2>
-            @if($packet->attachments->isEmpty())
+            @php $attachments = $packet->attachmentsForLocation($event->location_type); @endphp
+            @if($attachments->isEmpty())
                 <p class="mt-4 text-sm text-slate-600">No packet attachments are currently available.</p>
             @else
                 <ul class="mt-4 grid gap-2 text-sm">
-                    @foreach($packet->attachments as $attachment)
+                    @foreach($attachments as $attachment)
                         <li class="flex items-center justify-between gap-4 rounded border border-slate-200 px-3 py-2">
                             <span>{{ $attachment->original_name }}</span>
                             <span class="font-semibold text-emerald-700">Available</span>

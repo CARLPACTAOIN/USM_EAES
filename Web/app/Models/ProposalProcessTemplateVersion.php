@@ -60,8 +60,8 @@ class ProposalProcessTemplateVersion extends Model
         });
 
         static::deleting(function (ProposalProcessTemplateVersion $version): void {
-            if ($version->status === self::STATUS_PUBLISHED) {
-                throw new DomainException('Published approval route versions cannot be deleted.');
+            if ($version->status !== self::STATUS_DRAFT || $version->published_at !== null || $version->retired_at !== null) {
+                throw new DomainException('Published or retired approval route versions cannot be deleted.');
             }
         });
     }

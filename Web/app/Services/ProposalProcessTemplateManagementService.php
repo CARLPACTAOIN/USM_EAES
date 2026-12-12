@@ -71,6 +71,51 @@ class ProposalProcessTemplateManagementService
         });
     }
 
+    public function draftDeletionError(ProposalProcessTemplateVersion $version): ?string
+    {
+        if ($version->status !== ProposalProcessTemplateVersion::STATUS_DRAFT
+            || $version->published_at !== null || $version->published_by !== null
+            || $version->retired_at !== null || $version->retired_by !== null) {
+            return 'Only versions that have never been published can be deleted.';
+        }
+
+        if (($version->workflow_runs_count ?? $version->workflowRuns()->count()) > 0) {
+            return 'This draft version is bound to a workflow run and must be preserved.';
+        }
+
+        if ($version->applicabilityRules->contains('status', ProposalTemplateApplicabilityRule::STATUS_ACTIVE)) {
+            return 'Deactivate this draft version’s applicability rules before deleting it.';
+        }
+
+        return null;
+    }
+
+    public function deleteDraft(ProposalProcessTemplateVersion $version, User $actor): void
+    {
+        DB::transaction(function () use ($version, $actor): void {
+            $template = ProposalProcessTemplate::query()->lockForUpdate()->findOrFail($version->template_id);
+            $version = ProposalProcessTemplateVersion::query()->lockForUpdate()->findOrFail($version->id);
+
+            if ($error = $this->draftDeletionError($version)) {
+                throw ValidationException::withMessages(['version' => $error]);
+            }
+
+            $this->audit($actor, 'delete-proposal-process-template-draft-version', $version, [
+                'template_name' => $template->name,
+                'reason' => 'draft deleted',
+            ]);
+
+            // Steps, dependencies and inactive rules are owned by the version and cascade.
+            $version->delete();
+
+            if (! $template->versions()->exists()
+                && ! AuditLog::whereIn('action', ['publish-proposal-process-template-version', 'retire-proposal-process-template-version'])
+                    ->where('details->template_id', $template->id)->exists()) {
+                $template->delete();
+            }
+        });
+    }
+
     public function publish(ProposalProcessTemplateVersion $version, User $actor): ProposalProcessTemplateVersion
     {
         return DB::transaction(function () use ($version, $actor): ProposalProcessTemplateVersion {

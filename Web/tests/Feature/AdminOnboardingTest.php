@@ -16,6 +16,7 @@ use App\Models\SchoolYear;
 use App\Models\University;
 use App\Models\User;
 use App\Services\AdminAssignmentService;
+use App\Services\OsaAuthorityOverrideService;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -142,6 +143,81 @@ class AdminOnboardingTest extends TestCase
         $this->assertTrue(User::isInstitutionalEmail('Staff.Name@USM.edu.ph'));
     }
 
+    public function test_custodian_terms_use_selected_school_year_boundaries_and_refuse_dates_outside_them(): void
+    {
+        $osa = $this->createOsa();
+        $custodian = User::factory()->create();
+        $route = route('dashboard.admin-users.create');
+        $identity = ['role' => 'Venue Custodian', 'email' => $custodian->email];
+
+        $this->actingAs($osa)->post($route, $identity)->assertSessionHasErrors('academic_year');
+
+        $year = SchoolYear::factory()->create([
+            'starts_on' => today()->subMonth(),
+            'ends_on' => today()->addMonths(2),
+        ]);
+        $payload = $identity + ['academic_year' => $year->label];
+
+        $this->post($route, $payload + [
+            'term_start' => $year->starts_on->copy()->subDay()->toDateString(),
+            'term_end' => $year->ends_on->copy()->addDay()->toDateString(),
+        ])->assertSessionHasErrors(['term_start', 'term_end']);
+        $this->assertDatabaseMissing('admin_assignments', ['user_id' => $custodian->id]);
+
+        $this->post($route, $payload + [
+            'term_start' => $year->starts_on->toDateString(),
+            'term_end' => $year->ends_on->toDateString(),
+        ])->assertSessionHasNoErrors();
+
+        $this->post($route, $payload)->assertSessionHasErrors([
+            'email' => 'This person already has an active Venue Custodian assignment for this School Year.',
+        ]);
+        $this->assertSame(1, $custodian->adminAssignments()->count());
+    }
+
+    public function test_custodian_assignment_can_be_reissued_after_revocation_or_expiry_and_in_another_year(): void
+    {
+        $osa = $this->createOsa();
+        $custodian = User::factory()->create();
+        $year = SchoolYear::factory()->create([
+            'label' => '2026-2027',
+            'starts_on' => today()->subMonth(),
+            'ends_on' => today()->addMonths(2),
+        ]);
+        $nextYear = SchoolYear::factory()->create([
+            'label' => '2027-2028',
+            'starts_on' => $year->ends_on->copy()->addDay(),
+            'ends_on' => $year->ends_on->copy()->addYear(),
+        ]);
+        $service = app(AdminAssignmentService::class);
+        $grant = fn (SchoolYear $year) => $service->createAssignment($custodian, 'Venue Custodian', null, null, $year->label, null, null, null, $osa);
+
+        $initial = $grant($year);
+        $this->assertSame($year->starts_on->toDateString(), $initial->term_start->toDateString());
+        $this->assertSame($year->ends_on->toDateString(), $initial->term_end->toDateString());
+        $this->assertFalse($initial->is_primary_admin);
+        $this->assertSame($nextYear->id, $grant($nextYear)->school_year_id);
+
+        try {
+            app(OsaAuthorityOverrideService::class)->execute([
+                'action' => 'grant',
+                'role_name' => 'Venue Custodian',
+                'target_user_id' => $custodian->id,
+                'school_year_id' => $year->id,
+                'academic_year' => $year->label,
+                'reason' => 'Test duplicate custodian override.',
+            ], $osa);
+            $this->fail('A duplicate custodian override was accepted.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('target_user_id', $exception->errors());
+        }
+
+        $service->revokeAssignment($initial, $osa, 'Reissue test appointment.');
+        $replacement = $grant($year);
+        $service->expireAssignment($replacement, $osa);
+        $this->assertNotSame($replacement->id, $grant($year)->id);
+    }
+
     public function test_osa_can_provision_a_venue_custodian_without_an_organization_scope(): void
     {
         $custodian = User::factory()->create();
@@ -152,7 +228,7 @@ class AdminOnboardingTest extends TestCase
             'role' => 'Venue Custodian',
             'academic_year' => '2026-2027',
             'term_start' => today()->subDay()->toDateString(),
-            'term_end' => today()->addYear()->toDateString(),
+            'term_end' => today()->addMonths(10)->toDateString(),
         ])
             ->assertRedirect(route('dashboard.admin-users', ['tab' => 'approvers']))
             ->assertSessionHasNoErrors();

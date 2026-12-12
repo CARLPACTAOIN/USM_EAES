@@ -37,6 +37,13 @@
             searchUrl: @js(route('dashboard.admin-users.search')),
             organizations: @js($assignmentOrganizations),
             colleges: @js($assignmentColleges),
+            schoolYears: @js($schoolYears->mapWithKeys(fn ($year) => [
+                $year->label => ['start' => $year->starts_on->toDateString(), 'end' => $year->ends_on->toDateString()],
+            ])),
+            defaultYear: @js($currentAy),
+            academicYear: @js(old('academic_year', $currentAy)),
+            termStart: @js(old('term_start')),
+            termEnd: @js(old('term_end')),
             oldRole: @js(old('role', '')),
             oldCollegeId: @js(old('college_id', '')),
             oldOrganizationId: @js(old('organization_id', '')),
@@ -45,8 +52,7 @@
             oldName: @js(old('name', '')),
             oldPersonQuery: @js(old('person_query', '')),
         })"
-     x-on:assignment-mode.window="if ($event.detail && role !== 'Venue Custodian') { role = 'Venue Custodian'; syncRole() }
-                                 else if (!$event.detail && role === 'Venue Custodian') { role = ''; syncRole() }">
+     x-on:assignment-mode.window="setAssignmentMode($event.detail)">
     <x-modal class="access-workspace-modal" id="assign-admin-modal"
              title="Assign admin"
              subtitle="Select a person, role, scope, and term."
@@ -161,7 +167,7 @@
                 </div>
 
                 <div>
-                    <div class="space-y-4" x-show="role" x-cloak>
+                    <div class="space-y-4" x-show="role && role !== 'Venue Custodian'" x-cloak>
                         <p class="text-sm font-medium text-(--color-text-primary)" x-text="scopeSummary()"></p>
 
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -216,28 +222,46 @@
 
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div>
-                    <label for="academic-year" class="form-label">Academic year</label>
-                    <input type="text" name="academic_year" id="academic-year" value="{{ old('academic_year', $currentAy) }}" class="form-input @error('academic_year') form-input-error @enderror">
+                    <template x-if="role === 'Venue Custodian'">
+                        <div>
+                            <label for="custodian-school-year" class="form-label">School Year</label>
+                            <select name="academic_year" id="custodian-school-year" x-model="academicYear"
+                                    @change="setCustodianTerm()" required
+                                    class="form-input form-select @error('academic_year') form-input-error @enderror">
+                                <option value="">Select a School Year</option>
+                                @foreach($schoolYears as $year)
+                                    <option value="{{ $year->label }}">{{ $year->label }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </template>
+                    <template x-if="role !== 'Venue Custodian'">
+                        <div>
+                            <label for="academic-year" class="form-label">Academic year</label>
+                            <input type="text" name="academic_year" id="academic-year" x-model="academicYear"
+                                   value="{{ old('academic_year', $currentAy) }}" class="form-input @error('academic_year') form-input-error @enderror">
+                        </div>
+                    </template>
                     @error('academic_year') <p class="form-error">{{ $message }}</p> @enderror
                 </div>
                 <div>
                     <label for="position-title" class="form-label">Position title</label>
-                    <input type="text" name="position_title" id="position-title" value="{{ old('position_title') }}" placeholder="e.g. President" class="form-input @error('position_title') form-input-error @enderror">
+                    <input type="text" name="position_title" id="position-title" value="{{ old('position_title') }}" :placeholder="role === 'Venue Custodian' ? 'e.g. Facilities Officer' : 'e.g. President'" placeholder="e.g. President" class="form-input @error('position_title') form-input-error @enderror">
                     @error('position_title') <p class="form-error">{{ $message }}</p> @enderror
                 </div>
                 <div>
                     <label for="term-start" class="form-label">Term start</label>
-                    <input type="date" name="term_start" id="term-start" value="{{ old('term_start') }}" class="form-input @error('term_start') form-input-error @enderror">
+                    <input type="date" name="term_start" id="term-start" x-model="termStart" :min="custodianYear()?.start" :max="custodianYear()?.end" value="{{ old('term_start') }}" class="form-input @error('term_start') form-input-error @enderror">
                     @error('term_start') <p class="form-error">{{ $message }}</p> @enderror
                 </div>
                 <div>
                     <label for="term-end" class="form-label">Term end</label>
-                    <input type="date" name="term_end" id="term-end" value="{{ old('term_end') }}" class="form-input @error('term_end') form-input-error @enderror">
+                    <input type="date" name="term_end" id="term-end" x-model="termEnd" :min="custodianYear()?.start" :max="custodianYear()?.end" value="{{ old('term_end') }}" class="form-input @error('term_end') form-input-error @enderror">
                     @error('term_end') <p class="form-error">{{ $message }}</p> @enderror
                 </div>
             </div>
 
-            <label for="assign-primary-admin" class="inline-flex items-center gap-2.5 mt-4 text-sm text-(--color-text-secondary) cursor-pointer">
+            <label for="assign-primary-admin" x-show="role !== 'Venue Custodian'" class="inline-flex items-center gap-2.5 mt-4 text-sm text-(--color-text-secondary) cursor-pointer">
                 <input type="hidden" name="is_primary_admin" value="0">
                 <input id="assign-primary-admin" type="checkbox" name="is_primary_admin" value="1" class="rounded border-(--color-border) text-(--color-accent) focus:ring-(--color-accent)" @checked(old('is_primary_admin', '1') === '1' || old('is_primary_admin') === true)>
                 Primary admin for this role and scope in the selected academic year

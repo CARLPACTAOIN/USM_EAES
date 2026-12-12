@@ -413,6 +413,8 @@ class ProposalWorkflowTaskWorkspaceTest extends TestCase
         Storage::put('venues/sample_venue.pdf', 'dummy venue proof content');
 
         [$event, $run] = $this->createEventAndRun();
+        $event->update(['location_type' => 'off-campus', 'venue_id' => null]);
+        $event->canonicalPpaPacket->update(['location_type' => 'off-campus', 'venue_id' => null]);
         $attachment = $event->canonicalPpaPacket->attachments()->first();
 
         $task = $this->createTask($run, $this->step1, $this->approver, ProposalWorkflowTask::STATUS_AVAILABLE);

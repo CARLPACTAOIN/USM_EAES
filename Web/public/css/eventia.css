@@ -590,8 +590,8 @@ section:has(> .task-card) { margin-bottom: 36px; }
 /* ── Responsive refinements ───────────────────────────────── */
 .eaes-app-body .main-content h1 { font-size: clamp(1.75rem, 1.35rem + 1.3vw, 2.25rem); font-stretch: 112%; font-weight: 700; line-height: 1.15; }
 .packet-nav-toggle { display: none; }
-.eaes-app-body :is(.table-wrapper, table, .record, .admin-access-record-row) .btn-destructive { border: 1px solid var(--color-border-hover); background: #fff; color: var(--color-destructive); }
-.eaes-app-body :is(.table-wrapper, table, .record, .admin-access-record-row) .btn-destructive:hover { border-color: var(--color-destructive); background: var(--color-destructive-light); }
+.eaes-app-body :is(.table-wrapper, table, .record, .admin-access-record-row, .page-header-actions) .btn-destructive { border: 1px solid var(--color-border-hover); background: #fff; color: var(--color-destructive); }
+.eaes-app-body :is(.table-wrapper, table, .record, .admin-access-record-row, .page-header-actions) .btn-destructive:hover { border-color: var(--color-destructive); background: var(--color-destructive-light); }
 .eaes-app-body .checklist-main article.rounded-md { padding: 14px 0; border: 0; border-top: 1px solid var(--color-border); border-radius: 0; }
 .eaes-app-body .checklist-main .rounded-full { justify-self: start; align-self: flex-start; width: auto; }
 @media (max-width: 1099px) {

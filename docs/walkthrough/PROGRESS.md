@@ -1,6 +1,6 @@
 # Progress
 
-**Next:** The approved post-walkthrough plan is complete and committed. UI pass (docs/ux Phase 6) done and uncommitted: F-022, F-023, F-024 (dialog), F-037, F-038, F-053, and the F-073 and F-083 remainders closed. F-024 fixed 2026-12-12 (uncommitted). Still open, behavior (owner to decide): F-025, F-026, F-027, F-033, F-036, F-046, F-047. Full suite: 741 passed. Local DB backup before the officer-term migration: `tmp/db-backups/eaes-2026-12-10-before-officer-terms.dump`. **Waiting on:** owner review of `F-017-LIMITATION-DRAFT.md`; next initiative (post-walkthrough UI pass) on owner's call.
+**Next:** The approved post-walkthrough plan is complete and committed. UI pass (docs/ux Phase 6) committed (`f5322b6`): F-022, F-023, F-024 (dialog), F-037, F-038, F-053, and the F-073 and F-083 remainders closed. F-024 committed. F-025, F-026, F-027, F-033, F-036, F-046 fixed 2026-12-12 (uncommitted). F-047 implemented and verified under the owner-approved [assessment](F-047-ASSESSMENT.md); its index migration ran locally. All walkthrough findings are closed except the F-017 manuscript wording, which awaits owner approval. F-017 draft revised, owner to approve. Local DB backup before the 2026-12-12 migrations: `tmp/db-backups/eaes-2026-12-12-before-f025-f027-f046.dump`. Full suite: 741 passed. Local DB backup before the officer-term migration: `tmp/db-backups/eaes-2026-12-10-before-officer-terms.dump`. **Waiting on:** owner review of `F-017-LIMITATION-DRAFT.md`; next initiative (post-walkthrough UI pass) on owner's call.
 
 | Date | Task | Result |
 | --- | --- | --- |
@@ -80,5 +80,7 @@
 | 2026-12-10 | Groups 1 and 3 (Codex), review (Claude) | All 11 fixes in; Claude fixed a stale "Late cutoff" assertion. 740 of 741 tests pass; F-093 logged as an older failure. Local OSA keeps an effective assignment; no active assignment is past its term |
 | 2026-12-10 | Commit, migration, F-093 (Claude) | DB backed up, migration ran (4 officer terms opened), access checked in browser (OSA, Nico, Janelle), committed `c1b911a`. F-093 fixed: OSA-reassigned closed-year officer steps can be decided; 741 tests pass |
 | 2026-12-12 | F-024 fix (Claude) | Owner: the system must not accept non-USM accounts. USM-domain check on account creation and on every authority grant; factory and demo seeder emails corrected; 742 passed and 2 failed in the first full run (demo seeder email), both pass after the seeder fix |
+| 2026-12-12 | Findings batch (Codex, review and completion by Claude) | F-025, F-026, F-027, F-033, F-046 by Codex, reviewed; custodian dialog polish; DB backed up and three migrations run. F-036 Codex job stalled; Claude completed and verified it. F-047 assessed, F-017 draft revised. Full suite 782 passed; browser checks of the custodian dialog and draft deletion |
+| 2026-12-12 | F-047 (Codex, reviewed by Claude) | Owner approved the bounded version. Secondary memberships in the student profile; index migration run; browser check at 1440 and 390 (Paolo). Test queue workers given a 1 GB memory limit after a full-suite exit 12 (memory limit, not a product bug) |
 
 Resume: read ROADMAP, this file, TEST-ACCOUNTS, then FINDINGS.

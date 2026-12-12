@@ -266,14 +266,14 @@ class AttendanceSyncConcurrencyTest extends TestCase
         Auth::forgetGuards();
         $this->withToken($firstToken)->postJson('/api/v1/attendance/sync', $first)->assertOk()->assertJsonPath('ingested_count', 2);
         $this->assertSame(1, DB::table('jobs')->where('queue', 'attendance')->count());
-        $this->artisan('queue:work', ['--once' => true, '--queue' => 'attendance'])->assertExitCode(0);
+        $this->artisan('queue:work', ['--once' => true, '--memory' => 1024, '--queue' => 'attendance'])->assertExitCode(0);
         $record = AttendanceRecord::where('event_id', $event->id)->where('event_day_session_id', $session->id)->sole();
         $this->assertSame('09:00', $record->time_in->format('H:i'));
         $this->assertSame('11:00', $record->time_out->format('H:i'));
         Auth::forgetGuards();
         $this->withToken($secondToken)->postJson('/api/v1/attendance/sync', $second)->assertOk()->assertJsonPath('ingested_count', 2);
         $this->assertSame(1, DB::table('jobs')->where('queue', 'attendance')->count());
-        $this->artisan('queue:work', ['--once' => true, '--queue' => 'attendance'])->assertExitCode(0);
+        $this->artisan('queue:work', ['--once' => true, '--memory' => 1024, '--queue' => 'attendance'])->assertExitCode(0);
         $record->refresh();
         $this->assertSame('08:00', $record->time_in->format('H:i'));
         $this->assertSame('12:00', $record->time_out->format('H:i'));
