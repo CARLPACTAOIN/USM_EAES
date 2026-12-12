@@ -619,3 +619,11 @@ See the [PRD Progress Audit](../../PRD_PROGRESS_AUDIT.md) for current status, ev
   - Verified the venue-amendment journey through the existing `VenueConfirmationTest`, including permit supersession, scanner-session lock, same-run revision, venue-dependent reapproval, and next-version issuance; notification destinations remain covered by `ProposalWorkflowNotificationTest`.
   - Verified focused workflow/permit/participant/attendance/analytics regressions (89 tests, 674 assertions), fresh SQLite migration plus `DatabaseSeeder`, production Vite build, and the complete backend suite (476 tests, 3,320 assertions).
   - Manual keyboard, focus, screen-reader, interrupted-autosave, and representative mobile-width checks against the production workspace remain unverified locally; Issue #76 stays In Progress until those checks are recorded.
+
+- **2026-12-12 (Audit reconciliation after walkthrough closure):**
+  - Moved to Done on walkthrough evidence (stages 5 to 20, all findings closed): PPA digitization, 1.3, 2.1, 2.2, 2.3, 2.4, 2.5. Feature 1.3's own condition (non-OSA runs of the governance screens) was met in stages 5, 6, and 20.
+  - Kept with a named gap: tenant middleware and `admin_assignments` projection (HR Admin source only), Redis queues (not yet run on Redis), 5.4 evaluation-open email (no real transport delivery yet).
+  - Issue #76 manual checks: keyboard and phone widths done in docs/ux; screen reader and interrupted autosave not run (not PRD requirements).
+  - Repaired the 2.4 row, which had a stray column separator and no closing pipe.
+  - Owner approved recording the HR Admin authority source as an Off-PRD deviation (capstone scope excludes HR); tenant middleware and `admin_assignments` projection moved to Done.
+  - Redis queues verified on the owner's local Redis (health check, outbox dispatch, attendance worker, idempotent result) and moved to Done; local `.env` left on the database queue.
