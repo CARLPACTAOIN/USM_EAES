@@ -325,8 +325,8 @@ class ProposalWorkflowAssignmentResolutionTest extends TestCase
             ->assertSee('Complete, but waiting on OSA')
             ->call('submitProposal')
             ->assertSet('notice', null)
-            ->assertSee('Not submitted. No eligible Chief Security is assigned')
-            ->assertSee('OSA has been alerted')
+            ->assertSee('Not submitted. No active Chief Security is assigned')
+            ->assertSee('OSA has been notified')
             ->assertSee('Try to submit')
             ->call('submitProposal')
             ->assertDontSee('could not be resolved');
@@ -616,6 +616,8 @@ class ProposalWorkflowAssignmentResolutionTest extends TestCase
                 $this->fail('Expected missing exact-role assignee to block submission.');
             } catch (WorkflowAssignmentResolutionException $exception) {
                 $this->assertStringContainsString($exactRole, $exception->getMessage());
+                $scopeName = $scope === 'department' ? $context['department']->name : $context['college']->name;
+                $this->assertStringContainsString("No active {$exactRole} for {$scopeName} is assigned", $exception->submitterMessage());
             }
             $this->assertSame(Event::STATUS_DRAFT, $event->fresh()->status);
             $this->assertNull($event->workflowRun()->first());

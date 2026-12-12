@@ -8,6 +8,7 @@ use App\Models\ParticipantPermitVersion;
 use App\Services\EventPermitService;
 use App\Services\ParticipantPpaPacketService;
 use App\Services\ProposalWorkflowTaskService;
+use Illuminate\Support\Carbon;
 use Tests\Support\ParticipantWorkflowTestCase;
 
 class ParticipantPermitTest extends ParticipantWorkflowTestCase
@@ -43,9 +44,9 @@ class ParticipantPermitTest extends ParticipantWorkflowTestCase
             'participantPermit' => $version,
         ])->render();
 
-        foreach (['>Participant<', $organization->name, 'Parent Organizer', 'Initial meeting platform',
+        foreach ([$organization->name.', participant.', 'Parent Organizer', 'Initial meeting platform',
             'Under permit '.$parent->verification_reference, $this->osa->name, 'President Endorsement',
-            $parent->proposal_snapshot['start_date']] as $text) {
+            Carbon::parse($parent->proposal_snapshot['start_date'])->setTimezone(config('app.timezone'))->format('M j, Y')] as $text) {
             $this->assertStringContainsString($text, $markup);
         }
         $this->assertStringNotContainsString('Official copy owners', $markup);

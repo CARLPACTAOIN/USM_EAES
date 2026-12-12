@@ -185,7 +185,7 @@ html { scrollbar-color: #a9bfa4 transparent; }
 .eaes-app-body .callout .btn:hover { background: #ffc64d; }
 
 /* ── Cards are for grouping, not decoration ───────────────── */
-.eaes-app-body :is(.card, .analytics-card, .admin-access-table-card, .workflow-card, .workflow-control-bar, .admin-access-zone, .portal-form-card) { border: 1px solid var(--color-border); border-radius: 8px; background: #fff; box-shadow: none; transform: none; }
+.eaes-app-body :is(.card, .analytics-card, .admin-access-table-card, .workflow-card, .workflow-control-bar, .portal-form-card) { border: 1px solid var(--color-border); border-radius: 8px; background: #fff; box-shadow: none; transform: none; }
 .eaes-app-body :is(.card, .analytics-card, .stat-card, .admin-access-metric, .workflow-metric-card)::before,
 .eaes-app-body :is(.card, .analytics-card, .stat-card, .admin-access-metric, .workflow-metric-card)::after { content: none; }
 .eaes-app-body :is(.card, .analytics-card, .stat-card):hover { box-shadow: none; transform: none; }
@@ -909,3 +909,12 @@ a.status-nudge--link:focus-visible { outline: 2px solid var(--color-accent); out
     .breadcrumb-trail { display: none; }
     .breadcrumb-back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--color-accent); font-weight: 600; text-decoration: none; }
 }
+
+/* Assign admin dialog (UX P6-02, F-024): plain sections separated by rules, roles as a choice list. */
+.eaes-app-body #assign-admin-modal .proposal-modal-body { background: #fff; }
+.assign-section + .assign-section { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--color-border); }
+.assign-section-title { margin-bottom: 12px; font-size: 1rem; font-weight: 650; color: var(--color-text-primary); }
+
+/* Returned for changes (organizer and participant editors, P6-03): the status earns the amber edge. */
+.eaes-app-body .card.revision-note { border-left: 4px solid var(--color-warning); }
+.revision-note h2 { color: var(--color-warning); }

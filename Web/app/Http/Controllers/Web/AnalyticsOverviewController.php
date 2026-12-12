@@ -62,7 +62,10 @@ class AnalyticsOverviewController extends Controller
         }
 
         $filterColleges = College::query()
-            ->when($selectedCollegeId, fn ($query, $collegeId) => $query->where('id', $collegeId))
+            ->when(
+                $selectedCollegeId && ! $scope->isSuperAdmin() && ! $scope->isUsgAdmin(),
+                fn ($query) => $query->where('id', $selectedCollegeId),
+            )
             ->orderBy('name')
             ->get();
 
@@ -142,6 +145,13 @@ class AnalyticsOverviewController extends Controller
             ->orderBy('name')
             ->get();
 
+        $scheduledEventCounts = $this->organizationAnalytics->activeAndUpcomingEventCounts(
+            $organizations,
+            $selectedSchoolYear,
+            $selectedSemester,
+            $selectedEventType,
+            $selectedDepartmentId,
+        );
         $orgMetrics = [];
         $globalAttendanceSum = 0.0;
         $globalAttendanceCount = 0;
@@ -276,6 +286,7 @@ class AnalyticsOverviewController extends Controller
         return compact(
             'organizations',
             'orgMetrics',
+            'scheduledEventCounts',
             'summary',
             'ranked',
             'user',

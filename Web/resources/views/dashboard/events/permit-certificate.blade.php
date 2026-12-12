@@ -2,63 +2,88 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <title>Digital permit certificate — Eventia</title>
-    <link rel="stylesheet" href="{{ asset('css/permit-certificate.css') }}">
+    <title>Student activity permit — Eventia</title>
+    <style>{!! file_get_contents(public_path('css/permit-certificate.css')) !!}</style>
 </head>
 <body>
-    @if(($role ?? null) === 'participant')
-        @include('dashboard.events.partials.participant-permit-certificate')
-    @else
-    <header class="header">
-        <p class="eyebrow">University of Southern Mindanao</p>
-        <h1 class="title">Digital student activity permit</h1>
-        <p>{{ data_get($permitVersion->proposal_snapshot, 'organization_name_snapshot') ?: data_get($permitVersion->proposal_snapshot, 'organization_name') ?: $event->organization_name_snapshot ?: $event->organization?->name ?: 'Organizing office' }}</p>
-        <div class="reference">
-            <p class="eyebrow">Verification reference</p>
-            <h2>{{ $permitVersion->verification_reference }}</h2>
-            <p>Permit version {{ $permitVersion->version_number }} issued {{ $permitVersion->approved_at?->format('F d, Y g:i A') }}</p>
-        </div>
-    </header>
+@php
+    $proposal = $permitVersion->proposal_snapshot ?? [];
+    $packet = $permitVersion->canonical_packet_snapshot ?? [];
+    $formatDate = fn ($value) => filled($value) ? \Illuminate\Support\Carbon::parse($value)->setTimezone(config('app.timezone'))->format('M j, Y') : null;
+    $dateRange = function ($start, $end) use ($formatDate) {
+        [$from, $to] = [$formatDate($start), $formatDate($end)];
 
-    <section class="section">
-        <h2>Permit details</h2>
-        <div class="grid">
-            <div class="row"><div class="label">Activity</div><div class="value">{{ data_get($permitVersion->canonical_packet_snapshot, 'title', $event->title) }}</div></div>
-            <div class="row"><div class="label">School year</div><div class="value">{{ data_get($permitVersion->proposal_snapshot, 'school_year_label') ?: data_get($permitVersion->proposal_snapshot, 'governance_snapshots.metadata.school_year_label') ?: $event->schoolYear?->label ?: 'N/A' }}</div></div>
-            <div class="row"><div class="label">College</div><div class="value">{{ data_get($permitVersion->proposal_snapshot, 'college_name_snapshot') ?: data_get($permitVersion->proposal_snapshot, 'governance_snapshots.college_name_snapshot') ?: $event->college_name_snapshot ?: $event->organization?->college?->name ?: 'N/A' }}</div></div>
-            <div class="row"><div class="label">Department</div><div class="value">{{ data_get($permitVersion->proposal_snapshot, 'department_name_snapshot') ?: data_get($permitVersion->proposal_snapshot, 'governance_snapshots.department_name_snapshot') ?: $event->department_name_snapshot ?: 'N/A' }}</div></div>
-            @if(data_get($permitVersion->proposal_snapshot, 'program_name_snapshot') || data_get($permitVersion->proposal_snapshot, 'governance_snapshots.program_name_snapshot') || $event->program_name_snapshot)
-                <div class="row"><div class="label">Program</div><div class="value">{{ data_get($permitVersion->proposal_snapshot, 'program_name_snapshot') ?: data_get($permitVersion->proposal_snapshot, 'governance_snapshots.program_name_snapshot') ?: $event->program_name_snapshot }}</div></div>
-            @endif
-            @if($submittedBy = data_get($permitVersion->proposal_snapshot, 'submitted_by_name'))
-                <div class="row"><div class="label">Submitted by</div><div class="value">{{ $submittedBy }}</div></div>
-            @endif
-            <div class="row"><div class="label">Proponent</div><div class="value">{{ data_get($permitVersion->proposal_snapshot, 'proponent_name_snapshot') ?: data_get($permitVersion->proposal_snapshot, 'governance_snapshots.proponent_name_snapshot') ?: $event->proponent_name_snapshot ?: 'N/A' }}</div></div>
-            <div class="row"><div class="label">Role</div><div class="value">{{ str(data_get($permitVersion->canonical_packet_snapshot, 'activity_role', 'organizer'))->replace('-', ' ')->title() }}</div></div>
-            <div class="row"><div class="label">Inclusive dates</div><div class="value">{{ data_get($permitVersion->canonical_packet_snapshot, 'start_date') }} to {{ data_get($permitVersion->canonical_packet_snapshot, 'end_date') }}</div></div>
-            <div class="row"><div class="label">Venue / platform</div><div class="value">{{ $permitVersion->venue_name_snapshot }} @if($permitVersion->venue_location_snapshot) - {{ $permitVersion->venue_location_snapshot }} @endif</div></div>
-            <div class="row"><div class="label">Approving office</div><div class="value">Office of Student Affairs</div></div>
-            <div class="row"><div class="label">Final approver</div><div class="value">{{ $permitVersion->approver?->name ?? data_get($permitVersion->permit_snapshot, 'approved_by.name') }}</div></div>
-        </div>
-    </section>
+        return $from && $to && $from !== $to ? "{$from} to {$to}" : ($from ?? $to ?? 'Not recorded');
+    };
+    $venue = trim(($permitVersion->venue_name_snapshot ?? '').($permitVersion->venue_location_snapshot ? ', '.$permitVersion->venue_location_snapshot : ''), ', ');
+    $organizer = data_get($proposal, 'organization_name_snapshot') ?: data_get($proposal, 'organization_name') ?: ($event ?? null)?->organization_name_snapshot ?: ($event ?? null)?->organization?->name ?: 'Organizing office';
+    $schedule = collect(data_get($packet, 'program_activities', []))->filter(fn ($row) => is_array($row));
+@endphp
+
+@if(($role ?? null) === 'participant')
+    @include('dashboard.events.partials.participant-permit-certificate')
+@else
+    @include('dashboard.events.partials.permit-certificate-masthead', [
+        'reference' => $permitVersion->verification_reference,
+        'versionNumber' => $permitVersion->version_number,
+        'issuedAt' => $permitVersion->approved_at,
+    ])
+
+    <div class="identity">
+        <p class="activity">{{ data_get($packet, 'title', $event->title) }}</p>
+        <p class="organizer">{{ $organizer }}, {{ str(data_get($packet, 'activity_role', 'organizer'))->replace('-', ' ')->lower() }}</p>
+    </div>
+
+    <table class="facts">
+        <tr>
+            <td><p class="label">Dates</p><p class="value">{{ $dateRange(data_get($packet, 'start_date'), data_get($packet, 'end_date')) }}</p></td>
+            <td colspan="2"><p class="label">Venue or platform</p><p class="value">{{ $venue ?: 'Not recorded' }}</p></td>
+            <td><p class="label">School year</p><p class="value">{{ data_get($proposal, 'school_year_label') ?: data_get($proposal, 'governance_snapshots.metadata.school_year_label') ?: $event->schoolYear?->label ?: 'Not recorded' }}</p></td>
+        </tr>
+        <tr>
+            <td colspan="2"><p class="label">College</p><p class="value">{{ data_get($proposal, 'college_name_snapshot') ?: data_get($proposal, 'governance_snapshots.college_name_snapshot') ?: $event->college_name_snapshot ?: $event->organization?->college?->name ?: 'Not applicable' }}</p></td>
+            <td colspan="2"><p class="label">Department</p><p class="value">{{ data_get($proposal, 'department_name_snapshot') ?: data_get($proposal, 'governance_snapshots.department_name_snapshot') ?: $event->department_name_snapshot ?: 'Not applicable' }}</p></td>
+        </tr>
+        <tr>
+            <td><p class="label">Proponent</p><p class="value">{{ data_get($proposal, 'proponent_name_snapshot') ?: data_get($proposal, 'governance_snapshots.proponent_name_snapshot') ?: $event->proponent_name_snapshot ?: 'Not recorded' }}</p></td>
+            <td><p class="label">Submitted by</p><p class="value">{{ data_get($proposal, 'submitted_by_name') ?: 'Not recorded' }}</p></td>
+            <td><p class="label">Program</p><p class="value">{{ data_get($proposal, 'program_name_snapshot') ?: data_get($proposal, 'governance_snapshots.program_name_snapshot') ?: $event->program_name_snapshot ?: 'All covered programs' }}</p></td>
+            <td><p class="label">Final approver</p><p class="value">{{ $permitVersion->approver?->name ?? data_get($permitVersion->permit_snapshot, 'approved_by.name') ?? 'Office of Student Affairs' }}</p></td>
+        </tr>
+    </table>
+
+    @if($schedule->isNotEmpty())
+        <section class="section">
+            <h2>Schedule</h2>
+            <table class="list">
+                <tr><th>Date</th><th>Time</th><th>Activity</th><th>Person in charge</th></tr>
+                @foreach($schedule as $row)
+                    <tr>
+                        <td>{{ $formatDate($row['date'] ?? null) }}</td>
+                        <td>{{ $row['time'] ?? trim(($row['start_time'] ?? '').'–'.($row['end_time'] ?? ''), '–') }}</td>
+                        <td>{{ $row['activity'] ?? $row['session_name'] ?? '' }}</td>
+                        <td>{{ $row['person_in_charge'] ?? '' }}</td>
+                    </tr>
+                @endforeach
+            </table>
+        </section>
+    @endif
 
     @include('dashboard.events.partials.permit-approval-metadata', ['approvals' => $permitVersion->approval_metadata_snapshot ?? []])
 
-    <section class="section">
-        <h2>Official copy owners</h2>
-        <div class="grid">
-            @foreach($permitVersion->copyOwners as $owner)
-                <div class="row">
-                    <div class="label">{{ $owner->copy_label }}</div>
-                    <div class="value">{{ $owner->owner_name }} - {{ $owner->owner_role }}</div>
-                </div>
-            @endforeach
-        </div>
-    </section>
-
-    <footer class="footer">
-        This certificate is generated by Eventia from the approved proposal, immutable Approval Trail metadata, and official permit copy ownership records. Visual signature images are not required.
-    </footer>
+    @if($permitVersion->copyOwners->isNotEmpty())
+        <section class="section">
+            <h2>Official copies</h2>
+            <table class="list">
+                <tr><th>Copy</th><th>Held by</th><th>Role</th></tr>
+                @foreach($permitVersion->copyOwners as $owner)
+                    <tr><td>{{ $owner->copy_label }}</td><td>{{ $owner->owner_name }}</td><td>{{ $owner->owner_role }}</td></tr>
+                @endforeach
+            </table>
+        </section>
     @endif
+
+    <p class="footer">Issued by Eventia from the approved proposal and its approval trail. A newer permit version replaces this one; Permit history in Eventia shows which version is current.</p>
+@endif
 </body>
 </html>

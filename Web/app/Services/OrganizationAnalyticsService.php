@@ -59,7 +59,10 @@ class OrganizationAnalyticsService
         ?string $collegeId = null,
     ): array {
         $resolvedSchoolYear = $this->resolveSchoolYear($schoolYear);
-        $events = $this->eligibleOrganizationEventsQuery($organization, $schoolYear, $semester, $eventType, $departmentId)
+        $events = $this->organizationEventsQuery($schoolYear, $semester, $eventType, $departmentId)
+            ->whereBelongsTo($organization)
+            ->where('status', Event::STATUS_COMPLETED)
+            ->when($organization->type === 'hr_unit', fn (Builder $query) => $query->whereRaw('1 = 0'))
             ->with(['evaluationFormVersion', 'organization', 'participationScopes.organization'])
             ->get();
         $eventIds = $events->pluck('id');
@@ -337,23 +340,45 @@ class OrganizationAnalyticsService
         ];
     }
 
-    private function eligibleOrganizationEventsQuery(
-        Organization $organization,
+    /**
+     * @param  Collection<int, Organization>  $organizations
+     */
+    public function activeAndUpcomingEventCounts(
+        Collection $organizations,
+        ?string $schoolYear,
+        ?string $semester,
+        ?string $eventType,
+        ?string $departmentId,
+    ): Collection {
+        $organizationIds = $organizations->where('type', '!=', 'hr_unit')->pluck('id')->all();
+
+        if ($organizationIds === []) {
+            return collect();
+        }
+
+        return $this->organizationEventsQuery($schoolYear, $semester, $eventType, $departmentId)
+            ->whereIn('organization_id', $organizationIds)
+            ->where('status', Event::STATUS_APPROVED)
+            ->whereIn('lifecycle_phase', [EventLifecycleService::PHASE_ACTIVE, EventLifecycleService::PHASE_SCHEDULED])
+            ->selectRaw(
+                'organization_id, COUNT(CASE WHEN lifecycle_phase = ? THEN 1 END) AS in_progress, COUNT(CASE WHEN lifecycle_phase = ? THEN 1 END) AS upcoming',
+                [EventLifecycleService::PHASE_ACTIVE, EventLifecycleService::PHASE_SCHEDULED],
+            )
+            ->groupBy('organization_id')
+            ->toBase()
+            ->get()
+            ->keyBy('organization_id');
+    }
+
+    private function organizationEventsQuery(
         ?string $schoolYear,
         ?string $semester,
         ?string $eventType,
         ?string $departmentId = null,
     ): Builder {
-        $query = Event::query()
-            ->whereBelongsTo($organization)
-            ->where('status', Event::STATUS_COMPLETED)
-            ->where(function (Builder $query): void {
-                $query->whereNull('event_domain')->orWhere('event_domain', '!=', 'hr');
-            });
-
-        if ($organization->type === 'hr_unit') {
-            $query->whereRaw('1 = 0');
-        }
+        $query = Event::query()->where(function (Builder $query): void {
+            $query->whereNull('event_domain')->orWhere('event_domain', '!=', 'hr');
+        });
 
         if ($departmentId) {
             $query->where(function (Builder $q) use ($departmentId): void {

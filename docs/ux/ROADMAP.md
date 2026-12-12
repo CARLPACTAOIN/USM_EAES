@@ -192,6 +192,28 @@ Status: **Done** (2026-12-08). Covers UX-008, 012, 017 (partly), 018, and 023. S
 ### P5-03 Role walkthrough regression: rerun walkthrough Stages 9-13 key steps on a throwaway event and confirm identical records
 - Status: Done (2026-12-09) with an adapted method. The work changed presentation and navigation, and the full feature suite (712 passing, only the 7 known pre-existing failures) covers the workflow transitions, so instead of writing records to the dev database the agent ran a GET-only link crawl: six personas, every sidebar page and the links each renders, 80 unique URLs, none returned 403, 404, or 500. A live throwaway-event walkthrough remains available if the owner wants record-level proof
 
+## Phase 6: Post-walkthrough UI pass (started 2026-12-10)
+
+Owner asked for one UI pass after the walkthrough (F-053, F-038). Scope is the open walkthrough findings that are presentation only. Behavior findings (F-024 non-USM emails, F-025, F-026, F-027, F-033, F-036, F-046, F-047) stay out and go to the owner.
+
+### P6-01 Close stale and quick UI findings
+- F-023 (stale: no `Â·` left in views), F-022 (refused appointment returns to `#institutional-appointments`), F-037 (missing-approver message names the office and scope and says OSA was notified).
+- Status: Done (2026-12-10). F-023 stale; F-022 already fixed by P2-04 (error summary takes focus in the reopened dialog); F-037 message names the office and scope. 24 targeted tests pass
+### P6-02 Assign Admin Authority modal (F-024 visual)
+- `assign-admin-form.blade.php`: no tint or nested cards, plain section headings, single-column role choice, `form-error`, footer without "Spatie". Behavior unchanged.
+- Status: Done (2026-12-10). Sections separated by rules, roles in `.choice-list`, white body; dead `admin-access-zone/role/scope` rules removed from `app.css`. 37 admin tests pass. Playwright as OSA at 1280 and 390 (no overflow)
+### P6-03 Participant PPA editor (F-053)
+- Match the organizer page editor; owner's main complaint is the error message. Use `x-error-summary` and field errors like the organizer editor.
+- Status: Done (2026-12-10). The red "Reviewer remarks" box is now a "Revision requested" card like the organizer editor (step, reviewer, remarks, returned items); header lost its small label; duplicate success box removed (the layout toast shows it). Shared `.card.revision-note` amber edge on both editors. 40 participant tests pass; rendered from a test fixture at 1280 and 390
+### P6-04 Permit certificate redesign with the USM logo (F-038)
+- Institutional header with `public/images/usm-logo/image.png`, permit identity block (event, organizer, dates, venue, version, verification reference), schedule, approval blocks; one printed page. Apply to the participant permit too.
+- Status: Done (2026-12-10). Root cause of the clutter: dompdf never loaded the linked stylesheet, so the PDF printed unstyled over two pages with raw ISO dates. Styles are now inlined; masthead with the seal (`usm-seal-240.png`, 112 KB copy of the owner's logo), green and gold band, verification reference block; activity and facts; schedule; approvals collapsed to the latest decision per step with skipped steps on one line; official copies. ICT Week Tech Talk v1 prints on one A4 page. Participant permit shares the masthead and approvals. 122 permit and participant tests pass
+### P6-05 Leftovers: F-073 (unlinked scans status filter, scan count and time) and F-083 (overview note for running events, College filter switching)
+- Status: Done (2026-12-10, Codex; Claude verified). Pending/Linked/Flagged tabs in the query string, scan count and first/last time per row (SQL aggregates); overview notes events in progress or upcoming that are not counted yet; College list keeps every college while Department, Program, Organization narrow. Seen as OSA: Linked tab shows WT-QR-99999 with 6 scans; College list 13 before and after choosing
+### P6-06 Rendered review and regression
+- Playwright at 1440 and 390 for every touched page and persona; at most two refine rounds; targeted tests, then the full suite.
+- Status: Done (2026-12-10). One refine round (revision card amber edge). Full suite 743 passed. Not checked in the browser: the running-event note (no running event in the active year) and the participant certificate PDF (covered by `ParticipantPermitTest`)
+
 ## Open questions for the owner
 
 | ID | Question | Blocks |

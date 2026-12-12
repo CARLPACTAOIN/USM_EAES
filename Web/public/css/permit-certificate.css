@@ -1,85 +1,38 @@
-body {
-    color: #111827;
-    font-family: DejaVu Sans, sans-serif;
-    font-size: 12px;
-    line-height: 1.45;
-    margin: 32px;
-}
+/* Permit certificate (dompdf). Inlined by the view; dompdf cannot fetch the app's own URL while it serves the request. */
+@page { margin: 26px 30px; }
+body { margin: 0; color: #1d2b24; font-family: DejaVu Sans, sans-serif; font-size: 10px; line-height: 1.4; }
+h1, h2, h3, p { margin: 0; }
+table { width: 100%; border-collapse: collapse; }
+td, th { vertical-align: top; text-align: left; }
 
-h1, h2, h3, p {
-    margin: 0;
-}
+.masthead td { vertical-align: middle; }
+.seal { width: 64px; }
+.seal img { width: 58px; height: 58px; }
+.institution { padding-left: 8px; }
+.institution .university { font-size: 13px; font-weight: bold; color: #123d2b; }
+.institution .office { color: #4f6158; }
+.institution .document { margin-top: 3px; font-size: 16px; font-weight: bold; color: #123d2b; }
+.permit-number { width: 46%; padding: 8px 10px; border-left: 3px solid #d4a017; background: #f3f7f2; }
+.permit-number .label { color: #4f6158; font-size: 9px; }
+.permit-number .reference { margin: 2px 0 3px; font-size: 10.5px; font-weight: bold; color: #123d2b; word-wrap: break-word; }
+.permit-number .issued { color: #4f6158; font-size: 9px; }
+.band { height: 4px; margin-top: 10px; background: #123d2b; }
+.band-gold { height: 1px; margin-top: 2px; background: #d4a017; }
 
-.header {
-    border-bottom: 2px solid #111827;
-    margin-bottom: 22px;
-    padding-bottom: 14px;
-    text-align: center;
-}
+.identity { margin: 14px 0 10px; }
+.identity .activity { font-size: 17px; font-weight: bold; line-height: 1.25; }
+.identity .organizer { margin-top: 2px; font-size: 11px; color: #4f6158; }
 
-.eyebrow {
-    color: #4b5563;
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: .08em;
-    text-transform: uppercase;
-}
+.facts td { width: 25%; padding: 5px 8px 5px 0; border-top: 1px solid #d5e0d6; }
+.facts .label { color: #4f6158; font-size: 9px; }
+.facts .value { font-weight: bold; }
 
-.title {
-    font-size: 24px;
-    margin-top: 6px;
-}
+.section { margin-top: 14px; }
+.section h2 { margin-bottom: 4px; font-size: 11.5px; font-weight: bold; color: #123d2b; }
+.list th { padding: 4px 6px 4px 0; border-bottom: 1.5px solid #123d2b; color: #4f6158; font-size: 9px; font-weight: normal; }
+.list td { padding: 4px 6px 4px 0; border-bottom: 1px solid #d5e0d6; }
+.list .ref { color: #4f6158; font-size: 8.5px; }
+.list .remark { color: #4f6158; font-size: 9px; }
+.note { margin-top: 4px; color: #4f6158; font-size: 9px; }
 
-.reference {
-    border: 1px solid #111827;
-    margin-top: 14px;
-    padding: 10px;
-    text-align: center;
-}
-
-.section {
-    margin-top: 18px;
-}
-
-.section h2 {
-    border-bottom: 1px solid #d1d5db;
-    font-size: 14px;
-    margin-bottom: 8px;
-    padding-bottom: 4px;
-}
-
-.grid {
-    display: table;
-    width: 100%;
-}
-
-.row {
-    display: table-row;
-}
-
-.label, .value {
-    border-bottom: 1px solid #e5e7eb;
-    display: table-cell;
-    padding: 6px 4px;
-    vertical-align: top;
-}
-
-.label {
-    color: #4b5563;
-    font-weight: 700;
-    width: 34%;
-}
-
-.metadata-block {
-    border: 1px solid #d1d5db;
-    margin-top: 8px;
-    padding: 9px;
-}
-
-.footer {
-    border-top: 1px solid #d1d5db;
-    color: #4b5563;
-    font-size: 10px;
-    margin-top: 24px;
-    padding-top: 8px;
-}
+.footer { margin-top: 16px; padding-top: 6px; border-top: 1px solid #d5e0d6; color: #4f6158; font-size: 8.5px; }

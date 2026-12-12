@@ -1,6 +1,6 @@
 # Progress and handoff
 
-**Next task:** None in the roadmap. The overnight run (2026-12-08/09) finished every task; see [OVERNIGHT-REPORT.md](OVERNIGHT-REPORT.md) for results and the items that need the owner. Nothing committed.
+**Next task:** None. Phase 6 (post-walkthrough UI pass) is done and uncommitted; awaiting owner review and commit approval.
 
 ## Log
 
@@ -38,6 +38,7 @@
 | 2026-12-09 | P5-02 | Done for keyboard (scratchpad `keyboard.cjs`): 11 pages, three personas, first Tab stop Skip to content, no focus stop without a visible ring in the first 40. No screen-reader run |
 | 2026-12-09 | P5-03 | Done, adapted: GET-only link crawl (scratchpad `linkcrawl.cjs`), six personas, 80 unique URLs from sidebar pages and their rendered links, no 403/404/500. Record-level workflow proof rests on the feature suite (712 passed; 7 known failures). Also: page titles all use `Page — Eventia`; PRD_PROGRESS_AUDIT 2.6 notes the Q-05 participant view; D-01, D-03, D-05, D-06 marked Shipped in INFORMATION-ARCHITECTURE |
 | 2026-12-09 | Final check | Full suite after all changes: 715 passed, 7 failed (the 7 known pre-existing failures only). `OVERNIGHT-REPORT.md` written |
+| 2026-12-10 | P6-01 to P6-06 | Post-walkthrough UI pass: F-022/F-023 closed, F-037 message, Assign Admin dialog, participant editor revision card, one-page permit certificate with the USM seal, unlinked-scan tabs and counts, analytics notes and College filter. 743 tests pass |
 
 ## P2-04 changes (2026-12-08)
 

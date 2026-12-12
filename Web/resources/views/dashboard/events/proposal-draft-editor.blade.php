@@ -54,7 +54,7 @@
         <x-error-summary :title="$isRevision ? 'The proposal was not resubmitted.' : 'The proposal was not submitted.'" />
 
         @if($isRevision)
-            <section class="card border-(--color-warning) bg-(--color-warning-light) p-5 space-y-3" aria-labelledby="returned-proposal-heading">
+            <section class="card revision-note p-5 space-y-3" aria-labelledby="returned-proposal-heading">
                 <h2 id="returned-proposal-heading" class="font-semibold">Revision requested</h2>
                 @forelse($returnedTasks as $task)
                     <article id="returned-task-{{ $task->id }}" class="space-y-1">

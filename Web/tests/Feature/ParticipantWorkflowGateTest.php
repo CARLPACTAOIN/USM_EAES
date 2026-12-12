@@ -254,7 +254,7 @@ class ParticipantWorkflowGateTest extends TestCase
         );
         $notification = $admin->notifications()->get()->firstWhere('data.kind', 'workflow_task_revision_requested');
         $this->assertSame($editor, $notification?->data['action_url']);
-        $this->get($editor)->assertOk()->assertSee('Please correct the delegate count.')->assertSee('Resubmit for review');
+        $this->get($editor)->assertOk()->assertSeeInOrder(['Revision requested', 'Please correct the delegate count.'])->assertSee('Resubmit for review');
 
         $this->post($submit, ['delegate_count' => 14])
             ->assertRedirect($editor)->assertSessionHasNoErrors();

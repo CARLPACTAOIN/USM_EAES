@@ -94,12 +94,22 @@ class ProposalWorkflowAssignmentResolver
         if (! $resolved['user'] && $step->is_required) {
             $roleLabel = $this->roleLabel($roleKey);
 
+            $snapshot = $this->scopeSnapshot($event, $subject);
+            $scopeName = match ($scopeKey) {
+                'organization' => $snapshot['organization_name'],
+                'department' => $snapshot['department_name'],
+                'college' => $snapshot['college_name'],
+                'venue' => $snapshot['venue_name'],
+                default => null,
+            };
+
             throw new WorkflowAssignmentResolutionException(
                 "{$roleLabel} could not be resolved for workflow step {$step->title}.",
                 $roleKey,
                 $roleLabel,
                 $step->step_key,
                 $step->title,
+                $scopeName,
             );
         }
 

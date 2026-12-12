@@ -22,7 +22,7 @@ class SubmitParticipantPacketRequest extends ParticipantPacketRequest
                     $workflows->assertParticipantPresidentExists($scope);
                 } catch (WorkflowAssignmentResolutionException $exception) {
                     rescue(fn () => $workflows->alertOsaAboutAssignmentFailure($scope->event, $exception));
-                    $validator->errors()->add('submission', $exception->getMessage());
+                    $validator->errors()->add('submission', $exception->submitterMessage());
                 }
             },
         ];

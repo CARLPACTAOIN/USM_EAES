@@ -431,6 +431,7 @@
                         $m = $orgMetrics[$org->id];
                         $ar = $m['avg_attendance_rate'];
                         $es = $m['avg_evaluation_score'];
+                        $scheduledCounts = $scheduledEventCounts->get($org->id);
                     @endphp
                     <div wire:key="analytics-org-card-{{ $org->id }}"
                          class="card analytics-org-card space-y-0"
@@ -475,6 +476,16 @@
 
                         {{-- Card Body --}}
                         <div class="analytics-org-card-body px-5 pb-5 space-y-4">
+                            @if($scheduledCounts)
+                                <div class="text-xs text-text-secondary">
+                                    @if($scheduledCounts->in_progress > 0)
+                                        <p>{{ $scheduledCounts->in_progress }} {{ Str::plural('event', $scheduledCounts->in_progress) }} in progress, not counted yet.</p>
+                                    @endif
+                                    @if($scheduledCounts->upcoming > 0)
+                                        <p>{{ $scheduledCounts->upcoming }} upcoming {{ Str::plural('event', $scheduledCounts->upcoming) }}, not counted yet.</p>
+                                    @endif
+                                </div>
+                            @endif
                             @if($m['total_events'] === 0)
                                 <div class="flex items-center gap-2 py-3 text-sm text-text-tertiary">
                                     <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>

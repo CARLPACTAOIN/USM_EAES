@@ -16,6 +16,7 @@ use App\Models\SchoolYear;
 use App\Models\University;
 use App\Models\User;
 use App\Services\AdminAssignmentService;
+use App\Services\EventLifecycleService;
 use App\Services\OrganizationAnalyticsService;
 use App\Services\ParticipationScopeService;
 use App\Support\EventEvaluationForm;
@@ -56,7 +57,7 @@ class CascadingAnalyticsHierarchyTest extends TestCase
         $college1Data = $controller->dataFor($superAdmin, [
             'college_id' => $setup['college1']->id,
         ]);
-        $this->assertCount(1, $college1Data['filterColleges']);
+        $this->assertSame($allData['filterColleges']->modelKeys(), $college1Data['filterColleges']->modelKeys());
         $this->assertCount(2, $college1Data['filterDepartments']);
         $this->assertTrue($college1Data['filterDepartments']->contains('id', $setup['dept1A']->id));
         $this->assertTrue($college1Data['filterDepartments']->contains('id', $setup['dept1B']->id));
@@ -100,6 +101,7 @@ class CascadingAnalyticsHierarchyTest extends TestCase
         Livewire::test(AnalyticsOverviewFilters::class)
             ->set('collegeId', $setup['college1']->id)
             ->assertSet('collegeId', $setup['college1']->id)
+            ->assertSeeHtml('<option value="'.$setup['college2']->id.'"')
             ->set('departmentId', $setup['dept1A']->id)
             ->assertSet('departmentId', $setup['dept1A']->id)
             ->set('programId', $setup['prog1A']->id)
@@ -126,6 +128,33 @@ class CascadingAnalyticsHierarchyTest extends TestCase
             ->assertSet('departmentId', '')
             ->assertSet('programId', '')
             ->assertSet('organizationId', '');
+    }
+
+    public function test_organization_card_explains_why_running_and_upcoming_events_are_excluded(): void
+    {
+        $setup = $this->createComplexHierarchy();
+        $organization = $setup['org1A'];
+        $events = Event::factory()->for($organization)->state(['school_year_id' => $setup['sy2026']->id]);
+        $events->create(['status' => Event::STATUS_COMPLETED]);
+        $events->create([
+            'status' => Event::STATUS_APPROVED,
+            'lifecycle_phase' => EventLifecycleService::PHASE_ACTIVE,
+        ]);
+        $events->count(2)->create(['status' => Event::STATUS_APPROVED]);
+        $events->create(['status' => Event::STATUS_DRAFT]);
+        $events->create([
+            'status' => Event::STATUS_APPROVED,
+            'lifecycle_phase' => EventLifecycleService::PHASE_ACTIVE,
+            'event_domain' => 'hr',
+        ]);
+
+        $response = $this->actingAs($this->createSuperAdmin())
+            ->get(route('dashboard.analytics', ['organization_id' => $organization->id]))
+            ->assertOk()
+            ->assertSee('1 event in progress, not counted yet.')
+            ->assertSee('2 upcoming events, not counted yet.');
+
+        $this->assertSame(1, $response->viewData('orgMetrics')[$organization->id]['total_events']);
     }
 
     public function test_attendance_rate_and_active_membership_ratio_strictly_scope_to_active_school_year_memberships(): void

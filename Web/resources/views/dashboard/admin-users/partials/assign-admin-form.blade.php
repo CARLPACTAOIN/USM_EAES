@@ -58,11 +58,8 @@
         <x-error-summary title="Assignment was not activated." :when="!old('override_form')" />
 
         {{-- 1. Person --}}
-        <div class="admin-access-zone">
-            <div class="admin-access-zone-head">
-                <span class="admin-access-zone-step">1</span>
-                <span class="admin-access-zone-title">Person</span>
-            </div>
+        <section class="assign-section">
+            <h3 class="assign-section-title">Person</h3>
 
             @php
                 $oldPerson = (old('email') || old('student_id_number')) ? [
@@ -132,53 +129,39 @@
                 </div>
             </div>
             @error('student_id_number') <p class="form-error mt-2">{{ $message }}</p> @enderror
-        </div>
+        </section>
 
         {{-- 2. Role & scope --}}
-        <div class="admin-access-zone">
-            <div class="admin-access-zone-head">
-                <span class="admin-access-zone-step">2</span>
-                <span class="admin-access-zone-title">Role &amp; scope</span>
-            </div>
+        <section class="assign-section">
+            <h3 class="assign-section-title">Role and scope</h3>
 
-            <div class="grid grid-cols-1 xl:grid-cols-5 gap-5">
-                <div class="xl:col-span-2 space-y-3">
-                    <p class="text-sm text-(--color-text-secondary)">Select the administrative role to assign.</p>
-                    <div class="admin-access-role-grid" role="radiogroup" aria-label="Admin role">
+            <div class="space-y-5">
+                <div>
+                    <fieldset class="choice-list">
+                        <legend class="form-label">Role</legend>
                         @foreach($adminRoles as $roleOption)
                             @php $meta = $roleMeta[$roleOption] ?? ['short' => $roleOption, 'desc' => '', 'icon' => 'M12 4v16m8-8H4']; @endphp
-                            <label for="assign-role-{{ \Illuminate\Support\Str::slug($roleOption) }}" class="admin-access-role-card"
-                                   x-show="(role === 'Venue Custodian') === @js($roleOption === 'Venue Custodian')"
-                                   :class="{ 'is-active': role === @js($roleOption) }">
+                            <label for="assign-role-{{ \Illuminate\Support\Str::slug($roleOption) }}"
+                                   x-show="(role === 'Venue Custodian') === @js($roleOption === 'Venue Custodian')">
                                 <input id="assign-role-{{ \Illuminate\Support\Str::slug($roleOption) }}" type="radio"
                                        name="role"
                                        value="{{ $roleOption }}"
                                        x-model="role"
                                        :disabled="(role === 'Venue Custodian') !== @js($roleOption === 'Venue Custodian')"
                                        @change="syncRole()"
-                                       class="sr-only"
                                        @checked(old('role') === $roleOption)>
-                                <span class="admin-access-role-icon" aria-hidden="true">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="{{ $meta['icon'] }}"/>
-                                    </svg>
-                                </span>
                                 <span class="min-w-0">
-                                    <span class="block text-sm font-semibold text-(--color-text-primary)">{{ $meta['short'] }}</span>
-                                    <span class="block text-xs text-(--color-text-tertiary) mt-0.5 leading-snug">{{ $meta['desc'] }}</span>
+                                    <strong>{{ $meta['short'] }}</strong>
+                                    <small>{{ $meta['desc'] }}</small>
                                 </span>
                             </label>
                         @endforeach
-                    </div>
+                    </fieldset>
                     @error('role') <p class="form-error mt-2">{{ $message }}</p> @enderror
                 </div>
 
-                <div class="xl:col-span-3">
-                    <div class="admin-access-scope-empty" x-show="!role" x-cloak>
-                        Choose a role to configure organization or college scope.
-                    </div>
-
-                    <div class="admin-access-scope-panel space-y-4" x-show="role" x-cloak>
+                <div>
+                    <div class="space-y-4" x-show="role" x-cloak>
                         <p class="text-sm font-medium text-(--color-text-primary)" x-text="scopeSummary()"></p>
 
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -225,14 +208,11 @@
                     </div>
                 </div>
             </div>
-        </div>
+        </section>
 
         {{-- 3. Term --}}
-        <div class="admin-access-zone" x-show="role" x-transition.opacity.duration.150ms x-cloak>
-            <div class="admin-access-zone-head">
-                <span class="admin-access-zone-step">3</span>
-                <span class="admin-access-zone-title">Term</span>
-            </div>
+        <section class="assign-section" x-show="role" x-transition.opacity.duration.150ms x-cloak>
+            <h3 class="assign-section-title">Term</h3>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div>
@@ -263,11 +243,11 @@
                 Primary admin for this role and scope in the selected academic year
             </label>
             @error('is_primary_admin') <p class="form-error mt-2">{{ $message }}</p> @enderror
-        </div>
+        </section>
 
 
         <x-slot:footerStart>
-            <p class="admin-access-assign-hint">Assignments update Spatie admin roles only. Revoking or expiring an assignment removes admin access but preserves student profile membership.</p>
+            <p class="admin-access-assign-hint">Revoking or expiring an assignment removes the admin access only. The person's student profile and memberships stay.</p>
         </x-slot:footerStart>
         <x-slot:footer>
             <button type="button" data-modal-close class="btn btn-secondary">Cancel</button>

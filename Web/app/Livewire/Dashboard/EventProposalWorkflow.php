@@ -62,7 +62,7 @@ class EventProposalWorkflow extends Component
         try {
             $event = $permits->submit($event, auth()->user());
         } catch (WorkflowAssignmentResolutionException $exception) {
-            $this->errorNotice = "Not submitted. No eligible {$exception->roleLabel} is assigned for “{$exception->stepTitle}”. Your draft is unchanged. OSA has been alerted. Submit again once a reviewer is assigned.";
+            $this->errorNotice = $exception->submitterMessage();
 
             return;
         } catch (DomainException $exception) {

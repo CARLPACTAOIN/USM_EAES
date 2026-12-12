@@ -10,6 +10,7 @@ use App\Models\RawScan;
 use App\Models\User;
 use App\Services\AdminScopeService;
 use App\Services\ParticipationScopeService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Livewire\Attributes\Url;
@@ -20,11 +21,20 @@ class PendingQrLinks extends Component
 {
     use WithPagination;
 
+    private const STATUS_LABELS = [
+        'pending' => 'Pending',
+        'linked' => 'Linked',
+        'flagged' => 'Flagged',
+    ];
+
     #[Url(as: 'search', except: '')]
     public string $search = '';
 
     #[Url(as: 'source', except: '')]
     public string $source = '';
+
+    #[Url(as: 'status', history: true, except: 'pending')]
+    public string $status = 'pending';
 
     public array $resolveStudentIds = [];
 
@@ -51,7 +61,7 @@ class PendingQrLinks extends Component
         $this->notice = null;
         $this->errorNotice = null;
 
-        if (in_array($property, ['search', 'source'], true)) {
+        if (in_array($property, ['search', 'source', 'status'], true)) {
             $this->resetPage();
         }
     }
@@ -60,6 +70,7 @@ class PendingQrLinks extends Component
     {
         $this->search = '';
         $this->source = '';
+        $this->status = 'pending';
         $this->resetPage();
     }
 
@@ -209,17 +220,39 @@ class PendingQrLinks extends Component
     {
         $this->authorizeDashboardAccess();
 
+        $status = array_key_exists($this->status, self::STATUS_LABELS) ? $this->status : 'pending';
+
         return view('livewire.dashboard.pending-qr-links', [
-            'pendingLinks' => $this->query()->paginate(15),
+            'pendingLinks' => $this->query($status === 'linked' ? 'resolved' : $status)->paginate(15),
+            'selectedStatus' => $status,
+            'statusLabels' => self::STATUS_LABELS,
         ]);
     }
 
-    private function query()
+    private function query(string $status): Builder
     {
         $search = trim($this->search);
 
+        $matchingScans = RawScan::query()
+            ->whereColumn('raw_scans.event_id', 'pending_student_links.event_id')
+            ->whereColumn('raw_scans.qr_code_value', 'pending_student_links.qr_code_value')
+            ->where(function (Builder $query): void {
+                $query->whereNull('pending_student_links.event_participation_scope_id')
+                    ->orWhereColumn('raw_scans.event_participation_scope_id', 'pending_student_links.event_participation_scope_id');
+            });
+
         $query = PendingStudentLink::with(['event', 'participationScope.organization', 'organization', 'rawScan'])
-            ->where('status', 'pending')
+            ->addSelect([
+                'scan_count' => (clone $matchingScans)->selectRaw('COUNT(*)'),
+                'first_scanned_at' => (clone $matchingScans)->selectRaw('MIN(scanned_at)'),
+                'last_scanned_at' => $matchingScans->selectRaw('MAX(scanned_at)'),
+            ])
+            ->withCasts([
+                'scan_count' => 'integer',
+                'first_scanned_at' => 'datetime',
+                'last_scanned_at' => 'datetime',
+            ])
+            ->where('status', $status)
             ->when($search !== '', function ($query) use ($search) {
                 $needle = '%'.mb_strtolower($search).'%';
                 $query->where(function ($inner) use ($needle) {

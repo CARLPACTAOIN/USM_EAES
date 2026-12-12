@@ -13,6 +13,14 @@
 
     <div class="card overflow-hidden">
         <div class="p-4 border-b border-(--color-border) bg-(--color-surface-raised)">
+            <div class="flex flex-wrap gap-2 mb-4" role="group" aria-label="Link status">
+                @foreach($statusLabels as $value => $label)
+                    <button type="button"
+                            wire:click="$set('status', '{{ $value }}')"
+                            aria-pressed="{{ $selectedStatus === $value ? 'true' : 'false' }}"
+                            @class(['view-tab', 'is-current' => $selectedStatus === $value])>{{ $label }}</button>
+                @endforeach
+            </div>
             <form wire:submit.prevent="$refresh">
                 <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
                     <div class="md:col-span-2">
@@ -32,7 +40,7 @@
                         </select>
                     </div>
                     <div class="flex items-center gap-2">
-                        @if($search !== '' || $source !== '')
+                        @if($selectedStatus !== 'pending' || $search !== '' || $source !== '')
                             <button type="button" wire:click="clearFilters" wire:loading.attr="disabled" class="btn btn-secondary btn-sm">Clear filters</button>
                         @endif
                         <button type="submit" wire:loading.attr="disabled" class="btn btn-primary btn-sm">
@@ -45,14 +53,16 @@
                     <p class="text-xs text-(--color-text-tertiary) font-data">
                         Showing {{ $pendingLinks->firstItem() ?? 0 }}-{{ $pendingLinks->lastItem() ?? 0 }} of {{ $pendingLinks->total() }}
                     </p>
-                    <p class="text-xs text-(--color-text-secondary)">
-                        Resolution queues attendance processing after the student is linked.
-                    </p>
+                    @if($selectedStatus === 'pending')
+                        <p class="text-xs text-(--color-text-secondary)">
+                            Resolution queues attendance processing after the student is linked.
+                        </p>
+                    @endif
                 </div>
             </form>
         </div>
 
-        <div class="overflow-x-auto" wire:loading.delay.class="opacity-60" wire:target="search,source,clearFilters,resolveLink,flagLink">
+        <div class="overflow-x-auto" wire:loading.delay.class="opacity-60" wire:target="status,search,source,clearFilters,resolveLink,flagLink">
             <table class="data-table">
                 <thead>
                     <tr>
@@ -60,8 +70,11 @@
                         <th>Source</th>
                         <th>Event</th>
                         <th>Organization</th>
+                        <th>Scans</th>
                         <th>Status</th>
-                        <th class="text-right">Actions</th>
+                        @if($selectedStatus === 'pending')
+                            <th class="text-right">Actions</th>
+                        @endif
                     </tr>
                 </thead>
                 <tbody>
@@ -84,7 +97,15 @@
                             </td>
                             <td class="text-sm text-(--color-text-secondary)">{{ $link->event?->title ?? 'Unknown' }}</td>
                             <td class="text-sm text-(--color-text-secondary)">{{ $link->organization?->acronym ?? 'N/A' }}</td>
-                            <td><span class="badge badge-{{ $link->status }}">{{ ucfirst($link->status) }}</span></td>
+                            <td class="text-sm text-(--color-text-secondary)">
+                                {{ $link->scan_count }}
+                                @if($link->first_scanned_at)
+                                    <span class="block text-xs">First: <time datetime="{{ $link->first_scanned_at->toIso8601String() }}">{{ $link->first_scanned_at->format('M j, Y g:i:s A') }}</time></span>
+                                    <span class="block text-xs">Last: <time datetime="{{ $link->last_scanned_at->toIso8601String() }}">{{ $link->last_scanned_at->format('M j, Y g:i:s A') }}</time></span>
+                                @endif
+                            </td>
+                            <td><span class="badge badge-{{ $link->status === 'resolved' ? 'approved' : 'pending' }}">{{ $statusLabels[$selectedStatus] }}</span></td>
+                            @if($link->status === 'pending')
                             <td class="text-right min-w-80">
                                 <div class="flex items-center justify-end gap-2">
                                     <button type="button"
@@ -187,18 +208,22 @@
                                     </form>
                                 </div>
                             </td>
+                            @endif
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6">
+                            <td colspan="{{ $selectedStatus === 'pending' ? 7 : 6 }}">
                                 <div class="empty-state py-8">
                                     <svg class="empty-state-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                                    <p class="empty-state-title">No unlinked scans</p>
+                                    <p class="empty-state-title">No {{ strtolower($statusLabels[$selectedStatus]) }} scans</p>
                                     @if($search !== '' || $source !== '')
                                         <p class="empty-state-description">No scans match the current filters.</p>
-                                    @else
-                                        <p class="empty-state-description">Scans appear here when Eventia cannot link them to a student.</p>
                                     @endif
+                                    <p class="empty-state-description">{{ match ($selectedStatus) {
+                                        'linked' => 'Scans appear here after an administrator links them to a student.',
+                                        'flagged' => 'Scans appear here after an administrator flags them for review.',
+                                        default => 'Scans appear here when Eventia cannot link them to a student.',
+                                    } }}</p>
                                 </div>
                             </td>
                         </tr>

@@ -673,43 +673,6 @@ body {
     align-items: flex-start;
 }
 
-.admin-access-zone {
-    padding: 1.25rem 1.5rem;
-    border-bottom: 1px solid var(--color-border);
-}
-
-.admin-access-zone:last-child {
-    border-bottom: none;
-}
-
-.admin-access-zone-head {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    margin-bottom: 1rem;
-}
-
-.admin-access-zone-step {
-    width: 1.5rem;
-    height: 1.5rem;
-    border-radius: 9999px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 0.6875rem;
-    font-weight: 700;
-    font-variant-numeric: normal;
-    background: var(--color-accent-subtle);
-    color: var(--color-accent);
-    border: 1px solid color-mix(in srgb, var(--color-accent) 25%, transparent);
-}
-
-.admin-access-zone-title {
-    font-size: 0.8125rem;
-    font-weight: 600;
-    color: var(--color-text-secondary);
-}
-
 /* Modal shell (components/modal.blade.php, P2-06). Base rules live in public/css/proposal-modal.css. */
 dialog.proposal-modal.modal-md { width: min(calc(100vw - 2rem), 44rem); }
 .proposal-modal-footer > .proposal-footer-actions:only-child { margin-left: auto; }
@@ -981,84 +944,6 @@ dialog[data-modal] .proposal-modal-body > .error-summary { margin-bottom: 0; }
     margin-top: 0.25rem;
 }
 
-.admin-access-role-grid {
-    display: grid;
-    grid-template-columns: repeat(1, minmax(0, 1fr));
-    gap: 0.625rem;
-}
-
-@media (min-width: 640px) {
-    .admin-access-role-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
-
-.admin-access-role-card {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.75rem;
-    padding: 0.875rem 1rem;
-    border-radius: var(--radius-lg);
-    border: 1px solid var(--color-border);
-    background: var(--color-surface-raised);
-    cursor: pointer;
-    transition: border-color var(--duration-normal) var(--ease-out),
-                background-color var(--duration-normal) var(--ease-out),
-                box-shadow var(--duration-normal) var(--ease-out);
-    text-align: left;
-}
-
-.admin-access-role-card:hover {
-    border-color: var(--color-border-hover);
-    background: var(--color-surface);
-}
-
-.admin-access-role-card.is-active {
-    border-color: var(--color-accent);
-    background: color-mix(in srgb, var(--color-accent) 8%, var(--color-surface));
-    box-shadow: none;
-}
-
-.admin-access-role-card:focus-within {
-    outline: 2px solid color-mix(in srgb, var(--color-accent) 45%, transparent);
-    outline-offset: 2px;
-}
-
-.admin-access-role-icon {
-    width: 2rem;
-    height: 2rem;
-    border-radius: var(--radius-md);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    background: var(--color-surface-inset);
-    color: var(--color-text-secondary);
-    transition: color var(--duration-normal) var(--ease-out),
-                background-color var(--duration-normal) var(--ease-out);
-}
-
-.admin-access-role-card.is-active .admin-access-role-icon {
-    background: var(--color-accent-subtle);
-    color: var(--color-accent);
-}
-
-.admin-access-scope-panel {
-    padding: 1rem;
-    border-radius: var(--radius-lg);
-    border: 1px solid var(--color-border);
-    background: var(--color-surface-raised);
-}
-
-.admin-access-scope-empty {
-    padding: 2rem 1rem;
-    text-align: center;
-    border-radius: var(--radius-lg);
-    border: 1px dashed var(--color-border);
-    color: var(--color-text-tertiary);
-    font-size: 0.875rem;
-}
-
 .admin-access-assign-footer {
     display: flex;
     flex-wrap: wrap;
@@ -1075,13 +960,6 @@ dialog[data-modal] .proposal-modal-body > .error-summary { margin-bottom: 0; }
     color: var(--color-text-tertiary);
     max-width: 28rem;
     line-height: 1.5;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .admin-access-role-card,
-    .admin-access-role-icon {
-        transition: none;
-    }
 }
 
 @media (max-width: 767px) {

@@ -38,9 +38,8 @@
         ]" />
         <header class="page-header packet-header">
             <div>
-                <p>Participant PPA</p>
                 <h1>{{ $packet->title }}</h1>
-                <p>{{ $scope->organization?->name ?: $scope->displayName() }}</p>
+                <p>Participant PPA for {{ $scope->organization?->name ?: $scope->displayName() }}. {{ $isRevision ? 'Correct the returned items, then resubmit for review.' : 'Fill in your organization\'s part, then submit it for review.' }}</p>
                 <span class="badge badge-{{ str_replace('_', '-', $status === 'not_required' ? 'draft' : $status) }} mt-2">{{ ucfirst(str_replace('_', ' ', $status)) }}</span>
             </div>
             <div class="page-header-actions">
@@ -55,10 +54,6 @@
         </header>
         </div>
 
-        @if(session('success'))
-            <div class="event-workflow-feedback event-workflow-feedback--success" role="status">{{ session('success') }}</div>
-        @endif
-
         @if($scope->ppa_status === \App\Models\EventParticipationScope::PPA_APPROVED)
             <div class="flex flex-wrap gap-2">
                 @if($scope->currentPermitVersion)
@@ -69,9 +64,23 @@
         @endif
 
         @if($isRevision)
-            <section class="event-workflow-feedback event-workflow-feedback--error space-y-2" aria-labelledby="participant-review-note">
-                <h2 id="participant-review-note" class="font-semibold">Reviewer remarks</h2>
-                <p class="whitespace-pre-line">{{ $scope->review_remarks ?: 'Review the returned packet and make the requested corrections before resubmitting.' }}</p>
+            <section class="card revision-note p-5 space-y-3" aria-labelledby="participant-review-note">
+                <h2 id="participant-review-note" class="font-semibold">Revision requested</h2>
+                @php($reviewer = $revisionCycle?->openedByTask?->decidedBy?->name ?? $revisionCycle?->openedByTask?->assignedUser?->name)
+                @if($revisionCycle?->openedByTask)
+                    <h3 class="font-medium">{{ $revisionCycle->openedByTask->title }}@if($reviewer) · {{ $reviewer }}@endif</h3>
+                @endif
+                <p class="whitespace-pre-line">{{ $revisionCycle?->overall_remarks ?: ($scope->review_remarks ?: 'Make the requested corrections, then resubmit.') }}</p>
+                @if(($revisionCycle?->items ?? collect())->isNotEmpty())
+                    <ul class="space-y-1">
+                        @foreach($revisionCycle->items as $item)
+                            <li>
+                                <a class="text-link" href="#participant-submit">{{ $item->target_label }}</a>
+                                @if($item->item_note)<span> · {{ $item->item_note }}</span>@endif
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
             </section>
         @endif
 
@@ -189,9 +198,6 @@
                     <h2 id="participant-submit-heading" class="text-xl font-bold">{{ $isRevision ? 'Review and resubmit' : 'Review and submit' }}</h2>
                     <x-ppa-readiness-panel :readiness="$readiness" :show-attention="true" />
                     @foreach($revisionCycle?->items ?? [] as $item)
-                        @if($item->item_note)
-                            <p class="text-sm text-(--color-text-secondary)">{{ $item->item_note }}</p>
-                        @endif
                         <x-participant-ppa-field :field="'revision_responses.'.$item->id"
                             :name="'revision_responses['.$item->id.']'" :label="$item->target_label . ' (response optional)'"
                             type="textarea" />
