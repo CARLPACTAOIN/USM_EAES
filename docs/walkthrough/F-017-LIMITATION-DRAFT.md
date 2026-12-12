@@ -1,6 +1,6 @@
 # F-017 manuscript limitation (draft for owner review)
 
-Status: draft, 2026-12-10; reviewed and revised by Claude 2026-12-12 (see Review below). Owner approved handling F-017 as a documented limitation with no code change. Place it in the Scope and Limitations section. Final wording and approval are the owner's.
+Status: wording approved by the owner 2026-12-12, unchanged. Owner decision: it does not need to be written explicitly in the manuscript; this file is the project record of the limitation. Handled as a documented limitation with no code change.
 
 ## Proposed text
 
@@ -21,5 +21,4 @@ Officer authority does not rely on self-declaration alone. An officer roster tak
 - **Changes made:** added that attendance follows the registered QR value; that students can change their Program and organization later; that declarations also drive scanner rosters and analytics; that there is no in-app correction screen (the earlier "corrected manually" was vague); and the officer lock. Removed the F-018 note, now shipped.
 - **Accuracy note, no manuscript impact:** profile memberships store a `verified_at` time although nobody verifies them. The code uses it only as a "confirmed at" timestamp for ordering. Do not describe memberships as "verified" in the manuscript.
 - **F-047 shipped (2026-12-12):** wording updated for additional self-declared organizations; the officer lock also protects those memberships.
-- **Owner to confirm:** "because the study had no access to one" is a statement about the project, not the system.
 - Do not mention HR or faculty/staff verification here; HR is outside the manuscript's scope.

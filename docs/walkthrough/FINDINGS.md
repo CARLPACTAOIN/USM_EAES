@@ -147,7 +147,7 @@ Evidence: **Run** = observed in execution. **Code** = read in source, not reprod
 - **Recommendation:** fix together with F-005.
 
 ## F-017 Student identity and membership are self-declared but marked verified
-- **Status:** Closed 2026-12-10 without code (owner approved): manuscript limitation drafted in `F-017-LIMITATION-DRAFT.md`; reviewed and revised by Claude 2026-12-12 against the PRD and code (limitation justified), pending owner approval.
+- **Status:** Closed 2026-12-10 without code (owner approved): manuscript limitation drafted in `F-017-LIMITATION-DRAFT.md`; reviewed and revised by Claude 2026-12-12 against the PRD and code (limitation justified); owner approved the wording 2026-12-12 and decided it need not be written explicitly in the manuscript.
 - **Module / role:** onboarding / Student. **Severity:** High. **Evidence:** Code
 - **Steps:** save any unused student ID and QR value with a matching program and organization.
 - **Expected / actual:** check against an institutional record / accepted and stored as an active membership with `verified_at`.
