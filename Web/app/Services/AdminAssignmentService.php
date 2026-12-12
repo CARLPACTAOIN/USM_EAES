@@ -49,6 +49,23 @@ class AdminAssignmentService
 
     public const OSA_DIRECT_ASSIGNABLE_ROLES = [...self::OSA_ASSIGNABLE_ROLES, 'Venue Custodian'];
 
+    public static function nonInstitutionalEmailMessage(): string
+    {
+        $domain = ltrim((string) config('services.eaes.allowed_email_domain', 'usm.edu.ph'), '@');
+
+        return "Use a USM email address (@{$domain}). Eventia does not give access to other email accounts.";
+    }
+
+    /**
+     * PRD Feature 1.1: only USM accounts may hold Eventia authority.
+     */
+    public static function assertInstitutionalAccount(User $user, string $field = 'email'): void
+    {
+        if (! $user->hasInstitutionalEmail()) {
+            throw ValidationException::withMessages([$field => self::nonInstitutionalEmailMessage()]);
+        }
+    }
+
     public function bootstrapOsa(string $email, string $name): AdminAssignment
     {
         return DB::transaction(function () use ($email, $name) {
@@ -56,6 +73,10 @@ class AdminAssignmentService
 
             if ($this->activeOsaAssignments()->exists()) {
                 throw ValidationException::withMessages(['osa' => 'An active OSA assignment already exists.']);
+            }
+
+            if (! User::isInstitutionalEmail($email)) {
+                throw ValidationException::withMessages(['osa' => self::nonInstitutionalEmailMessage()]);
             }
 
             $user = User::whereRaw('LOWER(email) = ?', [$email])->first() ?? User::create([
@@ -117,6 +138,8 @@ class AdminAssignmentService
         if (! array_key_exists($roleName, self::INSTITUTIONAL_APPOINTMENTS) || $scopeColumn !== $actualColumn) {
             throw ValidationException::withMessages(['appointment_role' => 'Select an institutional role and its matching scope.']);
         }
+
+        self::assertInstitutionalAccount($user, 'appointment_email');
 
         return DB::transaction(function () use ($user, $roleName, $schoolYear, $scope, $actor, $scopeColumn): AdminAssignment {
             $schoolYear = SchoolYear::query()->lockForUpdate()->findOrFail($schoolYear->id);
@@ -226,6 +249,7 @@ class AdminAssignmentService
         ?string $sourceType = null,
     ): AdminAssignment {
         $this->assertAdminRole($roleName);
+        self::assertInstitutionalAccount($user, $roleName === self::OSA_ROLE ? 'osa_email' : 'email');
 
         return DB::transaction(function () use (
             $user,

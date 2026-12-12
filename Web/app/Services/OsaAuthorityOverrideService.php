@@ -93,6 +93,7 @@ class OsaAuthorityOverrideService
     private function grant(OsaAuthorityOverride $override, array $data, User $actor, bool $replace): AdminAssignment
     {
         $target = User::findOrFail($override->target_user_id);
+        AdminAssignmentService::assertInstitutionalAccount($target, 'target_user_id');
 
         if ($replace) {
             $this->revokeActivePrimaryAssignmentsInScope($override, $actor);

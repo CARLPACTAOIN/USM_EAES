@@ -111,6 +111,37 @@ class AdminOnboardingTest extends TestCase
         ]);
     }
 
+    public function test_admin_access_refuses_to_create_or_grant_authority_to_non_usm_accounts(): void
+    {
+        SchoolYear::create(['label' => '2026-2027', 'starts_on' => today()->subMonth(), 'ends_on' => today()->addMonths(10), 'status' => SchoolYear::STATUS_ACTIVE, 'activated_at' => now()]);
+        $osa = $this->createOsa();
+        $payload = [
+            'role' => 'Venue Custodian',
+            'academic_year' => '2026-2027',
+            'term_start' => today()->toDateString(),
+            'term_end' => today()->addMonths(6)->toDateString(),
+        ];
+
+        $this->actingAs($osa)->post(route('dashboard.admin-users.create'), $payload + ['person_query' => 'teresita.ramos@gmail.com'])
+            ->assertSessionHasErrors('person_query');
+        $this->assertDatabaseMissing('users', ['email' => 'teresita.ramos@gmail.com']);
+
+        $existing = User::factory()->create(['email' => 'legacy.staff@gmail.com']);
+        $this->actingAs($osa)->post(route('dashboard.admin-users.create'), $payload + ['email' => $existing->email])
+            ->assertSessionHasErrors('email');
+        $this->assertDatabaseMissing('admin_assignments', ['user_id' => $existing->id]);
+
+        try {
+            app(AdminAssignmentService::class)->appointOsa($existing, $osa);
+            $this->fail('A non-USM account was appointed as OSA.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('osa_email', $exception->errors());
+        }
+
+        $this->assertFalse(User::isInstitutionalEmail('someone@usm.edu.ph.evil.com'));
+        $this->assertTrue(User::isInstitutionalEmail('Staff.Name@USM.edu.ph'));
+    }
+
     public function test_osa_can_provision_a_venue_custodian_without_an_organization_scope(): void
     {
         $custodian = User::factory()->create();

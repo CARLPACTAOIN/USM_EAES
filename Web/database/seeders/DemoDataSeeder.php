@@ -427,7 +427,7 @@ class DemoDataSeeder extends Seeder
             $org->programs()->syncWithoutDetaching($localProgramIds);
 
             // Create Society Admin
-            $adminEmail = strtolower($orgAcronym).'.admin@usm.edu.ph';
+            $adminEmail = preg_replace('/[^a-z0-9-]+/', '', strtolower($orgAcronym)).'.admin@usm.edu.ph';
             $adminUser = $this->upsertUser(
                 $adminEmail,
                 'Admin of '.$orgAcronym,

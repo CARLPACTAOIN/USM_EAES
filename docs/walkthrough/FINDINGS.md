@@ -192,7 +192,7 @@ Evidence: **Run** = observed in execution. **Code** = read in source, not reprod
 - **Recommendation:** at approval, re-check that the old officer is active and the position is still single-holder; reject or block duplicate pending requests.
 
 ## F-022 Appointment errors scroll to the top and use a different style from success
-- **Status:** Open.
+- **Status:** Resolved by UX P2-04 (confirmed 2026-12-10 in code): a refused appointment reopens the dialog and its `x-error-summary` takes focus, so OSA no longer lands at the page top. Page-level feedback pattern is UX-STANDARDS §6.
 - **Module / role:** Admin Access / OSA. **Severity:** Low. **Evidence:** Run (owner, Task 6.2 B and C)
 - **Steps:** save an institutional appointment that is refused.
 - **Expected / actual:** stay at the Institutional appointments section, with feedback in the same style as success / page returns to the top; the error sits in an inline box while success uses a corner toast.
@@ -201,20 +201,20 @@ Evidence: **Run** = observed in execution. **Code** = read in source, not reprod
 - **Recommendation:** redirect errors to the same fragment. Keep field errors inline (accessibility), and decide one pattern for page-level feedback.
 
 ## F-023 Separator shows as "Â·" in appointment and assignment lists
-- **Status:** Open.
+- **Status:** Closed 2026-12-10, stale: no `Â·` remains in `Web/resources` or `Web/app`.
 - **Module / role:** Admin Access, layout / OSA. **Severity:** Low. **Evidence:** Code (`institutional-appointments.blade.php`, 3 places; `components/layouts/app.blade.php:136`)
 - **Expected / actual:** "·" / "Â·" (UTF-8 middle dot saved through a Latin-1 round trip).
 - **Recommendation:** replace with `·` or `&middot;` and add a check for `Â` in views.
 
 ## F-024 Assign Admin Authority modal uses the old visual design
-- **Status:** Open. Owner decision 2026-12-05: fix after stage 7.
+- **Status:** Fixed 2026-12-10 (UX P6-02).
 - **Module / role:** Admin Access / OSA. **Severity:** Low (visual only). **Evidence:** Run (owner, during stage 7), browser comparison with the redesigned Admin Access page
 - **Expected / actual:** matches the page's flat cards, plain headings, and plain language / green-tinted body with nested bordered cards, numbered step badges, a cramped two-column role card grid whose descriptions wrap word by word, a hand-styled error box, and "Assignments update Spatie admin roles only" in the footer.
 - **Location:** `Web/resources/views/dashboard/admin-users/partials/assign-admin-form.blade.php`.
 - **Recommendation:** drop the tint and nested cards, use plain section headings, make the role choice a single-column list or select, use `form-error`, and reword the footer without Spatie. Check in the browser; keep behavior unchanged.
 
 ## F-024 Admin Access creates staff accounts with non-USM emails
-- **Status:** Open.
+- **Status:** Fixed 2026-12-12. Admin Access and the legacy dashboard create form refuse non-USM emails; `AdminAssignmentService` (every assignment, OSA appointment, institutional appointment, first-OSA bootstrap) and OSA authority overrides refuse authority to non-USM accounts (`User::isInstitutionalEmail`, configured domain). The user factory now uses USM emails; the demo seeder no longer builds `pice-usm sc.admin@…`. Local `teresita.ramos@gmail.com` has no password and no active assignment, so it was left in place. Test: `AdminOnboardingTest::test_admin_access_refuses_to_create_or_grant_authority_to_non_usm_accounts`; full suite passed.
 - **Module / role:** Admin Access / OSA. **Severity:** High. **Evidence:** Run (owner, Task 7.1 C: `teresita.ramos@gmail.com` created as `faculty_or_staff_pending` with an active Venue Custodian assignment), Code
 - **Expected / actual:** refused; PRD Feature 1.1 requires `@usm.edu.ph` / account created and given authority.
 - **Root cause:** `AdminAccessController::store` validates `email` format only; `resolveOrCreateUser` creates any missing email.
@@ -293,13 +293,13 @@ Evidence: **Run** = observed in execution. **Code** = read in source, not reprod
 - **Recommendation:** allow deletion only before first submission (proposal) or publication (template), with confirmation and an audit entry; never for submitted proposals or published versions.
 
 ## F-037 Missing-approver error does not say what is missing or what to do
-- **Status:** Open.
+- **Status:** Fixed 2026-12-10 (UX P6-01). `WorkflowAssignmentResolutionException::submitterMessage()`: "Not submitted. No active College Dean for {college} is assigned to “{step}”. Your draft is unchanged and OSA has been notified..." The scope name comes from the step's scope (organization, department, college, venue). Used by the proposal page and the participant PPA submission.
 - **Module / role:** proposal submission / Secretary, President. **Severity:** Low. **Evidence:** Run (owner, Task 10.1 B and E: toast "College Dean could not be resolved for workflow step College Dean Endorsement."; cause: the only active Dean is appointed to CFCST, PSITS is in CEIT)
 - **Expected / actual:** the submitter learns that the CEIT Dean is not appointed and that OSA has been alerted / the message names neither the college nor the next step. OSA did receive "Workflow assignment failed" (as the PRD requires).
 - **Recommendation:** name the office and scope ("No active College Dean for CEIT") and add "OSA has been notified; your draft is unchanged."
 
 ## F-038 Permit certificate looks cluttered and has no USM logo
-- **Status:** Open (owner request). Owner supplied the logo 2026-12-07: `Web/public/images/usm-logo/image.png` (2048x2048 PNG, transparent seal; not yet committed). Owner: redesign together with the full UI pass after the walkthrough.
+- **Status:** Fixed 2026-12-10 (UX P6-04): redesigned one-page certificate with the USM seal; see docs/ux/ROADMAP P6-04.
 - **Module / role:** permit certificate / OSA, organizer. **Severity:** Medium. **Evidence:** Run (owner, Task 12.1 B: v1 certificate "cluttered and unorganized")
 - **Recommendation:** redesign the certificate layout (UI/UX pass): institutional header with the USM logo, clear permit identity block (event, organizer, dates, venue, version, verification reference), schedule, and the approval metadata blocks, printable on one page.
 
@@ -400,7 +400,7 @@ Evidence: **Run** = observed in execution. **Code** = read in source, not reprod
 - **Safe fix:** publish a successor participant Template Version; the existing CEIT LSG run (approved 2026-12-07 01:37) keeps its bound version, per Feature 2.1.
 
 ## F-053 Participant PPA editor looks poor
-- **Status:** Deferred 2026-12-10 (owner approved) to the post-walkthrough UI pass.
+- **Status:** Fixed 2026-12-10 (UX P6-03): revision remarks shown as a "Revision requested" card like the organizer editor.
 - **Module / role:** Participant PPA editor / participant admin. **Severity:** Low. **Evidence:** Run (owner, Task 13.2 C1: "Yes, pero pangit": opens with remarks at Budget, but looks bad)
 - **Expected / actual:** visual quality matching the organizer page editor / owner finds it unattractive. Owner (2026-12-07): mainly the error message; the whole UI is improved in one pass after the walkthrough is finished.
 - **Recommendation:** UI/UX pass with the owner's specifics, when F-052 changes the participant flow.
@@ -511,7 +511,7 @@ Evidence: **Run** = observed in execution. **Code** = read in source, not reprod
 - **Recommendation:** a student search (name, student ID, email) limited to the organization's members.
 
 ## F-073 Refused unlinked-scan resolutions fail silently
-- **Status:** Fixed 2026-12-10 for the silent refusal: the form shows "{name} is not in this event's audience for {org}, so this scan cannot be linked to them." instead of a 403. Still open: status filter or history for resolved and flagged links, and scan count and time per row.
+- **Status:** Fixed 2026-12-10 for the silent refusal: the form shows "{name} is not in this event's audience for {org}, so this scan cannot be linked to them." instead of a 403. Remainder fixed 2026-12-10 (UX P6-05): Pending, Linked, and Flagged tabs; scan count and first/last time per row.
 - **Module / role:** Unlinked scans / organizer. **Severity:** Medium. **Evidence:** Run (Task 17.1: linking to Carmela, not a PSITS member, returned HTTP 403 "Student is outside the pending link organization boundary." from the Livewire update; the page kept the previous "must be a valid UUID" error and showed nothing new)
 - **Recommendation:** show the boundary message in the form. Related: the list has no status filter, so resolved and flagged links disappear with no history view, and rows do not show scan count or time (WT-QR-99999 had 6 scans).
 
@@ -562,7 +562,7 @@ Evidence: **Run** = observed in execution. **Code** = read in source, not reprod
 - **PRD:** 8 (Audit Trail Compliance: actor, scope, reason, time, outcome). **Recommendation:** add notes, scope id, and linked raw-scan count to the audit details (and to the flag action). Note: there is no screen to review audit records; the PRD only requires retention.
 
 ## F-083 Analytics overview and access observations
-- **Status:** Adviser access added 2026-12-10 (Claude, uncommitted; owner approved; recorded in PRD_PROGRESS_AUDIT Off-PRD / Deviations). The designated Adviser can open the event's analytics (no Written answers tab, no named comments) and all four exports, from "View event report" on their approval page. Other faculty stay 403. Test `WebPortalTest::test_designated_adviser_gets_read_only_reports_without_written_answers`; checked live as Lourdes. Overview wording and College filter items remain open.
+- **Status:** Adviser access added 2026-12-10 (Claude, uncommitted; owner approved; recorded in PRD_PROGRESS_AUDIT Off-PRD / Deviations). The designated Adviser can open the event's analytics (no Written answers tab, no named comments) and all four exports, from "View event report" on their approval page. Other faculty stay 403. Test `WebPortalTest::test_designated_adviser_gets_read_only_reports_without_written_answers`; checked live as Lourdes. Overview wording and College filter items remain open. Remainder fixed 2026-12-10 (UX P6-05): overview notes events not counted yet; College list keeps every college.
 - **Module / role:** Analytics overview / OSA, adviser. **Severity:** Low. **Evidence:** Run (Task 19.3, 19.5)
 - **Actual:** the overview counts only completed events (by design), yet the PSITS card shows "1 event" with 0% attendance, no score, "0 Active" of 5, with no note that a running event is not counted yet. After choosing a College, the College list shows only that College (switch needs "All colleges" first). PSITS's Adviser gets 403 on the PSITS event analytics and exports. **Question for owner:** should advisers see their organization's reports?
 

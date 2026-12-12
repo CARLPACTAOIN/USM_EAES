@@ -259,6 +259,9 @@ class AdminAccessController extends Controller
         ]);
 
         $validator->after(function ($validator) use ($request, $defaultYear) {
+            if ($request->filled('email') && ! User::isInstitutionalEmail($request->input('email'))) {
+                $validator->errors()->add($request->filled('person_query') ? 'person_query' : 'email', AdminAssignmentService::nonInstitutionalEmailMessage());
+            }
             $this->validateAssignmentScope($validator, $request, $defaultYear);
         });
 

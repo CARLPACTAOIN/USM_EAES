@@ -77,6 +77,19 @@ class User extends Authenticatable
         return $this->hasMany(AdminAssignment::class);
     }
 
+    public static function isInstitutionalEmail(?string $email): bool
+    {
+        $domain = mb_strtolower(ltrim((string) config('services.eaes.allowed_email_domain', 'usm.edu.ph'), '@'));
+        $email = mb_strtolower(trim((string) $email));
+
+        return $domain !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) !== false && str_ends_with($email, '@'.$domain);
+    }
+
+    public function hasInstitutionalEmail(): bool
+    {
+        return self::isInstitutionalEmail($this->email);
+    }
+
     public function hasEffectiveOsaAuthority(): bool
     {
         return $this->hasRole(AdminAssignmentService::OSA_ROLE)

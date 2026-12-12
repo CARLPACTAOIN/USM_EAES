@@ -1287,7 +1287,11 @@ class DashboardController extends Controller
 
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255',
-            'email' => 'required|email|unique:users,email',
+            'email' => ['required', 'email', 'unique:users,email', function (string $attribute, mixed $value, \Closure $fail): void {
+                if (! User::isInstitutionalEmail($value)) {
+                    $fail(AdminAssignmentService::nonInstitutionalEmailMessage());
+                }
+            }],
             'role' => 'required|string|in:'.implode(',', AdminAssignmentService::ADMIN_ROLES),
             'organization_id' => 'nullable|uuid|exists:organizations,id',
             'password' => 'required|string|min:8',
