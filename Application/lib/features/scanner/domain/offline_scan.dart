@@ -1,6 +1,13 @@
 import 'scan_sync_status.dart';
 import 'scan_type.dart';
 
+/// Longest QR value the server stores (`raw_scans.qr_code_value`).
+const maxQrValueLength = 255;
+
+/// Counts code points, as the server does. PostgreSQL text cannot hold NUL.
+bool isStorableQrValue(String value) =>
+    value.runes.length <= maxQrValueLength && !value.contains('\u0000');
+
 String? scanRejectionMessage(String reason) => switch (reason) {
   'invalid_time_anchor' => 'Capture time evidence is invalid for this session.',
   'legacy_capture_after_cutover' =>
@@ -15,6 +22,8 @@ String? scanRejectionMessage(String reason) => switch (reason) {
   'session_time_in_window_closed' => 'Time-in is outside the session window.',
   'session_time_out_window_closed' => 'Time-out is outside the session window.',
   'session_window_closed' => 'Capture was outside the active session window.',
+  'invalid_qr_value' =>
+    'This is not a valid ID QR code. Scan the QR code on the student ID.',
   'not_stored' => 'The server did not store this scan.',
   _ => null,
 };

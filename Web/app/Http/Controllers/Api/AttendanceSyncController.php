@@ -25,6 +25,9 @@ use Illuminate\Support\Str;
 
 class AttendanceSyncController extends Controller
 {
+    /** Matches raw_scans.qr_code_value and the student profile limit. */
+    private const MAX_QR_LENGTH = 255;
+
     public function __construct(
         private readonly ScannerSessionService $scannerSessions,
         private readonly ParticipationScopeService $participationScopes,
@@ -139,6 +142,7 @@ class AttendanceSyncController extends Controller
         $qrValues = collect($scansData)
             ->whereNotIn('dedup_key', $existingDedupKeys)
             ->pluck('qr_code_value')
+            ->filter(fn (string $value): bool => $this->isStorableQrValue($value))
             ->unique()
             ->toArray();
 
@@ -174,6 +178,12 @@ class AttendanceSyncController extends Controller
                 continue;
             }
             $seenDedupKeys[] = $scan['dedup_key'];
+
+            if (! $this->isStorableQrValue($scan['qr_code_value'])) {
+                $rejectedScans[] = ['dedup_key' => $scan['dedup_key'], 'reason' => 'invalid_qr_value', 'message' => 'This QR code is not a valid ID QR code.'];
+
+                continue;
+            }
 
             $anchorId = $scan['time_anchor_id'] ?? null;
             $elapsed = $scan['elapsed_ms_since_anchor'] ?? null;
@@ -326,6 +336,14 @@ class AttendanceSyncController extends Controller
             'rejected_scans' => $rejectedScans,
             'unresolved_count' => $persistedScans->whereNull('student_id')->count(),
         ]);
+    }
+
+    /**
+     * PostgreSQL refuses these values, which would fail every other scan in the same insert.
+     */
+    private function isStorableQrValue(string $value): bool
+    {
+        return mb_strlen($value) <= self::MAX_QR_LENGTH && ! str_contains($value, "\0");
     }
 
     /** @return array<int, array{dedup_key: string, status: string, reason?: string}> */

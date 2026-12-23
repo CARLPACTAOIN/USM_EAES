@@ -713,6 +713,26 @@ void main() {
       expect(remote.syncedBatches, hasLength(1));
     });
 
+    test('refuses QR values the server cannot store', () async {
+      final local = FakeLocalStore();
+      final controller = buildController(localStore: local);
+      await controller.activateSession(session);
+
+      for (final value in [
+        'https://example.test/${'a' * 300}',
+        'QR\u0000BINARY',
+      ]) {
+        final result = await controller.recordQr(value);
+        expect(result.success, isFalse);
+        expect(result.detail, scanRejectionMessage('invalid_qr_value'));
+      }
+      expect(local.scans, isEmpty);
+
+      final longest = await controller.recordQr('\u{1F600}' * 255);
+      expect(longest.success, isTrue);
+      expect(local.scans, hasLength(1));
+    });
+
     test('rejects invalid manual student ID format', () async {
       final controller = buildController();
       await controller.activateSession(session);

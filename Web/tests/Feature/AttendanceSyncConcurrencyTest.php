@@ -145,6 +145,39 @@ class AttendanceSyncConcurrencyTest extends TestCase
         ])->assertOk()->assertJsonPath('rejected_scans.0.reason', 'invalid_time_anchor');
     }
 
+    public function test_unstorable_qr_values_are_rejected_without_blocking_the_rest_of_the_batch(): void
+    {
+        Carbon::setTestNow(Carbon::today()->setTime(9, 0));
+        Queue::fake();
+        [$event, $scope, $day, $student, $scanner] = $this->attendanceContext();
+        $token = $this->scannerTokenForEvent($event, $scanner);
+        $longest = str_repeat('ñ', 255);
+
+        $response = $this->withToken($token)->postJson('/api/v1/attendance/sync', [
+            'event_id' => $event->id,
+            'scans' => [
+                $this->scanPayload('valid-first', $student->qr_code_value, 'time_in', $day),
+                $this->scanPayload('too-long', 'https://example.test/'.str_repeat('a', 300), 'time_in', $day),
+                $this->scanPayload('null-byte', "QR\0BINARY", 'time_in', $day),
+                $this->scanPayload('longest-allowed', $longest, 'time_in', $day),
+            ],
+        ])->assertOk()
+            ->assertJsonPath('ingested_count', 2)
+            ->assertJsonPath('rejected_count', 2);
+
+        $this->assertEqualsCanonicalizing(['valid-first', 'longest-allowed'], $response->json('confirmed_keys'));
+        $this->assertSame([
+            'valid-first' => 'accepted',
+            'too-long' => 'rejected',
+            'null-byte' => 'rejected',
+            'longest-allowed' => 'accepted',
+        ], collect($response->json('scan_results'))->pluck('status', 'dedup_key')->all());
+        $this->assertSame(['invalid_qr_value'], collect($response->json('rejected_scans'))->pluck('reason')->unique()->all());
+        $this->assertDatabaseHas('raw_scans', ['dedup_key' => 'longest-allowed', 'qr_code_value' => $longest]);
+        $this->assertDatabaseCount('raw_scans', 2);
+        Carbon::setTestNow();
+    }
+
     public function test_fully_rejected_batch_returns_a_reason_for_each_key(): void
     {
         [$event, $scope, $day, $student, $scanner] = $this->attendanceContext();

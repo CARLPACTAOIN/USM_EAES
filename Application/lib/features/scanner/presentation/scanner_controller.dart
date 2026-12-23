@@ -499,6 +499,8 @@ class ScannerController extends ChangeNotifier {
         value = validation.value!;
       } else if (trimmed.isEmpty) {
         return _captureError('QR value is empty.');
+      } else if (!isStorableQrValue(trimmed)) {
+        return _captureError(scanRejectionMessage('invalid_qr_value')!);
       }
       final student = manual
           ? await _localDatabase.findStudentByIdNumber(value)
