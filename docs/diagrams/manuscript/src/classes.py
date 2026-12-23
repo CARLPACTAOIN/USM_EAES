@@ -83,9 +83,10 @@ def mm(a="1", b="0..*", **k):
 
 draw("01-institution", [
     [c("University", ["name: string", "domain: string"]), c("College", ["name: string", "code: string"]), c("Department", ["name: string", "code: string", "status: string"])],
-    [c("Venue", ["name: string", "campus_location: string", "managing_office: string", "is_active: boolean"], ["displayName(): string"]),
+    [c("VenueBuilding", ["name: string", "campus_location: string", "managing_office: string", "is_active: boolean"], ["displayName(): string"]),
      c("Organization", ["name: string", "acronym: string", "type: string", "status: string"], ["resolvedCollege(): College"]),
-     c("Program", ["name: string", "code: string"])],
+     c("Program", ["name: string", "code: string", "status: string"])],
+    [c("Venue", ["name: string", "normalized_name: string", "is_active: boolean"], ["label(): string"]), None, None],
     [c("OrganizationMembership", ["membership_type: string", "status: string", "year_level: string", "verified_at: datetime"]),
      c("User", ["name: string", "email: string", "google_sub: string", "user_type: string", "student_id_number: string", "qr_code_value: string", "year_level: string"]),
      c("SchoolYear", ["label: string", "starts_on: date", "ends_on: date", "status: string", "transition_ends_at: datetime"], ["active(): SchoolYear", "isTransitionOpen(): boolean"])],
@@ -99,7 +100,8 @@ draw("01-institution", [
     ("University", "College", "comp", mm()),
     ("College", "Department", "comp", mm(y=12)),
     ("College", "Organization", "assoc", mm("0..1", "0..*")),
-    ("College", "Venue", "assoc", mm("0..1", "0..*", x=-40)),
+    ("College", "VenueBuilding", "assoc", mm("0..1", "0..*", x=-40)),
+    ("VenueBuilding", "Venue", "assoc", mm()),
     ("Department", "Program", "comp", mm(x=25)),
     ("Department", "Organization", "assoc", mm("0..1", "0..*", x=-30, x2=40)),
     ("Organization", "Program", "assoc", mm("0..*", "0..*")),
@@ -211,9 +213,9 @@ draw("05-workflow-execution", [
     ("Event", "ProposalWorkflowRun", "comp", mm(y=12)),
     ("ProposalProcessTemplateVersion", "ProposalWorkflowRun", "assoc", mm(y=12)),
     ("ProposalWorkflowRun", "ProposalWorkflowTask", "comp", mm()),
-    ("ProposalWorkflowTask", "ApprovalTrail", "assoc", mm("0..1", "0..*", y=35)),
+    ("ProposalWorkflowTask", "ApprovalTrail", "assoc", mm("1", "0..*", y=35)),
     ("ProposalWorkflowTask", "WorkflowTaskAssignmentHistory", "comp", mm("1", "0..*")),
-    ("ProposalWorkflowRun", "ApprovalTrail", "assoc", mm("0..1", "0..*", x=-45, x2=30)),
+    ("ProposalWorkflowRun", "ApprovalTrail", "assoc", mm("1", "0..*", x=-45, x2=30)),
     ("ProposalWorkflowTask", "ProposalRevisionCycle", "assoc", mm("0..1", "0..*")),
     ("ProposalRevisionCycle", "ProposalRevisionItem", "comp", mm()),
     ("ProposalRevisionCycle", "ProposalRevisionChange", "comp", mm()),
@@ -230,21 +232,22 @@ draw("06-permit", [
     [c("ProposalWorkflowRun", ["status: string"]), c("Event", ["title: string", "status: string", "permit_version: integer", "pending_venue_amendment_reason: text"], ["requiresVenueConfirmation(): boolean"]), c("Venue", ["name: string", "managing_office: string", "is_active: boolean"])],
     [c("PermitCopyOwner", ["owner_type: string", "owner_name: string", "owner_role: string", "copy_label: string", "assigned_at: datetime"]),
      c("EventPermitVersion", ["version_number: integer", "verification_reference: string", "location_type: string", "approved_at: datetime", "superseded_at: datetime", "amendment_reason: text", "canonical_packet_snapshot: json", "proposal_snapshot: json", "permit_snapshot: json", "evidence_snapshot: json", "approval_metadata_snapshot: json"]),
-     c("User", ["name: string", "email: string"])],
-    [sv("EventProposalSubmissionGuard", "readiness()", "assertSubmittable()"), sv("EventPermitService", "submit()", "issueIfCompletedOrganizerOsaPermitGateDecision()", "beginVenueAmendment()"), sv("ParticipationScopeService", "ensureOrganizerScope()")],
-    [sv("ProposalWorkflowService", "bindFirstSubmission()", "reopenReturnedTasksForResubmission()", "returnVenueDependentTasksForAmendment()"), sv("ScannerSessionService", "revoke()"), sv("EventNotificationService", "notify…()")],
+     c("ParticipantPermitVersion", ["version_number: integer", "verification_reference: string", "participant_snapshot: json", "approved_at: datetime", "superseded_at: datetime", "amendment_reason: text"])],
+    [sv("EventProposalSubmissionGuard", "readiness()", "assertSubmittable()"), sv("EventPermitService", "submit()", "issueIfCompletedOrganizerOsaPermitGateDecision()", "beginVenueAmendment()"), sv("ParticipantPermitService", "issue()", "issueForEvent()", "supersedeForEvent()")],
+    [sv("ProposalWorkflowService", "bindFirstSubmission()", "reopenReturnedTasksForResubmission()", "returnVenueDependentTasksForAmendment()"), sv("ScannerSessionService", "revoke()"), sv("ParticipationScopeService", "ensureOrganizerScope()")],
 ], [
     ("Event", "ProposalWorkflowRun", "comp", mm(y=12)),
     ("Venue", "Event", "assoc", mm("0..1", "0..*", y=22)),
     ("Event", "EventPermitVersion", "comp", mm()),
     ("EventPermitVersion", "PermitCopyOwner", "comp", mm()),
-    ("User", "EventPermitVersion", "assoc", mm("0..1", "0..*", y=14)),
+    ("EventPermitVersion", "ParticipantPermitVersion", "assoc", mm("1", "0..*", y=30)),
     ("EventPermitService", "EventPermitVersion", "dep"),
     ("EventPermitService", "EventProposalSubmissionGuard", "dep"),
-    ("EventPermitService", "ParticipationScopeService", "dep"),
+    ("EventPermitService", "ParticipantPermitService", "dep"),
+    ("ParticipantPermitService", "ParticipantPermitVersion", "dep"),
     ("EventPermitService", "ScannerSessionService", "dep"),
     ("EventPermitService", "ProposalWorkflowService", "dep", dict(x=-35)),
-    ("EventPermitService", "EventNotificationService", "dep", dict(x=35)),
+    ("EventPermitService", "ParticipationScopeService", "dep", dict(x=35)),
 ])
 
 draw("07-scanner", [
@@ -286,7 +289,7 @@ draw("08-evaluation-analytics", [
      sv("EvaluationEligibility", "attendees(event)", "submissions(event)", st="support")],
     [sv("EvaluationAnswers", st="support"),
      sv("EvaluationWindow", "closesAt(): datetime", "isOpen(): boolean", "isClosed(): boolean", st="support"), sv("EventEvaluationExport", "sheets()", st="export")],
-    [sv("EventAnalyticsController", st="controller"), sv("EventTenantScope", "apply(query, user)", "authorize(event, user)", st="support"), sv("EventExportController", st="controller")],
+    [sv("EventAnalyticsController", st="controller"), sv("EventReportAccess", "authorize(event, user)", "canViewHistory(event, user)", "isAdviserViewer(event, user)", st="support"), sv("EventExportController", st="controller")],
     [sv("EventAnalyticsService", "summary()", "participantRows()", "commentsForEvent()", "textAnswersForEvent()"), sv("EventAttendanceExport", "sheets()", st="export"), sv("EventExportData", "build(event, user)", "filename()", st="support")],
     [sv("OrganizationAnalyticsService", "resolveSchoolYear()", "organizationMetrics()", "programMetrics()"), sv("AnalyticsOverviewController", "index()", st="controller"), None],
 ], [
@@ -304,8 +307,8 @@ draw("08-evaluation-analytics", [
     ("PortalController", "EvaluationAnswers", "dep", dict(x=-40)),
     ("EventAnalyticsController", "EventAnalyticsService", "dep"),
     ("AnalyticsOverviewController", "OrganizationAnalyticsService", "dep"),
-    ("EventAnalyticsController", "EventTenantScope", "dep", dict(y=12)),
-    ("EventExportController", "EventTenantScope", "dep", dict(y=12)),
+    ("EventAnalyticsController", "EventReportAccess", "dep", dict(y=12)),
+    ("EventExportController", "EventReportAccess", "dep", dict(y=12)),
     ("EventExportController", "EventExportData", "dep"),
     ("EventExportController", "EventEvaluationExport", "dep"),
     ("EventExportController", "EventAttendanceExport", "dep", dict(x=-40, x2=40)),
@@ -314,7 +317,7 @@ draw("08-evaluation-analytics", [
 draw("09-notification", [
     [c("User", ["name: string", "email: string"]), c("EmailDelivery", ["category: string", "delivery_key: string", "subject: string", "body: text", "action_url: string", "status: string", "attempts: integer", "available_at: datetime", "sent_at: datetime", "last_error: text"]), c("Event", ["title: string", "status: string"])],
     [sv("EventNotificationService", "notifyWorkflowTaskResubmitted()", "notifyParticipantScopeSubmitted()", "notifyParticipantScopeReviewed()", "sendParticipantScopeReminders()"), sv("EmailDeliveryService", "enqueueWorkflow()", "enqueueEvaluation()", "enqueueOpenEvaluations()", "dispatchPending()"), c("DispatchEmails", (), ["handle()"], "job")],
-    [sv("AdminScopeService", "forUser()"), c("EventiaNotificationMail", (), (), "mailable"), None],
+    [sv("AdminScopeService", "forUser()"), c("EventiaNotificationMail", (), (), "mailable"), c("EventWorkflowNotification", (), ["via()", "toDatabase()"], "notification")],
 ], [
     ("User", "EmailDelivery", "assoc", mm(y=12)),
     ("Event", "EmailDelivery", "assoc", mm("0..1", "0..*", y=12)),
@@ -324,6 +327,7 @@ draw("09-notification", [
     ("DispatchEmails", "EmailDeliveryService", "dep"),
     ("EventNotificationService", "AdminScopeService", "dep"),
     ("EmailDeliveryService", "EventiaNotificationMail", "dep"),
+    ("EventNotificationService", "EventWorkflowNotification", "dep", dict(x=45)),
 ])
 
 draw("10-mobile", [

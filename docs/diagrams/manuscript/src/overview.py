@@ -5,7 +5,7 @@ N = {'universities':(0,0),'colleges':(1,0),'departments':(2,0),'programs':(3,0),
 'school_years':(0,1),'organization_ officer_rosters':(1,1),'organizations':(2,1),'users':(3,1),'evaluations':(4,1),
 'proposal_process_ template_versions':(0,2),'organization_ officers':(1,2),'events':(2,2),'venues':(3,2),'evaluation_ form_versions':(4,2),
 'proposal_ workflow_runs':(0,3),'canonical_ ppa_packets':(1,3),'event_ participation_scopes':(2,3),'event_days':(3,3),'event_day_ sessions':(4,3),
-'proposal_ workflow_tasks':(0,4),'event_permit_ versions':(1,4),'event_scanner_ assignments':(2,4),'attendance_ records':(4,4),
+'proposal_ workflow_tasks':(0,4),'event_permit_ versions':(1,4),'participant_ permit_versions':(1,5),'event_scanner_ assignments':(2,4),'attendance_ records':(4,4),
 'proposal_ revision_cycles':(0,5),'scanner_ sessions':(2,5),'raw_scans':(3,5),'pending_ student_links':(4,5)}
 s = Svg()
 def X(c, f=.5): return X0 + c*CW + BW*f
@@ -30,10 +30,11 @@ rel([(X(2,.75),Y(2,0)),(X(2,.75),Y(1,1)+14),(X(4,.3),Y(1,1)+14),(X(4,.3),Y(2,0))
 rel([(X(4,.7),Y(2,0)),(X(4,.7),Y(1,1))],'o1')
 gutter(2,2,3,18,.8,.5); gutter(2,2,1,18,.2,.5)
 rel([(X(2,.0),Y(2,.75)),(X(1,1)+8,Y(2,.75)),(X(1,1)+8,Y(2,1)+10),(X(0,.8),Y(2,1)+10),(X(0,.8),Y(3,0))])
-v(0,2,f=.35); v(0,3,f=.35); gutter(0,3,1,18,.8,.5,'o1'); v(0,4,f=.5); hl(2,3,'o1','o1')
+v(0,2,f=.35); v(0,3,f=.35); gutter(0,3,1,18,.8,.5,'o1'); v(0,4,f=.5); v(1,4); hl(2,3,'o1','o1')
 v(2,3,'o1'); v(2,4,'o1'); h(2,5,'o1'); h(3,5,'o1'); v(4,3,'o1',f=.6); gutter(2,3,4,20,.8,.25,'o1')
 rel([(X(3,.4),Y(1,1)),(X(3,.4),Y(1,1)+22),(X(4,1)+10,Y(1,1)+22),(X(4,1)+10,Y(4,.5)),(X(4,1),Y(4,.5))])
 rel([(X(2,.2),Y(3,1)),(X(2,.2),Y(3,1)+12),(X(0,1)+7,Y(3,1)+12),(X(0,1)+7,Y(3,.7)),(X(0,1),Y(3,.7))],'o1','o1')
+rel([(X(2,0),Y(3,.8)),(X(2,0)-6,Y(3,.8)),(X(2,0)-6,Y(5)),(X(1,1),Y(5))])
 for n,(c,r) in N.items():
     core = n in ('events','users','organizations','proposal_ workflow_runs')
     s.rect(X(c,0), Y(r,0), BW, BH, '#e3e3e3' if core else '#fff', 1)

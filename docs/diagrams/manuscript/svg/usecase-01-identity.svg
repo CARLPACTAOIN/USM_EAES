@@ -12,8 +12,6 @@
 <polyline points="61.0,127.0 123.0,170.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
 <polyline points="61.0,127.0 123.0,210.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
 <polyline points="356.0,127.0 294.0,50.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
-<polyline points="356.0,127.0 294.0,130.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
-<polyline points="356.0,127.0 294.0,170.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
 <polyline points="356.0,127.0 294.0,210.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
 <ellipse cx="208.5" cy="50.0" rx="85.5" ry="16.0" fill="#fff" stroke="#000" stroke-width=".8"/>
 <text x="208.5" y="48.5" font-size="7.30" text-anchor="middle" fill="#000">UC-01: Sign In Using a USM Institutional</text>

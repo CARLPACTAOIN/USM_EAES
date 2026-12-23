@@ -74,7 +74,7 @@
 <text x="69.5" y="315.1" font-size="7.40" text-anchor="middle" fill="#000">View duplicate warning</text>
 <rect x="151.0" y="345.9" width="115.0" height="34.2" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
 <text x="208.5" y="356.9" font-size="7.40" text-anchor="middle" fill="#000">Build scan with stable key and</text>
-<text x="208.5" y="365.6" font-size="7.40" text-anchor="middle" fill="#000">time evidence; mark unmatched</text>
+<text x="208.5" y="365.6" font-size="7.40" text-anchor="middle" fill="#000">time evidence; mark unlinked</text>
 <text x="208.5" y="374.3" font-size="7.40" text-anchor="middle" fill="#000">values for server lookup</text>
 <rect x="290.0" y="354.7" width="115.0" height="16.7" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
 <text x="347.5" y="365.6" font-size="7.40" text-anchor="middle" fill="#000">Insert scan record</text>

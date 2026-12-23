@@ -1285,7 +1285,7 @@ Table "users" {
   }
 }
 
-Table "venues" {
+Table "venue_buildings" {
   "id" uuid [pk]
   "name" varchar(255) [not null]
   "campus_location" varchar(255) [not null]
@@ -1296,12 +1296,52 @@ Table "venues" {
   "retired_at" timestamp
   "created_at" timestamp
   "updated_at" timestamp
+  "normalized_name" text [not null]
+  "normalized_campus" text [not null]
+  "legacy_name_collision" boolean [not null, default: false]
 
-  Note: 'University campus venues and facilities bookable for campus events.'
+  Note: 'Buildings and outdoor areas that OSA places in the custody of Venue Custodians.'
+
+  indexes {
+    ("normalized_name", "normalized_campus") [unique, name: "buildings_name_campus_unique", note: 'Partial: WHERE legacy_name_collision = false']
+  }
+}
+
+Table "building_custodian_assignments" {
+  "building_id" uuid [not null]
+  "admin_assignment_id" uuid [not null]
+  "created_at" timestamp
+  "updated_at" timestamp
+
+  Note: 'Venue Custodian assignments responsible for each building.'
+
+  indexes {
+    ("building_id", "admin_assignment_id") [pk]
+    "admin_assignment_id" [name: "building_custodian_assignments_admin_assignment_id_index"]
+  }
+}
+
+Table "venues" {
+  "id" uuid [pk]
+  "building_id" uuid [not null]
+  "name" varchar(255) [not null]
+  "campus_location" varchar(255) [not null]
+  "college_id" uuid
+  "managing_office" varchar(255) [not null]
+  "inquiry_instructions" text
+  "is_active" boolean [not null, default: true]
+  "retired_at" timestamp
+  "created_at" timestamp
+  "updated_at" timestamp
+  "normalized_name" text [not null]
+  "normalized_campus" text [not null]
+  "legacy_name_collision" boolean [not null, default: false]
+
+  Note: 'Bookable spaces within buildings. Campus, college, and managing office are copied from the building.'
 
   indexes {
     "is_active" [name: "venues_is_active_index"]
-    ("name", "campus_location") [unique, name: "venues_name_campus_location_unique"]
+    ("building_id", "normalized_name") [unique, name: "venues_building_id_normalized_name_unique"]
   }
 }
 
@@ -1487,6 +1527,10 @@ Ref: "users"."college_id" > "colleges"."id" [delete: set null]
 Ref: "users"."department_id" > "departments"."id" [delete: set null]
 Ref: "users"."organization_id" > "organizations"."id" [delete: set null]
 Ref: "users"."program_id" > "programs"."id" [delete: set null]
+Ref: "building_custodian_assignments"."admin_assignment_id" > "admin_assignments"."id" [delete: cascade]
+Ref: "building_custodian_assignments"."building_id" > "venue_buildings"."id" [delete: cascade]
+Ref: "venue_buildings"."college_id" > "colleges"."id" [delete: restrict]
+Ref: "venues"."building_id" > "venue_buildings"."id" [delete: restrict]
 Ref: "venues"."college_id" > "colleges"."id" [delete: restrict]
 Ref: "workflow_task_assignment_history"."actor_id" > "users"."id" [delete: set null]
 Ref: "workflow_task_assignment_history"."former_assignee_id" > "users"."id" [delete: set null]
@@ -1525,6 +1569,8 @@ TableGroup Academic_Hierarchy_And_Organizations {
   "officer_change_requests"
   "employee_profiles"
   "employee_roster_entries"
+  "venue_buildings"
+  "building_custodian_assignments"
   "venues"
 }
 

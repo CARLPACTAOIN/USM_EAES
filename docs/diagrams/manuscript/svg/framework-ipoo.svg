@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="418pt" height="248pt" viewBox="0 0 418 248" font-family="Arial, Helvetica, sans-serif"><defs>
+<marker id="arr" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0.8 L10,5 L0,9.2 z"/></marker>
+<marker id="open" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="7" markerHeight="7" orient="auto" markerUnits="userSpaceOnUse"><path d="M0.5,0.8 L9.5,5 L0.5,9.2" fill="none" stroke="#000" stroke-width="1.1"/></marker>
+<marker id="tri" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="9" markerHeight="9" orient="auto" markerUnits="userSpaceOnUse"><path d="M0.5,0.5 L9.5,5 L0.5,9.5 z" fill="#fff" stroke="#000"/></marker>
+<marker id="dia" viewBox="0 0 14 10" refX="13.5" refY="5" markerWidth="11" markerHeight="8" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0.5,5 L7,0.8 L13.5,5 L7,9.2 z"/></marker>
+</defs><rect width="100%" height="100%" fill="#fff"/>
+<rect x="0.5" y="4.0" width="92.5" height="216.9" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<text x="46.2" y="19.0" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">INPUT</text>
+<text x="46.2" y="35.2" font-size="7.20" text-anchor="middle" fill="#000">Problems in the existing</text>
+<text x="46.2" y="43.8" font-size="7.20" text-anchor="middle" fill="#000">event-documentation</text>
+<text x="46.2" y="52.5" font-size="7.20" text-anchor="middle" fill="#000">process</text>
+<text x="46.2" y="67.1" font-size="7.20" text-anchor="middle" fill="#000">Approved objectives,</text>
+<text x="46.2" y="75.8" font-size="7.20" text-anchor="middle" fill="#000">requirements, and scope</text>
+<text x="46.2" y="90.4" font-size="7.20" text-anchor="middle" fill="#000">User roles, authority, and</text>
+<text x="46.2" y="99.0" font-size="7.20" text-anchor="middle" fill="#000">access scopes</text>
+<text x="46.2" y="113.7" font-size="7.20" text-anchor="middle" fill="#000">Proposal, venue,</text>
+<text x="46.2" y="122.3" font-size="7.20" text-anchor="middle" fill="#000">attendance, and</text>
+<text x="46.2" y="131.0" font-size="7.20" text-anchor="middle" fill="#000">evaluation data needs</text>
+<text x="46.2" y="145.6" font-size="7.20" text-anchor="middle" fill="#000">Intermittent connectivity</text>
+<text x="46.2" y="154.2" font-size="7.20" text-anchor="middle" fill="#000">at event venues</text>
+<polyline points="93.5,112.4 107.0,112.4" fill="none" stroke="#000" stroke-width="0.9" stroke-linejoin="round" marker-end="url(#arr)"/>
+<rect x="108.5" y="4.0" width="92.5" height="216.9" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<text x="154.2" y="19.0" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">PROCESS</text>
+<text x="154.2" y="30.0" font-size="6.60" text-anchor="middle" fill="#000" font-style="italic">Modified Waterfall</text>
+<text x="154.2" y="46.2" font-size="7.20" text-anchor="middle" fill="#000">Requirements analysis</text>
+<text x="154.2" y="60.8" font-size="7.20" text-anchor="middle" fill="#000">System design</text>
+<text x="154.2" y="75.5" font-size="7.20" text-anchor="middle" fill="#000">Implementation and</text>
+<text x="154.2" y="84.1" font-size="7.20" text-anchor="middle" fill="#000">integration</text>
+<text x="154.2" y="98.8" font-size="7.20" text-anchor="middle" fill="#000">Testing and refinement:</text>
+<text x="154.2" y="107.4" font-size="7.20" text-anchor="middle" fill="#000">smoke, functional, and</text>
+<text x="154.2" y="116.0" font-size="7.20" text-anchor="middle" fill="#000">regression testing</text>
+<text x="154.2" y="130.7" font-size="7.20" text-anchor="middle" fill="#000">Deployment planning</text>
+<text x="154.2" y="139.3" font-size="7.20" text-anchor="middle" fill="#000">and readiness</text>
+<polyline points="201.5,112.4 215.0,112.4" fill="none" stroke="#000" stroke-width="0.9" stroke-linejoin="round" marker-end="url(#arr)"/>
+<rect x="216.5" y="4.0" width="92.5" height="216.9" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<text x="262.2" y="19.0" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">OUTPUT</text>
+<text x="262.2" y="35.2" font-size="7.20" text-anchor="middle" fill="#000">Eventia web portal and</text>
+<text x="262.2" y="43.8" font-size="7.20" text-anchor="middle" fill="#000">Android scanner</text>
+<text x="262.2" y="52.5" font-size="7.20" text-anchor="middle" fill="#000">application</text>
+<text x="262.2" y="67.1" font-size="7.20" text-anchor="middle" fill="#000">Proposal, approval,</text>
+<text x="262.2" y="75.8" font-size="7.20" text-anchor="middle" fill="#000">venue, and permit</text>
+<text x="262.2" y="84.4" font-size="7.20" text-anchor="middle" fill="#000">workflow</text>
+<text x="262.2" y="99.0" font-size="7.20" text-anchor="middle" fill="#000">Offline QR attendance,</text>
+<text x="262.2" y="107.7" font-size="7.20" text-anchor="middle" fill="#000">synchronization, and</text>
+<text x="262.2" y="116.3" font-size="7.20" text-anchor="middle" fill="#000">resolution</text>
+<text x="262.2" y="131.0" font-size="7.20" text-anchor="middle" fill="#000">Optional event</text>
+<text x="262.2" y="139.6" font-size="7.20" text-anchor="middle" fill="#000">evaluation</text>
+<text x="262.2" y="154.2" font-size="7.20" text-anchor="middle" fill="#000">Email notifications,</text>
+<text x="262.2" y="162.9" font-size="7.20" text-anchor="middle" fill="#000">analytics, and reports</text>
+<text x="262.2" y="177.5" font-size="7.20" text-anchor="middle" fill="#000">Functional testing</text>
+<text x="262.2" y="186.2" font-size="7.20" text-anchor="middle" fill="#000">records</text>
+<text x="262.2" y="200.8" font-size="7.20" text-anchor="middle" fill="#000">Deployment-readiness</text>
+<text x="262.2" y="209.4" font-size="7.20" text-anchor="middle" fill="#000">package</text>
+<polyline points="309.5,112.4 323.0,112.4" fill="none" stroke="#000" stroke-width="0.9" stroke-linejoin="round" marker-end="url(#arr)"/>
+<rect x="324.5" y="4.0" width="92.5" height="216.9" rx="0" fill="#fff" stroke="#000" stroke-width="0.9" stroke-dasharray="3,2"/>
+<text x="370.2" y="19.0" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">INTENDED OUTCOME</text>
+<text x="370.2" y="30.0" font-size="6.60" text-anchor="middle" fill="#000" font-style="italic">Not measured in this study</text>
+<text x="370.2" y="46.2" font-size="7.20" text-anchor="middle" fill="#000">Centralized and</text>
+<text x="370.2" y="54.8" font-size="7.20" text-anchor="middle" fill="#000">traceable event records</text>
+<text x="370.2" y="69.5" font-size="7.20" text-anchor="middle" fill="#000">Less repeated manual</text>
+<text x="370.2" y="78.1" font-size="7.20" text-anchor="middle" fill="#000">encoding</text>
+<text x="370.2" y="92.8" font-size="7.20" text-anchor="middle" fill="#000">Accessible information</text>
+<text x="370.2" y="101.4" font-size="7.20" text-anchor="middle" fill="#000">for authorized users</text>
+<text x="370.2" y="116.0" font-size="7.20" text-anchor="middle" fill="#000">Timelier review and</text>
+<text x="370.2" y="124.7" font-size="7.20" text-anchor="middle" fill="#000">reporting</text>
+<polyline points="262.2,220.9 262.2,232.9 154.2,232.9 154.2,221.9" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3,2" marker-end="url(#arr)"/>
+<text x="208.2" y="242.9" font-size="6.60" text-anchor="middle" fill="#000" font-style="italic">defect correction and regression testing</text>
+</svg>

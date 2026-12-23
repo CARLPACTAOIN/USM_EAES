@@ -63,10 +63,10 @@
 <text x="176.0" y="253.2" font-size="6.00" text-anchor="end" fill="#333">uuid</text>
 <rect x="22.0" y="270.8" width="156.5" height="33.4" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
 <rect x="22.0" y="270.8" width="156.5" height="13.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
-<text x="100.2" y="280.1" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">venue_custodian_assignments</text>
+<text x="100.2" y="280.1" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">building_custodian_assignments</text>
 <text x="24.5" y="290.9" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">PK,FK</text>
-<text x="42.0" y="290.9" font-size="6.90" text-anchor="start" fill="#000" text-decoration="underline">venue_id</text>
-<text x="176.0" y="290.9" font-size="6.00" text-anchor="end" fill="#333">→ venues</text>
+<text x="42.0" y="290.9" font-size="6.90" text-anchor="start" fill="#000" text-decoration="underline">building_id</text>
+<text x="176.0" y="290.9" font-size="6.00" text-anchor="end" fill="#333">→ venue_buildings</text>
 <text x="24.5" y="299.6" font-size="5.40" text-anchor="start" fill="#000" font-weight="bold">PK,FK</text>
 <text x="42.0" y="299.6" font-size="6.90" text-anchor="start" fill="#000" text-decoration="underline">admin_assignment_id</text>
 <text x="176.0" y="299.6" font-size="6.00" text-anchor="end" fill="#333">uuid</text>

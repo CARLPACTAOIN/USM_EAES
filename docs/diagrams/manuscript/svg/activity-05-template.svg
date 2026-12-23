@@ -31,7 +31,7 @@
 <rect x="220.5" y="62.6" width="184.5" height="16.7" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
 <text x="312.8" y="73.6" font-size="7.40" text-anchor="middle" fill="#000">Prepare retirement</text>
 <rect x="12.0" y="101.0" width="184.5" height="16.7" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
-<text x="104.2" y="112.0" font-size="7.40" text-anchor="middle" fill="#000">Create a template or copy a published version</text>
+<text x="104.2" y="112.0" font-size="7.40" text-anchor="middle" fill="#000">Create an approval route or copy a published version</text>
 <rect x="220.5" y="101.0" width="184.5" height="16.7" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
 <text x="312.8" y="112.0" font-size="7.40" text-anchor="middle" fill="#000">Create draft version</text>
 <rect x="12.0" y="132.7" width="184.5" height="25.5" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>

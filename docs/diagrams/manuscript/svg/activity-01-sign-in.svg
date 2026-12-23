@@ -1,16 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="417pt" height="433pt" viewBox="0 0 417 433" font-family="Arial, Helvetica, sans-serif"><defs>
+<svg xmlns="http://www.w3.org/2000/svg" width="417pt" height="437pt" viewBox="0 0 417 437" font-family="Arial, Helvetica, sans-serif"><defs>
 <marker id="arr" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0.8 L10,5 L0,9.2 z"/></marker>
 <marker id="open" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="7" markerHeight="7" orient="auto" markerUnits="userSpaceOnUse"><path d="M0.5,0.8 L9.5,5 L0.5,9.2" fill="none" stroke="#000" stroke-width="1.1"/></marker>
 <marker id="tri" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="9" markerHeight="9" orient="auto" markerUnits="userSpaceOnUse"><path d="M0.5,0.5 L9.5,5 L0.5,9.5 z" fill="#fff" stroke="#000"/></marker>
 <marker id="dia" viewBox="0 0 14 10" refX="13.5" refY="5" markerWidth="11" markerHeight="8" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0.5,5 L7,0.8 L13.5,5 L7,9.2 z"/></marker>
 </defs><rect width="100%" height="100%" fill="#fff"/>
-<rect x="0.0" y="0.0" width="139.0" height="432.4" rx="0" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<rect x="0.0" y="0.0" width="139.0" height="436.6" rx="0" fill="#fff" stroke="#000" stroke-width="0.8"/>
 <rect x="0.0" y="0.0" width="139.0" height="20.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.8"/>
 <text x="69.5" y="12.7" font-size="7.60" text-anchor="middle" fill="#000" font-weight="bold">User</text>
-<rect x="139.0" y="0.0" width="139.0" height="432.4" rx="0" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<rect x="139.0" y="0.0" width="139.0" height="436.6" rx="0" fill="#fff" stroke="#000" stroke-width="0.8"/>
 <rect x="139.0" y="0.0" width="139.0" height="20.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.8"/>
 <text x="208.5" y="12.7" font-size="7.60" text-anchor="middle" fill="#000" font-weight="bold">Eventia Web Application</text>
-<rect x="278.0" y="0.0" width="139.0" height="432.4" rx="0" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<rect x="278.0" y="0.0" width="139.0" height="436.6" rx="0" fill="#fff" stroke="#000" stroke-width="0.8"/>
 <rect x="278.0" y="0.0" width="139.0" height="20.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.8"/>
 <text x="347.5" y="12.7" font-size="7.60" text-anchor="middle" fill="#000" font-weight="bold">Google Identity Service</text>
 <polyline points="69.5,41.0 69.5,56.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
@@ -23,10 +23,10 @@
 <polyline points="208.5,225.5 208.5,240.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
 <polyline points="158.0,255.5 127.0,255.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
 <polyline points="208.5,270.5 208.5,290.2" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
-<polyline points="158.0,305.2 127.0,305.2" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
-<polyline points="208.5,320.2 208.5,339.8" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
-<polyline points="158.0,354.8 127.0,354.8" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
-<polyline points="208.5,369.8 208.5,402.2 127.0,402.2" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="158.0,309.4 127.0,309.4" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="208.5,328.6 208.5,344.1" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="158.0,359.1 127.0,359.1" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<polyline points="208.5,374.1 208.5,406.5 127.0,406.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
 <circle cx="69.5" cy="35.5" r="5" fill="#000" stroke="#000" stroke-width="0.8"/>
 <rect x="12.0" y="56.0" width="115.0" height="25.5" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
 <text x="69.5" y="67.0" font-size="7.40" text-anchor="middle" fill="#000">Open Eventia and select Google</text>
@@ -59,34 +59,35 @@
 <circle cx="69.5" cy="275.4" r="2.4" fill="#000" stroke="#000" stroke-width="0.8"/>
 <rect x="12.0" y="247.1" width="115.0" height="16.7" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
 <text x="69.5" y="258.1" font-size="7.40" text-anchor="middle" fill="#000">Open administrative dashboard</text>
-<polygon points="158.0,305.2 208.5,290.2 259.0,305.2 208.5,320.2" fill="#fff" stroke="#000" stroke-width="0.8"/>
-<text x="208.5" y="307.7" font-size="7.40" text-anchor="middle" fill="#000">Venue Custodian?</text>
-<polyline points="69.5,313.5 69.5,321.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
-<circle cx="69.5" cy="325.0" r="4" fill="#fff" stroke="#000" stroke-width="0.8"/>
-<circle cx="69.5" cy="325.0" r="2.4" fill="#000" stroke="#000" stroke-width="0.8"/>
-<rect x="12.0" y="296.8" width="115.0" height="16.7" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
-<text x="69.5" y="307.7" font-size="7.40" text-anchor="middle" fill="#000">Open assigned workflow tasks</text>
-<polygon points="158.0,354.8 208.5,339.8 259.0,354.8 208.5,369.8" fill="#fff" stroke="#000" stroke-width="0.8"/>
-<text x="208.5" y="357.4" font-size="7.40" text-anchor="middle" fill="#000">Student role?</text>
-<polyline points="69.5,367.6 69.5,375.1" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
-<circle cx="69.5" cy="379.1" r="4" fill="#fff" stroke="#000" stroke-width="0.8"/>
-<circle cx="69.5" cy="379.1" r="2.4" fill="#000" stroke="#000" stroke-width="0.8"/>
-<rect x="12.0" y="342.1" width="115.0" height="25.5" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
-<text x="69.5" y="353.0" font-size="7.40" text-anchor="middle" fill="#000">End session; show that portal</text>
-<text x="69.5" y="361.8" font-size="7.40" text-anchor="middle" fill="#000">access is not yet available</text>
-<polyline points="69.5,410.6 69.5,418.1" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
-<circle cx="69.5" cy="422.1" r="4" fill="#fff" stroke="#000" stroke-width="0.8"/>
-<circle cx="69.5" cy="422.1" r="2.4" fill="#000" stroke="#000" stroke-width="0.8"/>
-<rect x="12.0" y="393.9" width="115.0" height="16.7" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
-<text x="69.5" y="404.8" font-size="7.40" text-anchor="middle" fill="#000">Open Student portal</text>
+<polygon points="158.0,309.4 208.5,290.2 259.0,309.4 208.5,328.6" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="208.5" y="307.6" font-size="7.40" text-anchor="middle" fill="#000">Institutional</text>
+<text x="208.5" y="316.3" font-size="7.40" text-anchor="middle" fill="#000">approver?</text>
+<polyline points="69.5,317.8 69.5,325.3" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<circle cx="69.5" cy="329.3" r="4" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<circle cx="69.5" cy="329.3" r="2.4" fill="#000" stroke="#000" stroke-width="0.8"/>
+<rect x="12.0" y="301.0" width="115.0" height="16.7" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="69.5" y="312.0" font-size="7.40" text-anchor="middle" fill="#000">Open Approvals page</text>
+<polygon points="158.0,359.1 208.5,344.1 259.0,359.1 208.5,374.1" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="208.5" y="361.6" font-size="7.40" text-anchor="middle" fill="#000">Student role?</text>
+<polyline points="69.5,371.8 69.5,379.3" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<circle cx="69.5" cy="383.3" r="4" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<circle cx="69.5" cy="383.3" r="2.4" fill="#000" stroke="#000" stroke-width="0.8"/>
+<rect x="12.0" y="346.3" width="115.0" height="25.5" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="69.5" y="357.3" font-size="7.40" text-anchor="middle" fill="#000">Show that no workspace is</text>
+<text x="69.5" y="366.0" font-size="7.40" text-anchor="middle" fill="#000">assigned to the account</text>
+<polyline points="69.5,414.8 69.5,422.3" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<circle cx="69.5" cy="426.3" r="4" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<circle cx="69.5" cy="426.3" r="2.4" fill="#000" stroke="#000" stroke-width="0.8"/>
+<rect x="12.0" y="398.1" width="115.0" height="16.7" rx="5" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<text x="69.5" y="409.0" font-size="7.40" text-anchor="middle" fill="#000">Open Student portal</text>
 <text x="156.5" y="108.9" font-size="6.8" font-style="italic" text-anchor="end" stroke="#fff" stroke-width="2.4" paint-order="stroke">No</text>
 <text x="211.5" y="134.5" font-size="6.8" font-style="italic" text-anchor="start" stroke="#fff" stroke-width="2.4" paint-order="stroke">Yes</text>
 <text x="156.5" y="162.8" font-size="6.8" font-style="italic" text-anchor="end" stroke="#fff" stroke-width="2.4" paint-order="stroke">No</text>
 <text x="211.5" y="192.6" font-size="6.8" font-style="italic" text-anchor="start" stroke="#fff" stroke-width="2.4" paint-order="stroke">Yes</text>
 <text x="156.5" y="252.9" font-size="6.8" font-style="italic" text-anchor="end" stroke="#fff" stroke-width="2.4" paint-order="stroke">Yes</text>
 <text x="211.5" y="278.5" font-size="6.8" font-style="italic" text-anchor="start" stroke="#fff" stroke-width="2.4" paint-order="stroke">No</text>
-<text x="156.5" y="302.6" font-size="6.8" font-style="italic" text-anchor="end" stroke="#fff" stroke-width="2.4" paint-order="stroke">Yes</text>
-<text x="211.5" y="328.2" font-size="6.8" font-style="italic" text-anchor="start" stroke="#fff" stroke-width="2.4" paint-order="stroke">No</text>
-<text x="156.5" y="352.2" font-size="6.8" font-style="italic" text-anchor="end" stroke="#fff" stroke-width="2.4" paint-order="stroke">No</text>
-<text x="211.5" y="377.8" font-size="6.8" font-style="italic" text-anchor="start" stroke="#fff" stroke-width="2.4" paint-order="stroke">Yes</text>
+<text x="156.5" y="306.8" font-size="6.8" font-style="italic" text-anchor="end" stroke="#fff" stroke-width="2.4" paint-order="stroke">Yes</text>
+<text x="211.5" y="336.6" font-size="6.8" font-style="italic" text-anchor="start" stroke="#fff" stroke-width="2.4" paint-order="stroke">No</text>
+<text x="156.5" y="356.5" font-size="6.8" font-style="italic" text-anchor="end" stroke="#fff" stroke-width="2.4" paint-order="stroke">No</text>
+<text x="211.5" y="382.1" font-size="6.8" font-style="italic" text-anchor="start" stroke="#fff" stroke-width="2.4" paint-order="stroke">Yes</text>
 </svg>

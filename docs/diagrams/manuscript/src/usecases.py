@@ -59,7 +59,7 @@ def draw(name, title, ucs, actors, links, gens=(), bx=120, bw=177, rh=34, top=8)
 draw("usecase-01-identity", "Identity and Personal Self-Service", [
     ("UC-01", "Sign In Using a USM Institutional Account"), ("UC-02", "Complete Student Academic Path"), ("UC-03", "Register or Update Physical ID QR"), ("UC-04", "View Personal Attendance History"), ("UC-05", "Log Out")],
     {"Student": (50, "UC-03"), "Faculty / Staff": (367, "UC-03")},
-    {"Student": ["UC-01", "UC-02", "UC-03", "UC-04", "UC-05"], "Faculty / Staff": ["UC-01", "UC-03", "UC-04", "UC-05"]}, rh=40, bx=110, bw=197)
+    {"Student": ["UC-01", "UC-02", "UC-03", "UC-04", "UC-05"], "Faculty / Staff": ["UC-01", "UC-05"]}, rh=40, bx=110, bw=197)
 
 draw("usecase-02-governance", "Officer and Organization Governance", [
     ("UC-10", "Submit Officer Change Request"), ("UC-06", "Draft Officer Roster"), ("UC-07", "Submit Officer Roster"), ("UC-08", "Verify Officer Roster"), ("UC-09", "Request Roster Changes"), ("UC-11", "Review Officer Change Request"),
@@ -68,22 +68,22 @@ draw("usecase-02-governance", "Officer and Organization Governance", [
     {"President": ["UC-10", "UC-06", "UC-07"], "Secretary": ["UC-10", "UC-06", "UC-07"], "Organization Adviser": ["UC-10", "UC-07", "UC-08", "UC-09", "UC-11", "UC-06"], "OSA Admin": ["UC-10", "UC-06", "UC-07", "UC-08", "UC-09", "UC-11", "UC-12", "UC-13", "UC-14"]}, rh=42, bx=110, bw=197)
 
 draw("usecase-03-proposal", "Event Proposal and PPA Management", [
-    ("UC-15", "Create Parent Event Proposal"), ("UC-16", "Prepare Canonical PPA Packet"), ("UC-17", "Attach Required Supporting Evidence"), ("UC-18", "Submit Parent Proposal"), ("UC-20", "Respond to Revision Request and Resubmit Proposal"), ("UC-21", "Create or Invite Participation Scopes"),
-    ("UC-19", "Monitor Proposal and Workflow Status"), ("UC-22", "Open Invited Participation Scope"), ("UC-23", "Prepare Participant PPA Packet"), ("UC-24", "Submit or Resubmit Participant PPA Packet")],
+    ("UC-15", "Create Parent Event Proposal"), ("UC-16", "Prepare PPA Proposal"), ("UC-17", "Attach Required Supporting Evidence"), ("UC-18", "Submit Parent Proposal"), ("UC-20", "Respond to Revision Request and Resubmit Proposal"), ("UC-21", "Create or Invite Participation Scopes"),
+    ("UC-19", "Monitor Proposal and Workflow Status"), ("UC-22", "Open Invited Participation Scope"), ("UC-23", "Prepare Participant PPA"), ("UC-24", "Submit or Resubmit Participant PPA")],
     {"USG Admin": (33, 60), "LSG Admin": (33, 125), "Society Admin": (33, 190), "Academic Unit Admin": (33, 255), "Office Event Admin": (33, 328), "Organizer Administrator": (108, 190, 56, 1), "Participant Organization Admin": (382, "UC-22", 58)},
     {"Organizer Administrator": ["UC-15", "UC-16", "UC-17", "UC-18", "UC-20", "UC-21", "UC-19"], "Participant Organization Admin": ["UC-19", "UC-22", "UC-23", "UC-24"]},
     [(c, "Organizer Administrator") for c in ("USG Admin", "LSG Admin", "Society Admin", "Academic Unit Admin", "Office Event Admin")], bx=165, bw=175, rh=40)
 
 draw("usecase-04-approval", "Institutional Approval and Digital Permit", [
-    ("UC-32", "Confirm Managed On-Campus Venue Use"), ("UC-25", "Open Assigned Workflow Task"), ("UC-26", "Review Proposal Packet and Supporting Evidence"), ("UC-27", "Record Allowed Task Decision"), ("UC-28", "View Approval Trail and Reviewer Remarks"),
-    ("UC-30", "Mark Conditional Task as Not Required"), ("UC-29", "Reassign Workflow Task"), ("UC-31", "Complete Final OSA Approval and Issue Digital Permit")],
+    ("UC-32", "Confirm Managed On-Campus Venue Use"), ("UC-25", "Open Assigned Approval Task"), ("UC-26", "Review Proposal Packet and Supporting Evidence"), ("UC-27", "Record Allowed Task Decision"), ("UC-28", "View Approval Trail and Reviewer Remarks"),
+    ("UC-30", "Mark Conditional Task as Not Required"), ("UC-29", "Reassign Approval Task"), ("UC-31", "Complete Final OSA Approval and Issue Digital Permit")],
     {"Organization Head": (33, 66), "Proponent": (33, 127), "Adviser": (33, 186), "Department Chairperson": (33, 245), "College Dean": (33, 313), "Chief Security": (33, 370), "Task Approver": (112, 262, 56, 1), "Venue Custodian": (382, "UC-32", 58), "OSA Reviewer": (382, "UC-29", 58)},
     {"Task Approver": ["UC-25", "UC-26", "UC-27", "UC-28", "UC-30"], "Venue Custodian": ["UC-32"], "OSA Reviewer": ["UC-29", "UC-31"]},
     [(c, "Task Approver") for c in ("Organization Head", "Proponent", "Adviser", "Department Chairperson", "College Dean", "Chief Security")] +
     [("Venue Custodian", "Task Approver", [(382, 54), (382, 14), (112, 14), (112, 243)]), ("OSA Reviewer", "Task Approver", [(382, 352), (382, 407), (112, 407), (112, 292)])], bx=165, bw=175, rh=43, top=28)
 
 draw("usecase-05-scanner", "Scanner and Attendance Management", [
-    ("UC-33", "Assign or Revoke Eligible Scanner Operator"), ("UC-34", "Review Scanner Assignment, Session, and Sync Status"), ("UC-35", "Resolve or Flag Unmatched QR Record"), ("UC-36", "View Assigned Events"), ("UC-37", "Activate Device-Bound Scanner Session"), ("UC-38", "Load Authorized Scoped Roster"),
+    ("UC-33", "Assign or Revoke Eligible Scanner Operator"), ("UC-34", "Review Scanner Assignment, Session, and Sync Status"), ("UC-35", "Resolve or Flag Unlinked Scan"), ("UC-36", "View Assigned Events"), ("UC-37", "Activate Device-Bound Scanner Session"), ("UC-38", "Load Authorized Scoped Roster"),
     ("UC-39", "Capture QR Time-In or Time-Out"), ("UC-40", "Record Manual ID Time-In or Time-Out"), ("UC-41", "Continue Authorized Attendance Capture Offline"), ("UC-42", "Synchronize Pending Scans"), ("UC-43", "Review Synchronization Results")],
     {"Scanner Manager": (50, "UC-33"), "Organization Admin": (50, "UC-36"), "OSA Admin": (367, "UC-34"), "Scanner Operator": (374, "UC-40")},
     {"Scanner Manager": ["UC-33", "UC-34"], "Organization Admin": ["UC-35"], "OSA Admin": ["UC-34", "UC-35"], "Scanner Operator": ["UC-36", "UC-37", "UC-38", "UC-39", "UC-40", "UC-41", "UC-42", "UC-43"]}, rh=40, bx=110, bw=197)
@@ -91,7 +91,7 @@ draw("usecase-05-scanner", "Scanner and Attendance Management", [
 draw("usecase-06-evaluation", "Evaluation, Analytics, and Reporting", [
     ("UC-44", "Submit Optional Event Evaluation"), ("UC-45", "View Personal Evaluation Response Status"), ("UC-46", "Review Deterministic Attendance Summaries"), ("UC-47", "Review Deterministic Evaluation Summaries"), ("UC-48", "Review Protected Evaluation Comments"), ("UC-49", "Apply Authorized Scope and Demographic Filters"),
     ("UC-50", "Export Authorized PDF or Spreadsheet Report"), ("UC-51", "Review University-Wide Organization Indicators")],
-    {"Student": (112, 70, 50), "Faculty / Staff": (382, 70, 58), "USG Admin": (33, 120), "LSG Admin": (33, 180), "Society Admin": (33, 240), "Academic Unit Admin": (33, 300), "Office Event Admin": (33, 365), "Administrative Viewer": (112, 230, 58, 1), "OSA Admin": (382, "UC-51", 58)},
-    {"Student": ["UC-44", "UC-45"], "Faculty / Staff": ["UC-44", "UC-45"], "Administrative Viewer": ["UC-46", "UC-47", "UC-48", "UC-49", "UC-50"], "OSA Admin": ["UC-51"]},
+    {"Student": (112, 70, 50), "Organization Adviser": (382, "UC-47", 58), "USG Admin": (33, 120), "LSG Admin": (33, 180), "Society Admin": (33, 240), "Academic Unit Admin": (33, 300), "Office Event Admin": (33, 365), "Administrative Viewer": (112, 230, 58, 1), "OSA Admin": (382, "UC-51", 58)},
+    {"Student": ["UC-44", "UC-45"], "Organization Adviser": ["UC-46", "UC-47", "UC-50"], "Administrative Viewer": ["UC-46", "UC-47", "UC-48", "UC-49", "UC-50"], "OSA Admin": ["UC-51"]},
     [(c, "Administrative Viewer") for c in ("USG Admin", "LSG Admin", "Society Admin", "Academic Unit Admin", "Office Event Admin")] +
     [("OSA Admin", "Administrative Viewer", [(382, 410), (382, 424), (112, 424), (112, 262)])], bx=165, bw=175, rh=45, top=22)

@@ -8,8 +8,9 @@
 <text x="252.5" y="35.9" font-size="8.20" text-anchor="middle" fill="#000" font-weight="bold">Evaluation, Analytics, and Reporting</text>
 <polyline points="123.0,67.0 178.0,66.5" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
 <polyline points="123.0,67.0 178.0,111.5" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
-<polyline points="371.0,67.0 327.0,66.5" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
-<polyline points="371.0,67.0 327.0,111.5" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="371.0,198.5 327.0,156.5" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="371.0,198.5 327.0,201.5" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
+<polyline points="371.0,198.5 327.0,336.5" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
 <polyline points="123.0,227.0 178.0,156.5" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
 <polyline points="123.0,227.0 178.0,201.5" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
 <polyline points="123.0,227.0 178.0,246.5" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
@@ -54,12 +55,13 @@
 <polyline points="112.0,73.0 106.0,81.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
 <polyline points="112.0,73.0 118.0,81.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
 <text x="112.0" y="89.0" font-size="7.4" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke">Student</text>
-<circle cx="382.0" cy="57.0" r="4.2" fill="#fff" stroke="#000" stroke-width="0.8"/>
-<polyline points="382.0,61.2 382.0,73.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
-<polyline points="375.0,65.5 389.0,65.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
-<polyline points="382.0,73.0 376.0,81.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
-<polyline points="382.0,73.0 388.0,81.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
-<text x="382.0" y="89.0" font-size="7.4" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke">Faculty / Staff</text>
+<circle cx="382.0" cy="188.5" r="4.2" fill="#fff" stroke="#000" stroke-width="0.8"/>
+<polyline points="382.0,192.7 382.0,204.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="375.0,197.0 389.0,197.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="382.0,204.5 376.0,212.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<polyline points="382.0,204.5 388.0,212.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<text x="382.0" y="220.5" font-size="7.4" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke">Organization</text>
+<text x="382.0" y="229.1" font-size="7.4" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke">Adviser</text>
 <circle cx="33.0" cy="107.0" r="4.2" fill="#fff" stroke="#000" stroke-width="0.8"/>
 <polyline points="33.0,111.2 33.0,123.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
 <polyline points="26.0,115.5 40.0,115.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>

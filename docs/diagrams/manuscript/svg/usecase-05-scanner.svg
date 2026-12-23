@@ -26,8 +26,7 @@
 <text x="208.5" y="88.5" font-size="7.30" text-anchor="middle" fill="#000">UC-34: Review Scanner Assignment,</text>
 <text x="208.5" y="96.6" font-size="7.30" text-anchor="middle" fill="#000">Session, and Sync Status</text>
 <ellipse cx="208.5" cy="130.0" rx="85.5" ry="16.0" fill="#fff" stroke="#000" stroke-width=".8"/>
-<text x="208.5" y="128.5" font-size="7.30" text-anchor="middle" fill="#000">UC-35: Resolve or Flag Unmatched QR</text>
-<text x="208.5" y="136.6" font-size="7.30" text-anchor="middle" fill="#000">Record</text>
+<text x="208.5" y="132.6" font-size="7.30" text-anchor="middle" fill="#000">UC-35: Resolve or Flag Unlinked Scan</text>
 <ellipse cx="208.5" cy="170.0" rx="85.5" ry="16.0" fill="#fff" stroke="#000" stroke-width=".8"/>
 <text x="208.5" y="172.6" font-size="7.30" text-anchor="middle" fill="#000">UC-36: View Assigned Events</text>
 <ellipse cx="208.5" cy="210.0" rx="85.5" ry="16.0" fill="#fff" stroke="#000" stroke-width=".8"/>

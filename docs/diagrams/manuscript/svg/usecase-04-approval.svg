@@ -18,7 +18,7 @@
 <text x="252.5" y="70.0" font-size="7.30" text-anchor="middle" fill="#000">UC-32: Confirm Managed On-Campus</text>
 <text x="252.5" y="78.1" font-size="7.30" text-anchor="middle" fill="#000">Venue Use</text>
 <ellipse cx="252.5" cy="114.5" rx="74.5" ry="17.5" fill="#fff" stroke="#000" stroke-width=".8"/>
-<text x="252.5" y="117.1" font-size="7.30" text-anchor="middle" fill="#000">UC-25: Open Assigned Workflow Task</text>
+<text x="252.5" y="117.1" font-size="7.30" text-anchor="middle" fill="#000">UC-25: Open Assigned Approval Task</text>
 <ellipse cx="252.5" cy="157.5" rx="74.5" ry="17.5" fill="#fff" stroke="#000" stroke-width=".8"/>
 <text x="252.5" y="156.0" font-size="7.30" text-anchor="middle" fill="#000">UC-26: Review Proposal Packet and</text>
 <text x="252.5" y="164.1" font-size="7.30" text-anchor="middle" fill="#000">Supporting Evidence</text>
@@ -31,7 +31,7 @@
 <text x="252.5" y="285.0" font-size="7.30" text-anchor="middle" fill="#000">UC-30: Mark Conditional Task as Not</text>
 <text x="252.5" y="293.1" font-size="7.30" text-anchor="middle" fill="#000">Required</text>
 <ellipse cx="252.5" cy="329.5" rx="74.5" ry="17.5" fill="#fff" stroke="#000" stroke-width=".8"/>
-<text x="252.5" y="332.1" font-size="7.30" text-anchor="middle" fill="#000">UC-29: Reassign Workflow Task</text>
+<text x="252.5" y="332.1" font-size="7.30" text-anchor="middle" fill="#000">UC-29: Reassign Approval Task</text>
 <ellipse cx="252.5" cy="372.5" rx="74.5" ry="17.5" fill="#fff" stroke="#000" stroke-width=".8"/>
 <text x="252.5" y="371.0" font-size="7.30" text-anchor="middle" fill="#000">UC-31: Complete Final OSA Approval</text>
 <text x="252.5" y="379.1" font-size="7.30" text-anchor="middle" fill="#000">and Issue Digital Permit</text>

@@ -20,7 +20,7 @@
 <ellipse cx="252.5" cy="50.0" rx="74.5" ry="16.0" fill="#fff" stroke="#000" stroke-width=".8"/>
 <text x="252.5" y="52.6" font-size="7.30" text-anchor="middle" fill="#000">UC-15: Create Parent Event Proposal</text>
 <ellipse cx="252.5" cy="90.0" rx="74.5" ry="16.0" fill="#fff" stroke="#000" stroke-width=".8"/>
-<text x="252.5" y="92.6" font-size="7.30" text-anchor="middle" fill="#000">UC-16: Prepare Canonical PPA Packet</text>
+<text x="252.5" y="92.6" font-size="7.30" text-anchor="middle" fill="#000">UC-16: Prepare PPA Proposal</text>
 <ellipse cx="252.5" cy="130.0" rx="74.5" ry="16.0" fill="#fff" stroke="#000" stroke-width=".8"/>
 <text x="252.5" y="128.5" font-size="7.30" text-anchor="middle" fill="#000">UC-17: Attach Required Supporting</text>
 <text x="252.5" y="136.6" font-size="7.30" text-anchor="middle" fill="#000">Evidence</text>
@@ -39,10 +39,10 @@
 <text x="252.5" y="328.5" font-size="7.30" text-anchor="middle" fill="#000">UC-22: Open Invited Participation</text>
 <text x="252.5" y="336.6" font-size="7.30" text-anchor="middle" fill="#000">Scope</text>
 <ellipse cx="252.5" cy="370.0" rx="74.5" ry="16.0" fill="#fff" stroke="#000" stroke-width=".8"/>
-<text x="252.5" y="372.6" font-size="7.30" text-anchor="middle" fill="#000">UC-23: Prepare Participant PPA Packet</text>
+<text x="252.5" y="372.6" font-size="7.30" text-anchor="middle" fill="#000">UC-23: Prepare Participant PPA</text>
 <ellipse cx="252.5" cy="410.0" rx="74.5" ry="16.0" fill="#fff" stroke="#000" stroke-width=".8"/>
 <text x="252.5" y="408.5" font-size="7.30" text-anchor="middle" fill="#000">UC-24: Submit or Resubmit Participant</text>
-<text x="252.5" y="416.6" font-size="7.30" text-anchor="middle" fill="#000">PPA Packet</text>
+<text x="252.5" y="416.6" font-size="7.30" text-anchor="middle" fill="#000">PPA</text>
 <polyline points="67.5,57.0 67.5,325.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
 <polyline points="43.0,57.0 67.5,57.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>
 <polyline points="43.0,122.0 67.5,122.0" fill="none" stroke="#000" stroke-width="0.7" stroke-linejoin="round"/>

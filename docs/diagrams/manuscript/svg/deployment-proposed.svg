@@ -46,8 +46,8 @@
 <text x="218.0" y="241.4" font-size="7.40" text-anchor="middle" fill="#000" font-weight="bold">attendance and default</text>
 <rect x="166.0" y="258.0" width="104.0" height="32.0" rx="0" fill="#fff" stroke="#000" stroke-width="0.8"/>
 <text x="218.0" y="267.8" font-size="6.40" text-anchor="middle" fill="#000" font-style="italic">«component»</text>
-<text x="218.0" y="276.6" font-size="7.40" text-anchor="middle" fill="#000" font-weight="bold">Scheduler: outbox and</text>
-<text x="218.0" y="285.4" font-size="7.40" text-anchor="middle" fill="#000" font-weight="bold">email</text>
+<text x="218.0" y="276.6" font-size="7.40" text-anchor="middle" fill="#000" font-weight="bold">Scheduler: lifecycle,</text>
+<text x="218.0" y="285.4" font-size="7.40" text-anchor="middle" fill="#000" font-weight="bold">reminders, outbox, email</text>
 <polygon points="330.0,12.0 336.0,6.0 414.0,6.0 408.0,12.0" fill="#ececec" stroke="#000" stroke-width="0.9"/>
 <polygon points="408.0,12.0 414.0,6.0 414.0,68.0 408.0,74.0" fill="#ececec" stroke="#000" stroke-width="0.9"/>
 <rect x="330.0" y="12.0" width="78.0" height="62.0" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
@@ -68,9 +68,9 @@
 <polyline points="106.0,56.0 158.0,56.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
 <text x="132" y="51.0" font-size="6.6" text-anchor="middle" stroke="#fff" stroke-width="2.2" paint-order="stroke">HTTPS</text>
 <polyline points="92.0,201.0 128.0,201.0 128.0,72.0 158.0,72.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
-<text x="131" y="146.0" font-size="6.6" text-anchor="middle" stroke="#fff" stroke-width="2.2" paint-order="stroke">HTTPS: sign-in,</text>
-<text x="131" y="153.8" font-size="6.6" text-anchor="middle" stroke="#fff" stroke-width="2.2" paint-order="stroke">activation, roster,</text>
-<text x="131" y="161.6" font-size="6.6" text-anchor="middle" stroke="#fff" stroke-width="2.2" paint-order="stroke">synchronization</text>
+<text x="122" y="108.0" font-size="6.6" text-anchor="end" stroke="#fff" stroke-width="2.2" paint-order="stroke">HTTPS: sign-in,</text>
+<text x="122" y="115.8" font-size="6.6" text-anchor="end" stroke="#fff" stroke-width="2.2" paint-order="stroke">activation, roster,</text>
+<text x="122" y="123.6" font-size="6.6" text-anchor="end" stroke="#fff" stroke-width="2.2" paint-order="stroke">synchronization</text>
 <polyline points="218.0,78.0 218.0,92.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
 <polyline points="202.0,78.0 202.0,84.0 162.0,84.0 162.0,176.0 166.0,176.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
 <polyline points="270.0,110.0 294.0,110.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
@@ -95,10 +95,10 @@
 <rect x="270.0" y="354.0" width="120.0" height="34.0" rx="0" fill="#fff" stroke="#000" stroke-width="0.8"/>
 <text x="330.0" y="369.2" font-size="6.40" text-anchor="middle" fill="#000" font-style="italic">«external service»</text>
 <text x="330.0" y="378.0" font-size="7.40" text-anchor="middle" fill="#000" font-weight="bold">SMTP Email Service</text>
-<polyline points="188.0,300.0 188.0,322.0 80.0,322.0 80.0,354.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
-<text x="112" y="319.0" font-size="6.6" text-anchor="middle" stroke="#fff" stroke-width="2.2" paint-order="stroke">OAuth sign-in and token check</text>
-<polyline points="250.0,300.0 250.0,322.0 330.0,322.0 330.0,354.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
-<text x="296" y="319.0" font-size="6.6" text-anchor="middle" stroke="#fff" stroke-width="2.2" paint-order="stroke">queued email</text>
+<polyline points="158.0,112.0 148.0,112.0 148.0,322.0 80.0,322.0 80.0,354.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<text x="92" y="319.0" font-size="6.6" text-anchor="middle" stroke="#fff" stroke-width="2.2" paint-order="stroke">OAuth sign-in and token check</text>
+<polyline points="270.0,240.0 288.0,240.0 288.0,322.0 330.0,322.0 330.0,354.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-end="url(#arr)"/>
+<text x="318" y="319.0" font-size="6.6" text-anchor="middle" stroke="#fff" stroke-width="2.2" paint-order="stroke">queued email</text>
 <text x="208.0" y="412.0" font-size="6.80" text-anchor="middle" fill="#000" font-style="italic">Solid arrows are online requests or job flow. Dashed arrows are scheduled backups.</text>
 <text x="208.0" y="422.0" font-size="6.80" text-anchor="middle" fill="#000" font-style="italic">All infrastructure shown is proposed for deployment-readiness planning and is not yet provisioned.</text>
 </svg>

@@ -45,11 +45,15 @@
 <text x="153.0" y="181.6" font-size="6.70" text-anchor="start" fill="#000">+ permit_snapshot: json</text>
 <text x="153.0" y="190.0" font-size="6.70" text-anchor="start" fill="#000">+ evidence_snapshot: json</text>
 <text x="153.0" y="198.4" font-size="6.70" text-anchor="start" fill="#000">+ approval_metadata_snapshot: json</text>
-<rect x="299.0" y="92.5" width="117.0" height="34.3" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="299.0" y="92.5" width="117.0" height="67.9" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
 <rect x="299.0" y="92.5" width="117.0" height="13.5" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
-<text x="357.5" y="102.0" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">User</text>
-<text x="302.0" y="114.4" font-size="6.70" text-anchor="start" fill="#000">+ name: string</text>
-<text x="302.0" y="122.8" font-size="6.70" text-anchor="start" fill="#000">+ email: string</text>
+<text x="357.5" y="102.0" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">ParticipantPermitVersion</text>
+<text x="302.0" y="114.4" font-size="6.70" text-anchor="start" fill="#000">+ version_number: integer</text>
+<text x="302.0" y="122.8" font-size="6.70" text-anchor="start" fill="#000">+ verification_reference: string</text>
+<text x="302.0" y="131.2" font-size="6.70" text-anchor="start" fill="#000">+ participant_snapshot: json</text>
+<text x="302.0" y="139.6" font-size="6.70" text-anchor="start" fill="#000">+ approved_at: datetime</text>
+<text x="302.0" y="148.0" font-size="6.70" text-anchor="start" fill="#000">+ superseded_at: datetime</text>
+<text x="302.0" y="156.4" font-size="6.70" text-anchor="start" fill="#000">+ amendment_reason: text</text>
 <rect x="1.0" y="229.4" width="117.0" height="42.8" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
 <rect x="1.0" y="229.4" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
 <text x="59.5" y="237.4" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«service»</text>
@@ -63,11 +67,13 @@
 <text x="153.0" y="259.8" font-size="6.70" text-anchor="start" fill="#000">+ submit()</text>
 <text x="153.0" y="268.2" font-size="4.55" text-anchor="start" fill="#000">+ issueIfCompletedOrganizerOsaPermitGateDecision()</text>
 <text x="153.0" y="276.6" font-size="6.70" text-anchor="start" fill="#000">+ beginVenueAmendment()</text>
-<rect x="299.0" y="229.4" width="117.0" height="34.4" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<rect x="299.0" y="229.4" width="117.0" height="51.2" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
 <rect x="299.0" y="229.4" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
 <text x="357.5" y="237.4" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«service»</text>
-<text x="357.5" y="247.4" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">ParticipationScopeService</text>
-<text x="302.0" y="259.8" font-size="6.70" text-anchor="start" fill="#000">+ ensureOrganizerScope()</text>
+<text x="357.5" y="247.4" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">ParticipantPermitService</text>
+<text x="302.0" y="259.8" font-size="6.70" text-anchor="start" fill="#000">+ issue()</text>
+<text x="302.0" y="268.2" font-size="6.70" text-anchor="start" fill="#000">+ issueForEvent()</text>
+<text x="302.0" y="276.6" font-size="6.70" text-anchor="start" fill="#000">+ supersedeForEvent()</text>
 <rect x="1.0" y="307.6" width="117.0" height="51.2" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
 <rect x="1.0" y="307.6" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
 <text x="59.5" y="315.6" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«service»</text>
@@ -83,8 +89,8 @@
 <rect x="299.0" y="307.6" width="117.0" height="34.4" rx="0" fill="#fff" stroke="#000" stroke-width="0.9"/>
 <rect x="299.0" y="307.6" width="117.0" height="22.0" rx="0" fill="#e3e3e3" stroke="#000" stroke-width="0.9"/>
 <text x="357.5" y="315.6" font-size="6.20" text-anchor="middle" fill="#000" font-style="italic">«service»</text>
-<text x="357.5" y="325.6" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">EventNotificationService</text>
-<text x="302.0" y="338.0" font-size="6.70" text-anchor="start" fill="#000">+ notify…()</text>
+<text x="357.5" y="325.6" font-size="7.80" text-anchor="middle" fill="#000" font-weight="bold">ParticipationScopeService</text>
+<text x="302.0" y="338.0" font-size="6.70" text-anchor="start" fill="#000">+ ensureOrganizerScope()</text>
 <polyline points="150.0,14.0 118.0,14.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-start="url(#dia)"/>
 <text x="142.0" y="11.2" font-size="6.20" text-anchor="end" fill="#000">1</text>
 <text x="119.5" y="11.2" font-size="6.20" text-anchor="start" fill="#000">0..*</text>
@@ -97,12 +103,13 @@
 <polyline points="150.0,122.2 118.0,122.2" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" marker-start="url(#dia)"/>
 <text x="142.0" y="119.5" font-size="6.20" text-anchor="end" fill="#000">1</text>
 <text x="119.5" y="119.5" font-size="6.20" text-anchor="start" fill="#000">0..*</text>
-<polyline points="299.0,106.5 267.0,106.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
-<text x="296.5" y="103.7" font-size="6.20" text-anchor="end" fill="#000">0..1</text>
-<text x="268.5" y="103.7" font-size="6.20" text-anchor="start" fill="#000">0..*</text>
+<polyline points="267.0,122.5 299.0,122.5" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+<text x="269.5" y="119.7" font-size="6.20" text-anchor="start" fill="#000">1</text>
+<text x="297.5" y="119.7" font-size="6.20" text-anchor="end" fill="#000">0..*</text>
 <polyline points="208.5,229.4 208.5,202.4" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
 <polyline points="150.0,250.8 118.0,250.8" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
-<polyline points="267.0,246.6 299.0,246.6" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="267.0,255.0 299.0,255.0" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
+<polyline points="357.5,229.4 357.5,160.4" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
 <polyline points="208.5,280.6 208.5,307.6" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
 <polyline points="173.5,280.6 173.5,294.6 59.5,294.6 59.5,307.6" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
 <polyline points="243.5,280.6 243.5,294.6 357.5,294.6 357.5,307.6" fill="none" stroke="#000" stroke-width="0.8" stroke-linejoin="round" stroke-dasharray="3 2" marker-end="url(#open)"/>
