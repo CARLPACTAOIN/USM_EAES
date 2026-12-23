@@ -275,6 +275,58 @@ class EventDaySessionTest extends TestCase
             ->count());
     }
 
+    /** Owner decision O-01 (2026-12-13). */
+    public function test_time_out_scanned_before_time_in_is_rejected_and_not_paired(): void
+    {
+        [$event, $scope, $day, $student] = $this->attendanceContext();
+        [$morning] = $this->createSessions($day);
+
+        $early = RawScan::create($this->rawScanCandidate($event, $scope, 'early-out', $student, 'time_out', '08:10:00'));
+        RawScan::create($this->rawScanCandidate($event, $scope, 'late-in', $student, 'time_in', '08:20:00'));
+
+        (new ResolveAttendanceJob($event->id, [$student->id], $scope->id))->handle(app(EventAnalyticsCache::class));
+
+        $record = AttendanceRecord::query()->where('event_day_session_id', $morning->id)->where('student_id', $student->id)->sole();
+        $this->assertNotNull($record->time_in);
+        $this->assertNull($record->time_out);
+        $this->assertSame('partial', $record->completion_status);
+        $this->assertSame(ResolveAttendanceJob::TIME_OUT_BEFORE_TIME_IN, $early->fresh()->rejection_reason);
+        $this->assertSame(2, RawScan::query()->where('event_id', $event->id)->count());
+    }
+
+    /** Owner decision O-01 (2026-12-13). */
+    public function test_time_out_without_time_in_is_rejected_and_creates_no_attendance(): void
+    {
+        [$event, $scope, $day, $student] = $this->attendanceContext();
+        $this->createSessions($day);
+
+        $out = RawScan::create($this->rawScanCandidate($event, $scope, 'only-out', $student, 'time_out', '10:00:00'));
+
+        (new ResolveAttendanceJob($event->id, [$student->id], $scope->id))->handle(app(EventAnalyticsCache::class));
+
+        $this->assertSame(0, AttendanceRecord::query()->where('event_id', $event->id)->where('student_id', $student->id)->count());
+        $this->assertSame(ResolveAttendanceJob::TIME_OUT_BEFORE_TIME_IN, $out->fresh()->rejection_reason);
+    }
+
+    /** O-01 with PRD 5.1 out-of-order arrival: a later-arriving Time-In restores the Time-Out. */
+    public function test_rejected_time_out_is_restored_when_an_earlier_time_in_arrives_later(): void
+    {
+        [$event, $scope, $day, $student] = $this->attendanceContext();
+        [$morning] = $this->createSessions($day);
+
+        $out = RawScan::create($this->rawScanCandidate($event, $scope, 'exit-phone-out', $student, 'time_out', '11:00:00'));
+        (new ResolveAttendanceJob($event->id, [$student->id], $scope->id))->handle(app(EventAnalyticsCache::class));
+        $this->assertSame(ResolveAttendanceJob::TIME_OUT_BEFORE_TIME_IN, $out->fresh()->rejection_reason);
+
+        RawScan::create($this->rawScanCandidate($event, $scope, 'gate-phone-in', $student, 'time_in', '08:00:00'));
+        (new ResolveAttendanceJob($event->id, [$student->id], $scope->id))->handle(app(EventAnalyticsCache::class));
+
+        $this->assertNull($out->fresh()->rejection_reason);
+        $record = AttendanceRecord::query()->where('event_day_session_id', $morning->id)->where('student_id', $student->id)->sole();
+        $this->assertNotNull($record->time_out);
+        $this->assertSame('complete', $record->completion_status);
+    }
+
     /**
      * @return array{Event, EventParticipationScope, EventDay, User, User}
      */

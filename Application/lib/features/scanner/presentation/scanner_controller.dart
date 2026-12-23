@@ -340,7 +340,7 @@ class ScannerController extends ChangeNotifier {
         eventParticipationScopeId:
             scannerSession?['event_participation_scope_id']?.toString(),
         participationScopeName: participationScope?['name']?.toString(),
-        eventDays: eventScheduleDaysFromJson(event?['event_days']),
+        eventDays: _scheduleFromValidation(event, scannerSession),
       );
       eventTitle = event?['title']?.toString();
       eventStatus = event?['status']?.toString();
@@ -538,6 +538,16 @@ class ScannerController extends ChangeNotifier {
   }) async {
     final matchedSchedule = _matchingScheduleForScan(now, captureType);
 
+    // PRD 3.3 / 4.3: when the event schedule is known, a capture that falls in
+    // no session window (e.g. the gap between two sessions) is rejected here,
+    // before anything is stored, using the same windows the server enforces.
+    if (matchedSchedule == null && eventDays.any((day) => day.date != null)) {
+      return _captureError(switch (captureType) {
+        ScanType.timeIn => 'Time-in is outside the active session window.',
+        ScanType.timeOut => 'Time-out is outside the active session window.',
+      });
+    }
+
     final duplicateKey = _duplicateKey(
       eventId: activeSession.eventId,
       eventParticipationScopeId: activeSession.eventParticipationScopeId,
@@ -618,6 +628,21 @@ class ScannerController extends ChangeNotifier {
     lastScanResult = result;
     notifyListeners();
     return result;
+  }
+
+  /// The validation response carries the schedule twice: `event.event_days`
+  /// lists days only, while `scanner_session.event_days` also lists each day's
+  /// sessions. Local session-window checks need the sessions (DEF-01).
+  List<EventScheduleDay> _scheduleFromValidation(
+    Map<String, dynamic>? event,
+    Map<String, dynamic>? scannerSession,
+  ) {
+    final withSessions = eventScheduleDaysFromJson(
+      scannerSession?['event_days'],
+    );
+    return withSessions.isNotEmpty
+        ? withSessions
+        : eventScheduleDaysFromJson(event?['event_days']);
   }
 
   _MatchedSchedule? _matchingScheduleForScan(
@@ -1002,7 +1027,7 @@ class ScannerController extends ChangeNotifier {
       participationScopeName =
           participationScope?['name']?.toString() ??
           activeSession.participationScopeName;
-      final updatedEventDays = eventScheduleDaysFromJson(event?['event_days']);
+      final updatedEventDays = _scheduleFromValidation(event, scannerSession);
       if (updatedEventDays.isNotEmpty) {
         eventDays = updatedEventDays;
       }

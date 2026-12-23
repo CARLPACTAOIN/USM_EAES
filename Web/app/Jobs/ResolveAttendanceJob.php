@@ -44,6 +44,8 @@ class ResolveAttendanceJob implements ShouldQueue
      *
      * @param  array<int, string>  $studentIds
      */
+    public const TIME_OUT_BEFORE_TIME_IN = 'time_out_before_time_in';
+
     public function __construct(string $eventId, array $studentIds, ?string $eventParticipationScopeId = null)
     {
         $this->onQueue('attendance');
@@ -186,7 +188,22 @@ class ResolveAttendanceJob implements ShouldQueue
                             $sessionScans = collect($scansBySession[$sessionKey] ?? []);
 
                             $timeInScan = $sessionScans->where('scan_type', 'time_in')->first();
-                            $timeOutScan = $sessionScans->where('scan_type', 'time_out')->last();
+
+                            // Owner decision O-01 (2026-12-13): a Time-Out with no Time-In at or before
+                            // it is rejected and kept in the raw scan log. The check runs on every
+                            // resolution (PRD 5.1 out-of-order arrivals), so a Time-In uploaded later,
+                            // e.g. from another scanner, restores the Time-Out.
+                            $timeOutScans = $sessionScans->where('scan_type', 'time_out');
+                            $beforeTimeIn = fn (RawScan $scan): bool => ! $timeInScan
+                                || Carbon::parse($scan->scanned_at)->lt(Carbon::parse($timeInScan->scanned_at));
+                            foreach ($timeOutScans as $scan) {
+                                $reason = $beforeTimeIn($scan) ? self::TIME_OUT_BEFORE_TIME_IN : null;
+                                if ($reason !== $scan->rejection_reason
+                                    && ($reason !== null || $scan->rejection_reason === self::TIME_OUT_BEFORE_TIME_IN)) {
+                                    $scan->update(['rejection_reason' => $reason]);
+                                }
+                            }
+                            $timeOutScan = $timeOutScans->reject($beforeTimeIn)->last();
 
                             $timeIn = $timeInScan ? Carbon::parse($timeInScan->scanned_at) : null;
                             $timeOut = $timeOutScan ? Carbon::parse($timeOutScan->scanned_at) : null;

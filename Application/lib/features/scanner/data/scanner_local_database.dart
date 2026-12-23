@@ -7,10 +7,13 @@ import '../domain/roster_student.dart';
 import 'scanner_contracts.dart';
 
 class ScannerLocalDatabase implements ScannerLocalStore {
-  ScannerLocalDatabase._();
+  ScannerLocalDatabase._() : _path = null;
+
+  ScannerLocalDatabase.forPath(String path) : _path = path;
 
   static final ScannerLocalDatabase instance = ScannerLocalDatabase._();
 
+  final String? _path;
   Database? _database;
 
   Future<Database> get database async {
@@ -19,7 +22,7 @@ class ScannerLocalDatabase implements ScannerLocalStore {
       return existing;
     }
 
-    final path = p.join(await getDatabasesPath(), 'eaes_scanner.db');
+    final path = _path ?? p.join(await getDatabasesPath(), 'eaes_scanner.db');
     final db = await openDatabase(
       path,
       version: 5,
