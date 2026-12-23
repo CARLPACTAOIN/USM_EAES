@@ -25,6 +25,7 @@ use App\Http\Controllers\Web\PortalController;
 use App\Http\Controllers\Web\ProgramController;
 use App\Http\Controllers\Web\ProposalProcessTemplateController;
 use App\Http\Controllers\Web\SchoolYearController;
+use App\Http\Controllers\Web\StudentIdentityController;
 use App\Http\Controllers\Web\VenueController;
 use App\Http\Controllers\Web\WorkflowTaskController;
 use App\Models\AdminAssignment;
@@ -196,6 +197,9 @@ Route::middleware(['auth'])->group(function () {
             Route::post('/proposal-process-template-versions/{version}/draft', [ProposalProcessTemplateController::class, 'createDraft'])->name('dashboard.proposal-process-template-versions.draft');
             Route::get('/venue-availability', [VenueController::class, 'availability'])->name('dashboard.venue-availability');
             Route::get('/venues', [VenueController::class, 'index'])->name('dashboard.venues');
+            Route::get('/student-ids', [StudentIdentityController::class, 'index'])->name('dashboard.student-ids');
+            Route::get('/student-ids/search', [AdminAccessController::class, 'searchStudents'])->name('dashboard.student-ids.search');
+            Route::patch('/student-ids/{student}', [StudentIdentityController::class, 'update'])->name('dashboard.student-ids.update');
             Route::get('/admin-access', [AdminAccessController::class, 'index'])->name('dashboard.admin-access');
             Route::get('/admin-users/search', [AdminAccessController::class, 'searchUsers'])->name('dashboard.admin-users.search');
             Route::get('/admin-users/search/osa', [AdminAccessController::class, 'searchOsaCandidates'])->name('dashboard.admin-users.osa.search');

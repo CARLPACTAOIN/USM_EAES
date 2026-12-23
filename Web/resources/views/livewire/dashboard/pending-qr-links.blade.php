@@ -49,6 +49,20 @@
                         </button>
                     </div>
                 </div>
+                @if($selectedStatus === 'pending' && $pendingLinks->total() > 0)
+                    <div class="flex flex-wrap items-end gap-3 mt-3">
+                        <button type="button" wire:click="matchRegistered" wire:loading.attr="disabled" wire:target="matchRegistered" class="btn btn-secondary btn-sm">Match registered students</button>
+                        @if($selectedLinks !== [])
+                            <div>
+                                <label for="bulk-flag-notes" class="form-label text-xs">Reason for flagging (optional)</label>
+                                <input id="bulk-flag-notes" type="text" maxlength="1000" wire:model="bulkFlagNotes" class="form-input text-sm">
+                            </div>
+                            <button type="button" wire:click="flagSelected" wire:loading.attr="disabled" wire:target="flagSelected" class="btn btn-destructive btn-sm">Flag {{ count($selectedLinks) }} selected</button>
+                        @endif
+                    </div>
+                    @error('selectedLinks') <p class="form-error" role="alert">{{ $message }}</p> @enderror
+                    @error('bulkFlagNotes') <p class="form-error" role="alert">{{ $message }}</p> @enderror
+                @endif
                 <div class="flex flex-wrap items-center justify-between gap-3 mt-3">
                     <p class="text-xs text-(--color-text-tertiary) font-data">
                         Showing {{ $pendingLinks->firstItem() ?? 0 }}-{{ $pendingLinks->lastItem() ?? 0 }} of {{ $pendingLinks->total() }}
@@ -70,6 +84,9 @@
             <table class="data-table">
                 <thead>
                     <tr>
+                        @if($selectedStatus === 'pending')
+                            <th><span class="sr-only">Select</span></th>
+                        @endif
                         <th>QR code value</th>
                         <th>Source</th>
                         <th>Event</th>
@@ -87,6 +104,9 @@
                             x-on:pending-qr-link-resolved.window="if ($event.detail.id === '{{ $link->id }}') showResolve = false"
                             x-on:pending-qr-link-flagged.window="if ($event.detail.id === '{{ $link->id }}') showFlag = false"
                             wire:key="pending-qr-row-{{ $link->id }}">
+                            @if($selectedStatus === 'pending')
+                                <td><input type="checkbox" value="{{ $link->id }}" wire:model.live="selectedLinks" aria-label="Select {{ $link->qr_code_value }}"></td>
+                            @endif
                             <td>
                                 <code class="font-data text-sm px-2 py-0.5 rounded" style="background-color: var(--color-surface-overlay);">
                                     {{ Str::limit($link->qr_code_value, 24) }}
@@ -227,7 +247,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="{{ $selectedStatus === 'linked' ? 6 : 7 }}">
+                            <td colspan="{{ ['linked' => 6, 'flagged' => 7, 'pending' => 8][$selectedStatus] }}">
                                 <div class="empty-state py-8">
                                     <svg class="empty-state-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                                     <p class="empty-state-title">No {{ strtolower($statusLabels[$selectedStatus]) }} scans</p>

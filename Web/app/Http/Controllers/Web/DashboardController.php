@@ -29,11 +29,13 @@ use App\Services\EventProposalDraftService;
 use App\Services\EventSessionScheduleService;
 use App\Services\HomeAttentionService;
 use App\Services\OrganizerChecklistService;
+use App\Services\OrganizerProposalDraftService;
 use App\Services\ParticipantPpaPacketService;
 use App\Services\ParticipationScopeService;
 use App\Services\ProposalWorkflowTaskService;
 use App\Services\ScannerAssignmentService;
 use App\Services\ScannerSessionService;
+use App\Services\UnlinkedScanLinker;
 use App\Support\AdminScope;
 use App\Support\EvaluationQuestions;
 use App\Support\EventTenantScope;
@@ -104,7 +106,7 @@ class DashboardController extends Controller
             ->get();
         $needsSchoolYear = $user->hasRole(AdminAssignmentService::OSA_ROLE) && SchoolYear::active() === null;
 
-        $canCreateInternal = app(\App\Services\OrganizerProposalDraftService::class)->canCreateInternal($user);
+        $canCreateInternal = app(OrganizerProposalDraftService::class)->canCreateInternal($user);
 
         return view('dashboard.index', compact(
             'canCreateInternal',
@@ -1174,40 +1176,7 @@ class DashboardController extends Controller
             abort(403, 'Student is outside the pending link organization boundary.');
         }
 
-        DB::transaction(function () use ($pendingLink, $student, $user, $request) {
-            $linkedScans = RawScan::where('event_id', $pendingLink->event_id)
-                ->when($pendingLink->event_participation_scope_id, fn ($query, $scopeId) => $query->where('event_participation_scope_id', $scopeId))
-                ->where('qr_code_value', $pendingLink->qr_code_value)
-                ->whereNull('student_id')
-                ->update(['student_id' => $student->id]);
-
-            $pendingLink->update([
-                'status' => 'resolved',
-                'resolved_student_id' => $student->id,
-                'resolved_by' => $user->id,
-                'notes' => $request->notes,
-                'resolved_at' => now(),
-            ]);
-
-            AuditLog::create([
-                'target_id' => $pendingLink->id,
-                'admin_id' => $user->id,
-                'action' => 'resolve-pending-student-link',
-                'details' => [
-                    'event_id' => $pendingLink->event_id,
-                    'qr_code_value' => $pendingLink->qr_code_value,
-                    'student_id' => $student->id,
-                    // Scope, reason, and outcome for PRD 8 audit compliance (walkthrough F-082).
-                    'organization_id' => $pendingLink->organization_id,
-                    'event_participation_scope_id' => $pendingLink->event_participation_scope_id,
-                    'reason' => $request->notes,
-                    'outcome' => 'linked',
-                    'linked_raw_scans' => $linkedScans,
-                ],
-            ]);
-        });
-
-        ResolveAttendanceJob::dispatch($pendingLink->event_id, [$student->id], $pendingLink->event_participation_scope_id);
+        app(UnlinkedScanLinker::class)->link($pendingLink, $student, $user, $request->notes);
 
         return redirect()->back()->with('success', 'Unlinked scan resolved successfully.');
     }

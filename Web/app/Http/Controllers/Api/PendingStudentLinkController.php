@@ -3,16 +3,14 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Jobs\ResolveAttendanceJob;
 use App\Models\AuditLog;
 use App\Models\Organization;
 use App\Models\PendingStudentLink;
-use App\Models\RawScan;
 use App\Models\User;
 use App\Services\AdminScopeService;
 use App\Services\ParticipationScopeService;
+use App\Services\UnlinkedScanLinker;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
 class PendingStudentLinkController extends Controller
@@ -71,34 +69,7 @@ class PendingStudentLinkController extends Controller
             abort(403, 'Student is outside the pending link organization boundary.');
         }
 
-        DB::transaction(function () use ($pendingStudentLink, $student, $user, $request): void {
-            RawScan::where('event_id', $pendingStudentLink->event_id)
-                ->when($pendingStudentLink->event_participation_scope_id, fn ($query, $scopeId) => $query->where('event_participation_scope_id', $scopeId))
-                ->where('qr_code_value', $pendingStudentLink->qr_code_value)
-                ->whereNull('student_id')
-                ->update(['student_id' => $student->id]);
-
-            $pendingStudentLink->update([
-                'status' => 'resolved',
-                'resolved_student_id' => $student->id,
-                'resolved_by' => $user->id,
-                'notes' => $request->input('notes'),
-                'resolved_at' => now(),
-            ]);
-
-            AuditLog::create([
-                'target_id' => $pendingStudentLink->id,
-                'admin_id' => $user->id,
-                'action' => 'resolve-pending-student-link',
-                'details' => [
-                    'event_id' => $pendingStudentLink->event_id,
-                    'qr_code_value' => $pendingStudentLink->qr_code_value,
-                    'student_id' => $student->id,
-                ],
-            ]);
-        });
-
-        ResolveAttendanceJob::dispatch($pendingStudentLink->event_id, [$student->id], $pendingStudentLink->event_participation_scope_id);
+        app(UnlinkedScanLinker::class)->link($pendingStudentLink, $student, $user, $request->input('notes'));
 
         return response()->json([
             'success' => true,

@@ -48,6 +48,7 @@ class SidebarNavigationTest extends TestCase
             'People and organizations' => [
                 'Organizations' => route('dashboard.organizations.index'),
                 'Access and appointments' => route('dashboard.admin-users'),
+                'Student IDs' => route('dashboard.student-ids'),
             ],
             'Setup' => [
                 'School years' => route('dashboard.school-years.workspace.index'),

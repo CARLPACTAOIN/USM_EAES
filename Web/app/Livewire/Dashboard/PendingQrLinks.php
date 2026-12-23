@@ -2,7 +2,6 @@
 
 namespace App\Livewire\Dashboard;
 
-use App\Jobs\ResolveAttendanceJob;
 use App\Models\AuditLog;
 use App\Models\Organization;
 use App\Models\PendingStudentLink;
@@ -10,9 +9,11 @@ use App\Models\RawScan;
 use App\Models\User;
 use App\Services\AdminScopeService;
 use App\Services\ParticipationScopeService;
+use App\Services\UnlinkedScanLinker;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -45,6 +46,11 @@ class PendingQrLinks extends Component
 
     public array $flagNotes = [];
 
+    /** @var list<string> */
+    public array $selectedLinks = [];
+
+    public string $bulkFlagNotes = '';
+
     public ?string $notice = null;
 
     public ?string $errorNotice = null;
@@ -62,6 +68,7 @@ class PendingQrLinks extends Component
         $this->errorNotice = null;
 
         if (in_array($property, ['search', 'source', 'status'], true)) {
+            $this->selectedLinks = [];
             $this->resetPage();
         }
     }
@@ -119,44 +126,43 @@ class PendingQrLinks extends Component
             return;
         }
 
-        DB::transaction(function () use ($pendingLink, $student, $payload): void {
-            $linkedScans = RawScan::where('event_id', $pendingLink->event_id)
-                ->when($pendingLink->event_participation_scope_id, fn ($query, $scopeId) => $query->where('event_participation_scope_id', $scopeId))
-                ->where('qr_code_value', $pendingLink->qr_code_value)
-                ->whereNull('student_id')
-                ->update(['student_id' => $student->id]);
-
-            $pendingLink->update([
-                'status' => 'resolved',
-                'resolved_student_id' => $student->id,
-                'resolved_by' => auth()->id(),
-                'notes' => $payload['notes'],
-                'resolved_at' => now(),
-            ]);
-
-            AuditLog::create([
-                'target_id' => $pendingLink->id,
-                'admin_id' => auth()->id(),
-                'action' => 'resolve-pending-student-link',
-                'details' => [
-                    'event_id' => $pendingLink->event_id,
-                    'qr_code_value' => $pendingLink->qr_code_value,
-                    'student_id' => $student->id,
-                    // Scope, reason, and outcome for PRD 8 audit compliance (walkthrough F-082).
-                    'organization_id' => $pendingLink->organization_id,
-                    'event_participation_scope_id' => $pendingLink->event_participation_scope_id,
-                    'reason' => $payload['notes'],
-                    'outcome' => 'linked',
-                    'linked_raw_scans' => $linkedScans,
-                ],
-            ]);
-        });
-
-        ResolveAttendanceJob::dispatch($pendingLink->event_id, [$student->id], $pendingLink->event_participation_scope_id);
+        app(UnlinkedScanLinker::class)->link($pendingLink, $student, auth()->user(), $payload['notes']);
 
         unset($this->resolveStudentIds[$linkId], $this->resolveNotes[$linkId], $this->studentSearch[$linkId]);
         $this->notice = 'Unlinked scan resolved successfully.';
         $this->dispatch('pending-qr-link-resolved', id: $linkId);
+    }
+
+    /** Links every pending scan in the current filter that now belongs to a registered student. */
+    public function matchRegistered(): void
+    {
+        $this->resetFeedback();
+        $this->authorizeDashboardAccess();
+
+        $matched = app(UnlinkedScanLinker::class)->match($this->filteredQuery('pending'), auth()->user());
+        $this->notice = $matched === 0
+            ? 'No new matches. The remaining scans do not belong to a registered student in the event audience.'
+            : "Linked {$matched} ".Str::plural('QR code', $matched).' to registered students.';
+        $this->selectedLinks = [];
+    }
+
+    public function flagSelected(): void
+    {
+        $this->resetFeedback();
+        $this->validate([
+            'selectedLinks' => ['required', 'array', 'max:50'],
+            'selectedLinks.*' => ['uuid'],
+            'bulkFlagNotes' => ['nullable', 'string', 'max:1000'],
+        ], ['selectedLinks.required' => 'Select at least one scan to flag.']);
+
+        $links = PendingStudentLink::with(['event', 'participationScope', 'organization'])
+            ->whereKey($this->selectedLinks)->where('status', 'pending')->get();
+        $links->each(fn (PendingStudentLink $link) => $this->authorizePendingLinkAccess($link, auth()->user()));
+        DB::transaction(fn () => $links->each(fn (PendingStudentLink $link) => $this->flag($link, $this->bulkFlagNotes ?: null)));
+
+        $this->notice = "Flagged {$links->count()} ".Str::plural('QR code', $links->count()).'.';
+        $this->selectedLinks = [];
+        $this->bulkFlagNotes = '';
     }
 
     public function flagLink(string $linkId): void
@@ -190,10 +196,19 @@ class PendingQrLinks extends Component
             return;
         }
 
+        $this->flag($pendingLink, $payload['notes']);
+
+        unset($this->flagNotes[$linkId]);
+        $this->notice = 'Unlinked scan flagged.';
+        $this->dispatch('pending-qr-link-flagged', id: $linkId);
+    }
+
+    private function flag(PendingStudentLink $pendingLink, ?string $notes): void
+    {
         $pendingLink->update([
             'status' => 'flagged',
             'flagged_by' => auth()->id(),
-            'notes' => $payload['notes'],
+            'notes' => $notes,
             'flagged_at' => now(),
         ]);
 
@@ -206,14 +221,10 @@ class PendingQrLinks extends Component
                 'qr_code_value' => $pendingLink->qr_code_value,
                 'organization_id' => $pendingLink->organization_id,
                 'event_participation_scope_id' => $pendingLink->event_participation_scope_id,
-                'reason' => $payload['notes'],
+                'reason' => $notes,
                 'outcome' => 'flagged',
             ],
         ]);
-
-        unset($this->flagNotes[$linkId]);
-        $this->notice = 'Unlinked scan flagged.';
-        $this->dispatch('pending-qr-link-flagged', id: $linkId);
     }
 
     public function unflagLink(string $linkId): void
@@ -289,8 +300,6 @@ class PendingQrLinks extends Component
 
     private function query(string $status): Builder
     {
-        $search = trim($this->search);
-
         $matchingScans = RawScan::query()
             ->whereColumn('raw_scans.event_id', 'pending_student_links.event_id')
             ->whereColumn('raw_scans.qr_code_value', 'pending_student_links.qr_code_value')
@@ -299,7 +308,8 @@ class PendingQrLinks extends Component
                     ->orWhereColumn('raw_scans.event_participation_scope_id', 'pending_student_links.event_participation_scope_id');
             });
 
-        $query = PendingStudentLink::with(['event', 'participationScope.organization', 'organization', 'rawScan'])
+        return $this->filteredQuery($status)
+            ->with(['event', 'participationScope.organization', 'organization', 'rawScan'])
             ->addSelect([
                 'scan_count' => (clone $matchingScans)->selectRaw('COUNT(*)'),
                 'first_scanned_at' => (clone $matchingScans)->selectRaw('MIN(scanned_at)'),
@@ -310,6 +320,14 @@ class PendingQrLinks extends Component
                 'first_scanned_at' => 'datetime',
                 'last_scanned_at' => 'datetime',
             ])
+            ->latest();
+    }
+
+    private function filteredQuery(string $status): Builder
+    {
+        $search = trim($this->search);
+
+        $query = PendingStudentLink::query()
             ->where('status', $status)
             ->when($search !== '', function ($query) use ($search) {
                 $needle = '%'.mb_strtolower($search).'%';
@@ -328,8 +346,7 @@ class PendingQrLinks extends Component
                     $inner->whereDoesntHave('rawScan')
                         ->orWhereHas('rawScan', fn ($rawQuery) => $rawQuery->where('manual_entry', false));
                 });
-            })
-            ->latest();
+            });
 
         $this->applyPendingLinkTenantScope($query, auth()->user());
 

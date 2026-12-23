@@ -164,6 +164,13 @@ class AdminAccessController extends Controller
         ])->values());
     }
 
+    public function searchStudents(Request $request): JsonResponse
+    {
+        $this->authorizeOsa($request);
+
+        return $this->searchAppointmentPeople($request, User::query()->where('user_type', 'student'));
+    }
+
     public function searchOsaCandidates(Request $request, AdminAssignmentService $service): JsonResponse
     {
         $this->authorizeOsa($request);

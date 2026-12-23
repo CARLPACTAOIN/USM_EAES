@@ -94,6 +94,7 @@ class SidebarNavigation
                 $groups[] = $this->group('People and organizations', [
                     $this->item('dashboard.organizations.index', 'Organizations', ['dashboard.organizations.*', 'dashboard.officer-roster-workspace.*'], 'profile'),
                     $this->item('dashboard.admin-users', 'Access and appointments', ['dashboard.admin-users*', 'dashboard.admin-access*'], 'people'),
+                    $this->item('dashboard.student-ids', 'Student IDs', ['dashboard.student-ids*'], 'person'),
                 ]);
                 $groups[] = $this->group('Setup', [
                     $this->item('dashboard.school-years.workspace.index', 'School years', ['dashboard.school-years.workspace.*'], 'school-year'),

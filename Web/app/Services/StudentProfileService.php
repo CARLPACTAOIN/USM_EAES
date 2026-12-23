@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AuditLog;
 use App\Models\Organization;
 use App\Models\OrganizationMembership;
 use App\Models\OrganizationOfficer;
@@ -17,6 +18,8 @@ use Illuminate\Validation\ValidationException;
 class StudentProfileService
 {
     public const OFFICER_ORGANIZATION_CHANGE_MESSAGE = 'Resolve your active office through an Officer Change Request before changing your organization.';
+
+    public function __construct(private readonly UnlinkedScanLinker $scanLinker) {}
 
     private const OTHER_MEMBERSHIP_TYPES = ['secondary_org', 'non_academic'];
 
@@ -136,6 +139,8 @@ class StudentProfileService
                 'verified_at' => now(),
             ]);
         });
+
+        $this->scanLinker->matchStudent($user);
     }
 
     public function removeOtherOrganization(User $user, string $membershipId): void
@@ -170,7 +175,7 @@ class StudentProfileService
     {
         $program = Program::findOrFail($data['program_id']);
 
-        return DB::transaction(function () use ($user, $data, $program): User {
+        $user = DB::transaction(function () use ($user, $data, $program): User {
             $activeSchoolYear = SchoolYear::query()->where('status', SchoolYear::STATUS_ACTIVE)->lockForUpdate()->first();
 
             if (! $activeSchoolYear) {
@@ -187,6 +192,8 @@ class StudentProfileService
                 $this->leaveFormerCollegeOrganizations($user, $data['college_id'], $activeSchoolYear);
             }
 
+            $firstIdentity = blank($user->student_id_number) || blank($user->qr_code_value);
+
             $user->update([
                 'college_id' => $data['college_id'],
                 'department_id' => $data['department_id'],
@@ -194,9 +201,19 @@ class StudentProfileService
                 'organization_id' => $data['organization_id'],
                 'program_code' => $program->code,
                 'year_level' => $data['year_level'],
-                'student_id_number' => $data['student_id_number'],
-                'qr_code_value' => $data['qr_code_value'],
+                // Locked after the first save; only OSA can correct them (final audit H-08).
+                'student_id_number' => $user->student_id_number ?: $data['student_id_number'],
+                'qr_code_value' => $user->qr_code_value ?: $data['qr_code_value'],
             ]);
+
+            if ($firstIdentity) {
+                AuditLog::create([
+                    'target_id' => $user->id,
+                    'admin_id' => $user->id,
+                    'action' => 'student-identity-registered',
+                    'details' => $user->only(['student_id_number', 'qr_code_value']),
+                ]);
+            }
 
             $user->organizationMemberships()
                 ->where('source', 'profile')
@@ -231,6 +248,43 @@ class StudentProfileService
 
             return $user->fresh();
         });
+
+        $this->scanLinker->matchStudent($user);
+
+        return $user;
+    }
+
+    /**
+     * OSA corrects or clears a student's ID number and QR code. A cleared value can be registered again.
+     *
+     * @param  array{student_id_number: ?string, qr_code_value: ?string}  $identity
+     */
+    public function correctIdentity(User $student, User $actor, array $identity, string $reason): bool
+    {
+        $changed = DB::transaction(function () use ($student, $actor, $identity, $reason): bool {
+            $student = User::lockForUpdate()->findOrFail($student->id);
+            $before = $student->only(['student_id_number', 'qr_code_value']);
+            $student->fill($identity);
+            if (! $student->isDirty()) {
+                return false;
+            }
+
+            $student->save();
+            AuditLog::create([
+                'target_id' => $student->id,
+                'admin_id' => $actor->id,
+                'action' => 'student-identity-corrected',
+                'details' => ['before' => $before, 'after' => $student->only(['student_id_number', 'qr_code_value']), 'reason' => $reason],
+            ]);
+
+            return true;
+        });
+
+        if ($changed) {
+            $this->scanLinker->matchStudent($student->refresh());
+        }
+
+        return $changed;
     }
 
     private function leaveFormerCollegeOrganizations(User $user, string $collegeId, SchoolYear $schoolYear): void

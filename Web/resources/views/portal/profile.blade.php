@@ -7,6 +7,8 @@
         $yearLevel = old('year_level', $user->year_level);
         $studentId = old('student_id_number', $user->student_id_number);
         $qrValue = old('qr_code_value', $user->qr_code_value);
+        $idLocked = filled($user->student_id_number);
+        $qrLocked = filled($user->qr_code_value);
 
         $checklist = [
             [
@@ -218,13 +220,14 @@
                             </h2>
 
                             <div>
-                                <label for="student_id_number" class="form-label">Student ID number <span class="text-(--color-destructive)">*</span></label>
+                                <label for="student_id_number" class="form-label">Student ID number @unless($idLocked)<span class="text-(--color-destructive)">*</span>@endunless</label>
                                 <input type="text" name="student_id_number" id="student_id_number"
-                                       value="{{ $studentId }}"
+                                       value="{{ $idLocked ? $user->student_id_number : $studentId }}"
+                                       @readonly($idLocked)
                                        placeholder="e.g. 23-72634"
                                        class="form-input font-data @error('student_id_number') form-input-error @enderror"
                                        maxlength="20" required autocomplete="off">
-                                <p class="form-helper">Enter the ID number printed on your USM student ID card.</p>
+                                <p class="form-helper">{{ $idLocked ? 'Locked. If it is wrong, ask OSA to correct it.' : 'Enter the ID number printed on your USM student ID card. Check it carefully: you cannot change it after saving.' }}</p>
                                 @error('student_id_number') <p class="form-error" role="alert">{{ $message }}</p> @enderror
                             </div>
                         </section>
@@ -235,17 +238,22 @@
                                 Physical ID QR code
                             </h2>
 
+                            @if($qrLocked)
+                                <p><strong>QR code registered</strong></p>
+                                <p class="form-helper">Locked. If you have a new ID card, ask OSA to change it.</p>
+                                <input type="hidden" name="qr_code_value" value="{{ $user->qr_code_value }}">
+                            @else
                             @if(filled($qrValue))
                                 <div x-show="!showQrInputs">
-                                    <p><strong>QR code registered</strong></p>
-                                    <p class="form-helper">Your physical ID QR code value is securely registered. You do not need to scan again unless you are changing IDs.</p>
+                                    <p><strong>QR code captured</strong></p>
+                                    <p class="form-helper">Save your profile to register it. You cannot change it after saving.</p>
                                     <button type="button" @click="showQrInputs = true; startScanner();" class="btn btn-secondary mt-3">Update / rescan QR code</button>
                                 </div>
                             @endif
 
                             <div x-show="showQrInputs" x-cloak>
                                 <p class="text-sm text-(--color-text-secondary) mb-4">
-                                    Scan the QR code on your physical ID or enter the value manually if camera access is unavailable.
+                                    Scan the QR code on your physical ID or enter the value manually if camera access is unavailable. You cannot change it after saving.
                                 </p>
 
                                 <div class="portal-segmented mb-4" role="tablist" aria-label="QR capture method">
@@ -303,6 +311,8 @@
                                     <p class="font-data text-sm text-(--color-text-primary) mt-0.5 break-all" x-text="scannedValue"></p>
                                 </div>
                             </div>
+
+                            @endif
 
                             @error('qr_code_value') <p class="form-error" role="alert">{{ $message }}</p> @enderror
                         </section>

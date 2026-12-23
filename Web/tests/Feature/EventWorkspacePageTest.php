@@ -198,7 +198,8 @@ class EventWorkspacePageTest extends TestCase
 
     public function test_assigned_approver_gets_read_only_workspace_and_task_title_links(): void
     {
-        $event = Event::factory()->for($this->organizer)->create(['status' => Event::STATUS_SUBMITTED]);
+        // A fixed title, because the breadcrumb shortens titles over 40 characters.
+        $event = Event::factory()->for($this->organizer)->create(['status' => Event::STATUS_SUBMITTED, 'title' => 'Leadership forum']);
         $run = ProposalWorkflowRun::factory()->for($event)->create();
         $approver = User::factory()->create()->assignRole('Faculty');
         $task = ProposalWorkflowTask::factory()->for($run, 'workflowRun')->create([

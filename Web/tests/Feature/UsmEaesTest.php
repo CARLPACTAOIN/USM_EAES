@@ -818,8 +818,9 @@ class UsmEaesTest extends TestCase
                         'scan_type' => 'time_out',
                         'scanned_at' => Carbon::today()->setTime(12, 0, 0)->toDateTimeString(),
                         'device_id' => 'device_assignment_scanner',
+                        // A typed ID the phone could not match is sent as the scanned value (final audit M-05).
                         'manual_entry' => true,
-                        'qr_code_value' => 'QR_ASSIGNMENT_SCANNER',
+                        'qr_code_value' => '24-3100',
                     ],
                 ],
             ])

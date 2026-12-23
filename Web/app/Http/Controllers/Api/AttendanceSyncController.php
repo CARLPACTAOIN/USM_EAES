@@ -150,9 +150,8 @@ class AttendanceSyncController extends Controller
             ->get()
             ->keyBy('qr_code_value');
 
-        $studentsByNumber = $event->isInternal()
-            ? User::whereIn('student_id_number', $qrValues)->get()->keyBy('student_id_number')
-            : collect();
+        // The phone sends a typed student ID as the scanned value when the student is not on its list.
+        $studentsByNumber = User::whereIn('student_id_number', $qrValues)->get()->keyBy('student_id_number');
 
         $employeeUsersByQr = $event->isInternal() ? collect() : EmployeeRosterEntry::with('user')
             ->where(function ($query) use ($qrValues): void {
@@ -234,7 +233,7 @@ class AttendanceSyncController extends Controller
 
             // Resolve student_id
             $student = $studentsByQr->get($scan['qr_code_value']) ?: $employeeUsersByQr->get($scan['qr_code_value']);
-            if ($event->isInternal() && $scan['manual_entry']) {
+            if ($scan['manual_entry']) {
                 $student ??= $studentsByNumber->get($scan['qr_code_value']);
             }
             $studentId = $student ? $student->id : null;

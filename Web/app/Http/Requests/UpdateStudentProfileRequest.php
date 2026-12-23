@@ -15,6 +15,8 @@ use Illuminate\Validation\Validator;
 
 class UpdateStudentProfileRequest extends FormRequest
 {
+    public const STUDENT_ID_FORMAT = '/^\d{2}-\d{5}$/D';
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -41,13 +43,15 @@ class UpdateStudentProfileRequest extends FormRequest
             'student_id_number' => [
                 'required',
                 'string',
-                'regex:/^\d{2}-\d{5}$/D',
+                // A locked ID is never rejected for its format, so older records can still save.
+                filled($user?->student_id_number) ? Rule::in([$user->student_id_number]) : 'regex:'.self::STUDENT_ID_FORMAT,
                 Rule::unique('users', 'student_id_number')->ignore($user?->id),
             ],
             'qr_code_value' => [
                 'required',
                 'string',
                 'max:255',
+                ...(filled($user?->qr_code_value) ? [Rule::in([$user->qr_code_value])] : []),
                 Rule::unique('users', 'qr_code_value')->ignore($user?->id),
             ],
         ];
@@ -119,18 +123,20 @@ class UpdateStudentProfileRequest extends FormRequest
     {
         return [
             'student_id_number.regex' => 'Enter a valid student ID number, example: 23-72634.',
-            'student_id_number.unique' => 'This Student ID number is already registered to another account.',
-            'qr_code_value.unique' => 'This QR code value is already registered to another account.',
+            'student_id_number.in' => 'Your student ID number is locked. Ask OSA to correct it.',
+            'qr_code_value.in' => 'Your QR code is locked. Ask OSA to change it if you have a new ID card.',
+            'student_id_number.unique' => 'This Student ID number is already registered to another account. If it is yours, ask OSA to correct it.',
+            'qr_code_value.unique' => 'This QR code value is already registered to another account. If it is yours, ask OSA to correct it.',
         ];
     }
 
     protected function prepareForValidation(): void
     {
-        $studentId = $this->input('student_id_number');
+        $studentId = $this->input('student_id_number') ?? $this->user()?->student_id_number;
 
         $this->merge([
             'student_id_number' => is_string($studentId) ? trim($studentId) : $studentId,
-            'qr_code_value' => trim((string) $this->input('qr_code_value')),
+            'qr_code_value' => trim((string) ($this->input('qr_code_value') ?? $this->user()?->qr_code_value)),
         ]);
     }
 }
