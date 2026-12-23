@@ -799,10 +799,10 @@
                             Evaluation Rating
                         </h3>
                         <div class="flex items-baseline gap-2">
-                            <span class="text-2xl font-bold text-text-primary" x-text="(evaluations.average_rating || '0.00')"></span>
+                            <span class="text-2xl font-bold text-text-primary" x-text="(evaluations.average_rating || '—')"></span>
                             <span class="text-xs text-text-tertiary">/ 5.00 average</span>
                         </div>
-                        <p class="text-xs text-text-tertiary mt-1" x-text="'Total evaluations: ' + (evaluations.total_submitted || 0)"></p>
+                        <p class="text-xs text-text-tertiary mt-1" x-text="'Total evaluations: ' + (evaluations.total_submitted || 0) + (evaluations.results_withheld_reason ? '. ' + evaluations.results_withheld_reason : '')"></p>
                     </div>
                 </div>
 

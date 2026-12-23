@@ -235,6 +235,7 @@
                             <div>
                                 <h2>Evaluate this event</h2>
                                 <p>Rate from 1 to 5 or write your answer. Required questions are marked with an asterisk.</p>
+                                <p>Your ratings and answers are confidential. Organizers won't see your name. Avoid including details that could identify you.</p>
                             </div>
                             
                         </div>

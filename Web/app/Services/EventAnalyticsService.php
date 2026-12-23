@@ -11,6 +11,7 @@ use App\Models\PendingStudentLink;
 use App\Models\RawScan;
 use App\Models\ScannerSession;
 use App\Models\User;
+use App\Support\EvaluationPrivacy;
 use App\Support\EventEvaluationForm;
 use App\Support\YearLevels;
 use Carbon\Carbon;
@@ -47,14 +48,13 @@ class EventAnalyticsService
         $attendanceRecords = AttendanceRecord::with(['eventDay', 'participationScope', 'student.organization', 'student.program'])
             ->where('event_id', $event->id)
             ->get();
-        $evaluations = Evaluation::with(['student.organization', 'student.program'])
+        $evaluations = $event->isInternal() ? collect() : Evaluation::with(['student.organization', 'student.program'])
             ->where('event_id', $event->id)
             ->get();
         $scannerSync = $this->scannerSync($event);
 
         $attendance = $this->attendanceSummary($attendanceRecords, $audience['ids']);
         $scopeRollups = $this->scopeRollups($event, $analyticsScopes, $attendanceRecords, $evaluations);
-        $evaluationSummary = $this->evaluationSummary($event, $evaluations, $attendance['global_unique_attended'], $audience['ids']);
 
         return [
             'event' => $this->eventPayload($event, $audience, $scannerSync),
@@ -62,7 +62,7 @@ class EventAnalyticsService
                 'participant_scopes' => $scopeRollups,
             ],
             'daily_attendance' => $this->dailyAttendance($event, $attendanceRecords, $audience['ids']),
-            'evaluations' => $evaluationSummary,
+            ...($event->isInternal() ? [] : ['evaluations' => $this->evaluationSummary($event, $evaluations, $attendance['global_unique_attended'], $audience['ids'])]),
             'participant_scopes' => $scopeRollups,
             'scanner_sync' => $scannerSync,
             'demographics' => $this->demographics($attendanceRecords),
@@ -89,9 +89,8 @@ class EventAnalyticsService
             ->where('event_id', $event->id)
             ->get();
         $recordsByStudent = $attendanceRecords->groupBy('student_id');
-        $evaluationsByStudent = Evaluation::where('event_id', $event->id)->get()->keyBy('student_id');
         $attendedIds = $attendanceRecords->whereNotNull('time_in')->pluck('student_id')->filter()->unique()->values();
-        $studentIds = $audience['ids']->merge($attendedIds)->unique()->values();
+        $studentIds = $event->isInternal() ? $audience['ids'] : $audience['ids']->merge($attendedIds)->unique()->values();
 
         $users = User::with(['organization', 'program', 'college'])
             ->whereIn('id', $studentIds)
@@ -99,7 +98,7 @@ class EventAnalyticsService
             ->get();
 
         $dayId = $filters['day_id'] ?? null;
-        $rows = $users->map(function (User $user) use ($event, $recordsByStudent, $evaluationsByStudent, $audience, $scopeAudienceMap, $scopeMap, $dayId) {
+        $rows = $users->map(function (User $user) use ($event, $recordsByStudent, $audience, $scopeAudienceMap, $scopeMap, $dayId) {
             $studentRecords = $recordsByStudent->get($user->id, collect());
             $days = $this->participantDayStatuses($event, $studentRecords);
             $dayStatus = $dayId ? ($days->firstWhere('event_day_id', $dayId) ?: null) : null;
@@ -115,7 +114,6 @@ class EventAnalyticsService
                 ->filter()
                 ->unique()
                 ->values();
-            $evaluation = $evaluationsByStudent->get($user->id);
 
             return [
                 'student_id' => $user->id,
@@ -131,7 +129,6 @@ class EventAnalyticsService
                 'scope_names' => $scopeNames,
                 'attended' => $studentRecords->whereNotNull('time_in')->isNotEmpty(),
                 'has_complete_session' => $studentRecords->where('completion_status', 'complete')->isNotEmpty(),
-                'evaluation_submitted' => (bool) $evaluation,
                 'status' => $status,
                 'days' => $days,
                 'day_status' => $dayStatus,
@@ -189,10 +186,10 @@ class EventAnalyticsService
             ] : null,
             'schedule' => $schedule,
             'target_demographics' => $event->target_demographics ?: [],
-            'proposal_state' => [
+            ...($event->isInternal() ? [] : ['proposal_state' => [
                 'resolution_number' => $event->resolution_number,
                 'evaluation_open' => (bool) $event->evaluation_open,
-            ],
+            ]]),
             'audience' => [
                 'count' => $audience['count'],
                 'source' => $audience['source'],
@@ -309,24 +306,29 @@ class EventAnalyticsService
         $questions = EventEvaluationForm::likertMapForEvent($event);
         $evaluatorIds = $evaluations->pluck('student_id')->filter()->unique();
         $uniqueEvaluators = $evaluatorIds->count();
+        $withheldReason = EvaluationPrivacy::withheldReason($event, $uniqueEvaluators);
         $allScores = collect();
-        $categoryMetrics = collect($questions)->map(function (array $meta, string $key) use ($evaluations, $allScores) {
+        $categoryMetrics = collect($withheldReason === null ? $questions : [])->map(function (array $meta, string $key) use ($evaluations, $allScores) {
             $scores = $evaluations
                 ->map(fn (Evaluation $evaluation) => is_array($evaluation->section_scores) ? ($evaluation->section_scores[$key] ?? null) : null)
                 ->filter(fn ($score) => is_numeric($score))
                 ->map(fn ($score) => (int) $score);
 
-            $scores->each(fn (int $score) => $allScores->push($score));
+            // An optional question few people answered is hidden and kept out of the overall average.
+            $hidden = $scores->count() < EvaluationPrivacy::minimum();
+            if (! $hidden) {
+                $scores->each(fn (int $score) => $allScores->push($score));
+            }
 
             $distribution = collect(range(1, 5))->mapWithKeys(
-                fn (int $score) => [$score => $scores->filter(fn (int $value) => $value === $score)->count()]
+                fn (int $score) => [$score => $hidden ? null : $scores->filter(fn (int $value) => $value === $score)->count()]
             );
 
             return [
                 'key' => $key,
                 'label' => $meta['label'],
                 'description' => $meta['description'],
-                'average' => $scores->isNotEmpty() ? round($scores->avg(), 2) : 0,
+                'average' => $hidden ? null : round($scores->avg(), 2),
                 'responses' => $scores->count(),
                 'distribution' => $distribution,
             ];
@@ -340,36 +342,32 @@ class EventAnalyticsService
             'missing_from_expected' => $audienceIds->diff($evaluatorIds)->count(),
             'response_rate_attended' => $this->rate($uniqueEvaluators, $attended),
             'response_rate_expected' => $this->rate($audienceIds->intersect($evaluatorIds)->count(), $audienceIds->count()),
-            'average_rating' => $allScores->isNotEmpty() ? round($allScores->avg(), 2) : 0,
+            'results_withheld_reason' => $withheldReason,
+            'average_rating' => $allScores->isNotEmpty() ? round($allScores->avg(), 2) : null,
             'category_averages' => $categoryMetrics,
             'rating_distribution' => $categoryMetrics->mapWithKeys(fn (array $metric) => [$metric['key'] => $metric['distribution']]),
         ];
     }
 
+    /**
+     * Written comments without author, time, or submission order.
+     *
+     * @return Collection<int, string>
+     */
     public function commentsForEvent(Event $event): Collection
     {
-        $evaluations = Evaluation::with(['student.organization', 'student.program'])
-            ->where('event_id', $event->id)
-            ->whereNotNull('open_comment')
-            ->orderByDesc('submitted_at')
-            ->get();
-
-        return $evaluations
-            ->filter(fn (Evaluation $evaluation) => filled($evaluation->open_comment))
-            ->map(fn (Evaluation $evaluation) => [
-                'student_id' => $evaluation->student_id,
-                'student_name' => $evaluation->student?->name,
-                'program_code' => $evaluation->student?->program_code ?: $evaluation->student?->program?->code,
-                'comment' => $evaluation->open_comment,
-                'submitted_at' => $this->dateTime($evaluation->submitted_at),
-            ])
+        return $this->releasedEvaluations($event)
+            ->pluck('open_comment')
+            ->filter(fn (?string $comment): bool => filled($comment))
+            ->shuffle()
             ->values();
     }
 
     /**
-     * Individual written answers, for authorized event-scoped views only.
+     * Written answers without author, time, or submission order. Each question is shuffled
+     * separately so that one student's answers cannot be matched across questions.
      *
-     * @return Collection<int, array{label: string, description: string, answers: Collection<int, array{answer: string, student_name: ?string}>}>
+     * @return Collection<int, array{label: string, description: string, answers: Collection<int, string>}>
      */
     public function textAnswersForEvent(Event $event): Collection
     {
@@ -379,23 +377,31 @@ class EventAnalyticsService
             return collect();
         }
 
-        $evaluations = Evaluation::with('student')
-            ->where('event_id', $event->id)
-            ->whereNotNull('text_answers')
-            ->orderByDesc('submitted_at')
-            ->get();
+        $evaluations = $this->releasedEvaluations($event);
 
         return collect($questions)->map(fn (array $question, string $key): array => [
             'label' => $question['label'],
             'description' => $question['description'],
             'answers' => $evaluations
-                ->filter(fn (Evaluation $evaluation): bool => filled($evaluation->text_answers[$key] ?? null))
-                ->map(fn (Evaluation $evaluation): array => [
-                    'answer' => $evaluation->text_answers[$key],
-                    'student_name' => $evaluation->student?->name,
-                ])
+                ->map(fn (Evaluation $evaluation): ?string => $evaluation->text_answers[$key] ?? null)
+                ->filter(fn (?string $answer): bool => filled($answer))
+                ->shuffle()
                 ->values(),
         ])->values();
+    }
+
+    /** @return Collection<int, Evaluation> */
+    private function releasedEvaluations(Event $event): Collection
+    {
+        if ($event->isInternal()) {
+            return collect();
+        }
+
+        $evaluations = Evaluation::where('event_id', $event->id)->get(['student_id', 'text_answers', 'open_comment']);
+
+        return EvaluationPrivacy::withheldReason($event, $evaluations->pluck('student_id')->unique()->count()) === null
+            ? $evaluations
+            : collect();
     }
 
     private function scopeRollups(Event $event, Collection $analyticsScopes, Collection $records, Collection $evaluations): Collection
@@ -431,8 +437,10 @@ class EventAnalyticsService
                 'registered' => $audienceIds->count(),
                 ...$attendance,
                 'complete_session_records' => $scopeRecords->where('completion_status', 'complete')->count(),
-                'evaluation_submissions' => $evaluationCount,
-                'evaluation_rate' => $this->rate($evaluationCount, $audienceIds->count()),
+                ...($event->isInternal() ? [] : [
+                    'evaluation_submissions' => $evaluationCount,
+                    'evaluation_rate' => $this->rate($evaluationCount, $audienceIds->count()),
+                ]),
                 'scanner_assignments' => $assignments,
                 'scanner_sessions' => $sessions,
                 'raw_scans' => $rawScans,
@@ -632,14 +640,6 @@ class EventAnalyticsService
                 }
 
                 if ($validation === 'partial' && (! $row['attended'] || $hasCompleteSession)) {
-                    return false;
-                }
-
-                if ($validation === 'evaluated' && ! $row['evaluation_submitted']) {
-                    return false;
-                }
-
-                if ($validation === 'not_evaluated' && $row['evaluation_submitted']) {
                     return false;
                 }
 

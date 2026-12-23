@@ -50,6 +50,7 @@ class HistoricalScopeOutputFidelityTest extends TestCase
 
     public function test_pdf_and_excel_export_generators_render_department_program_year_level_and_school_year_from_locked_snapshots(): void
     {
+        config(['services.eaes.evaluation_min_responses' => 1]); // Arithmetic only; see EvaluationConfidentialityTest.
         $setup = $this->createDomainHierarchy();
         $sy2025 = $setup['sy2025'];
         $sy2026 = $setup['sy2026'];

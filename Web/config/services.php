@@ -56,6 +56,8 @@ return [
         'scanner_min_app_version' => env('EAES_SCANNER_MIN_APP_VERSION', '1.1.0'),
         'sync_chunk_size' => (int) env('EAES_SYNC_CHUNK_SIZE', 200),
         'evaluation_window_hours' => (int) env('EAES_EVALUATION_WINDOW_HOURS', 24),
+        // Fewest responses before ratings or written answers are shown (evaluator confidentiality).
+        'evaluation_min_responses' => 5,
         'event_timezone' => env('EAES_EVENT_TIMEZONE', 'Asia/Manila'),
         'scan_early_checkin_buffer_min' => (int) env('EAES_SCAN_EARLY_CHECKIN_BUFFER_MIN', 60),
         'checkout_grace_period_min' => (int) env('EAES_CHECKOUT_GRACE_PERIOD_MIN', 60),

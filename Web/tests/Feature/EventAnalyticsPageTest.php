@@ -41,6 +41,7 @@ class EventAnalyticsPageTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->travelTo(today()->setTime(20, 0)); // Yesterday's event has closed its evaluation at any real run time.
         $this->seedRolesAndPermissions();
     }
 
@@ -80,6 +81,7 @@ class EventAnalyticsPageTest extends TestCase
 
     public function test_authorized_event_view_exposes_all_feedback_without_putting_comments_in_aggregate_api(): void
     {
+        config(['services.eaes.evaluation_min_responses' => 1]); // Arithmetic only; see EvaluationConfidentialityTest.
         $fixture = $this->createAnalyticsFixture();
         $eventId = $fixture['event']->id;
         $studentId = Evaluation::where('event_id', $eventId)->value('student_id');
@@ -139,6 +141,7 @@ class EventAnalyticsPageTest extends TestCase
 
     public function test_authorized_admin_can_view_event_analytics_page(): void
     {
+        config(['services.eaes.evaluation_min_responses' => 1]); // Arithmetic only; see EvaluationConfidentialityTest.
         $fixture = $this->createAnalyticsFixture();
         $path = route('dashboard.events.analytics', $fixture['event']);
         $apexChartsSource = asset('vendor/apexcharts/apexcharts.min.js');
@@ -199,6 +202,7 @@ class EventAnalyticsPageTest extends TestCase
 
     public function test_event_analytics_json_and_api_routes_share_expanded_metrics(): void
     {
+        config(['services.eaes.evaluation_min_responses' => 1]); // Arithmetic only; see EvaluationConfidentialityTest.
         $fixture = $this->createAnalyticsFixture();
 
         $this->actingAs($fixture['admin'])
@@ -334,6 +338,7 @@ class EventAnalyticsPageTest extends TestCase
 
     public function test_participation_scope_denominators_daily_eilo_evaluations_and_sync_counts_are_correct(): void
     {
+        config(['services.eaes.evaluation_min_responses' => 1]); // Arithmetic only; see EvaluationConfidentialityTest.
         $fixture = $this->createAnalyticsFixture();
 
         $response = $this->actingAs($fixture['admin'])

@@ -9,6 +9,7 @@
     $demographics = collect($analytics['demographics']);
     $yearLevels = collect($analytics['year_levels'] ?? []);
     $categoryAverages = collect($evaluations['category_averages']);
+    $shownCategories = $categoryAverages->whereNotNull('average')->values();
     $label = fn ($value) => \Illuminate\Support\Str::of($value ?: 'N/A')->replace('_', ' ')->replace('-', ' ')->title();
     $rate = fn ($value) => min(100, max(0, (float) $value));
     $tone = function (?string $value): string {
@@ -48,14 +49,14 @@
         ],
         'evaluationRate' => [(float) $rate($evaluations['response_rate_attended'])],
         'categoryAverages' => [
-            'labels' => $categoryAverages->pluck('label')->values(),
-            'series' => $categoryAverages->pluck('average')->map(fn ($value) => (float) $value)->values(),
+            'labels' => $shownCategories->pluck('label')->values(),
+            'series' => $shownCategories->pluck('average')->map(fn ($value) => (float) $value)->values(),
         ],
         'scoreDistribution' => [
-            'labels' => $categoryAverages->pluck('label')->values(),
+            'labels' => $shownCategories->pluck('label')->values(),
             'series' => collect(range(1, 5))->map(fn ($score) => [
                 'name' => (string) $score,
-                'data' => $categoryAverages->map(fn ($category) => (int) ($category['distribution'][$score] ?? 0))->values(),
+                'data' => $shownCategories->map(fn ($category) => (int) ($category['distribution'][$score] ?? 0))->values(),
             ])->values(),
         ],
     ];
@@ -921,7 +922,10 @@
         <x-slot:status>
             <div class="analytics-meta-row">
                 <span class="analytics-chip {{ $toneClass($eventData['status']) }}"><span class="analytics-chip-dot"></span>{{ $label($eventData['status']) }}</span>
-                <span class="analytics-chip {{ $toneClass($eventData['lifecycle_phase']) }}"><span class="analytics-chip-dot"></span>{{ $label($eventData['lifecycle_phase']) }}</span>
+                {{-- The phase repeats the status once an event is completed; show it only when it adds something. --}}
+                @if(filled($eventData['lifecycle_phase']) && $eventData['lifecycle_phase'] !== $eventData['status'])
+                    <span class="analytics-chip {{ $toneClass($eventData['lifecycle_phase']) }}"><span class="analytics-chip-dot"></span>Phase: {{ \App\Services\EventLifecycleService::phaseLabel($eventData['lifecycle_phase']) }}</span>
+                @endif
                 <span class="analytics-chip analytics-tone-neutral"><span class="analytics-chip-dot"></span>{{ $label($eventData['event_domain']) }}</span>
                 <span class="analytics-chip analytics-tone-neutral"><span class="analytics-chip-dot"></span>{{ $eventData['start_date'] }} to {{ $eventData['end_date'] }}</span>
             </div>
@@ -1176,7 +1180,7 @@
         <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
             <div class="analytics-stat-card" style="--accent: var(--color-accent);"><div class="analytics-stat-body"><p class="analytics-stat-label">Submitted</p><p class="analytics-stat-number">{{ $evaluations['unique_evaluators'] }}</p><p class="analytics-stat-support">{{ $evaluations['unique_evaluators'] }} / {{ $attendance['global_unique_attended'] }} attended</p></div></div>
             <div class="analytics-stat-card" style="--accent: var(--color-accent);"><div class="analytics-stat-body"><p class="analytics-stat-label">Missing from attended</p><p class="analytics-stat-number">{{ $evaluations['missing_from_attended'] }}</p><p class="analytics-stat-support">{{ $evaluations['response_rate_attended'] }}% response rate</p></div></div>
-            <div class="analytics-stat-card" style="--accent: var(--color-accent);"><div class="analytics-stat-body"><p class="analytics-stat-label">Average rating</p><p class="analytics-stat-number">{{ number_format($evaluations['average_rating'], 2) }}</p><p class="analytics-stat-support">Across all category scores</p></div></div>
+            <div class="analytics-stat-card" style="--accent: var(--color-accent);"><div class="analytics-stat-body"><p class="analytics-stat-label">Average rating</p><p class="analytics-stat-number">{{ $evaluations['average_rating'] === null ? '—' : number_format($evaluations['average_rating'], 2) }}</p><p class="analytics-stat-support">{{ $evaluations['average_rating'] === null ? 'Not shown yet' : 'Across all category scores' }}</p></div></div>
         </div>
 
         <div class="analytics-panel-grid analytics-panel-grid-2">
@@ -1186,10 +1190,15 @@
             </div>
             <div class="analytics-card">
                 <div class="analytics-card-header"><h2 class="analytics-card-title">Category averages</h2></div>
-                <div class="analytics-card-body"><div id="categoryAverageChart" class="analytics-chart analytics-chart-short" aria-label="Evaluation category averages chart"></div></div>
+                @if($evaluations['results_withheld_reason'])
+                    <p class="analytics-empty" role="status">{{ $evaluations['results_withheld_reason'] }}</p>
+                @else
+                    <div class="analytics-card-body"><div id="categoryAverageChart" class="analytics-chart analytics-chart-short" aria-label="Evaluation category averages chart"></div></div>
+                @endif
             </div>
         </div>
 
+        @unless($evaluations['results_withheld_reason'])
         <div class="analytics-card">
             <div class="analytics-card-header">
                 <h2 class="analytics-card-title">Score distribution</h2>
@@ -1214,10 +1223,10 @@
                         @foreach($evaluations['category_averages'] as $category)
                             <tr>
                                 <td><p class="font-semibold text-(--color-text-primary)">{{ $category['label'] }}</p><p class="text-xs text-(--color-text-tertiary)">{{ $category['description'] }}</p></td>
-                                <td class="text-right font-data">{{ number_format($category['average'], 2) }}</td>
+                                <td class="text-right font-data">{{ $category['average'] === null ? 'Too few answers' : number_format($category['average'], 2) }}</td>
                                 <td class="text-right font-data">{{ $category['responses'] }}</td>
                                 @foreach(range(1, 5) as $score)
-                                    <td class="text-right font-data">{{ $category['distribution'][$score] ?? 0 }}</td>
+                                    <td class="text-right font-data">{{ $category['distribution'][$score] ?? '—' }}</td>
                                 @endforeach
                             </tr>
                         @endforeach
@@ -1225,9 +1234,14 @@
                 </table>
             </div>
         </div>
+        @endunless
     </section>
 
     <section x-show="activeTab === 'comments'" x-cloak class="space-y-5">
+        @if($evaluations['results_withheld_reason'])
+            <div class="analytics-card"><p class="analytics-empty" role="status">{{ $evaluations['results_withheld_reason'] }}</p></div>
+        @else
+        <p class="text-sm text-(--color-text-secondary)">Answers are shown without names and in random order.</p>
         @foreach($analytics['text_answers'] as $question)
             <div class="analytics-card">
                 <div class="analytics-card-header">
@@ -1239,12 +1253,12 @@
                 </div>
                 <div class="analytics-table-wrap">
                     <table class="analytics-table">
-                        <thead><tr><th>Answer</th><th>Student</th></tr></thead>
+                        <thead><tr><th>Answer</th></tr></thead>
                         <tbody>
                             @forelse($question['answers'] as $answer)
-                                <tr><td class="whitespace-pre-line">{{ $answer['answer'] }}</td><td>{{ $answer['student_name'] ?: 'Unknown' }}</td></tr>
+                                <tr><td class="whitespace-pre-line">{{ $answer }}</td></tr>
                             @empty
-                                <tr><td colspan="2" class="analytics-empty">No answers to this question yet.</td></tr>
+                                <tr><td class="analytics-empty">No one answered this question.</td></tr>
                             @endforelse
                         </tbody>
                     </table>
@@ -1256,17 +1270,18 @@
         <div class="analytics-card-header"><h2 class="analytics-card-title">Evaluation comments</h2></div>
         <div class="analytics-table-wrap">
             <table class="analytics-table">
-                <thead><tr><th>Comment</th><th>Student</th></tr></thead>
+                <thead><tr><th>Comment</th></tr></thead>
                 <tbody>
                     @forelse($comments as $comment)
-                        <tr><td>{{ $comment['comment'] }}</td><td>{{ $comment['student_name'] ?: 'Unknown' }}</td></tr>
+                        <tr><td class="whitespace-pre-line">{{ $comment }}</td></tr>
                     @empty
-                        <tr><td colspan="2" class="analytics-empty">No written comments yet.</td></tr>
+                        <tr><td class="analytics-empty">No written comments.</td></tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
         </div>
+        @endif
     </section>
 
     <section x-show="activeTab === 'scopes'" x-cloak class="analytics-card">
@@ -1373,7 +1388,7 @@
                 @foreach([
                     ['title' => 'Attendance PDF', 'type' => 'PDF', 'accent' => 'var(--color-accent)', 'url' => route('dashboard.events.exports.attendance.pdf', $event), 'copy' => 'Attendance summary, including who was expected to attend.'],
                     ['title' => 'Attendance XLSX', 'type' => 'XLSX', 'accent' => 'var(--color-accent)', 'url' => route('dashboard.events.exports.attendance.excel', $event), 'copy' => 'Spreadsheet attendance records and EILO timestamps.'],
-                    ['title' => 'Evaluations PDF', 'type' => 'PDF', 'accent' => 'var(--color-accent)', 'url' => route('dashboard.events.exports.evaluations.pdf', $event), 'copy' => 'Evaluation response summary and submitted feedback evidence.'],
+                    ['title' => 'Evaluations PDF', 'type' => 'PDF', 'accent' => 'var(--color-accent)', 'url' => route('dashboard.events.exports.evaluations.pdf', $event), 'copy' => 'Evaluation response count and average ratings.'],
                     ['title' => 'Evaluations XLSX', 'type' => 'XLSX', 'accent' => 'var(--color-accent)', 'url' => route('dashboard.events.exports.evaluations.excel', $event), 'copy' => 'Aggregate evaluation scores.'],
                 ] as $export)
                     <a href="{{ $export['url'] }}" class="analytics-export-card">

@@ -37,6 +37,7 @@ class OrganizationAnalyticsTest extends TestCase
 
     public function test_web_and_gawad_use_identical_weighted_organization_metrics_and_stable_keys(): void
     {
+        config(['services.eaes.evaluation_min_responses' => 1]); // Arithmetic only; see EvaluationConfidentialityTest.
         $hierarchy = $this->createHierarchy('Analytics Society', 'ANL');
         $participant = $this->createHierarchy('Participant Society', 'PAR');
         $admin = $this->createAdmin('Society Admin', $hierarchy['organization']);
@@ -151,6 +152,7 @@ class OrganizationAnalyticsTest extends TestCase
 
     public function test_hr_domain_non_completed_and_hr_owned_events_are_excluded(): void
     {
+        config(['services.eaes.evaluation_min_responses' => 1]); // Arithmetic only; see EvaluationConfidentialityTest.
         $hierarchy = $this->createHierarchy('Eligible Society', 'ELG');
         $studentOne = $this->createStudent($hierarchy['organization'], $hierarchy['program'], 'Eligible One', '4th_year');
         $studentTwo = $this->createStudent($hierarchy['organization'], $hierarchy['program'], 'Eligible Two', '4th_year');
@@ -184,6 +186,7 @@ class OrganizationAnalyticsTest extends TestCase
 
     public function test_web_program_year_school_year_semester_and_event_type_filters_remain_effective(): void
     {
+        config(['services.eaes.evaluation_min_responses' => 1]); // Arithmetic only; see EvaluationConfidentialityTest.
         $hierarchy = $this->createHierarchy('Filtered Society', 'FLT');
         $secondProgram = Program::create([
             'department_id' => $hierarchy['department']->id,

@@ -11,6 +11,7 @@ use App\Models\OrganizationMembership;
 use App\Models\Program;
 use App\Models\SchoolYear;
 use App\Models\User;
+use App\Support\EvaluationPrivacy;
 use App\Support\EventEvaluationForm;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -64,6 +65,7 @@ class OrganizationAnalyticsService
             ->where('status', Event::STATUS_COMPLETED)
             ->when($organization->type === 'hr_unit', fn (Builder $query) => $query->whereRaw('1 = 0'))
             ->with(['evaluationFormVersion', 'organization', 'participationScopes.organization'])
+            ->withCount('evaluations')
             ->get();
         $eventIds = $events->pluck('id');
         $memberIds = $this->organizationMemberIds(
@@ -134,7 +136,9 @@ class OrganizationAnalyticsService
                 ->count();
             $eventAttendanceRate = $this->rate($attendedCount, $audienceCount);
             $eventCompleteSessionRate = $this->rate($completeCount, $audienceCount);
-            $eventScores = $this->numericEvaluationScores($event, $evaluations);
+            $eventScores = EvaluationPrivacy::canShowSlice($evaluations->count(), $event->evaluations_count)
+                ? $this->numericEvaluationScores($event, $evaluations)
+                : collect();
             $eventEvaluationScore = $eventScores->isNotEmpty() ? round((float) $eventScores->avg(), 2) : 0.0;
 
             $attendanceRateSum += $eventAttendanceRate;
@@ -237,7 +241,7 @@ class OrganizationAnalyticsService
         $hasSchoolYearsInDb = SchoolYear::query()->exists();
         $hasSchoolYearOnMemberships = OrganizationMembership::whereNotNull('school_year_id')->exists();
 
-        $eventsQuery = Event::query()
+        $eventsQuery = Event::query()->visibleTo(null)
             ->where('status', Event::STATUS_COMPLETED)
             ->where(function (Builder $query): void {
                 $query->whereNull('event_domain')->orWhere('event_domain', '!=', 'hr');
@@ -252,7 +256,7 @@ class OrganizationAnalyticsService
         }
 
         $this->applyEventFilters($eventsQuery, $schoolYear, $semester, $eventType);
-        $events = $eventsQuery->with('evaluationFormVersion')->get();
+        $events = $eventsQuery->with('evaluationFormVersion')->withCount('evaluations')->get();
 
         $studentQuery = User::role('Student')
             ->where('program_id', $program->id);
@@ -310,7 +314,9 @@ class OrganizationAnalyticsService
                 $records->where('completion_status', 'complete')->pluck('student_id')->filter()->unique()->count(),
                 $totalMembers,
             );
-            $evaluationScores = $evaluationScores->merge($this->numericEvaluationScores($event, $evaluations));
+            if (EvaluationPrivacy::canShowSlice($evaluations->count(), $event->evaluations_count)) {
+                $evaluationScores = $evaluationScores->merge($this->numericEvaluationScores($event, $evaluations));
+            }
             $totalEvaluationResponses += $evaluations->count();
             $totalPossibleEvaluations += $totalMembers;
             $totalLate += $records->whereIn('society_status', ['late', 'late_cutoff'])->count();
@@ -376,7 +382,7 @@ class OrganizationAnalyticsService
         ?string $eventType,
         ?string $departmentId = null,
     ): Builder {
-        $query = Event::query()->where(function (Builder $query): void {
+        $query = Event::query()->visibleTo(null)->where(function (Builder $query): void {
             $query->whereNull('event_domain')->orWhere('event_domain', '!=', 'hr');
         });
 
@@ -583,19 +589,14 @@ class OrganizationAnalyticsService
     {
         $questionKeys = array_keys(EventEvaluationForm::likertMapForEvent($event));
 
-        return $evaluations
-            ->flatMap(function (Evaluation $evaluation) use ($questionKeys): array {
-                if (! is_array($evaluation->section_scores)) {
-                    return [];
-                }
-
-                return collect($questionKeys)
-                    ->map(fn (string $key): mixed => $evaluation->section_scores[$key] ?? null)
-                    ->filter(fn (mixed $score): bool => is_numeric($score))
-                    ->map(fn (mixed $score): int => (int) $score)
-                    ->values()
-                    ->all();
-            })
+        // Optional questions that few people answered stay out, as in the event report.
+        return collect($questionKeys)
+            ->map(fn (string $key): Collection => $evaluations
+                ->map(fn (Evaluation $evaluation): mixed => is_array($evaluation->section_scores) ? ($evaluation->section_scores[$key] ?? null) : null)
+                ->filter(fn (mixed $score): bool => is_numeric($score))
+                ->map(fn (mixed $score): int => (int) $score))
+            ->filter(fn (Collection $scores): bool => $scores->count() >= EvaluationPrivacy::minimum())
+            ->flatten()
             ->values();
     }
 
