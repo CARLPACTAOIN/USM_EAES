@@ -4,6 +4,8 @@ namespace App\Support\Navigation;
 
 use App\Models\User;
 use App\Services\DashboardEventWorkspaceService;
+use App\Services\SidebarBadgeService;
+use App\Services\VenueAvailabilityService;
 use App\Support\AdminScope;
 
 /**
@@ -56,34 +58,45 @@ class SidebarNavigation
         $hasOrganizationPage = in_array($organizationId, $rosterOrganizationIds, true);
         $hasOfficerRosterAccess = $rosterOrganizationIds !== [];
 
-        $roster = $this->item('dashboard.officer-roster-workspace.index', 'Officer rosters', ['dashboard.officer-roster-workspace.*'], 'roster');
-        $approvals = $this->item('dashboard.workflow-tasks.index', 'Approvals', ['dashboard.workflow-tasks*'], 'checklist');
+        $showRosterList = $hasOfficerRosterAccess && (! $hasOrganizationPage || count($rosterOrganizationIds) > 1);
+        $roster = $this->item('dashboard.officer-roster-workspace.index', 'Officer rosters', ['dashboard.officer-roster-workspace.*'], 'roster', SidebarBadgeService::ROSTERS);
+        $approvals = $this->item('dashboard.workflow-tasks.index', 'Approvals', ['dashboard.workflow-tasks*'], 'checklist', SidebarBadgeService::APPROVALS);
+
+        $isCustodian = app(VenueAvailabilityService::class)->canViewCustodianSchedule($user);
+        $venueSchedule = $isCustodian
+            ? $this->item('dashboard.venue-schedule', 'Venue schedule', ['dashboard.venue-schedule'], 'building')
+            : null;
+        $mySpaces = $isCustodian
+            ? $this->item('dashboard.my-spaces', 'My spaces', ['dashboard.my-spaces'], 'structure')
+            : null;
 
         if ($isAdmin) {
             $groups = [
+                // Home and the event work sit together without a caption: a heading reading "Events"
+                // directly above the Events link repeated itself and cost a row on short windows.
                 $this->group(null, [
-                    $this->item('dashboard', 'Home', ['dashboard'], 'home', 'home'),
-                ]),
-                $this->group('Events', [
-                    $this->item('dashboard.events', 'Events', ['dashboard.events*'], 'calendar', 'needs_action'),
+                    $this->item('dashboard', 'Home', ['dashboard'], 'home', SidebarBadgeService::HOME),
+                    $this->item('dashboard.events', 'Events', ['dashboard.events*', 'dashboard.internal-events*'], 'calendar', $isOsa ? null : SidebarBadgeService::EVENTS),
                     $approvals,
                     $user->can('create-proposals')
                         ? $this->item('dashboard.venue-availability', 'Venue availability', ['dashboard.venue-availability*'], 'building')
                         : null,
+                    $venueSchedule,
+                    $mySpaces,
                 ]),
                 $this->group('Attendance', [
-                    $this->item('dashboard.pending-links', 'Unlinked scans', ['dashboard.pending-links*'], 'link'),
+                    $this->item('dashboard.pending-links', 'Unlinked scans', ['dashboard.pending-links*'], 'link', $isOsa ? null : SidebarBadgeService::UNLINKED_SCANS),
                     $this->item('dashboard.analytics', 'Analytics', ['dashboard.analytics*'], 'chart'),
                 ]),
             ];
 
             if ($isOsa) {
-                $groups[] = $this->group('Organizations and people', [
+                $groups[] = $this->group('People and organizations', [
                     $this->item('dashboard.organizations.index', 'Organizations', ['dashboard.organizations.*', 'dashboard.officer-roster-workspace.*'], 'profile'),
                     $this->item('dashboard.admin-users', 'Access and appointments', ['dashboard.admin-users*', 'dashboard.admin-access*'], 'people'),
                 ]);
                 $groups[] = $this->group('Setup', [
-                    $this->item('dashboard.school-years.workspace.index', 'School Years', ['dashboard.school-years.workspace.*'], 'school-year'),
+                    $this->item('dashboard.school-years.workspace.index', 'School years', ['dashboard.school-years.workspace.*'], 'school-year'),
                     $this->item('dashboard.departments.workspace.index', 'Academic structure', ['dashboard.departments.workspace.*', 'dashboard.programs.workspace.*'], 'structure'),
                     $this->item('dashboard.venues', 'Venues', ['dashboard.venues*'], 'building'),
                     $this->item('dashboard.proposal-process-templates.index', 'Approval routes', ['dashboard.proposal-process-templates*', 'dashboard.proposal-process-template-versions*'], 'route'),
@@ -91,9 +104,10 @@ class SidebarNavigation
             } else {
                 $groups[] = $this->group('Organization', [
                     $hasOrganizationPage
-                        ? $this->item('dashboard.organizations.show', 'Organization', ['dashboard.organizations.show'], 'profile', parameters: ['organization' => $organizationId])
+                        // The organization page leads to its roster, so it carries the roster badge when there is no roster list.
+                        ? $this->item('dashboard.organizations.show', 'Organization', ['dashboard.organizations.show'], 'profile', $showRosterList ? null : SidebarBadgeService::ROSTERS, ['organization' => $organizationId])
                         : null,
-                    $hasOfficerRosterAccess && (! $hasOrganizationPage || count($rosterOrganizationIds) > 1) ? $roster : null,
+                    $showRosterList ? $roster : null,
                 ]);
             }
 
@@ -113,12 +127,15 @@ class SidebarNavigation
             $groups = [
                 $this->group(null, [
                     $approvals,
+                    $venueSchedule,
+                    $mySpaces,
                     $latestHistoricalYear
                         ? $this->item('dashboard.events', 'Event history', ['dashboard.events*'], 'calendar', parameters: ['school_year' => $latestHistoricalYear->id])
                         : null,
                     $user->hasAnyRole(self::APPROVER_NOTIFICATION_ROLES)
                         ? $this->item('dashboard.notifications', 'Notifications', ['dashboard.notifications*'], 'bell')
                         : null,
+                    $this->item('account.show', 'My account', ['account.show'], 'person'),
                 ]),
                 $this->group('Organization', [$hasOfficerRosterAccess ? $roster : null]),
             ];
@@ -134,8 +151,8 @@ class SidebarNavigation
     {
         return $this->group('Student portal', [
             $this->item('portal', 'Portal home', ['portal'], 'home'),
-            $this->item('portal.profile', 'My profile', ['portal.profile*'], 'person'),
-            $this->item('portal.evaluations', 'Evaluations', ['portal.evaluations', 'portal.evaluation'], 'evaluation'),
+            $this->item('portal.profile', 'My profile', ['portal.profile*'], 'person', SidebarBadgeService::PROFILE),
+            $this->item('portal.evaluations', 'Evaluations', ['portal.evaluations', 'portal.evaluation'], 'evaluation', SidebarBadgeService::EVALUATIONS),
         ]);
     }
 

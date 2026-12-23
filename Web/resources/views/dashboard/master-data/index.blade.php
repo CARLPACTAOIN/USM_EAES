@@ -24,7 +24,7 @@
     <div class="admin-access-page" x-data="{ edit: @js((object) $initialEdit), showEditErrors: @js((bool) $failedEditRecord) }">
         <x-page-header title="Academic structure" :description="'Manage '.strtolower($label).'s by '.strtolower($parentLabel).'.'">
             <x-slot:actions>
-                <button type="button" class="btn btn-primary" data-modal-open="master-data-create">New {{ $label }}</button>
+                <button type="button" class="btn btn-primary" data-modal-open="master-data-create">New {{ strtolower($label) }}</button>
             </x-slot:actions>
         </x-page-header>
 

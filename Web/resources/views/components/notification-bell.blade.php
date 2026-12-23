@@ -1,5 +1,5 @@
 @props([
-    'summary' => ['unread_count' => 0, 'needs_action_count' => 0],
+    'summary' => ['unread_count' => 0],
     'items' => collect(),
     'variant' => 'desktop',
 ])

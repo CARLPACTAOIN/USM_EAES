@@ -157,7 +157,7 @@
                 </span>
                 <input type="text"
                        x-model="searchQuery"
-                       placeholder="Search workflows by name or description..."
+                       placeholder="Search approval routes"
                        aria-label="Search approval routes"
                        class="form-input workflow-search-input">
                 <button type="button"
@@ -256,7 +256,7 @@
                                 </span>
                                 @if($version->workflow_runs_count > 0)
                                     <span class="px-1.5 py-0.2 rounded-full text-2xs bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300 font-bold">
-                                        {{ $version->workflow_runs_count }} proposals
+                                        {{ $version->workflow_runs_count }} {{ Str::plural('proposal', $version->workflow_runs_count) }}
                                     </span>
                                 @endif
                             </button>
@@ -296,7 +296,7 @@
                                             </span>
                                             @if($version->workflow_runs_count > 0)
                                                 <span class="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-2xs font-bold text-sky-700 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-300">
-                                                    {{ $version->workflow_runs_count }} proposals using this version
+                                                    {{ $version->workflow_runs_count }} {{ Str::plural('proposal', $version->workflow_runs_count) }} using this version
                                                 </span>
                                             @endif
                                         </div>

@@ -39,6 +39,18 @@ class StudentProfileService
             ->exists();
     }
 
+    /** Whether every profile field needed to record the student's attendance is filled in. */
+    public function isComplete(User $user): bool
+    {
+        return $user->student_id_number
+            && $user->qr_code_value
+            && $user->year_level
+            && $user->college_id
+            && $user->department_id
+            && $user->program_id
+            && $user->organization_id;
+    }
+
     /**
      * Whether the student still has to confirm an organization for the active School Year
      * (PRD 1.2, 1.3: memberships are School-Year-specific). Returns that year, or null.

@@ -49,6 +49,7 @@ class OrganizerChecklistService
             'venue',
             'organizerParticipationScope',
             'workflowRun.approvalTrails.actor',
+            'workflowRun.approvalTrails.workflowTask',
             'workflowRun.revisionCycles.items',
             'workflowRun.tasks.assignedUser',
             'workflowRun.tasks.processStep.dependencies.prerequisiteStep',
@@ -142,7 +143,8 @@ class OrganizerChecklistService
      */
     private function assignee(ProposalWorkflowTask $task): array
     {
-        $role = str($task->assigned_role ?: 'institutional approver')->replace('_', ' ')->title()->toString();
+        $role = ProposalWorkflowAssignmentResolver::REVIEWER_ROLES[$task->assigned_role]
+            ?? str($task->assigned_role ?: 'institutional approver')->replace('_', ' ')->title()->toString();
         $scope = filled($task->assigned_scope)
             ? ' · '.str($task->assigned_scope)->replace('_', ' ')->title()->toString()
             : '';

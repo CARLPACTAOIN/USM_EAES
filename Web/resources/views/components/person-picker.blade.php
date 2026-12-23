@@ -14,7 +14,9 @@
     'name' => null,
     'queryName' => null,
     'query' => '',
-    'placeholder' => 'Search by name, email, or student ID',
+    'placeholder' => 'Search people',
+    // Shown under the label (unless the label already says it) so the searchable fields stay visible after typing starts (brief §2).
+    'hint' => 'Search by name, email, or student ID',
     'selected' => null,
     'invalid' => false,
     'labelClass' => 'sr-only',
@@ -29,6 +31,9 @@
     @endif
 
     <label for="{{ $id }}-input" class="{{ $labelClass }}">{{ $label }}</label>
+    @if($hint && $hint !== $label)
+        <p id="{{ $id }}-hint" class="person-picker-hint">{{ $hint }}</p>
+    @endif
 
     <div class="person-picker-search" x-show="!selected" @if($selected) x-cloak @endif>
         <span class="person-picker-icon" aria-hidden="true">
@@ -52,7 +57,7 @@
                aria-controls="{{ $id }}-listbox"
                :aria-expanded="open && results.length > 0 ? 'true' : 'false'"
                :aria-activedescendant="open && activeIndex > -1 ? optionId(activeIndex) : ''"
-               aria-describedby="{{ $id }}-status"
+               aria-describedby="{{ $hint && $hint !== $label ? $id.'-hint ' : '' }}{{ $id }}-status"
                placeholder="{{ $placeholder }}"
                autocomplete="off"
                @class(['form-input person-picker-input w-full', 'form-input-error' => $invalid])>

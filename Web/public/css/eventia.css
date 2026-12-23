@@ -50,7 +50,7 @@
     --color-sky-50: #eef5f0; --color-sky-100: #e4eee8; --color-sky-200: #c9dccf; --color-sky-300: #a9bfa4; --color-sky-700: #35584a; --color-sky-800: #2b4a3e; --color-sky-900: #1f382e;
     --color-emerald-50: #eef7ef; --color-emerald-100: #dff0e2; --color-emerald-500: #17693d; --color-emerald-600: #17693d; --color-emerald-700: #17693d;
     --color-green-50: #eef7ef; --color-green-600: #17693d;
-    --sidebar-w: 16.5rem;
+    --sidebar-w: 17rem;
 }
 
 /* ── Ground and type ──────────────────────────────────────── */
@@ -70,19 +70,38 @@ html { scrollbar-color: #a9bfa4 transparent; }
 .skip-link:focus { transform: none; }
 
 /* ── Shell: the canopy and its seam ───────────────────────── */
-.eaes-app-body .sidebar { display: flex; flex-direction: column; width: var(--sidebar-w); height: 100dvh; padding: 0; background: var(--canopy); border: 0; box-shadow: none; color: #fff; overflow: visible; }
+/* Height-aware density (Eventia-Design-Brief §1): every authorized link, the account and sign-out stay
+   visible together from 600px of viewport height. Budgets: brand + 11 links + 3 captions + account. */
+.eaes-app-body .sidebar {
+    --sb-brand: 88px; --sb-logo: 46px; --sb-item: 46px; --sb-cap: 38px; --sb-dock: 76px; --sb-font: .9375rem;
+    display: flex; flex-direction: column; width: var(--sidebar-w); height: 100vh; height: 100dvh; min-height: 0; padding: 0;
+    background: var(--canopy); border: 0; box-shadow: none; color: #fff; overflow: visible;
+}
+@media (max-height: 839px) { .eaes-app-body .sidebar { --sb-brand: 72px; --sb-logo: 40px; --sb-item: 42px; --sb-cap: 29px; --sb-dock: 62px; } }
+@media (max-height: 709px) { .eaes-app-body .sidebar { --sb-brand: 64px; --sb-logo: 36px; --sb-item: 39px; --sb-cap: 25px; --sb-dock: 58px; --sb-font: .875rem; } }
+@media (max-height: 639px) { .eaes-app-body .sidebar { --sb-brand: 58px; --sb-logo: 34px; --sb-item: 36px; --sb-cap: 22px; --sb-dock: 54px; } }
+/* 125% browser zoom on a 1280x720 laptop leaves ~576px: one more step keeps every destination visible. Items stay >= 32px. */
+@media (max-height: 599px) { .eaes-app-body .sidebar { --sb-brand: 50px; --sb-logo: 30px; --sb-item: 33px; --sb-cap: 20px; --sb-dock: 50px; } }
+@media (min-width: 1024px) and (max-height: 539px) and (pointer: fine) { .eaes-app-body .sidebar { --sb-brand: 44px; --sb-logo: 28px; --sb-item: 30px; --sb-cap: 18px; --sb-dock: 44px; --sb-font: .8125rem; } } /* very short desktop windows (≈500px): every destination still fits; pointer-only, so touch drawer sizes are unaffected */
 .sidebar-seam { position: absolute; top: 0; left: calc(100% - 1px); width: 14px; height: 100%; pointer-events: none; }
 .sidebar-seam path:first-child { fill: var(--canopy); }
 .sidebar-seam path:last-child { fill: none; stroke: var(--color-gold); stroke-width: 3px; vector-effect: non-scaling-stroke; }
-.sidebar-brand { display: flex; align-items: center; gap: 12px; padding: 26px 22px 22px; color: #fff; }
-.sidebar-brand span:first-child { display: grid; place-items: center; flex: none; width: 46px; height: 46px; border-radius: 8px; background: var(--color-surface-raised); }
-.sidebar-brand img { width: 38px; height: auto; }
+.sidebar-head { display: flex; flex: none; align-items: center; gap: 8px; min-height: var(--sb-brand); padding: env(safe-area-inset-top) 12px 0 22px; }
+.sidebar-brand { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; padding: 0; color: #fff; }
+.sidebar-brand > span:first-child { display: grid; place-items: center; flex: none; width: var(--sb-logo); height: var(--sb-logo); border-radius: 8px; background: var(--color-surface-raised); }
+.sidebar-brand img { width: calc(var(--sb-logo) - 8px); height: auto; }
 .sidebar-brand strong { display: block; font-size: 1.25rem; font-stretch: 112%; font-weight: 750; letter-spacing: -.03em; line-height: 1.1; }
 .sidebar-brand small { display: block; color: var(--color-sidebar-text); font-size: .75rem; line-height: 1.3; }
-.sidebar-scroll { flex: 1; min-height: 0; margin-right: -18px; padding: 4px 30px 16px 12px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #2f6148 transparent; }
-.sidebar-group { padding: 18px 12px 6px; color: #9dbca9; font-size: .8125rem; font-weight: 500; }
-.sidebar-group:first-child { padding-top: 4px; }
-.eaes-app-body .sidebar-link { position: relative; display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0; padding: 8px 12px; border: 0; border-radius: 6px; background: none; color: #e1ece3; font-size: .9375rem; font-weight: 500; box-shadow: none; transition: background-color 150ms, color 150ms; }
+.sidebar-brand abbr { text-decoration: none; }
+.sidebar-brand-short { display: none; }
+@media (max-height: 839px) { .sidebar-brand-full { display: none; } .sidebar-brand-short { display: inline; } }
+.sidebar-close { display: none; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 6px; color: var(--color-sidebar-text); }
+.sidebar-close:hover { background: var(--color-sidebar-active); color: #fff; }
+.eaes-app-body .sidebar .sidebar-scroll { flex: 1 1 auto; min-height: 0; margin-right: -18px; padding: 2px 30px 6px 12px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #2f6148 transparent; }
+.eaes-app-body .sidebar .sidebar-group { display: flex; align-items: flex-end; gap: 10px; height: var(--sb-cap); margin: 0; padding: 0 12px 6px; color: #a9c7b5; font-size: .75rem; font-weight: 600; line-height: 1; letter-spacing: .01em; }
+.eaes-app-body .sidebar .sidebar-group::after { content: ''; flex: 1; height: 1px; margin-bottom: 4px; background: rgba(255, 255, 255, .14); }
+.eaes-app-body .sidebar-link { position: relative; display: flex; align-items: center; gap: 11px; min-height: var(--sb-item); margin: 0; padding: 0 11px; border: 0; border-radius: 6px; background: none; color: #e1ece3; font-size: var(--sb-font); font-weight: 500; line-height: 1.25; box-shadow: none; transition: background-color 150ms, color 150ms; }
+.eaes-app-body .sidebar-link > span.flex-1 { min-width: 0; white-space: nowrap; }
 .eaes-app-body .sidebar-link::before,
 .eaes-app-body .sidebar-link::after { content: none; }
 .eaes-app-body .sidebar-link svg { flex: none; width: 20px; height: 20px; color: #9dbca9; }
@@ -93,19 +112,24 @@ html { scrollbar-color: #a9bfa4 transparent; }
 .eaes-app-body .sidebar-link-active::after { content: ''; position: absolute; top: 50%; right: -23px; z-index: 2; display: block; width: 11px; height: 11px; margin-top: -5.5px; border: 2px solid var(--canopy); background: var(--color-gold); transform: rotate(45deg); opacity: 1; inset-inline-start: auto; }
 .eaes-app-body .sidebar :focus-visible { outline-color: var(--color-gold); outline-offset: -3px; }
 .eaes-app-body .sidebar-count-badge { position: static; min-width: 24px; padding: 2px 7px; border: 0; border-radius: 12px; background: var(--color-gold); color: var(--color-text-primary); font-size: .75rem; font-weight: 700; line-height: 1.5; text-align: center; box-shadow: none; animation: none; }
-.sidebar-authority { padding: 0 22px 16px; }
-.sidebar-authority label { display: block; margin-bottom: 6px; color: #9dbca9; font-size: .8125rem; }
+.sidebar-authority { flex: none; padding: 0 16px 10px 22px; }
+.sidebar-authority label { display: block; margin-bottom: 4px; color: #a9c7b5; font-size: .75rem; font-weight: 600; }
 .sidebar-authority > div { display: flex; gap: 6px; }
-.sidebar-authority select { flex: 1; min-width: 0; min-height: 40px; padding: 0 10px; border: 1px solid #3d6c53; border-radius: 6px; background: var(--color-sidebar-active); color: #fff; font-size: .8125rem; }
+.sidebar-authority select { flex: 1; min-width: 0; min-height: 36px; padding: 0 8px; border: 1px solid #3d6c53; border-radius: 6px; background: var(--color-sidebar-active); color: #fff; font-size: .8125rem; }
 .sidebar-authority option { background: #fff; color: #11291c; }
-.sidebar-authority button { padding: 0 12px; border-radius: 6px; background: var(--color-surface-raised); color: var(--canopy); font-size: .8125rem; font-weight: 650; }
-.eaes-app-body .eaes-user-dock { position: static; display: flex; align-items: center; gap: 10px; padding: 14px 12px 14px 22px; border-top: 1px solid #23533a; background: none; }
+.sidebar-authority button { flex: none; min-height: 36px; padding: 0 10px; border-radius: 6px; background: var(--color-surface-raised); color: var(--canopy); font-size: .8125rem; font-weight: 650; }
+/* On short windows the label is read from the field, not shown, so the links keep their room. */
+@media (max-height: 709px) { .sidebar-authority label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
+.eaes-app-body .eaes-user-dock { position: static; display: flex; flex: none; align-items: center; gap: 10px; min-height: var(--sb-dock); padding: 0 10px env(safe-area-inset-bottom) 22px; border-top: 1px solid #23533a; background: none; backdrop-filter: none; }
 .eaes-user-dock > div { flex: 1; min-width: 0; }
 .eaes-user-dock p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .875rem; font-weight: 600; line-height: 1.35; }
 .eaes-user-dock p + p { color: var(--color-sidebar-text); font-size: .75rem; font-weight: 400; }
+.dock-account { display: block; padding: 6px 0; color: inherit; text-decoration: none; }
+.dock-account:hover p:first-of-type { text-decoration: underline; }
 .dock-signout { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 6px; color: var(--color-sidebar-text); }
 .dock-signout:hover { background: var(--color-sidebar-active); color: #fff; }
 .dock-signout svg { width: 20px; height: 20px; }
+html.drawer-open, html.drawer-open body { overflow: hidden; }
 .eaes-app-body .mobile-topbar { height: 56px; border-bottom: 3px solid var(--color-gold); background: var(--canopy); box-shadow: none; }
 .mobile-topbar img { width: 30px; padding: 2px; border-radius: 5px; background: var(--color-surface-raised); }
 .mobile-topbar strong { font-size: 1.0625rem; font-stretch: 112%; letter-spacing: -.02em; }
@@ -113,7 +137,17 @@ html { scrollbar-color: #a9bfa4 transparent; }
 @media (min-width: 1024px) { .eaes-app-body .main-content { margin-left: calc(var(--sidebar-w) + 12px); } }
 @media (max-width: 1023px) {
     .sidebar-seam, .eaes-app-body .sidebar-link-active::after { display: none; }
-    .sidebar-scroll { margin-right: 0; padding-right: 12px; }
+    /* Drawer: 44px touch rows, visible close button, one scrolling middle region. */
+    .eaes-app-body .sidebar { --sb-brand: 60px; --sb-item: 44px; --sb-cap: 26px; --sb-dock: 62px; --sb-logo: 38px; --sb-font: .9375rem; width: min(19rem, calc(100vw - 40px)); border-right: 3px solid var(--color-gold); }
+    .eaes-app-body .sidebar .sidebar-scroll { margin-right: 0; padding: 2px 12px 8px; }
+    .eaes-app-body .sidebar-link-active { box-shadow: inset 3px 0 0 var(--color-gold); }
+    .sidebar-head { padding-right: 8px; }
+    .sidebar-close { display: grid; }
+    .sidebar-brand-full { display: none; } .sidebar-brand-short { display: inline; }
+}
+@media (max-width: 1023px) and (max-height: 769px) { .eaes-app-body .sidebar { --sb-brand: 56px; --sb-cap: 21px; --sb-dock: 56px; --sb-logo: 34px; } }
+@media (max-width: 1023px) and (max-height: 699px) { .eaes-app-body .sidebar { --sb-brand: 54px; --sb-cap: 18px; --sb-dock: 54px; } }
+@media (max-width: 1023px) {
     .eaes-app-body .eaes-page-shell { padding-top: 1.5rem; }
     .mobile-tabs { position: fixed; inset: auto 0 0; z-index: 40; display: grid; grid-template-columns: repeat(3, 1fr); padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--color-border); background: #fff; }
     .mobile-tabs a { position: relative; display: grid; justify-items: center; gap: 2px; padding: 9px 4px 8px; color: var(--color-text-secondary); font-size: .75rem; font-weight: 550; }
@@ -583,9 +617,7 @@ section:has(> .task-card) { margin-bottom: 36px; }
 .disclosure[open] > summary::before { content: '\2212'; }
 .disclosure > summary { list-style: none; }
 .disclosure > summary::-webkit-details-marker { display: none; }
-.sidebar-authority > div { flex-wrap: wrap; }
-.sidebar-authority select { flex-basis: 100%; }
-.sidebar-authority button { min-height: 40px; }
+/* The authority switch is one row (field + short Use button) so it costs a single link's height. */
 
 /* ── Responsive refinements ───────────────────────────────── */
 .eaes-app-body .main-content h1 { font-size: clamp(1.75rem, 1.35rem + 1.3vw, 2.25rem); font-stretch: 112%; font-weight: 700; line-height: 1.15; }
@@ -918,3 +950,195 @@ a.status-nudge--link:focus-visible { outline: 2px solid var(--color-accent); out
 /* Returned for changes (organizer and participant editors, P6-03): the status earns the amber edge. */
 .eaes-app-body .card.revision-note { border-left: 4px solid var(--color-warning); }
 .revision-note h2 { color: var(--color-warning); }
+
+/* ── Notification panel (brief §2, UI-0012) ───────────────── */
+.notification-bell-header-actions { display: flex; flex: none; align-items: center; gap: 4px; }
+.notification-bell-close { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 6px; color: var(--color-text-secondary); }
+.notification-bell-close:hover { background: var(--color-surface-raised); color: var(--canopy); }
+/* Below the desktop layout the bell can sit anywhere in the page header, so the panel is placed
+   against the viewport instead of the bell: always fully on screen, list scrolling inside it. */
+@media (max-width: 1023px) {
+    .eaes-app-body .notification-bell-panel { position: fixed; top: 64px; right: 16px; left: auto; z-index: 45; display: flex; flex-direction: column; width: min(24rem, calc(100vw - 32px)); max-height: calc(100dvh - 80px - env(safe-area-inset-bottom)); }
+    .eaes-app-body .notification-bell-list { flex: 1 1 auto; min-height: 0; max-height: none; overscroll-behavior: contain; }
+    .eaes-app-body .notification-bell-filters { flex: none; flex-wrap: nowrap; overflow-x: auto; }
+}
+@media (max-width: 639px) {
+    .eaes-app-body .notification-bell-panel { left: 12px; right: 12px; width: auto; }
+    .eaes-app-body.has-mobile-tabs .notification-bell-panel { max-height: calc(100dvh - 80px - 64px - env(safe-area-inset-bottom)); }
+}
+@media (max-width: 419px) {
+    .eaes-app-body .notification-bell-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; overflow: visible; }
+    .eaes-app-body .notification-bell-filter { justify-content: center; min-height: 40px; }
+}
+
+/* ── Events list on phones (brief §2, UI-0020/0061) ───────── */
+.events-status-select { display: none; }
+@media (max-width: 639px) {
+    .eaes-app-body .events-status-row { display: none; }
+    .events-status-select { display: flex; align-items: center; gap: 10px; }
+    .events-status-select label { flex: none; color: var(--color-text-secondary); font-size: .875rem; font-weight: 600; }
+    .events-status-select select { flex: 1; min-width: 0; min-height: 44px; }
+}
+@media (max-width: 1023px) {
+    /* Stacked event cards: opening the event comes first, other actions share the next row. */
+    .eaes-app-body .events-table-card .event-actions-cell { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
+    .eaes-app-body .events-table-card .event-actions-cell > a.btn { order: -1; flex: 1 1 100%; min-height: 44px; justify-content: center; }
+    .eaes-app-body .events-table-card .event-primary-cta { display: flex; flex: 1 1 100%; flex-wrap: wrap; gap: 8px; }
+    .eaes-app-body .events-table-card .event-primary-cta:empty { display: none; }
+    .eaes-app-body .events-table-card .event-primary-cta > .btn { flex: 1 1 0; min-height: 44px; justify-content: center; }
+    .eaes-app-body .events-table-card .event-export-button { width: auto; min-height: 40px; }
+}
+
+/* ── Assign admin dialog (brief §2, UI-0051) ─────────────── */
+.assign-picker-label { display: block; margin-bottom: 6px; color: var(--color-text-secondary); font-size: .875rem; }
+.eaes-app-body .admin-access-assign-hint { color: var(--color-text-secondary); font-size: .8125rem; line-height: 1.45; }
+
+/* ── Review detail (brief §3) ─────────────────────────────── */
+.eaes-app-body .review-header .review-kicker { max-width: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0 0 8px; color: var(--color-text-secondary); font-size: .875rem; }
+.review-kicker-task { color: var(--canopy); font-weight: 650; }
+.review-kicker-kind::before { content: '·'; margin-right: 10px; color: var(--color-text-tertiary); }
+.eaes-app-body .review-header .review-org { margin-top: 8px; color: var(--color-text-primary); font-size: 1rem; }
+.eaes-app-body .review-header .review-context { max-width: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; margin-top: 4px; color: var(--color-text-secondary); font-size: .875rem; }
+@media (min-width: 1100px) { .eaes-app-body .review-layout { grid-template-columns: minmax(0, 1fr) minmax(18.5rem, 32%); gap: clamp(32px, 3.2vw, 56px); } }
+/* Narrow screens: a recorded decision belongs right under the heading; a pending one stays after the
+   evidence, reached by "Go to decision". */
+@media (max-width: 1099px) {
+    .eaes-app-body .review-layout { display: flex; flex-direction: column; gap: 24px; }
+    .eaes-app-body .review-layout > .review-panel { display: contents; }
+    .eaes-app-body .review-layout .decision-card.is-decided { order: -1; }
+    .eaes-app-body .review-layout > .review-panel > :not(.decision-card) { order: 1; }
+    .eaes-app-body .review-layout > .review-panel > .decision-card:not(.is-decided) { order: 1; }
+}
+.decision-outcome { margin-top: 10px; }
+.decision-outcome-label { color: var(--color-text-secondary); font-size: .8125rem; font-weight: 600; }
+.eaes-app-body .decision-outcome-value .badge { margin-top: 6px; padding: 4px 12px; font-size: 1rem; }
+.decision-outcome-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; margin: 14px 0 0; }
+.decision-outcome-facts dt { color: var(--color-text-secondary); font-size: .8125rem; }
+.decision-outcome-facts dd { margin: 2px 0 0; font-weight: 600; line-height: 1.4; }
+.decision-outcome-remarks { grid-column: 1 / -1; }
+.decision-outcome-remarks dd { font-weight: 400; }
+.decision-outcome.is-negative .decision-outcome-remarks dd { padding-left: 12px; border-left: 3px solid var(--color-destructive); font-weight: 500; }
+.decision-outcome-note { margin-top: 14px; color: var(--color-text-tertiary); font-size: .8125rem; }
+.route-progress { margin: -8px 0 14px; color: var(--color-text-secondary); font-size: .875rem; }
+.eaes-app-body .review-panel > .review-assignment { padding: 0; }
+.review-assignment > summary h2 { display: inline; }
+.trail-entry { padding: 14px 0; border-top: 1px solid var(--color-border); font-size: .9375rem; }
+.trail-entry:first-child { border-top: 0; padding-top: 4px; }
+.trail-entry-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.trail-entry-step { font-weight: 650; color: var(--color-text-primary); }
+.trail-entry-meta, .trail-entry-note { margin-top: 2px; color: var(--color-text-secondary); font-size: .875rem; }
+.trail-entry-target { margin-top: 6px; color: var(--color-destructive); font-size: .875rem; font-weight: 600; }
+.trail-entry-remarks { margin-top: 6px; color: var(--color-text-primary); }
+.trail-entry-ref { margin-top: 6px; color: var(--color-text-tertiary); font-size: .75rem; overflow-wrap: anywhere; }
+.review-change { padding: 2px 0 2px 14px; border-left: 3px solid var(--color-gold); }
+.review-change-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.review-change-request, .review-change-response { margin-top: 6px; color: var(--color-text-primary); font-size: .9375rem; }
+.review-change-request span, .review-change-response span { display: block; color: var(--color-text-secondary); font-size: .8125rem; font-weight: 600; }
+.review-change-diff > div { padding: 10px 0; border-top: 1px solid var(--color-border); font-size: .875rem; }
+.review-change-diff dt { font-weight: 600; }
+.review-change-diff dd { margin-top: 4px; overflow-wrap: anywhere; color: var(--color-text-secondary); }
+.review-change-diff dd.is-after { color: var(--color-text-primary); }
+/* One scrolling page: the decision column no longer scrolls inside itself (brief §3, nested scroll). */
+@media (min-width: 1100px) { .eaes-app-body .workflow-task-review .review-panel { position: static; max-height: none; overflow: visible; } }
+@media (min-width: 1024px) { .eaes-app-body .data-table td:is([data-label="Available"], [data-label="Decided"]) { white-space: nowrap; } }
+.approvals-tabs { margin-bottom: 0; }
+/* Event detail summary */
+.proposal-missing { color: var(--color-text-secondary); font-size: .875rem; line-height: 1.5; }
+.proposal-missing span { margin-right: 6px; color: var(--color-text-primary); font-weight: 600; }
+.participant-no-action { align-self: center; color: var(--color-text-tertiary); font-size: .8125rem; }
+/* Participants: one card, no box-in-box-in-box. Each organization is a row separated by a hairline. */
+.eaes-app-body #participants .proposal-modal-section { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.eaes-app-body #participants [wire\:key^="event-scope-"] { padding: 14px 0 0; border: 0; border-top: 1px solid var(--color-border); border-radius: 0; background: none; }
+.record-list > .record-more { padding: 12px 20px; }
+.record-more button { font: 600 .9375rem var(--font-sans); background: none; border: 0; cursor: pointer; padding: 6px 0; }
+@media (max-width: 639px) { .eaes-app-body .record-list .record { align-items: start; } }
+/* Home attention: kind labels in sentence case, not repeated all-caps warnings (brief UI-0010/0060). */
+.eaes-app-body .record-main .record-kind { text-transform: none; letter-spacing: 0; font-size: .8125rem; font-weight: 600; }
+.eaes-app-body .record[data-attention-kind="attendance_rules"] .record-kind,
+.eaes-app-body .record[data-attention-kind="assignment_failed"] .record-kind,
+.eaes-app-body .record[data-attention-kind="returned_proposal"] .record-kind { color: var(--color-warning); }
+/* Tab rows on phones: one swipeable line instead of a wrapped two- or three-row grid (brief UI-0050–0052, 0072).
+   The edge fade shows there is more; the current tab is scrolled into view by app.js. */
+@media (max-width: 639px) {
+    .eaes-app-body :is(nav, div[role="group"], div[role="tablist"]):has(> .view-tab) {
+        flex-wrap: nowrap; gap: 0 20px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin;
+        margin-inline: -16px; padding-inline: 16px; scroll-padding-inline: 16px;
+        mask-image: linear-gradient(to right, transparent 0, #000 16px, #000 calc(100% - 28px), transparent 100%);
+    }
+}
+/* Approval record rail: the status badge sits under the step name so names do not wrap in the narrow column. */
+.eaes-app-body .checklist-layout .route article > div:first-child { flex-direction: column; align-items: flex-start; gap: 6px; }
+/* Venue availability filters: on phones, date + times lead and the rest fold behind "More filters". */
+.availability-more-toggle { display: none; }
+@media (min-width: 640px) { .eaes-app-body .availability-more-fields { display: contents !important; } }
+@media (max-width: 639px) {
+    .eaes-app-body .availability-filters { grid-template-columns: 1fr 1fr; gap: 12px; }
+    .eaes-app-body .availability-filters .availability-date { grid-column: 1 / -1; }
+    .eaes-app-body .availability-more-toggle { grid-column: 1 / -1; display: inline-flex; align-items: center; gap: 8px; justify-self: start; min-height: 44px; padding: 0; border: 0; background: none; font: 600 .9375rem var(--font-sans); cursor: pointer; }
+    .eaes-app-body .availability-more-fields { grid-column: 1 / -1; display: grid; gap: 12px; }
+    .eaes-app-body .availability-filters .form-input { min-width: 0; }
+}
+@media (max-width: 639px) { .eaes-app-body .availability-filters + .mt-4 { margin-top: -44px; min-height: 44px; align-items: center; pointer-events: none; } .eaes-app-body .availability-filters + .mt-4 > * { pointer-events: auto; } }
+/* Account dock: name, then role; the email is a third line only when the window is tall (>= 840px). */
+.eaes-user-dock .dock-email { display: none; font-size: .6875rem; opacity: .85; }
+@media (min-height: 840px) { .eaes-app-body .eaes-user-dock .dock-email { display: block; } }
+.person-picker-hint { margin: 0 0 6px; color: var(--color-text-secondary); font-size: .8125rem; }
+/* Record rows on phones: content gets the full width; actions sit underneath instead of squeezing names. */
+@media (max-width: 639px) {
+    .eaes-app-body .admin-access-record-row { grid-template-columns: minmax(0, 1fr); }
+    .eaes-app-body .admin-access-record-row > .admin-access-record-actions { grid-row: auto; grid-column: 1; justify-self: start; display: flex; flex-wrap: wrap; gap: 8px; }
+    .eaes-app-body .admin-access-record-detail > div { display: flex; flex-wrap: wrap; gap: 0 6px; align-items: baseline; }
+}
+@media (max-width: 639px) { .eaes-app-body .admin-access-record-row .truncate { overflow: visible; white-space: normal; overflow-wrap: anywhere; text-overflow: clip; } }
+/* Events search uses the full row on phones; the 16rem width is for the desktop filter bar. */
+@media (max-width: 639px) { .eaes-app-body .events-search-inline { width: 100%; } .eaes-app-body .events-search-compact.max-w-64 { max-width: none; } }
+/* Events table: status notes wrap inside a capped Status column so Actions is never clipped at 1366–1440 px. */
+@media (min-width: 900px) {
+    .eaes-app-body .events-table-card .data-table td[data-label="Status"] { max-width: 11.5rem; }
+    .eaes-app-body .events-table-card .data-table td[data-label="Status"] .status-nudge { white-space: normal; align-items: flex-start; }
+}
+/* Active seam diamond, same position and look, drawn as box-shadow layers on a zero-size box at the link's edge.
+   Shadows are paint-only overflow, so the ornament no longer widens the sidebar's scrollable area (sidebar-regress "long"). */
+.eaes-app-body .sidebar-link-active::after {
+    right: 0; width: 0; height: 0; margin-top: 0; border: 0; background: none;
+    transform: rotate(45deg);
+    box-shadow: 12.37px -12.37px 0 3.5px var(--color-gold), 12.37px -12.37px 0 5.5px var(--canopy);
+}
+/* Attendance setup on phones: the rule and scanner components reuse modal body/section styles inside the section card,
+   which nested three padded boxes and cut off inputs. Flatten the outer two layers below 640px; the inner items keep their cards. */
+@media (max-width: 639px) {
+    .eaes-app-body #attendance { padding-inline: 12px; }
+    .eaes-app-body #attendance .proposal-modal-body { padding: 0; background: none; border: 0; box-shadow: none; }
+    .eaes-app-body #attendance .proposal-modal-section { padding: 12px 10px; }
+}
+/* Evaluation form: the sticky submit bar (~112px incl. the bottom nav offset) covered focused ratings (WCAG 2.4.11).
+   Scroll padding keeps focused and scrolled-to fields above it. */
+html:has(.portal-evaluation-actions) { scroll-padding-bottom: 136px; }
+/* Phones: small Access dialogs (revoke, edit organization, appointments, overrides) size to their content instead of
+   stretching to full height with a large empty gap; long ones still cap at the viewport and scroll in one body. */
+@media (max-width: 640px) {
+    dialog.proposal-modal.access-workspace-modal.modal-sm[data-modal] .proposal-modal-form { min-height: 0; max-height: calc(100dvh - 1rem); }
+}
+
+/* ── Itemized budget: real remove target; phone rows label every field above it ── */
+.eaes-app-body .budget-remove-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 32px; min-height: 32px; padding: 0 6px; border-radius: 8px; color: var(--color-destructive); font-size: 1.125rem; font-weight: 700; line-height: 1; }
+.eaes-app-body .budget-remove-btn:hover { background: var(--color-destructive-light, #fdecec); }
+.eaes-app-body .budget-remove-btn:focus-visible { outline: 2px solid var(--color-focus, var(--color-primary)); outline-offset: 2px; }
+.eaes-app-body .budget-remove-text { display: none; font-size: .875rem; }
+.eaes-app-body table.budget-items-table.is-record tbody td,
+.eaes-app-body table.budget-items-table.is-record tbody td:first-child { display: block; padding: 4px 0; font-size: inherit; }
+.eaes-app-body table.budget-items-table.is-record tbody td[data-label]::before { display: block; margin-bottom: 4px; color: var(--color-text-secondary); font-size: .8125rem; font-weight: 600; }
+.eaes-app-body table.budget-items-table.is-record tbody td:first-child[data-label]::before { content: attr(data-label); }
+.eaes-app-body table.budget-items-table.is-record tbody td:last-child { padding-top: 8px; text-align: right; }
+.eaes-app-body table.budget-items-table.is-record tbody td:last-child::before { content: none; }
+.eaes-app-body table.budget-items-table.is-record .budget-remove-btn { min-height: 44px; padding: 0 12px; border: 1px solid var(--color-border); font-size: 1rem; }
+.eaes-app-body table.budget-items-table.is-record .budget-remove-text { display: inline; }
+.eaes-app-body table.budget-items-table.is-record tfoot, .eaes-app-body table.budget-items-table.is-record tfoot tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; width: 100%; }
+.eaes-app-body table.budget-items-table.is-record tfoot tr { padding: 12px 16px; }
+.eaes-app-body table.budget-items-table.is-record tfoot :is(th, td) { display: inline; width: auto; padding: 0; border: 0; text-align: left; }
+.eaes-app-body table.budget-items-table.is-record tfoot td::before { content: none; }
+.eaes-app-body table.budget-items-table.is-record tfoot td[colspan] { flex-basis: 100%; }
+
+/* Building headings inside the venue availability table. */
+.eaes-app-body .data-table .table-group-row th { padding-block: 10px; background: var(--color-surface-raised); color: var(--color-text-primary); white-space: normal; }
+@media (max-width: 767px) { .eaes-app-body .data-table .table-group-row th { display: block; } }

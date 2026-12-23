@@ -486,7 +486,7 @@ class WebPortalTest extends TestCase
 
     private function confirmVenueForEvent(Event $event, string $name = 'USM Auditorium'): Venue
     {
-        $venue = Venue::create([
+        $venue = Venue::factory()->create([
             'name' => $name,
             'campus_location' => 'Main Campus',
             'managing_office' => 'Campus Facilities Office',
@@ -740,6 +740,90 @@ class WebPortalTest extends TestCase
             ->test(NotificationSidebarBadge::class, ['type' => 'home'])
             ->assertSee('sidebar-count-warning', false)
             ->assertSee('3 items waiting for you');
+
+        // The Events badge covers the same items; none of them are approval tasks.
+        $this->assertSidebarBadge($admin, 'events', 3);
+        $this->assertSidebarBadge($admin, 'approvals', 0);
+
+        Livewire::actingAs($admin->fresh())
+            ->test(EventAttendanceRules::class, ['eventId' => $submitted->id])
+            ->set('eventLateCutoffMin', '15')
+            ->call('saveEventCutoff')
+            ->assertDispatched('notifications-updated');
+        $this->assertSidebarBadge($admin, 'events', 2);
+    }
+
+    public function test_events_badge_is_not_capped(): void
+    {
+        $h = $this->createHierarchy();
+        $admin = $this->createAdmin('Society Admin', $h['org']);
+
+        foreach (range(1, 8) as $number) {
+            Event::create([
+                'organization_id' => $h['org']->id,
+                'school_year_id' => $h['schoolYear']->id,
+                'title' => 'Needs rules '.$number,
+                'status' => 'approved',
+                'start_date' => today()->addDays(7),
+                'end_date' => today()->addDays(7),
+            ]);
+        }
+
+        $this->assertSidebarBadge($admin, 'events', 8);
+    }
+
+    public function test_unlinked_scans_badge_counts_only_pending_scans_of_the_officers_own_organization(): void
+    {
+        $h = $this->createHierarchy();
+        $admin = $this->createAdmin('Society Admin', $h['org']);
+        $otherOrg = Organization::create(['college_id' => $h['college']->id, 'name' => 'Other Society', 'acronym' => 'OS', 'type' => 'society']);
+        $event = Event::create([
+            'organization_id' => $h['org']->id,
+            'title' => 'Badge Event',
+            'status' => 'approved',
+            'start_date' => today(),
+            'end_date' => today(),
+        ]);
+        $links = collect([[$h['org'], 'pending'], [$h['org'], 'pending'], [$h['org'], 'flagged'], [$otherOrg, 'pending']])
+            ->map(fn (array $row, int $index) => PendingStudentLink::create([
+                'event_id' => $event->id,
+                'organization_id' => $row[0]->id,
+                'qr_code_value' => 'BADGE-QR-'.$index,
+                'status' => $row[1],
+            ]));
+
+        $this->assertSidebarBadge($admin, 'unlinked_scans', 2);
+        // The LSG and OSA lists include these scans, but the organization's officers act on them.
+        $lsg = Organization::create(['college_id' => $h['college']->id, 'name' => 'CEIT LSG', 'acronym' => 'LSG', 'type' => 'lsg']);
+        $this->assertSidebarBadge($this->createAdmin('LSG Admin', $lsg), 'unlinked_scans', 0);
+        $this->assertSidebarBadge($this->createAdmin('Super Admin (OSA)'), 'unlinked_scans', 0);
+
+        Livewire::actingAs($admin->fresh())->test(PendingQrLinks::class)
+            ->call('flagLink', $links->first()->id)
+            ->assertDispatched('pending-qr-link-flagged');
+        $this->assertSidebarBadge($admin, 'unlinked_scans', 1);
+    }
+
+    public function test_student_badges_count_open_evaluations_and_an_unfinished_profile(): void
+    {
+        $h = $this->createHierarchy();
+        $student = $this->createStudent($h['org']);
+        $event = $this->createExportableEvent($h['org'], $student);
+        $this->travelTo(today()->setTime(9, 0));
+
+        $this->assertSidebarBadge($student, 'evaluations', 0);
+        Evaluation::where('event_id', $event->id)->delete();
+        $this->assertSidebarBadge($student, 'evaluations', 1);
+        $this->assertSidebarBadge($student, 'profile', 1);
+
+        $student->forceFill(['student_id_number' => '23-10001', 'qr_code_value' => 'BADGE-STUDENT-QR'])->save();
+        // Complete, but the School Year's organization is still unconfirmed.
+        $this->assertSidebarBadge($student, 'profile', 1);
+        $this->createMembership($student, $h, '3rd_year');
+        $this->assertSidebarBadge($student, 'profile', 0);
+
+        $this->travelTo(today()->setTime(13, 0));
+        $this->assertSidebarBadge($student, 'evaluations', 0);
     }
 
     public function test_home_lists_osa_approval_tasks_and_assignment_failures(): void
@@ -803,6 +887,9 @@ class WebPortalTest extends TestCase
 
         $items = app(HomeAttentionService::class)->itemsFor($osa->fresh());
         $this->assertEqualsCanonicalizing(['approval_task', 'assignment_failed'], $items->pluck('kind')->all());
+        $this->assertSidebarBadge($osa, 'approvals', 1);
+        $this->assertSidebarBadge($osa, 'events', 0);
+        $this->assertSidebarBadge($admin, 'approvals', 0);
 
         $this->actingAs($osa)
             ->get(route('dashboard'))
@@ -832,6 +919,23 @@ class WebPortalTest extends TestCase
             ->post($failure['dismiss_url'])
             ->assertRedirect(route('dashboard'));
         $this->assertSame(['approval_task'], app(HomeAttentionService::class)->itemsFor($osa->fresh())->pluck('kind')->all());
+
+        // A paused task needs OSA to reassign it; deciding or reassigning clears the badge.
+        $osaTask->update(['status' => ProposalWorkflowTask::STATUS_PAUSED, 'metadata' => array_merge($osaTask->metadata ?? [], ['eligibility' => ['paused' => true]])]);
+        $this->assertTrue($osaTask->fresh()->needsReassignment());
+        $this->assertSidebarBadge($osa, 'approvals', 1);
+        $osaTask->update(['status' => ProposalWorkflowTask::STATUS_APPROVED]);
+        $this->assertSidebarBadge($osa, 'approvals', 0);
+    }
+
+    private function assertSidebarBadge(User $user, string $type, int $count): void
+    {
+        $badge = Livewire::actingAs($user->fresh())->test(NotificationSidebarBadge::class, ['type' => $type])
+            ->assertViewHas('count', $count);
+
+        $count > 0
+            ? $badge->assertSee($count.($count === 1 ? ' item' : ' items').' waiting for you')
+            : $badge->assertDontSee('sidebar-count-badge');
     }
 
     public function test_livewire_notification_bell_marks_items_read_without_page_redirect(): void
@@ -1549,6 +1653,7 @@ class WebPortalTest extends TestCase
 
     public function test_mixed_evaluation_form_collects_validates_and_reports_both_question_types(): void
     {
+        config(['services.eaes.evaluation_min_responses' => 1]); // Arithmetic only; see EvaluationConfidentialityTest.
         $h = $this->createHierarchy();
         $student = $this->createStudent($h['org']);
         $admin = $this->createAdmin('Society Admin', $h['org']);
@@ -1583,11 +1688,12 @@ class WebPortalTest extends TestCase
         $this->assertEquals(['rating' => 4], $evaluation->section_scores);
         $this->assertSame(['improve' => '5'], $evaluation->text_answers);
 
+        $this->travel(2)->days(); // Results are released once evaluation closes.
         $analytics = app(EventAnalyticsService::class);
         $summary = $analytics->summary($event)['evaluations'];
         $this->assertEquals(4, $summary['average_rating']);
         $this->assertSame(['rating', 'pace'], collect($summary['category_averages'])->pluck('key')->all());
-        $this->assertSame('5', $analytics->textAnswersForEvent($event)->first()['answers'][0]['answer']);
+        $this->assertSame('5', $analytics->textAnswersForEvent($event)->first()['answers'][0]);
 
         $rows = EventExportData::build($event, $admin)['evaluation_rows'];
         $this->assertSame(['Question', 'Result'], $rows[0]);
@@ -2546,8 +2652,8 @@ class WebPortalTest extends TestCase
             ->assertSee('Evaluation questions')
             ->assertSee('Activity relevance')
             ->assertSee('Facilitator quality')
-            ->assertSee('Start time')
-            ->assertSee('End time')
+            // Event days carry the times; separate Start/End rows were dropped as duplicates (Eventia UI pass 2026-12-19).
+            ->assertDontSee('<dt class="proposal-detail-label">Start time</dt>', false)
             ->assertSee('D1:')
             ->assertSee('8:00 AM - 12:00 PM');
     }
@@ -2924,7 +3030,7 @@ class WebPortalTest extends TestCase
 
         $h = $this->createHierarchy();
         $societyAdmin = $this->createAdmin('Society Admin', $h['org']);
-        $venue = Venue::create([
+        $venue = Venue::factory()->create([
             'name' => 'USM Auditorium',
             'campus_location' => 'Main Campus',
             'managing_office' => 'Campus Facilities Office',
@@ -5211,6 +5317,8 @@ class WebPortalTest extends TestCase
 
     public function test_event_export_payload_uses_event_specific_evaluation_questions(): void
     {
+        $this->travelTo(today()->setTime(20, 0)); // Yesterday's event has closed its evaluation at any real run time.
+        config(['services.eaes.evaluation_min_responses' => 1]); // Arithmetic only; see EvaluationConfidentialityTest.
         $h = $this->createHierarchy();
         $student = $this->createStudent($h['org']);
         $admin = $this->createAdmin('Society Admin', $h['org']);
@@ -5233,6 +5341,8 @@ class WebPortalTest extends TestCase
 
     public function test_evaluation_export_preserves_questions_with_matching_labels(): void
     {
+        $this->travelTo(today()->setTime(20, 0)); // Yesterday's event has closed its evaluation at any real run time.
+        config(['services.eaes.evaluation_min_responses' => 1]); // Arithmetic only; see EvaluationConfidentialityTest.
         $h = $this->createHierarchy();
         $student = $this->createStudent($h['org']);
         $admin = $this->createAdmin('Society Admin', $h['org']);

@@ -35,14 +35,7 @@ class PortalController extends Controller
         $yearToConfirm = $profiles->schoolYearAwaitingConfirmation($user);
 
         // Profile completion check
-        $profileComplete = $user->student_id_number
-            && $user->qr_code_value
-            && $user->year_level
-            && $user->college_id
-            && $user->department_id
-            && $user->program_id
-            && $user->organization_id
-            && ! $yearToConfirm;
+        $profileComplete = $profiles->isComplete($user) && ! $yearToConfirm;
 
         $pendingEvalEvents = $this->evaluationCollections($user)['pendingEvalEvents'];
 
@@ -185,7 +178,7 @@ class PortalController extends Controller
     public function evaluation(Request $request, $eventId)
     {
         $user = $request->user();
-        $event = Event::with(['eventDays', 'evaluationFormVersion'])->findOrFail($eventId);
+        $event = Event::with(['eventDays', 'evaluationFormVersion'])->visibleTo(null)->findOrFail($eventId);
 
         // Check if already submitted
         $existing = Evaluation::where('event_id', $eventId)
@@ -228,7 +221,7 @@ class PortalController extends Controller
         }
 
         $eventId = $request->input('event_id');
-        $event = Event::with(['eventDays', 'evaluationFormVersion'])->findOrFail($eventId);
+        $event = Event::with(['eventDays', 'evaluationFormVersion'])->visibleTo(null)->findOrFail($eventId);
         // Attendance, window, and duplicate checks shared with the API (walkthrough F-075, F-076);
         // checked before the answers so a closed window is reported as closed.
         if ($refusal = EvaluationEligibility::refusal($event, $user)) {
@@ -259,19 +252,7 @@ class PortalController extends Controller
 
     private function evaluationCollections(User $user): array
     {
-        $attendedEventIds = AttendanceRecord::where('student_id', $user->id)
-            ->pluck('event_id')
-            ->unique();
-
-        $evaluatedEventIds = Evaluation::where('student_id', $user->id)
-            ->pluck('event_id')
-            ->unique();
-
-        $eventsNeedingEvaluation = Event::whereIn('id', $attendedEventIds)
-            ->whereNotIn('id', $evaluatedEventIds)
-            ->with(['eventDays', 'evaluationFormVersion'])
-            ->orderByDesc('start_date')
-            ->get();
+        $eventsNeedingEvaluation = EvaluationEligibility::unansweredEvents($user);
 
         $pendingEvalEvents = $eventsNeedingEvaluation
             ->filter(fn (Event $event): bool => EvaluationWindow::isOpen($event))

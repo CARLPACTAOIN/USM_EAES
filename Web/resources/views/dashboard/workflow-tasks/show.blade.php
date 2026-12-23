@@ -43,23 +43,33 @@
 
     <div class="space-y-4">
         <div>
-        <x-breadcrumb :items="[
+        <x-breadcrumb back="0" :items="[
             ['label' => 'Approvals', 'url' => \App\Support\Navigation\Breadcrumbs::back('dashboard.workflow-tasks.index')],
             \App\Support\Navigation\Breadcrumbs::event($event, auth()->user()),
             ['label' => $task->title],
         ]" />
-        <header class="page-header">
+        {{-- The event is the heading; the task is named once, as context (Eventia-Design-Brief §3.2). --}}
+        <header class="page-header review-header">
             <div>
-                <h1>{{ $task->title }}</h1>
-                @if($participationScope)
-                    <p>{{ $participant }} participating in <x-event-workspace-title :event="$event" /> by {{ $organizer }}</p>
-                @else
-                    <p><x-event-workspace-title :event="$event" /> · {{ $organizer }}</p>
-                @endif
-                <p class="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <span>{{ $stepRole }}</span>
+                <p class="review-kicker">
+                    <span class="review-kicker-task">{{ $task->title }}</span>
+                    <span class="review-kicker-kind">{{ $participationScope ? 'Participant approval' : 'Organizer proposal' }}</span>
                     <span class="badge {{ $taskStatusClass($task->status) }}">{{ $task->needsReassignment() ? 'Paused: needs reassignment' : $taskStatusLabel($task->status) }}</span>
+                </p>
+                <h1>{{ $event->title ?: 'Untitled proposal' }}</h1>
+                <p class="review-org">
+                    @if($participationScope)
+                        {{ $participant }}, participating in an event organized by {{ $organizer }}
+                    @else
+                        {{ $organizer }}
+                    @endif
+                </p>
+                <p class="review-context">
+                    <span>{{ $stepRole }}</span>
                     <span>{{ $task->available_at ? 'Available since '.$task->available_at->format('M d, Y g:i A') : 'Awaiting prerequisites' }}</span>
+                    @if($eventRecordUrl = app(\App\Services\EventAccessGuard::class)->workspaceUrl($event, auth()->user()))
+                        <a class="text-link" href="{{ $eventRecordUrl }}">Event record</a>
+                    @endif
                 </p>
             </div>
             <div class="page-header-actions">
@@ -79,28 +89,49 @@
         <div class="review-layout workflow-task-review">
             <div class="space-y-6">
                 @if($revisionCycle)
-                    <section class="card p-5" aria-labelledby="revision-context-heading">
+                    @php
+                        $presentedChanges = app(\App\Support\ProposalRevisionChangePresenter::class)->present($revisionCycle->changes);
+                        // Once every item has an answer, the answer leads and the original request folds away.
+                        $allAnswered = $revisionCycle->items->isNotEmpty() && $revisionCycle->items->every(fn ($item) => filled($item->organizer_response));
+                    @endphp
+                    <section class="card p-5 review-changes" aria-labelledby="revision-context-heading">
                         <h2 id="revision-context-heading" class="font-semibold text-(--color-text-primary)">What changed</h2>
-                        <p class="mt-2 text-sm text-(--color-text-secondary)">{{ $revisionCycle->overall_remarks }}</p>
-                        <div class="mt-4 space-y-3">
+                        @if(! $allAnswered && filled($revisionCycle->overall_remarks))
+                            <p class="mt-2 text-sm text-(--color-text-secondary)">{{ $revisionCycle->overall_remarks }}</p>
+                        @endif
+                        <div class="mt-3 space-y-3">
                             @foreach($revisionCycle->items as $item)
-                                <article class="rounded-md border border-(--color-border) p-3 text-sm">
-                                    <p class="font-semibold ">{{ $item->target_label }} · {{ str($item->status)->replace('_', ' ')->title() }}</p>
-                                    @if($item->item_note)<p class="mt-1 text-(--color-text-secondary)">Requested: {{ $item->item_note }}</p>@endif
-                                    @if($item->organizer_response)<p class="mt-1 text-slate-700">Organizer response: {{ $item->organizer_response }}</p>@endif
+                                <article class="review-change">
+                                    <p class="review-change-head"><strong>{{ $item->target_label }}</strong> <span class="badge badge-neutral">{{ str($item->status)->replace('_', ' ')->title() }}</span></p>
+                                    @if(! $allAnswered && $item->item_note)
+                                        <p class="review-change-request"><span>Requested</span> {{ $item->item_note }}</p>
+                                    @endif
+                                    @if($item->organizer_response)
+                                        <p class="review-change-response"><span>Organizer response</span> {{ $item->organizer_response }}</p>
+                                    @endif
                                 </article>
                             @endforeach
                         </div>
-                        @php($presentedChanges = app(\App\Support\ProposalRevisionChangePresenter::class)->present($revisionCycle->changes))
-                        @if($presentedChanges !== [])
+                        @if($allAnswered && (filled($revisionCycle->overall_remarks) || $revisionCycle->items->contains(fn ($item) => filled($item->item_note))))
                             <details class="disclosure mt-4">
+                                <summary>Original request</summary>
+                                <div class="mt-3 space-y-2 text-sm text-(--color-text-secondary)">
+                                    @if(filled($revisionCycle->overall_remarks))<p>{{ $revisionCycle->overall_remarks }}</p>@endif
+                                    @foreach($revisionCycle->items as $item)
+                                        @if($item->item_note)<p><strong class="text-(--color-text-primary)">{{ $item->target_label }}:</strong> {{ $item->item_note }}</p>@endif
+                                    @endforeach
+                                </div>
+                            </details>
+                        @endif
+                        @if($presentedChanges !== [])
+                            <details class="disclosure mt-2">
                                 <summary>What the organizer changed <span>({{ count($presentedChanges) }})</span></summary>
-                                <dl class="mt-3 space-y-2 text-xs text-slate-700">
+                                <dl class="mt-3 review-change-diff">
                                     @foreach($presentedChanges as $change)
-                                        <div class="rounded border border-slate-200 p-2">
-                                            <dt class="font-semibold">{{ $change['label'] }}</dt>
-                                            <dd class="mt-1 break-words">Before: {{ $change['before'] }}</dd>
-                                            <dd class="break-words">After: {{ $change['after'] }}</dd>
+                                        <div>
+                                            <dt>{{ $change['label'] }}</dt>
+                                            <dd>Before: {{ $change['before'] }}</dd>
+                                            <dd class="is-after">After: {{ $change['after'] }}</dd>
                                         </div>
                                     @endforeach
                                 </dl>
@@ -347,32 +378,27 @@
 
                     <div class="mt-4 space-y-3">
                         @forelse($task->workflowRun->approvalTrails as $trail)
-                            <div class="rounded-md border border-(--color-border) p-3 text-sm">
-                                <div class="flex items-start justify-between gap-3">
-                                    <div class="flex items-center gap-2">
-                                        <span class="badge {{ in_array($trail->decision, [$decisionApproved, $decisionNotRequired], true) ? 'badge-approved' : 'badge-pending' }}">
-                                            {{ str($trail->decision)->replace('_', ' ')->title() }}
-                                        </span>
-                                        <p class="font-semibold text-(--color-text-primary)">{{ $trail->reference_id }}</p>
-                                    </div>
-                                    <span class="text-xs text-(--color-text-tertiary)">{{ $trail->decided_at?->format('M d, Y g:i A') }}</span>
+                            {{-- Step, decision, person and time lead; the reference ID is kept as a secondary detail. --}}
+                            <div class="trail-entry">
+                                <div class="trail-entry-head">
+                                    <p class="trail-entry-step">{{ $trail->workflowTask?->title ?? str($trail->assigned_role ?: 'Approver')->replace('_', ' ')->title() }}</p>
+                                    <span class="badge {{ in_array($trail->decision, [$decisionApproved, $decisionNotRequired], true) ? 'badge-approved' : ($trail->decision === $decisionRejected ? 'badge-rejected' : 'badge-pending') }}">
+                                        {{ str($trail->decision)->replace('_', ' ')->title() }}
+                                    </span>
                                 </div>
-                                <p class="mt-1 text-xs text-(--color-text-tertiary)">
-                                    Decided by {{ data_get($trail->metadata, 'actor_kind') === 'system' ? 'System' : ($trail->actor?->name ?? 'System') }} &bull; Role: {{ str($trail->assigned_role ?: 'Approver')->replace('_', ' ')->title() }}
+                                <p class="trail-entry-meta">
+                                    {{ data_get($trail->metadata, 'actor_kind') === 'system' ? 'System' : ($trail->actor?->name ?? 'System') }} · {{ str($trail->assigned_role ?: 'Approver')->replace('_', ' ')->title() }} · {{ $trail->decided_at?->format('M d, Y g:i A') }}
                                 </p>
                                 @if($reason = data_get($trail->metadata, 'actor_kind') === 'submission'
                                      ? \App\Models\ProposalProcessStep::PRESIDENT_SUBMISSION_APPROVAL_LABEL
                                      : \App\Models\ProposalProcessStep::notRequiredLabel(data_get($trail->metadata, 'reason')))
-                                    <p class="mt-1 text-xs text-(--color-text-secondary)">{{ $reason }}</p>
+                                    <p class="trail-entry-note">{{ $reason }}</p>
                                 @endif
                                 @if(data_get($trail->metadata, 'revision_target.label'))
-                                    <p class="mt-2 text-xs font-semibold text-rose-700">
-                                        Target for correction: {{ data_get($trail->metadata, 'revision_target.label') }}
-                                    </p>
+                                    <p class="trail-entry-target">Target for correction: {{ data_get($trail->metadata, 'revision_target.label') }}</p>
                                 @endif
-                                <p class="mt-2 text-(--color-text-secondary)">
-                                    {{ $trail->remarks ?: 'No remarks provided.' }}
-                                </p>
+                                <p class="trail-entry-remarks">{{ $trail->remarks ?: 'No remarks provided.' }}</p>
+                                <p class="trail-entry-ref">Reference {{ $trail->reference_id }}</p>
                             </div>
                         @empty
                             <p class="text-sm text-(--color-text-secondary)">No approval trail decisions recorded yet.</p>
@@ -401,8 +427,25 @@
             </div>
 
             <aside class="review-panel">
-                <section class="card p-5" aria-labelledby="decision-controls-heading">
+                <section @class(['card p-5 decision-card', 'is-decided' => $statusCompleted && ! $canDecide]) aria-labelledby="decision-controls-heading">
                     <h2 id="decision-controls-heading" class="font-semibold text-(--color-text-primary)">Your decision</h2>
+
+                    @if($venueOverlaps !== null)
+                        <div @class(['proposal-notice mt-4 text-sm', 'proposal-notice--warning' => $venueOverlaps !== [], 'proposal-notice--plain' => $venueOverlaps === []])>
+                            @if($venueOverlaps === [])
+                                <strong>No other recorded events at this time</strong>
+                            @else
+                                <strong>Other events use this venue at this time</strong>
+                                <ul>
+                                    @foreach($venueOverlaps as $overlap)
+                                        <li>{{ $overlap['when'] }}: {{ $overlap['event'] }}. {{ $overlap['status'] }}.</li>
+                                    @endforeach
+                                </ul>
+                                <p>Approved events include one hour before and after for setup and cleanup.</p>
+                            @endif
+                            <p>Eventia shows recorded events only. The decision is yours.</p>
+                        </div>
+                    @endif
 
                     @if($canDecide)
                         <form method="POST" action="{{ route('dashboard.workflow-tasks.decide', $task) }}" class="decision" x-data="{ outcome: @js(old('decision', '')), targets: @js(old('revision_targets.2.target') ? 3 : (old('revision_targets.1.target') ? 2 : 1)) }">
@@ -477,30 +520,17 @@
                             @endif
                         </div>
                     @elseif($statusCompleted)
-                        <div class="mt-3 rounded-md border border-emerald-200 bg-emerald-50/70 p-4 text-sm text-emerald-900">
-                            <div class="flex items-center justify-between">
-                                <p class="font-semibold">Decision completed</p>
-                                <span class="badge {{ $taskStatusClass($task->status) }}">
-                                    {{ $task->needsReassignment() ? 'Paused: needs reassignment' : $taskStatusLabel($task->status) }}
-                                </span>
-                            </div>
-                            <dl class="mt-3 space-y-2 text-xs">
-                                <div>
-                                    <dt class="font-semibold text-emerald-800">Decided by</dt>
-                                    <dd>{{ $task->decidedBy?->name ?? $task->assignedUser?->name ?? 'Approver' }}</dd>
-                                </div>
-                                <div>
-                                    <dt class="font-semibold text-emerald-800">Recorded at</dt>
-                                    <dd>{{ $task->decided_at?->format('M d, Y g:i A') ?? $task->completed_at?->format('M d, Y g:i A') ?? 'N/A' }}</dd>
-                                </div>
-                                <div>
-                                    <dt class="font-semibold text-emerald-800">Remarks</dt>
-                                    <dd class="italic">{{ $task->remarks ?: 'No remarks provided.' }}</dd>
-                                </div>
-                            </dl>
-                            <p class="mt-3 text-xs text-emerald-700">
-                                This approval task is complete and recorded in the approval trail.
+                        <div @class(['decision-outcome', 'is-negative' => in_array($task->status, [\App\Models\ProposalWorkflowTask::STATUS_REJECTED, \App\Models\ProposalWorkflowTask::STATUS_REVISION_REQUESTED], true)])>
+                            <p class="decision-outcome-label">Decision completed</p>
+                            <p class="decision-outcome-value">
+                                <span class="badge {{ $taskStatusClass($task->status) }}">{{ $task->needsReassignment() ? 'Paused: needs reassignment' : $taskStatusLabel($task->status) }}</span>
                             </p>
+                            <dl class="decision-outcome-facts">
+                                <div><dt>Decided by</dt><dd>{{ $task->decidedBy?->name ?? $task->assignedUser?->name ?? 'Approver' }}</dd></div>
+                                <div><dt>Recorded at</dt><dd>{{ $task->decided_at?->format('M d, Y g:i A') ?? $task->completed_at?->format('M d, Y g:i A') ?? 'N/A' }}</dd></div>
+                                <div class="decision-outcome-remarks"><dt>Remarks</dt><dd>{{ $task->remarks ?: 'No remarks provided.' }}</dd></div>
+                            </dl>
+                            <p class="decision-outcome-note">This approval task is complete and recorded in the approval trail.</p>
                         </div>
                     @elseif($isInspecting)
                         <div class="mt-3 rounded-md border border-sky-200 bg-sky-50/70 p-4 text-sm text-sky-900">
@@ -517,7 +547,10 @@
                 </section>
 
                 <section aria-labelledby="workflow-process-rail-heading">
+                    @php($routeTasks = $task->workflowRun->tasks)
+                    @php($routeDone = $routeTasks->filter(fn ($t) => in_array($t->status, [\App\Models\ProposalWorkflowTask::STATUS_APPROVED, \App\Models\ProposalWorkflowTask::STATUS_NOT_REQUIRED], true))->count())
                     <h2 id="workflow-process-rail-heading">Approval steps</h2>
+                    @if($routeTasks->isNotEmpty())<p class="route-progress">{{ $routeDone }} of {{ $routeTasks->count() }} done</p>@endif
                     <ol class="route" role="list">
                         @forelse($task->workflowRun->tasks as $checkTask)
                             <li @class(['is-done' => in_array($checkTask->status, [\App\Models\ProposalWorkflowTask::STATUS_APPROVED, \App\Models\ProposalWorkflowTask::STATUS_NOT_REQUIRED], true), 'is-current' => $checkTask->id === $task->id]) @if($checkTask->id === $task->id) aria-current="step" @endif>
@@ -537,8 +570,8 @@
                 </section>
 
                 <!-- Assignment Snapshot Card -->
-                <section class="card p-5" aria-labelledby="assignment-summary-heading">
-                    <h2 id="assignment-summary-heading" class="font-semibold text-(--color-text-primary)">Assignment summary</h2>
+                <details class="card p-5 disclosure review-assignment" aria-labelledby="assignment-summary-heading">
+                    <summary><h2 id="assignment-summary-heading" class="font-semibold text-(--color-text-primary)">Assignment summary</h2></summary>
                     <dl class="mt-4 space-y-3 text-sm">
                         <div>
                             <dt class="proposal-detail-label">Assigned approver</dt>
@@ -561,7 +594,7 @@
                             <dd class="proposal-detail-value">{{ $task->available_at?->format('M d, Y g:i A') ?? 'Awaiting prerequisites' }}</dd>
                         </div>
                     </dl>
-                </section>
+                </details>
 
                 <!-- OSA Reassignment Controls -->
                 @if($canReassign)

@@ -10,7 +10,7 @@
         <button type="button" @click="addBudgetRow()" class="btn btn-secondary text-xs py-1 px-2.5">+ Add expense item</button>
     </div>
     <div class="table-responsive border border-(--color-border) rounded-lg">
-        <table class="data-table text-xs">
+        <table class="data-table budget-items-table text-xs">
             <thead>
                 <tr>
                     <th>Item description</th>
@@ -22,7 +22,7 @@
             <tbody>
                 <template x-for="(row, index) in budgetBreakdown" :key="index">
                     <tr>
-                        <td>
+                        <td data-label="Item description">
                             <input type="text" x-model="row.item" aria-label="Item description"
                             @if($formFields) :name="'budget_breakdown[' + index + '][item]'"
                                 :aria-invalid="budgetErrors['budget_breakdown.' + index + '.item'] ? 'true' : null"
@@ -33,7 +33,7 @@
                                 x-text="budgetErrors['budget_breakdown.' + index + '.item']?.[0]"></p>
                         @endif
                         </td>
-                        <td>
+                        <td data-label="Amount (PHP)">
                             <input type="number" step="0.01" min="0" x-model="row.amount" aria-label="Amount (PHP)"
                             @if($formFields) :name="'budget_breakdown[' + index + '][amount]'"
                                 :aria-invalid="budgetErrors['budget_breakdown.' + index + '.amount'] ? 'true' : null"
@@ -44,7 +44,7 @@
                                 x-text="budgetErrors['budget_breakdown.' + index + '.amount']?.[0]"></p>
                         @endif
                         </td>
-                        <td>
+                        <td data-label="Notes / remarks">
                             <input type="text" x-model="row.notes" aria-label="Notes"
                             @if($formFields) :name="'budget_breakdown[' + index + '][notes]'"
                                 :aria-invalid="budgetErrors['budget_breakdown.' + index + '.notes'] ? 'true' : null"
@@ -56,7 +56,7 @@
                         @endif
                         </td>
                         <td class="text-center">
-                            <button type="button" @click="removeBudgetRow(index)" :aria-label="`Remove expense item ${index + 1}`" class="text-red-400 hover:text-red-300 font-bold">×</button>
+                            <button type="button" @click="removeBudgetRow(index)" :aria-label="`Remove expense item ${index + 1}`" class="budget-remove-btn"><span aria-hidden="true">×</span><span class="budget-remove-text">Remove</span></button>
                         </td>
                     </tr>
                 </template>

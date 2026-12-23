@@ -17,6 +17,12 @@ class HomeAttentionService
 {
     public const ASSIGNMENT_FAILED_KIND = 'proposal_workflow_assignment_failed';
 
+    /** Item kinds acted on from the Approvals page. */
+    public const APPROVAL_KINDS = ['approval_task', 'reassignment'];
+
+    /** Item kinds acted on from the Events page. */
+    public const EVENT_KINDS = ['returned_proposal', 'invitation', 'attendance_rules'];
+
     /** Event statuses for which the events workspace flags missing attendance rules. */
     private const RULES_STATUSES = ['draft', 'revision_requested', 'submitted', 'approved'];
 
@@ -82,7 +88,7 @@ class HomeAttentionService
 
         if ($user->can('create-proposals') && $adminScope?->organizationId) {
             // Same condition as the events workspace's $attendanceRulesMissing (P1-04).
-            Event::query()
+            Event::query()->visibleTo(null)
                 ->with(['eventDays', 'organization'])
                 ->where('organization_id', $adminScope->organizationId)
                 ->whereNull('event_late_cutoff_min')
@@ -107,9 +113,21 @@ class HomeAttentionService
         return $items->values();
     }
 
-    public function countFor(User $user): int
+    /**
+     * The same items, computed once per request: Home's list and several sidebar badges read them together.
+     *
+     * @return Collection<int, array{kind: string, label: string, title: string, event_url: ?string, detail: ?string, url: string, action: string}>
+     */
+    public function itemsForRequest(User $user): Collection
     {
-        return $this->itemsFor($user)->count();
+        $attributes = request()->attributes;
+        $key = self::class.':'.$user->id;
+
+        if (! $attributes->has($key)) {
+            $attributes->set($key, $this->itemsFor($user));
+        }
+
+        return $attributes->get($key);
     }
 
     /**

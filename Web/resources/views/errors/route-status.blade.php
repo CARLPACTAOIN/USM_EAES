@@ -6,15 +6,25 @@
     $method = request()->method();
     $path = '/' . ltrim(request()->path(), '/');
 
+    // A signed-in person is never sent to the login page (brief UI-0080/0081).
     if (auth()->check() && auth()->user()?->hasAnyRole(['Super Admin (OSA)', 'USG Admin', 'LSG Admin', 'Society Admin', 'Academic Unit Admin', 'Office Event Admin', 'HR Admin'])) {
         $homeUrl = route('dashboard');
         $homeLabel = 'Return to dashboard';
     } elseif (auth()->check() && auth()->user()?->hasRole('Student')) {
         $homeUrl = route('portal');
         $homeLabel = 'Return to portal';
+    } elseif (auth()->check()) {
+        $homeUrl = route(app(\App\Support\HomeRouteResolver::class)->resolve(auth()->user()));
+        $homeLabel = 'Go to your workspace';
     } else {
         $homeUrl = route('login');
         $homeLabel = 'Return to login';
+    }
+
+    // If that workspace is the page that just refused, the role page explains which role is missing instead.
+    if (auth()->check() && rtrim(parse_url($homeUrl, PHP_URL_PATH) ?? '', '/') === rtrim($path, '/')) {
+        $homeUrl = route('authority-context.index');
+        $homeLabel = 'See your roles';
     }
 @endphp
 

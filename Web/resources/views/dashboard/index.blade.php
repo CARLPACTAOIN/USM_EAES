@@ -11,7 +11,7 @@
     $ledger = [
         ['label' => $isOsa ? 'Awaiting review' : 'In review', 'value' => $stats['pending_proposals'], 'attention' => $isOsa],
         ['label' => 'Approved events', 'value' => $stats['approved_events']],
-        ['label' => 'Unresolved QR links', 'value' => $stats['pending_qr_links'], 'attention' => true],
+        ['label' => 'Unlinked scans', 'value' => $stats['pending_qr_links'], 'attention' => true],
         ['label' => 'Total events', 'value' => $stats['total_events']],
     ];
 @endphp
@@ -25,6 +25,9 @@
                     @csrf
                     <button type="submit" class="btn btn-primary">Start proposal</button>
                 </form>
+                @if($canCreateInternal)
+                    <a class="btn btn-secondary" href="{{ route('dashboard.internal-events.create') }}">Create internal event</a>
+                @endif
             @else
                 <a href="{{ route('dashboard.events') }}" class="btn btn-primary">Open events</a>
             @endif
@@ -49,16 +52,18 @@
             <h2 id="waiting-for-you">Waiting for you</h2>
             @if($attentionItems->isNotEmpty())<p>{{ $attentionItems->count() }} {{ Str::plural('item', $attentionItems->count()) }}</p>@endif
         </div>
-        <ul class="record-list" role="list">
+        {{-- Long lists show the first five; the rest stay one click away (still rendered without JavaScript). --}}
+        @php($attentionLimit = 5)
+        <ul class="record-list" role="list" x-data="{ all: false }">
             @forelse($attentionItems as $item)
-                <li><div class="record" data-attention-kind="{{ $item['kind'] }}">
+                <li @if($loop->index >= $attentionLimit) x-show="all" @endif><div class="record" data-attention-kind="{{ $item['kind'] }}">
                     <span class="record-main">
                         <span class="record-kind">{{ $item['label'] }}</span>
                         <strong>
                             @if($item['event_url'] ?? null)
-                                <a class="text-link" href="{{ $item['event_url'] }}">{{ Str::limit($item['title'], 80) }}</a>
+                                <a class="text-link" href="{{ $item['event_url'] }}">{{ Str::limit($item['title'] ?: 'Untitled proposal', 80) }}</a>
                             @else
-                                {{ Str::limit($item['title'], 80) }}
+                                {{ Str::limit($item['title'] ?: 'Untitled proposal', 80) }}
                             @endif
                         </strong>
                         @if($item['detail'])<span>{{ Str::limit($item['detail'], 120) }}</span>@endif
@@ -66,8 +71,11 @@
                     <a class="record-action text-link" href="{{ $item['url'] }}">{{ $item['action'] }}</a>
                 </div>@isset($item['dismiss_url'])<form method="POST" action="{{ $item['dismiss_url'] }}" class="record-dismiss">
                     @csrf
-                    <button type="submit" class="btn btn-secondary btn-sm" aria-label="Dismiss alert for {{ $item['title'] }}" title="Dismiss after the reviewer is appointed">Dismiss</button>
+                    <button type="submit" class="btn btn-secondary btn-sm" aria-label="Dismiss alert for {{ $item['title'] ?: 'Untitled proposal' }}" title="Dismiss after the reviewer is appointed">Dismiss</button>
                 </form>@endisset</li>
+                @if($loop->last && $loop->count > $attentionLimit)
+                    <li class="record-more"><button type="button" class="text-link" x-show="!all" x-on:click="all = true">Show {{ $loop->count - $attentionLimit }} more</button></li>
+                @endif
             @empty
                 <li><div class="record-empty">
                     <strong>Nothing is waiting for you</strong>

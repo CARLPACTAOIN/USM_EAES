@@ -74,7 +74,7 @@
                 <p class="text-sm text-(--color-text-secondary) mt-1 max-w-2xl"
                    x-text="isEditing ? 'Register your academic details and physical ID QR code so attendance scans can be matched to your account.' : 'View your academic profile and attendance identity information.'">
                 </p>
-                <p class="profile-identity">{{ $user->name }}, {{ $user->email }}</p>
+                <p class="profile-identity"><span class="block font-medium text-(--color-text-primary)">{{ $user->name }}</span><span class="block">{{ $user->email }}</span></p>
             </div>
             <button type="button"
                     x-show="!isEditing"
@@ -163,7 +163,7 @@
                                             class="form-input form-select @error('department_id') form-input-error @enderror">
                                         <option value="">Select your department</option>
                                         <template x-for="department in filteredDepartments" :key="department.id">
-                                            <option :value="department.id" x-text="`${department.code} — ${department.name}`"></option>
+                                            <option :value="department.id" :selected="String(department.id) === String(selectedDepartment)" x-text="`${department.code} — ${department.name}`"></option>
                                         </template>
                                     </select>
                                     @error('department_id') <p class="form-error" role="alert">{{ $message }}</p> @enderror
@@ -176,7 +176,7 @@
                                             class="form-input form-select @error('program_id') form-input-error @enderror">
                                         <option value="">Select your program</option>
                                         <template x-for="program in filteredPrograms" :key="program.id">
-                                            <option :value="program.id" x-text="`${program.code} — ${program.name}`"></option>
+                                            <option :value="program.id" :selected="String(program.id) === String(selectedProgram)" x-text="`${program.code} — ${program.name}`"></option>
                                         </template>
                                     </select>
                                     @error('program_id') <p class="form-error" role="alert">{{ $message }}</p> @enderror
@@ -189,7 +189,7 @@
                                             class="form-input form-select @error('organization_id') form-input-error @enderror">
                                         <option value="">Select your organization</option>
                                         <template x-for="organization in filteredOrgs" :key="organization.id">
-                                            <option :value="organization.id" x-text="`${organization.acronym} — ${organization.name}`"></option>
+                                            <option :value="organization.id" :selected="String(organization.id) === String(selectedOrg)" x-text="`${organization.acronym} — ${organization.name}`"></option>
                                         </template>
                                     </select>
                                     @error('organization_id') <p class="form-error" role="alert">{{ $message }}</p> @enderror

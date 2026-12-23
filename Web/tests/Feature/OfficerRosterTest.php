@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\Dashboard\NotificationSidebarBadge;
 use App\Models\AdminAssignment;
 use App\Models\AuditLog;
 use App\Models\College;
@@ -21,6 +22,7 @@ use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class OfficerRosterTest extends TestCase
@@ -107,6 +109,33 @@ class OfficerRosterTest extends TestCase
             ->get(route('dashboard.officer-roster-workspace.show', [$org, 'school_year' => $incomingYear->id]))
             ->assertOk()
             ->assertSee('Officer roster · 2027-2028', false);
+    }
+
+    public function test_roster_badge_counts_rosters_and_change_requests_waiting_for_the_user(): void
+    {
+        [$org, $schoolYear, $president, , , , $adviser] = $this->setupOrganizationWithOfficers();
+        $osa = User::factory()->create();
+        $this->grantOsaAuthority($osa);
+        $roster = OrganizationOfficerRoster::factory()->for($org)->for($schoolYear)->create(['status' => OrganizationOfficerRoster::STATUS_DRAFT]);
+        $assertBadges = function (int $forAdviser, int $forPresident) use ($adviser, $president, $osa): void {
+            foreach ([[$adviser, $forAdviser], [$president, $forPresident], [$osa, 0]] as [$user, $count]) {
+                Livewire::actingAs($user->fresh())
+                    ->test(NotificationSidebarBadge::class, ['type' => 'rosters'])
+                    ->assertViewHas('count', $count);
+            }
+        };
+
+        $assertBadges(0, 0);
+        $roster->update(['status' => OrganizationOfficerRoster::STATUS_SUBMITTED]);
+        $assertBadges(1, 0);
+        $roster->update(['status' => OrganizationOfficerRoster::STATUS_CHANGES_REQUESTED]);
+        $assertBadges(0, 1);
+
+        $roster->update(['status' => OrganizationOfficerRoster::STATUS_VERIFIED]);
+        $requests = OfficerChangeRequest::factory()->count(2)->create(['organization_id' => $org->id, 'officer_roster_id' => $roster->id]);
+        $assertBadges(2, 0);
+        $requests->first()->update(['status' => OfficerChangeRequest::STATUS_REJECTED]);
+        $assertBadges(1, 0);
     }
 
     public function test_outgoing_secretary_can_submit_valid_roster_with_evidence_file(): void

@@ -79,7 +79,9 @@
             <x-person-picker id="assign-admin-person"
                              x-show="accountMode === 'search'"
                              :endpoint="route('dashboard.admin-users.search')"
-                             label="Search people by name, email, or student ID"
+                             label="Search by name, email, or student ID"
+                             label-class="assign-picker-label"
+                             placeholder="Search people"
                              query-name="person_query"
                              :query="old('person_query', '')"
                              :selected="$oldPerson"
@@ -267,12 +269,9 @@
                 Primary admin for this role and scope in the selected academic year
             </label>
             @error('is_primary_admin') <p class="form-error mt-2">{{ $message }}</p> @enderror
+            <p class="admin-access-assign-hint mt-4">Revoking or expiring an assignment later removes the admin access only. The person's student profile and memberships stay.</p>
         </section>
 
-
-        <x-slot:footerStart>
-            <p class="admin-access-assign-hint">Revoking or expiring an assignment removes the admin access only. The person's student profile and memberships stay.</p>
-        </x-slot:footerStart>
         <x-slot:footer>
             <button type="button" data-modal-close class="btn btn-secondary">Cancel</button>
             <button type="submit" class="btn btn-primary btn-lg shrink-0" :disabled="!role">

@@ -615,7 +615,7 @@ class ProposalWorkflowTaskWorkspaceTest extends TestCase
 
     private function createEventAndRun(): array
     {
-        $venue = Venue::create([
+        $venue = Venue::factory()->create([
             'name' => 'USM Commercial Center Hall',
             'campus_location' => 'Main Campus',
             'managing_office' => 'Commercial Services',

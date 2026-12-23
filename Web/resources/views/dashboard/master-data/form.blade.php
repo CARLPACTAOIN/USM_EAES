@@ -13,7 +13,7 @@
     ] : ['status' => 'active']);
 @endphp
 <x-modal :id="$formId"
-         :title="($editing ? 'Edit ' : 'New ').$label"
+         :title="($editing ? 'Edit ' : 'New ').strtolower($label)"
          :open-on-load="$reopen"
          :form="$form">
     @if($editing)
@@ -73,6 +73,6 @@
     </div>
     <x-slot:footer>
         <button type="button" class="btn btn-secondary" data-modal-close>Cancel</button>
-        <button type="submit" class="btn btn-primary">{{ $editing ? 'Save changes' : 'Create '.$label }}</button>
+        <button type="submit" class="btn btn-primary">{{ $editing ? 'Save changes' : 'Create '.strtolower($label) }}</button>
     </x-slot:footer>
 </x-modal>

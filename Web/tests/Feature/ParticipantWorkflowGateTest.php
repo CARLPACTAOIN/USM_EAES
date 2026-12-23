@@ -93,13 +93,12 @@ class ParticipantWorkflowGateTest extends TestCase
         $this->actingAs($fixture['osa'])
             ->get(route('dashboard.workflow-tasks.index'))
             ->assertOk()
-            ->assertSee('<td data-label="Organization">'.e($fixture['participantOrg']->name).'</td>', false);
+            ->assertSeeInOrder(['<td data-label="Event">', e($fixture['participantOrg']->name).' · participant approval', '<td data-label="Your step">'], false);
         $this->get(route('dashboard.workflow-tasks.show', $task))
             ->assertOk()
             ->assertSeeTextInOrder([
-                $fixture['participantOrg']->name.' participating in',
                 $fixture['event']->title,
-                'by '.$fixture['event']->organization->name,
+                $fixture['participantOrg']->name.', participating in an event organized by '.$fixture['event']->organization->name,
             ])
             ->assertSeeText('Participating organization')
             ->assertSeeText($fixture['participantAdmin']->name);

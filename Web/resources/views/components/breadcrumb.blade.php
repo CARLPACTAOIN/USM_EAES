@@ -1,13 +1,16 @@
 {{--
     Breadcrumb for pages that are not sidebar destinations (docs/ux UX-STANDARDS §1, ROADMAP P1-05).
     items: list of ['label' => string, 'url' => ?string]; the last item is the current page and is never a link.
-    Below 640 px only the nearest linked parent shows, as "‹ Parent".
+    Below 640 px only the nearest linked parent shows, as "‹ Parent". Pass back="<index>" to point that link at
+    another item instead, e.g. the queue a reviewer came from (Eventia-Design-Brief §3.6).
 --}}
-@props(['items'])
+@props(['items', 'back' => null])
 @php
     $items = array_values(array_filter($items));
     $lastIndex = count($items) - 1;
-    $backItem = collect($items)->take($lastIndex)->reverse()->first(fn ($item) => filled($item['url'] ?? null));
+    $backItem = $back !== null && filled($items[(int) $back]['url'] ?? null)
+        ? $items[(int) $back]
+        : collect($items)->take($lastIndex)->reverse()->first(fn ($item) => filled($item['url'] ?? null));
 @endphp
 <nav {{ $attributes->class('breadcrumb') }} aria-label="Breadcrumb">
     <ol class="breadcrumb-trail">

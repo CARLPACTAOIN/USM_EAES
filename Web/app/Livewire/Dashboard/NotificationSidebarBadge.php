@@ -3,7 +3,7 @@
 namespace App\Livewire\Dashboard;
 
 use App\Services\EventNotificationService;
-use App\Services\HomeAttentionService;
+use App\Services\SidebarBadgeService;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -15,10 +15,12 @@ class NotificationSidebarBadge extends Component
 
     public function mount(string $type = 'unread'): void
     {
-        $this->type = in_array($type, ['unread', 'needs_action', 'home'], true) ? $type : 'unread';
+        $this->type = in_array($type, SidebarBadgeService::TYPES, true) ? $type : 'unread';
     }
 
     #[On('notifications-updated')]
+    #[On('pending-qr-link-resolved')]
+    #[On('pending-qr-link-flagged')]
     public function refreshBadge(): void
     {
         // Listener method intentionally empty; Livewire re-renders the badge.
@@ -26,21 +28,14 @@ class NotificationSidebarBadge extends Component
 
     public function render()
     {
-        if ($this->type === 'home') {
-            // Home's badge counts the items Home lists as waiting; the bell keeps the unread count.
-            return view('livewire.dashboard.notification-sidebar-badge', [
-                'count' => auth()->check() ? app(HomeAttentionService::class)->countFor(auth()->user()) : 0,
-            ]);
-        }
-
-        $summary = auth()->check()
-            ? app(EventNotificationService::class)->summaryForUser(auth()->user())
-            : ['unread_count' => 0, 'needs_action_count' => 0];
+        $user = auth()->user();
 
         return view('livewire.dashboard.notification-sidebar-badge', [
-            'count' => $this->type === 'needs_action'
-                ? (int) ($summary['needs_action_count'] ?? 0)
-                : (int) ($summary['unread_count'] ?? 0),
+            'count' => match (true) {
+                ! $user => 0,
+                $this->type === 'unread' => app(EventNotificationService::class)->summaryForUser($user)['unread_count'],
+                default => app(SidebarBadgeService::class)->countFor($user, $this->type),
+            },
         ]);
     }
 }

@@ -12,13 +12,14 @@
 @endphp
 
 <div class="notification-bell notification-bell--{{ $variant }} {{ $unreadTotal > 0 ? 'has-unread' : '' }}"
-     x-data="{ open: false, filter: 'all' }"
+     x-data="{ open: false, filter: 'all', shut(returnFocus = true) { if (! this.open) return; this.open = false; if (returnFocus) this.$refs.bellTrigger.focus({ preventScroll: true }); } }"
      wire:poll.30s
-     @keydown.escape.window="open = false"
-     @click.outside="open = false">
+     @keydown.escape.window="shut()"
+     @click.outside="shut(false)">
     <button type="button"
             class="notification-bell-trigger"
-            @click="open = ! open"
+            x-ref="bellTrigger"
+            @click="open ? shut(false) : (open = true, $nextTick(() => $refs.bellClose.focus({ preventScroll: true })))"
             :aria-expanded="open.toString()"
             aria-haspopup="dialog"
             aria-controls="{{ $panelId }}"
@@ -43,6 +44,7 @@
                 <p class="notification-bell-kicker">Notifications</p>
                 <h2 class="notification-bell-title">Workflow inbox</h2>
             </div>
+            <div class="notification-bell-header-actions">
             @if($unreadTotal > 0)
                 <button type="button"
                         class="notification-bell-mark-all"
@@ -53,6 +55,10 @@
                     <span wire:loading wire:target="markAllRead">Updating...</span>
                 </button>
             @endif
+                <button type="button" class="notification-bell-close" x-ref="bellClose" @click="shut()" aria-label="Close notifications">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M6 6l12 12M6 18L18 6"/></svg>
+                </button>
+            </div>
         </div>
 
         <div class="notification-bell-filters" role="tablist" aria-label="Notification filters">

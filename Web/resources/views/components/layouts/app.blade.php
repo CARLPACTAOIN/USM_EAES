@@ -78,7 +78,7 @@
     @endif
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <link rel="stylesheet" href="{{ asset('css/site-refresh.css') }}">
-    @if(request()->routeIs('dashboard.events*') || request()->routeIs('dashboard.venues*') || request()->routeIs('dashboard.venue-availability*') || request()->routeIs('dashboard.admin-users*') || request()->routeIs('dashboard.admin-access*') || request()->routeIs('dashboard.organizations.index', 'dashboard.school-years.workspace.*', 'dashboard.departments.workspace.*', 'dashboard.programs.workspace.*', 'dashboard.officer-roster-workspace.*') || request()->routeIs('dashboard.analytics*') || request()->routeIs('portal.profile*') || request()->routeIs('dashboard.proposal-process-templates*'))
+    @if(request()->routeIs('dashboard.events*') || request()->routeIs('dashboard.venues*', 'dashboard.my-spaces') || request()->routeIs('dashboard.venue-availability*') || request()->routeIs('dashboard.admin-users*') || request()->routeIs('dashboard.admin-access*') || request()->routeIs('dashboard.organizations.index', 'dashboard.school-years.workspace.*', 'dashboard.departments.workspace.*', 'dashboard.programs.workspace.*', 'dashboard.officer-roster-workspace.*') || request()->routeIs('dashboard.analytics*') || request()->routeIs('portal.profile*') || request()->routeIs('dashboard.proposal-process-templates*'))
         <link rel="stylesheet" href="{{ asset('css/proposal-modal.css') }}">
     @endif
     <link rel="stylesheet" href="{{ asset('css/eventia.css') }}?v={{ filemtime(public_path('css/eventia.css')) }}">
@@ -93,12 +93,11 @@
     @php
         $isAdmin = auth()->user()?->hasAnyRole(['Super Admin (OSA)', 'USG Admin', 'LSG Admin', 'Society Admin', 'Academic Unit Admin', 'Office Event Admin', 'HR Admin']);
         $hasStudentPortal = auth()->user()?->hasRole('Student');
-        $notificationSummary = $notificationSummary ?? ['unread_count' => 0, 'needs_action_count' => 0];
     @endphp
 
     {{-- Mobile Top Bar --}}
     <header class="mobile-topbar lg:hidden fixed top-0 left-0 right-0 z-50 h-14 flex items-center justify-between px-4 bg-(--color-sidebar) text-white">
-        <button @click="toggle()" class="btn-icon text-white" aria-label="Toggle navigation">
+        <button @click="toggle()" x-ref="drawerToggle" class="btn-icon text-white" aria-label="Open navigation" aria-controls="app-sidebar" :aria-expanded="open.toString()">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
         </button>
         <div class="flex items-center gap-2">
@@ -114,17 +113,22 @@
     <div x-show="open" @click="close()" class="lg:hidden fixed inset-0 z-50 bg-black/50" x-transition.opacity x-cloak></div>
 
     {{-- Sidebar --}}
-    <aside class="sidebar" :class="{ 'open': open }">
-        <a href="{{ $isAdmin ? route('dashboard') : ($hasStudentPortal ? route('portal') : route('dashboard.workflow-tasks.index')) }}" class="sidebar-brand">
-            <span><img src="{{ asset('images/landing/eventia-mark.webp') }}" alt="" width="38" height="30"></span>
-            <span><strong>Eventia</strong><small>University of Southern Mindanao</small></span>
-        </a>
+    <aside id="app-sidebar" class="sidebar" :class="{ 'open': open }" x-ref="drawer" :inert="drawer && ! open" @keydown.tab="trap($event)" aria-label="Navigation">
+        <div class="sidebar-head">
+            <a href="{{ $isAdmin ? route('dashboard') : ($hasStudentPortal ? route('portal') : route('dashboard.workflow-tasks.index')) }}" class="sidebar-brand">
+                <span><img src="{{ asset('images/landing/eventia-mark.webp') }}" alt="" width="38" height="30"></span>
+                <span><strong>Eventia</strong><small><span class="sidebar-brand-full">University of Southern Mindanao</span><abbr class="sidebar-brand-short" title="University of Southern Mindanao">USM</abbr></small></span>
+            </a>
+            <button type="button" class="sidebar-close" x-ref="drawerClose" @click="close()" aria-label="Close navigation">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M6 6l12 12M6 18L18 6"/></svg>
+            </button>
+        </div>
 
         @if(($authorityContexts ?? collect())->count() > 1)
             <form method="POST" action="{{ route('authority-context.store') }}" class="sidebar-authority">
                 @csrf
                 <label for="sidebar-authority-context">Acting as</label>
-                <div><select id="sidebar-authority-context" name="assignment_id" required>
+                <div><select id="sidebar-authority-context" name="assignment_id" required title="Acting as">
                     <option value="" class="text-slate-900">Select organization</option>
                     @foreach($authorityContexts as $assignment)
                         <option value="{{ $assignment->id }}" class="text-slate-900" @selected($currentAdminScope?->assignment?->id === $assignment->id)>
@@ -132,7 +136,7 @@
                         </option>
                     @endforeach
                 </select>
-                <button type="submit">Use this context</button></div>
+                <button type="submit">Use<span class="sr-only"> this context</span></button></div>
             </form>
         @endif
 
@@ -152,10 +156,32 @@
             @endforeach
         </nav>
 
+        {{-- Name and role always; the email joins them when the window is tall enough (brief §1). --}}
+        @php
+            $dockAssignment = $currentAdminScope?->assignment ?? null;
+            $dockRole = $dockAssignment
+                ? trim(($dockAssignment->position_title ?: $dockAssignment->role_name).' · '.($dockAssignment->organization?->acronym ?? $dockAssignment->organization?->name ?? ''), ' ·')
+                : null;
+            if ($dockRole === null && auth()->user()?->hasAnyRole(['Faculty', 'Chief Security'])) {
+                // Institutional approvers (adviser, chair, dean, security) hold an appointment, not an admin scope.
+                $dockAppointment = auth()->user()?->activeAdminAssignments()->currentlyEffective()
+                    ->whereIn('role_name', array_keys(\App\Services\AdminAssignmentService::INSTITUTIONAL_APPOINTMENTS))
+                    ->whereHas('schoolYear', fn ($year) => $year->where('status', '!=', \App\Models\SchoolYear::STATUS_CLOSED))
+                    ->with(['organization', 'department', 'college'])->first();
+                $dockRole = $dockAppointment
+                    ? trim($dockAppointment->role_name.' · '.($dockAppointment->organization?->acronym ?? $dockAppointment->department?->code ?? $dockAppointment->college?->code ?? ''), ' ·')
+                    : null;
+            }
+            $dockRole ??= auth()->user()?->getRoleNames()->first() ?? '';
+        @endphp
         <div class="eaes-user-dock">
-            <div>
+            <div title="{{ trim((auth()->user()->name ?? 'User').' · '.$dockRole.' · '.(auth()->user()->email ?? ''), ' ·') }}">
+                {{-- Students have My profile instead. --}}
+                @unless($hasStudentPortal)<a class="dock-account" href="{{ route('account.show') }}" @if(request()->routeIs('account.show')) aria-current="page" @endif><span class="sr-only">My account: </span>@endunless
                 <p>{{ auth()->user()->name ?? 'User' }}</p>
-                <p>{{ auth()->user()->email ?? '' }}</p>
+                @if($dockRole)<p class="dock-role">{{ $dockRole }}</p>@endif
+                <p class="dock-email">{{ auth()->user()->email ?? '' }}</p>
+                @unless($hasStudentPortal)</a>@endunless
             </div>
             <button type="button" class="dock-signout" aria-label="Sign out" title="Sign out"
                     onclick="document.getElementById('sign-out-confirm-modal')?.showModal()"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg></button>

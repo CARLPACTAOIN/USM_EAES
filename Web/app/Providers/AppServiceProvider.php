@@ -15,7 +15,6 @@ use App\Models\User;
 use App\Observers\EventAnalyticsAudienceInvalidationObserver;
 use App\Observers\EventAnalyticsCacheInvalidationObserver;
 use App\Services\AdminScopeService;
-use App\Services\EventNotificationService;
 use App\Services\OfficerRosters\OfficerRosterAuthorization;
 use App\Support\HomeRouteResolver;
 use App\Support\Navigation\SidebarNavigation;
@@ -82,21 +81,9 @@ class AppServiceProvider extends ServiceProvider
         }
 
         View::composer(['components.layouts.app', 'dashboard.index'], function ($view): void {
-            $summary = [
-                'unread_count' => 0,
-                'needs_action_count' => 0,
-            ];
             $currentAdminScope = null;
             $authorityContexts = collect();
             $rosterOrganizationIds = [];
-
-            if (auth()->check()
-                && Schema::hasTable('notifications')
-                && Schema::hasTable('event_participation_scopes')
-                && Schema::hasColumn('event_participation_scopes', 'invitation_acknowledged_at')) {
-                $user = auth()->user();
-                $summary = app(EventNotificationService::class)->summaryForUser($user);
-            }
 
             if (auth()->check() && Schema::hasTable('admin_assignments')) {
                 $adminScopes = app(AdminScopeService::class);
@@ -111,7 +98,6 @@ class AppServiceProvider extends ServiceProvider
             }
 
             $view->with([
-                'notificationSummary' => $summary,
                 'currentAdminScope' => $currentAdminScope,
                 'authorityContexts' => $authorityContexts,
                 'sidebarNavigation' => app(SidebarNavigation::class)->groupsFor(auth()->user(), $currentAdminScope, $rosterOrganizationIds),
@@ -122,7 +108,8 @@ class AppServiceProvider extends ServiceProvider
     private function apiRateLimitKey(Request $request): string
     {
         $user = $request->user();
-        $tokenId = $user?->currentAccessToken()?->getKey() ?? 'session';
+        $token = $user?->currentAccessToken();
+        $tokenId = $token && method_exists($token, 'getKey') ? $token->getKey() : 'session';
         $userId = $user?->getAuthIdentifier() ?? 'guest';
 
         return sprintf('user:%s:token:%s:ip:%s', $userId, $tokenId, $request->ip());

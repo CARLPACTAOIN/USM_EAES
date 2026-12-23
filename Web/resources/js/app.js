@@ -18,10 +18,44 @@ Alpine.data('toastManager', () => ({
 }));
 
 /* ─── Sidebar Toggle ─────────────────────────────────────── */
+// The sidebar is a fixed column at 1024px and wider and a modal drawer below it.
+const drawerQuery = window.matchMedia('(max-width: 1023px)');
+
 Alpine.data('sidebar', () => ({
     open: false,
-    toggle() { this.open = !this.open; },
-    close() { this.open = false; }
+    // True below 1024px; the closed drawer is then inert so Tab and screen readers skip its hidden links.
+    drawer: drawerQuery.matches,
+    init() {
+        // Leaving the drawer layout (rotate, resize) must not leave the page locked.
+        drawerQuery.addEventListener('change', (event) => {
+            this.drawer = event.matches;
+            if (! event.matches && this.open) this.close(false);
+        });
+    },
+    toggle() { this.open ? this.close() : this.show(); },
+    show() {
+        if (! drawerQuery.matches) return;
+        this.open = true;
+        document.documentElement.classList.add('drawer-open');
+        this.$nextTick(() => this.$refs.drawerClose?.focus({ preventScroll: true }));
+    },
+    close(returnFocus = true) {
+        if (! this.open) return;
+        this.open = false;
+        document.documentElement.classList.remove('drawer-open');
+        if (returnFocus) this.$refs.drawerToggle?.focus({ preventScroll: true });
+    },
+    // Keep Tab inside the open drawer.
+    trap(event) {
+        if (! this.open) return;
+        const focusable = [...this.$refs.drawer.querySelectorAll('a[href], button:not([disabled]), select:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+            .filter((element) => element.offsetParent !== null);
+        if (! focusable.length) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        else if (! event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    },
 }));
 
 Alpine.data('proposalDraftAutosave', ({ saveUrl, initialSavedTime = null }) => ({
@@ -99,6 +133,7 @@ Alpine.data('ppaPacketWorkspace', ({
     initialEventDays = [],
     initialProgramActivities = [],
     initialProposalCategory = '',
+    initialVenueOverlaps = null,
     isRevision = false,
     submissionFailed = false,
     explicitSave = false,
@@ -119,6 +154,8 @@ Alpine.data('ppaPacketWorkspace', ({
     hasUnsavedChanges: false,
     dirtyPayload: {},
     locationType: initialLocationType,
+    // Other events at the chosen venue and time; null until a venue and dates are saved.
+    venueOverlaps: initialVenueOverlaps,
     score: initialScore,
     missingCount: initialMissingCount,
     issues: initialIssues,
@@ -253,7 +290,10 @@ Alpine.data('ppaPacketWorkspace', ({
     updateLocationType(value) {
         this.locationType = value;
         this.queueSave('location_type', value);
-        if (value !== 'on-campus' && this.$refs.venueSelect) this.$refs.venueSelect.value = '';
+        if (value !== 'on-campus' && this.$refs.venueSelect) {
+            this.$refs.venueSelect.value = '';
+            this.$refs.venueSelect.dispatchEvent(new Event('searchable-select:sync'));
+        }
         if (value !== 'off-campus') {
             ['draft-confirmation-office', 'draft-confirmation-date', 'draft-confirmation-reference']
                 .forEach(id => { const input = document.getElementById(id); if (input) input.value = ''; });
@@ -502,6 +542,7 @@ Alpine.data('ppaPacketWorkspace', ({
                     this.failedPayload = null;
                 }
 
+                this.venueOverlaps = data.venue_overlaps ?? null;
                 if (data.readiness) {
                     this.score = data.readiness.score;
                     this.missingCount = data.readiness.missing_count;
@@ -1533,6 +1574,18 @@ function fitTable(table) {
 }
 window.addEventListener('resize', () => document.querySelectorAll('[data-fitted]').forEach((container) => delete container.dataset.fitted) || stackTables());
 document.addEventListener('DOMContentLoaded', stackTables);
+
+// Phone tab rows scroll sideways; keep the current tab visible instead of leaving it off-screen.
+function revealCurrentTabs() {
+    document.querySelectorAll('.view-tab.is-current, .view-tab[aria-current="page"]').forEach((tab) => {
+        const row = tab.parentElement;
+        if (row && row.scrollWidth > row.clientWidth + 1) {
+            row.scrollLeft += tab.getBoundingClientRect().left - row.getBoundingClientRect().left - 16;
+        }
+    });
+}
+document.addEventListener('DOMContentLoaded', revealCurrentTabs);
+document.addEventListener('livewire:navigated', revealCurrentTabs);
 document.addEventListener('livewire:init', () => window.Livewire.hook('morphed', () => queueMicrotask(() => {
     document.querySelectorAll('[data-fitted]').forEach((container) => delete container.dataset.fitted);
     stackTables();

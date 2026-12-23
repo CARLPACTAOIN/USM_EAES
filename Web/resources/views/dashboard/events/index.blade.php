@@ -23,7 +23,7 @@
             <section class="export-option-section" aria-labelledby="attendance-export-title">
                 <h3 id="attendance-export-title" class="export-option-heading">Attendance</h3>
                 <div class="export-option-actions">
-                    <a id="export-modal-attendance-pdf" class="export-option-card export-option-pdf" href="#">
+                    <a id="export-modal-attendance-pdf" aria-label="Download Attendance report, PDF" class="export-option-card export-option-pdf" href="#">
                         <span class="export-option-icon" aria-hidden="true">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M7 3h7l5 5v13H7zM14 3v5h5"/></svg>
                         </span>
@@ -32,7 +32,7 @@
                             <span class="export-option-label">Attendance report</span>
                         </span>
                     </a>
-                    <a id="export-modal-attendance-excel" class="export-option-card export-option-xlsx" href="#">
+                    <a id="export-modal-attendance-excel" aria-label="Download Attendance report, Excel" class="export-option-card export-option-xlsx" href="#">
                         <span class="export-option-icon" aria-hidden="true">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 5h16v14H4zM4 10h16M9 5v14"/></svg>
                         </span>
@@ -47,7 +47,7 @@
             <section class="export-option-section" aria-labelledby="evaluation-export-title">
                 <h3 id="evaluation-export-title" class="export-option-heading">Evaluation</h3>
                 <div class="export-option-actions">
-                    <a id="export-modal-evaluations-pdf" class="export-option-card export-option-pdf" href="#">
+                    <a id="export-modal-evaluations-pdf" aria-label="Download Evaluation report, PDF" class="export-option-card export-option-pdf" href="#">
                         <span class="export-option-icon" aria-hidden="true">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M7 3h7l5 5v13H7zM14 3v5h5"/></svg>
                         </span>
@@ -56,7 +56,7 @@
                             <span class="export-option-label">Evaluation report</span>
                         </span>
                     </a>
-                    <a id="export-modal-evaluations-excel" class="export-option-card export-option-xlsx" href="#">
+                    <a id="export-modal-evaluations-excel" aria-label="Download Evaluation report, Excel" class="export-option-card export-option-xlsx" href="#">
                         <span class="export-option-icon" aria-hidden="true">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 5h16v14H4zM4 10h16M9 5v14"/></svg>
                         </span>
@@ -68,12 +68,7 @@
                 </div>
             </section>
         </div>
-        <x-slot:footerStart>
-            <p class="proposal-required-note">PDF and Excel outputs</p>
-        </x-slot:footerStart>
-        <x-slot:footer>
-            <button type="button" data-modal-close class="btn btn-secondary">Close</button>
-        </x-slot:footer>
+        {{-- One dismiss action: the header close button. Each option is a download link, so no footer. --}}
     </x-modal>
 
     {{-- Real-Time Analytics Modal --}}
@@ -117,10 +112,10 @@
                                 Evaluation Rating
                             </h3>
                             <div class="flex items-baseline gap-2">
-                                <span class="text-2xl font-bold text-(--color-text-primary)" x-text="(evaluations.average_rating || '0.00')"></span>
+                                <span class="text-2xl font-bold text-(--color-text-primary)" x-text="(evaluations.average_rating || '—')"></span>
                                 <span class="text-xs text-(--color-text-tertiary)">/ 5.00 average</span>
                             </div>
-                            <p class="text-xs text-(--color-text-tertiary) mt-1" x-text="'Total evaluations: ' + (evaluations.total_submitted || 0)"></p>
+                            <p class="text-xs text-(--color-text-tertiary) mt-1" x-text="'Total evaluations: ' + (evaluations.total_submitted || 0) + (evaluations.results_withheld_reason ? '. ' + evaluations.results_withheld_reason : '')"></p>
                         </div>
                     </div>
 

@@ -13,7 +13,7 @@
             <h3 class="font-semibold text-sm text-text-primary">Participating organizations</h3>
             <p class="text-xs text-text-tertiary">View invitations, PPA statuses, and review actions.</p>
         </div>
-        <span class="badge badge-pending">{{ $eventScopes->count() }} {{ Str::plural('organization', $eventScopes->count()) }}</span>
+        <span class="badge badge-neutral">{{ $eventScopes->count() }} {{ Str::plural('organization', $eventScopes->count()) }}</span>
     </div>
 
     <div class="mt-3 space-y-3">
@@ -127,7 +127,7 @@
                             @endif
 
                         @if(!($actions['canAcknowledge'] ?? false) && !($actions['canOpenPpa'] ?? false) && !($actions['canReview'] ?? false) && !($actions['canFinalize'] ?? false))
-                            <span class="rounded-lg border border-(--color-border) bg-(--color-surface-muted) px-3 py-2 text-center text-xs font-medium text-text-tertiary">
+                            <span class="participant-no-action">
                                 No action needed
                             </span>
                         @endif

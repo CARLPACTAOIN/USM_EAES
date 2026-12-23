@@ -43,7 +43,6 @@ class NotificationBell extends Component
         return view('livewire.dashboard.notification-bell', [
             'summary' => $user ? app(EventNotificationService::class)->summaryForUser($user) : [
                 'unread_count' => 0,
-                'needs_action_count' => 0,
             ],
             'items' => $items,
             'counts' => $this->visibleCounts($items),

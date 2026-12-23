@@ -24,12 +24,12 @@
             <form wire:submit.prevent="$refresh">
                 <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
                     <div class="md:col-span-2">
-                        <label for="pending-qr-search" class="sr-only">Search unlinked scans</label>
+                        <label for="pending-qr-search" class="sr-only">Search unlinked scans by QR value, event, or organization</label>
                         <input id="pending-qr-search"
                                type="search"
                                wire:model.live.debounce.400ms="search"
                                class="form-input"
-                               placeholder="Search QR value, event, or organization">
+                               placeholder="QR value, event, or org">
                     </div>
                     <div>
                         <label for="pending-qr-source" class="sr-only">Scan source</label>

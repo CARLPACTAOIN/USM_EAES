@@ -10,6 +10,8 @@ use App\Models\University;
 use App\Models\User;
 use App\Notifications\EventWorkflowNotification;
 use App\Services\AdminAssignmentService;
+use App\Services\AdminScopeService;
+use App\Support\Navigation\SidebarNavigation;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
@@ -34,8 +36,8 @@ class SidebarNavigationTest extends TestCase
         $response = $this->actingAs($this->osa())->get(route('dashboard'))->assertOk();
 
         $this->assertSame([
-            '' => ['Home' => route('dashboard')],
-            'Events' => [
+            '' => [
+                'Home' => route('dashboard'),
                 'Events' => route('dashboard.events'),
                 'Approvals' => route('dashboard.workflow-tasks.index'),
             ],
@@ -43,12 +45,12 @@ class SidebarNavigationTest extends TestCase
                 'Unlinked scans' => route('dashboard.pending-links'),
                 'Analytics' => route('dashboard.analytics'),
             ],
-            'Organizations and people' => [
+            'People and organizations' => [
                 'Organizations' => route('dashboard.organizations.index'),
                 'Access and appointments' => route('dashboard.admin-users'),
             ],
             'Setup' => [
-                'School Years' => route('dashboard.school-years.workspace.index'),
+                'School years' => route('dashboard.school-years.workspace.index'),
                 'Academic structure' => route('dashboard.departments.workspace.index'),
                 'Venues' => route('dashboard.venues'),
                 'Approval routes' => route('dashboard.proposal-process-templates.index'),
@@ -78,8 +80,8 @@ class SidebarNavigationTest extends TestCase
         $response = $this->actingAs($admin)->get(route('dashboard'))->assertOk();
 
         $this->assertSame([
-            '' => ['Home' => route('dashboard')],
-            'Events' => [
+            '' => [
+                'Home' => route('dashboard'),
                 'Events' => route('dashboard.events'),
                 'Approvals' => route('dashboard.workflow-tasks.index'),
                 'Venue availability' => route('dashboard.venue-availability'),
@@ -129,19 +131,23 @@ class SidebarNavigationTest extends TestCase
             '' => [
                 'Approvals' => route('dashboard.workflow-tasks.index'),
                 'Notifications' => route('dashboard.notifications'),
+                'My account' => route('account.show'),
             ],
         ], $this->sidebar($response));
         $this->assertSame('Approvals', $this->activeItem($response));
     }
 
-    public function test_venue_custodian_sees_approvals_and_notifications(): void
+    public function test_venue_custodian_sees_approvals_venue_schedule_and_notifications(): void
     {
         $response = $this->actingAs($this->custodian())->get(route('dashboard.workflow-tasks.index'))->assertOk();
 
         $this->assertSame([
             '' => [
                 'Approvals' => route('dashboard.workflow-tasks.index'),
+                'Venue schedule' => route('dashboard.venue-schedule'),
+                'My spaces' => route('dashboard.my-spaces'),
                 'Notifications' => route('dashboard.notifications'),
+                'My account' => route('account.show'),
             ],
         ], $this->sidebar($response));
     }
@@ -179,6 +185,30 @@ class SidebarNavigationTest extends TestCase
         foreach (['dashboard', 'dashboard.events', 'dashboard.organization-profile', 'dashboard.pending-links', 'dashboard.analytics', 'dashboard.venue-availability'] as $name) {
             $this->get(route($name))->assertForbidden();
         }
+    }
+
+    public function test_only_pages_the_role_acts_on_carry_a_badge(): void
+    {
+        $badges = fn (User $user): array => collect(app(SidebarNavigation::class)->groupsFor($user, app(AdminScopeService::class)->forUser($user), $user->adminAssignments()->pluck('organization_id')->filter()->values()->all()))
+            ->flatMap(fn (array $group): array => $group['items'])
+            ->whereNotNull('badge')
+            ->pluck('badge', 'label')
+            ->all();
+
+        $this->assertSame(['Home' => 'home', 'Approvals' => 'approvals'], $badges($this->osa()));
+        $this->assertSame(['Approvals' => 'approvals'], $badges($this->custodian()));
+
+        $admin = $this->scopedAdmin('Society Admin', $this->organization());
+        $admin->assignRole('Student');
+        $this->assertSame([
+            'Home' => 'home',
+            'Events' => 'events',
+            'Approvals' => 'approvals',
+            'Unlinked scans' => 'unlinked_scans',
+            'Organization' => 'rosters',
+            'My profile' => 'profile',
+            'Evaluations' => 'evaluations',
+        ], $badges($admin->fresh()));
     }
 
     /**

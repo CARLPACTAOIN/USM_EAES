@@ -176,7 +176,7 @@
                         <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                             <div>
                                 <h2 id="proposal-status-heading" class="font-semibold text-(--color-text-primary)">Proposal status</h2>
-                                <p class="mt-1 text-sm text-(--color-text-secondary)">Key details and the reviews still needed before a permit is issued.</p>
+                                <p class="mt-1 text-sm text-(--color-text-secondary)">{{ in_array($event->status, ['approved', 'completed'], true) ? 'Key details of the approved proposal.' : 'Key details and the reviews still needed before a permit is issued.' }}</p>
                             </div>
                             <span class="rounded-full border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-semibold text-slate-700">{{ str($event->status)->replace('_', ' ')->title() }}</span>
                         </div>
@@ -250,21 +250,21 @@
                                     @continue
                                 @endif
                                 @php($trail = $entry['trail'])
-                                <article id="approval-trail-{{ $trail->id }}" tabindex="-1" class="rounded-md border border-slate-200 p-3">
-                                    <div class="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
-                                        <div>
-                                            <p class="text-sm font-semibold text-(--color-text-primary)">{{ str($trail->decision)->replace('_', ' ')->title() }}</p>
-                                            <p class="text-xs text-(--color-text-tertiary)">{{ data_get($trail->metadata, 'actor_kind') === 'system' ? 'System' : ($trail->actor?->name ?? 'Recorded approver') }} · {{ $trail->decided_at?->format('M d, Y g:i A') }}</p>
-                                        </div>
-                                        <span class="text-xs text-(--color-text-tertiary)">{{ $trail->reference_id }}</span>
+                                {{-- Step, decision, person and time lead; the reference ID is secondary (brief §3). --}}
+                                <article id="approval-trail-{{ $trail->id }}" tabindex="-1" class="trail-entry">
+                                    <div class="trail-entry-head">
+                                        <p class="trail-entry-step">{{ $trail->workflowTask?->title ?? 'Approval decision' }}</p>
+                                        <span class="badge {{ in_array($trail->decision, ['approved', 'not_required'], true) ? 'badge-approved' : ($trail->decision === 'rejected' ? 'badge-rejected' : 'badge-pending') }}">{{ str($trail->decision)->replace('_', ' ')->title() }}</span>
                                     </div>
+                                    <p class="trail-entry-meta">{{ data_get($trail->metadata, 'actor_kind') === 'system' ? 'System' : ($trail->actor?->name ?? 'Recorded approver') }} · {{ $trail->decided_at?->format('M d, Y g:i A') }}</p>
                                     @if($trail->remarks)
-                                        <p class="mt-2 text-sm text-(--color-text-secondary)">{{ $trail->remarks }}</p>
+                                        <p class="trail-entry-remarks">{{ $trail->remarks }}</p>
                                     @endif
                                     @if(data_get($trail->metadata, 'revision_target.label'))
                                         @php($target = data_get($trail->metadata, 'revision_target'))
-                                        <a class="mt-2 inline-flex text-xs font-semibold text-(--color-text-secondary) underline decoration-rose-300 underline-offset-2" href="{{ $targetEditorUrl($target) ?? $targetPreviewUrl($target) }}">Target: {{ $target['label'] }}</a>
+                                        <a class="trail-entry-target text-link" href="{{ $targetEditorUrl($target) ?? $targetPreviewUrl($target) }}">Target: {{ $target['label'] }}</a>
                                     @endif
+                                    <p class="trail-entry-ref">Reference {{ $trail->reference_id }}</p>
                                 </article>
                             @empty
                                 <p class="text-sm text-(--color-text-tertiary)">No approval decisions have been recorded yet.</p>

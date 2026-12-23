@@ -221,6 +221,8 @@ function enhance(select) {
 
     // Value or option changes made elsewhere (x-model, wire:model, other scripts).
     select.addEventListener('change', syncText);
+    // For scripts that set the value without wanting change listeners to run.
+    select.addEventListener('searchable-select:sync', syncText);
     // The native select is visually hidden, so report the browser's message on the combobox instead.
     select.addEventListener('invalid', (event) => {
         event.preventDefault();

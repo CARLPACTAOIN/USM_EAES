@@ -24,6 +24,13 @@
             'Budget' => $summary['budgetCost'],
             'Resolution number' => $event->resolution_number ?: 'N/A',
         ];
+        // Event days already carry each day's times; separate start/end rows only help when no days exist.
+        if ($facts && filled($summary['eventDaysSummary'])) {
+            unset($facts['Start time'], $facts['End time']);
+        }
+        // Empty answers are listed once instead of filling the grid with "N/A" (brief: summaries lead with what is known).
+        $missingFacts = collect($facts)->filter(fn ($value) => in_array(trim((string) $value), ['', 'N/A', 'None', '—'], true))->keys();
+        $facts = collect($facts)->except($missingFacts->all())->all();
     @endphp
     <div class="space-y-6">
         <div>
@@ -46,7 +53,7 @@
                         {{ str($event->status)->replace('_', ' ')->title() }}
                     </span>
                     @if(!$participating && in_array($event->status, ['approved', 'completed'], true))
-                        <span class="text-sm text-text-secondary">Phase: {{ str($event->lifecycle_phase ?? 'scheduled')->replace('_', ' ')->title() }}</span>
+                        <span class="text-sm text-text-secondary">Phase: {{ \App\Services\EventLifecycleService::phaseLabel($event->lifecycle_phase) }}</span>
                     @endif
                     @if($primaryUrl)
                         <a class="btn btn-primary" data-event-primary-action href="{{ $primaryUrl }}"
@@ -102,10 +109,22 @@
                         @foreach($facts as $label => $value)
                             <div class="min-w-0">
                                 <dt class="proposal-detail-label">{{ $label }}</dt>
-                                <dd class="proposal-detail-value">{{ $value }}</dd>
+                                @if($label === 'Event days' && str_contains($value, ' | '))
+                                    {{-- One line per day instead of a pipe-separated run (brief: readable schedules). --}}
+                                    <dd class="proposal-detail-value">
+                                        @foreach(explode(' | ', $value) as $day)
+                                            <span class="block">{{ $day }}</span>
+                                        @endforeach
+                                    </dd>
+                                @else
+                                    <dd class="proposal-detail-value">{{ $value }}</dd>
+                                @endif
                             </div>
                         @endforeach
                     </dl>
+                    @if($missingFacts->isNotEmpty())
+                        <p class="proposal-missing"><span>Not provided</span> {{ $missingFacts->implode(', ') }}</p>
+                    @endif
                     <details class="disclosure">
                         <summary>Evaluation questions ({{ count($summary['evaluationQuestions']) }})</summary>
                         @if($summary['evaluationQuestions'])
@@ -138,7 +157,7 @@
                     <div class="section-head">
                         <h2 id="approval-heading">Approval</h2>
                     </div>
-                    <p class="font-semibold">{{ $event->workflowRun ? $nextExpectedAction['heading'] : 'Awaiting submission' }}</p>
+                    <p class="font-semibold">{{ $event->workflowRun ? $nextExpectedAction['heading'] : ($event->status === 'draft' ? 'Awaiting submission' : 'No approval workflow on record') }}</p>
                     @if($event->workflowRun && $nextExpectedAction['tasks']->isNotEmpty())
                         <ul class="list-inside list-disc break-words text-sm text-text-secondary">
                             @foreach($nextExpectedAction['tasks'] as $task)
