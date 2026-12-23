@@ -188,4 +188,5 @@ Schedule::command('eaes:update-event-lifecycles')->everyFifteenMinutes();
 Schedule::call(fn () => app(ProposalWorkflowTaskService::class)->pauseIneligibleCustodianTasks())->everyFifteenMinutes()->name('pause-ineligible-venue-custodians')->withoutOverlapping();
 Schedule::command('eaes:send-participant-scope-reminders')->dailyAt('08:00');
 Schedule::command('eaes:dispatch-queue-outbox')->everyMinute()->withoutOverlapping()->onOneServer();
+Schedule::command('eaes:requeue-stalled-scans')->everyTenMinutes()->withoutOverlapping()->onOneServer();
 Schedule::command('eaes:dispatch-emails')->everyMinute()->withoutOverlapping()->onOneServer();

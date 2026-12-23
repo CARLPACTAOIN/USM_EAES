@@ -3,14 +3,20 @@
 namespace App\Services;
 
 use App\Jobs\ResolveAttendanceJob;
+use App\Models\RawScan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Throwable;
 
 class QueueOutboxService
 {
     public const TYPE_ATTENDANCE_RESOLUTION = 'attendance_resolution';
+
+    private const STALLED_AFTER_MINUTES = 10;
+
+    private const STALLED_STUDENTS_PER_JOB = 200;
 
     /**
      * @param  array<int, string>  $studentIds
@@ -105,6 +111,45 @@ class QueueOutboxService
 
             return false;
         }
+    }
+
+    /**
+     * Queue uploaded scans again when their resolution job was lost or gave up.
+     *
+     * Runs only while no attendance work is queued, delayed, running, or awaiting dispatch,
+     * so a scan that is still unprocessed has nothing left that would process it.
+     */
+    public function requeueStalledScans(): int
+    {
+        if (Queue::size('attendance') > 0
+            || DB::table('queue_outbox_entries')->whereNull('dispatched_at')->exists()) {
+            return 0;
+        }
+
+        $jobs = 0;
+        RawScan::query()
+            ->whereNotNull('student_id')
+            ->whereNull('processed_at')
+            ->where('created_at', '<=', now()->subMinutes(self::STALLED_AFTER_MINUTES))
+            ->distinct()
+            ->get(['event_id', 'event_participation_scope_id', 'student_id'])
+            ->groupBy(fn (RawScan $scan): string => $scan->event_id.'|'.$scan->event_participation_scope_id)
+            ->each(function ($scans) use (&$jobs): void {
+                foreach ($scans->pluck('student_id')->unique()->chunk(self::STALLED_STUDENTS_PER_JOB) as $studentIds) {
+                    ResolveAttendanceJob::dispatch(
+                        $scans->first()->event_id,
+                        $studentIds->values()->all(),
+                        $scans->first()->event_participation_scope_id,
+                    );
+                    $jobs++;
+                }
+            });
+
+        if ($jobs > 0) {
+            Log::warning('Stalled attendance scans were queued again.', ['jobs' => $jobs]);
+        }
+
+        return $jobs;
     }
 
     public function dispatchPending(int $limit = 100): int

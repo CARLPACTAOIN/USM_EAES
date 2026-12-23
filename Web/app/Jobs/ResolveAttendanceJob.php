@@ -25,7 +25,14 @@ class ResolveAttendanceJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    public int $tries = 3;
+    /**
+     * Unlimited, because every wait for another batch of the same event counts as an attempt.
+     * A retryUntil() deadline would instead drop batches after a long worker outage.
+     */
+    public int $tries = 0;
+
+    /** Real errors still stop the job. */
+    public int $maxExceptions = 3;
 
     public int $timeout = 120;
 

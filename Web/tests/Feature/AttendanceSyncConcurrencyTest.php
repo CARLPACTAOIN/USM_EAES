@@ -25,6 +25,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Queue\Middleware\WithoutOverlapping;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
@@ -365,13 +366,77 @@ class AttendanceSyncConcurrencyTest extends TestCase
         $job = new ResolveAttendanceJob('event-id', ['student-id'], 'scope-id');
         $middleware = $job->middleware();
 
-        $this->assertSame(3, $job->tries);
+        $this->assertSame(0, $job->tries);
+        $this->assertSame(3, $job->maxExceptions);
         $this->assertSame(120, $job->timeout);
         $this->assertSame([5, 30, 90], $job->backoff);
         $this->assertInstanceOf(WithoutOverlapping::class, $middleware[0]);
         $this->assertSame('attendance-resolution:event-id:scope-id', $middleware[0]->key);
         $this->assertSame(5, $middleware[0]->releaseAfter);
         $this->assertSame(180, $middleware[0]->expiresAfter);
+    }
+
+    public function test_batches_waiting_for_the_same_event_never_use_up_their_attempts(): void
+    {
+        config(['queue.default' => 'database']);
+        [$event, $scope, , $student] = $this->attendanceContext();
+        RawScan::create($this->rawScanCandidate($event, $scope, 'waiting-batch', $student->qr_code_value, $student->id));
+
+        $job = new ResolveAttendanceJob($event->id, [$student->id], $scope->id);
+        $otherBatch = Cache::lock($job->middleware()[0]->getLockKey($job), 3600);
+        $this->assertTrue($otherBatch->get());
+        dispatch($job);
+
+        for ($attempt = 1; $attempt <= 10; $attempt++) {
+            $this->artisan('queue:work', ['connection' => 'database', '--once' => true, '--queue' => 'attendance', '--tries' => 3, '--sleep' => 0]);
+            $this->travel(10)->seconds();
+        }
+
+        $this->assertSame(0, DB::table('failed_jobs')->count(), 'Waiting for another batch must not fail the job.');
+        $this->assertSame(1, DB::table('jobs')->count());
+
+        $otherBatch->release();
+        $this->artisan('queue:work', ['connection' => 'database', '--once' => true, '--queue' => 'attendance', '--tries' => 3, '--sleep' => 0]);
+
+        $this->assertSame(0, DB::table('jobs')->count());
+        $this->assertSame(1, AttendanceRecord::query()->where('event_id', $event->id)->where('student_id', $student->id)->count());
+    }
+
+    public function test_resolution_job_still_gives_up_after_three_real_errors(): void
+    {
+        config(['queue.default' => 'database']);
+        ResolveAttendanceJob::dispatch((string) Str::uuid(), [(string) Str::uuid()]);
+
+        for ($attempt = 1; $attempt <= 3; $attempt++) {
+            $this->assertSame(0, DB::table('failed_jobs')->count());
+            $this->artisan('queue:work', ['connection' => 'database', '--once' => true, '--queue' => 'attendance', '--tries' => 3, '--sleep' => 0]);
+            $this->travel(2)->minutes();
+        }
+
+        $this->assertSame(1, DB::table('failed_jobs')->count());
+        $this->assertSame(0, DB::table('jobs')->count());
+    }
+
+    public function test_stalled_scans_are_queued_again_only_when_no_attendance_work_remains(): void
+    {
+        config(['queue.default' => 'database']);
+        [$event, $scope, , $student] = $this->attendanceContext();
+        RawScan::create($this->rawScanCandidate($event, $scope, 'stalled', $student->qr_code_value, $student->id));
+        RawScan::create($this->rawScanCandidate($event, $scope, 'unlinked', 'UNKNOWN-QR'));
+
+        $this->artisan('eaes:requeue-stalled-scans')->assertSuccessful();
+        $this->assertSame(0, DB::table('jobs')->count(), 'A recent scan is not stalled.');
+
+        $this->travel(11)->minutes();
+        $this->artisan('eaes:requeue-stalled-scans')->assertSuccessful();
+        $this->artisan('eaes:requeue-stalled-scans')->assertSuccessful();
+        $this->assertSame(1, DB::table('jobs')->count(), 'Queued work must not be duplicated.');
+
+        $this->artisan('queue:work', ['connection' => 'database', '--once' => true, '--queue' => 'attendance', '--sleep' => 0]);
+        $this->assertSame(1, AttendanceRecord::query()->where('event_id', $event->id)->where('student_id', $student->id)->count());
+
+        $this->artisan('eaes:requeue-stalled-scans')->assertSuccessful();
+        $this->assertSame(0, DB::table('jobs')->count(), 'Processed and unlinked scans are left alone.');
     }
 
     public function test_migration_preflight_aborts_before_creating_indexes_for_duplicate_attendance(): void

@@ -7,6 +7,7 @@
     <testsuites>
         <testsuite name="PostgreSQL Concurrency">
             <file>tests/Postgres/AttendanceSyncPostgresConcurrencyTest.php</file>
+            <file>tests/Postgres/AttendanceBurstPostgresTest.php</file>
         </testsuite>
     </testsuites>
     <php>
