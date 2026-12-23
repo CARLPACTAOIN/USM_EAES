@@ -182,7 +182,7 @@ class GovernancePhaseThreeFourTest extends TestCase
                 $resolver->resolve($event, $this->requiredStep('chief_security'), $actor);
                 $this->fail('Chief Security resolved without an appointment.');
             } catch (WorkflowAssignmentResolutionException $exception) {
-                $this->assertStringContainsString('Chief Security could not be resolved', $exception->getMessage());
+                $this->assertStringContainsString('No active Chief Security is assigned', $exception->getMessage());
             }
         }
 
@@ -216,7 +216,7 @@ class GovernancePhaseThreeFourTest extends TestCase
             $participantService->submitPacket($scope, $actor);
             $this->fail('OSA resolved without an assignment.');
         } catch (WorkflowAssignmentResolutionException $exception) {
-            $this->assertStringContainsString('OSA could not be resolved', $exception->getMessage());
+            $this->assertStringContainsString('No active OSA is assigned', $exception->getMessage());
         }
 
         $this->assertSame(EventParticipationScope::PPA_DRAFT, $scope->fresh()->ppa_status);

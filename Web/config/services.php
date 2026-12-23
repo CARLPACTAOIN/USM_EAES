@@ -71,6 +71,7 @@ return [
             'max_recent_failed_jobs' => (int) env('EAES_QUEUE_HEALTH_MAX_RECENT_FAILED_JOBS', 0),
         ],
         'frontend_url' => env('FRONTEND_URL', 'http://localhost:5173'),
+        'mobile_token_days' => (int) env('EAES_MOBILE_TOKEN_DAYS', 30),
         'mobile_deep_link_scheme' => env('EAES_MOBILE_DEEP_LINK_SCHEME', 'eaes'),
         'force_https' => (bool) env('EAES_FORCE_HTTPS', false),
         'security_headers' => (bool) env('EAES_SECURITY_HEADERS', true),
@@ -78,7 +79,6 @@ return [
         'queue_worker_managed' => (bool) env('EAES_QUEUE_WORKER_MANAGED', false),
         'scheduler_managed' => (bool) env('EAES_SCHEDULER_MANAGED', false),
         'rate_limits' => [
-            'login_per_minute' => (int) env('EAES_RATE_LIMIT_LOGIN_PER_MINUTE', 5),
             'google_login_per_minute' => (int) env('EAES_RATE_LIMIT_GOOGLE_LOGIN_PER_MINUTE', 10),
             'authenticated_per_minute' => (int) env('EAES_RATE_LIMIT_AUTHENTICATED_PER_MINUTE', 120),
             'scanner_sync_per_minute' => (int) env('EAES_RATE_LIMIT_SCANNER_SYNC_PER_MINUTE', 30),

@@ -49,7 +49,7 @@ class DashboardEventWorkspaceService
             });
         }
 
-        $events = $query->latest()->paginate($this->normalizePerPage($perPage));
+        $events = $query->latest()->orderByDesc('id')->paginate($this->normalizePerPage($perPage));
 
         if (! $schoolYearId || $user->hasEffectiveOsaAuthority()) {
             $this->ensureOrganizerScopesForDashboard($events->getCollection());

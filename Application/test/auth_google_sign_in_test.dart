@@ -141,6 +141,53 @@ void main() {
       );
     });
 
+    test('an expired sign-in asks for a new one and keeps the scanner', () async {
+      const user = MobileUser(
+        id: 'user-1',
+        name: 'Scanner Student',
+        email: 's.scanner@usm.edu.ph',
+        userType: 'student',
+        roles: ['Student'],
+      );
+      SharedPreferences.setMockInitialValues({
+        'eaes.mobile_user': jsonEncode(user.toJson()),
+      });
+      FlutterSecureStorage.setMockInitialValues({
+        'eaes.mobile_auth_token': 'old-token',
+        'eaes.active_scanner_session': 'kept-session',
+      });
+      const storage = FlutterSecureStorage();
+      final api = FakeAuthRemoteApi(
+        loginResult: const AuthLoginResult(token: 'new-token', user: user),
+      );
+      final controller = AuthController(
+        apiClient: api,
+        secureStorage: storage,
+        preferences: await SharedPreferences.getInstance(),
+        googleAuthGateway: FakeGoogleAuthGateway(
+          token: const GoogleAccountToken(idToken: 'google-id-token'),
+        ),
+        deviceIdentityProvider: const FakeDeviceIdentityProvider('test-device'),
+      );
+
+      api.assignmentsError = const AuthApiException('Offline');
+      await controller.initialize();
+      expect(controller.isSignedIn, isTrue);
+
+      api.assignmentsError = const AuthApiException(
+        'Unauthenticated.',
+        statusCode: 401,
+      );
+      await controller.refreshAssignments();
+      expect(controller.isSignedIn, isFalse);
+      expect(controller.errorMessage, contains('sign-in has expired'));
+      expect(await storage.read(key: 'eaes.mobile_auth_token'), isNull);
+      expect(
+        await storage.read(key: 'eaes.active_scanner_session'),
+        'kept-session',
+      );
+    });
+
     test('maps Google sign-in failures to a friendly message', () async {
       SharedPreferences.setMockInitialValues({});
       FlutterSecureStorage.setMockInitialValues({});
@@ -517,6 +564,7 @@ class FakeAuthRemoteApi implements AuthRemoteApi {
   final AuthLoginResult loginResult;
   final List<ScannerAssignment> assignmentList;
   final ScannerSession? activatedSession;
+  Object? assignmentsError;
   String? loginIdToken;
   String? loginDeviceName;
   String? assignmentsDeviceId;
@@ -538,6 +586,7 @@ class FakeAuthRemoteApi implements AuthRemoteApi {
     required String deviceId,
   }) async {
     assignmentsDeviceId = deviceId;
+    if (assignmentsError case final error?) throw error;
     return assignmentList;
   }
 

@@ -51,11 +51,6 @@ class AppServiceProvider extends ServiceProvider
 
         Gate::define('access-workflow-tasks', [HomeRouteResolver::class, 'canAccessWorkflowTasks']);
 
-        RateLimiter::for('api-login', function (Request $request): Limit {
-            return Limit::perMinute(config('services.eaes.rate_limits.login_per_minute'))
-                ->by('ip:'.$request->ip());
-        });
-
         RateLimiter::for('api-google-login', function (Request $request): Limit {
             return Limit::perMinute(config('services.eaes.rate_limits.google_login_per_minute'))
                 ->by('ip:'.$request->ip());

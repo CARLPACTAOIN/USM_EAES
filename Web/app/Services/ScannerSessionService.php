@@ -60,7 +60,7 @@ class ScannerSessionService
             }
 
             $expiresAt = $this->lifecycle->syncGraceEndsAt($event) ?? now()->addHours($this->syncGraceHours());
-            $newToken = $scannerUser->createToken('scanner-'.$event->id, ['scan-qr-codes', 'manual-entry-id']);
+            $newToken = $scannerUser->createToken('scanner-'.$event->id, ['scan-qr-codes', 'manual-entry-id'], $this->tokenExpiresAt($expiresAt));
 
             $session = ScannerSession::create([
                 'event_id' => $event->id,
@@ -88,6 +88,12 @@ class ScannerSessionService
         });
     }
 
+    /** Outlives the scanner session, so a late phone still reads why its upload was refused. */
+    private function tokenExpiresAt(?Carbon $sessionExpiresAt): Carbon
+    {
+        return ($sessionExpiresAt ?? now())->copy()->addDays((int) config('services.eaes.mobile_token_days', 30));
+    }
+
     public function reissueTokenForSession(ScannerSession $session, string $deviceId): array
     {
         return DB::transaction(function () use ($session, $deviceId): array {
@@ -107,7 +113,7 @@ class ScannerSessionService
             }
 
             $oldTokenId = $session->token_id;
-            $newToken = $scannerUser->createToken('scanner-'.$session->event_id, ['scan-qr-codes', 'manual-entry-id']);
+            $newToken = $scannerUser->createToken('scanner-'.$session->event_id, ['scan-qr-codes', 'manual-entry-id'], $this->tokenExpiresAt($session->expires_at));
             $deviceHash = hash('sha256', $deviceId);
 
             $updates = [

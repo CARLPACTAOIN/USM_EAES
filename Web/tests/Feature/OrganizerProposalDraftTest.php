@@ -1176,4 +1176,24 @@ class OrganizerProposalDraftTest extends TestCase
 
         return $user;
     }
+
+    public function test_starting_again_reopens_the_untouched_draft_but_not_an_edited_one(): void
+    {
+        $this->travelTo(now()->startOfSecond());
+        $start = fn () => $this->actingAs($this->organizerAdmin)->post(route('dashboard.proposal-drafts.start'))->assertRedirect();
+
+        $start();
+        $first = Event::sole();
+        $this->travel(5)->minutes();
+        $start()->assertRedirect(route('dashboard.proposal-drafts.edit', $first));
+        $this->assertSame(1, Event::count());
+
+        $this->patchJson(route('dashboard.proposal-drafts.save', $first), ['canonical_packet' => ['rationale' => 'Started writing']])->assertOk();
+        $start();
+        $this->assertSame(2, Event::count());
+
+        $this->travel(2)->days();
+        $start();
+        $this->assertSame(3, Event::count(), 'An old blank draft is left alone.');
+    }
 }

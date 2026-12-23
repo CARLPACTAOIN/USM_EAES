@@ -12,6 +12,11 @@ use Illuminate\Database\Eloquent\Collection;
 
 class EvaluationEligibility
 {
+    public const ALREADY_SUBMITTED = [
+        'code' => 'already_submitted',
+        'message' => 'You have already submitted an evaluation for this event.',
+    ];
+
     /** @return Builder<User> */
     public static function attendees(Event $event): Builder
     {
@@ -61,7 +66,7 @@ class EvaluationEligibility
         }
 
         if (self::submissions($event)->where('student_id', $user->id)->exists()) {
-            return ['code' => 'already_submitted', 'message' => 'You have already submitted an evaluation for this event.'];
+            return self::ALREADY_SUBMITTED;
         }
 
         if (! EvaluationWindow::hasOpened($event, $now)) {

@@ -94,6 +94,11 @@ Artisan::command('eaes:deployment-check {--profile= : demo or production}', func
         }
     }
 
+    if (config('services.google.mobile_client_ids', []) === []) {
+        $message = 'GOOGLE_MOBILE_CLIENT_IDS must list the scanner app client IDs; app sign-in is refused without it.';
+        $isProduction ? $errors[] = $message : $warnings[] = $message;
+    }
+
     if ($isProduction && $queueConnection !== 'redis') {
         $errors[] = 'Production queue connection must be redis.';
     }
@@ -189,4 +194,5 @@ Schedule::call(fn () => app(ProposalWorkflowTaskService::class)->pauseIneligible
 Schedule::command('eaes:send-participant-scope-reminders')->dailyAt('08:00');
 Schedule::command('eaes:dispatch-queue-outbox')->everyMinute()->withoutOverlapping()->onOneServer();
 Schedule::command('eaes:requeue-stalled-scans')->everyTenMinutes()->withoutOverlapping()->onOneServer();
+Schedule::command('sanctum:prune-expired --hours=24')->daily()->onOneServer();
 Schedule::command('eaes:dispatch-emails')->everyMinute()->withoutOverlapping()->onOneServer();

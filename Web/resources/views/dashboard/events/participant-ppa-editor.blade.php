@@ -205,7 +205,7 @@
                     @if($needsLegacyConfirmation)
                         <label class="flex items-center gap-2 text-sm">
                             <input type="checkbox" name="returned_tasks_addressed" value="1" @checked(old('returned_tasks_addressed'))>
-                            I addressed the returned tasks and corrected the packet.
+                            I addressed the returned tasks and corrected the proposal.
                         </label>
                     @endif
                     <div class="flex flex-wrap gap-3">
@@ -215,7 +215,7 @@
                             {{ $isRevision ? ($submitLabel === 'Submit to President' ? 'Resubmit to President' : 'Resubmit for review') : $submitLabel }}
                         </button>
                     </div>
-                    <p role="status" x-cloak x-show="submitting" class="text-sm">Sending packet…</p>
+                    <p role="status" x-cloak x-show="submitting" class="text-sm">Sending proposal…</p>
                 </section>
             </form>
         @else

@@ -344,6 +344,15 @@ class ProposalWorkflowAssignmentResolutionTest extends TestCase
         $this->assertSame('chief_security', $notification->data['role_key']);
         $this->assertTrue($notification->data['needs_action']);
         $this->assertSame(1, $context['osa']->notifications()->where('type', EventWorkflowNotification::class)->count(), 'Retrying must not repeat the alert.');
+
+        $security = User::factory()->create();
+        $security->assignRole('Chief Security');
+        $this->adminAssignment($security, 'Chief Security', 'Chief Security Officer');
+        Livewire::actingAs($context['secretary'])
+            ->test(EventProposalWorkflow::class, ['eventId' => $event->id])
+            ->call('submitProposal')
+            ->assertSet('notice', 'Proposal submitted for review.');
+        $this->assertSame(0, $context['osa']->notifications()->get()->where('data.kind', 'proposal_workflow_assignment_failed')->count(), 'A submitted proposal clears its old alert.');
     }
 
     public function test_resubmission_with_a_missing_reviewer_alerts_osa_and_keeps_the_revision_open(): void

@@ -12,6 +12,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'formal_harness.dart';
 
 void main() {
+  if (skipWithoutFormalServer()) return;
+
   group('ST-04', () {
     testWidgets('eligible assignment is displayed after restoring a session', (
       tester,

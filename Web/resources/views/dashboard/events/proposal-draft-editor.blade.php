@@ -22,6 +22,7 @@
         initialGroupedIssues: @js($readiness['grouped_issues']),
         initialBudgetBreakdown: @js($packet?->budget_breakdown ?? []),
         initialBudgetCost: @js($packet?->budget_cost),
+        initialTitle: @js($event->title ?? ''),
         initialStartDate: @js($event->start_date?->toDateString() ?? ''),
         initialEndDate: @js($event->end_date?->toDateString() ?? ''),
         initialEventDays: @js($eventDays),
@@ -39,7 +40,7 @@
         ]" />
         <header class="page-header packet-header">
             <div>
-                <h1>{{ $event->title ?: 'Untitled proposal draft' }}</h1>
+                <h1 x-text="proposalTitle || 'Untitled proposal draft'">{{ $event->title ?: 'Untitled proposal draft' }}</h1>
                 @if($isRevision)
                     <p>Correct the returned items, then resubmit the proposal for review.</p>
                 @else
@@ -904,7 +905,7 @@
                             @if($isRevision && !$revisionCycle && $returnedTasks->isNotEmpty())
                                 <label class="flex items-center gap-2">
                                     <input type="checkbox" name="returned_tasks_addressed" value="1" @checked(old('returned_tasks_addressed')) required>
-                                    I addressed the returned tasks and corrected the proposal packet.
+                                    I addressed the returned tasks and corrected the proposal.
                                 </label>
                             @endif
                             <button type="submit" class="btn btn-primary w-full py-3 text-base font-semibold"

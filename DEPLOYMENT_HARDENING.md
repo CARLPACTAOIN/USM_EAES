@@ -42,14 +42,13 @@ PII stored by Eventia:
 
 - Student name, email, student ID number, program, college, organization.
 - Physical ID QR value.
-- Attendance timestamps and validity status.
-- Evaluation comments and sentiment outputs.
+- Attendance timestamps and status.
+- Evaluation ratings and comments.
 - Pending QR values for unresolved scanner records.
 
 PII handling rules:
 
-- Gemini sentiment payloads include only evaluation IDs and comment text.
-- NLP assistant queries use whitelisted tables/fields and tenant scoping.
+- Eventia sends no evaluation or attendance data to an AI service. Analytics are calculated in the database.
 - Exports are role/tenant scoped and should be shared only with authorized USM/OSA personnel.
 - Scanner hydration exposes only student name, course/program, student ID, and QR validation data needed for event attendance.
 - Raw scan keys and unresolved QR values stay behind authenticated admin/scanner flows.
@@ -72,7 +71,7 @@ Local/demo fallback:
 - Run `php artisan queue:work --queue=attendance,default --tries=3`.
 - Run `php artisan schedule:work`.
 
-The database queue fallback is approved only for local/demo usage. Redis remains the production path for scanner sync and AI sentiment jobs.
+The database queue fallback is approved only for local/demo usage. Redis remains the production path for scanner sync.
 
 After switching an environment to Redis, clear cached config and verify Laravel is reading the Redis-backed settings:
 
@@ -86,7 +85,7 @@ php artisan eaes:deployment-check --profile=production
 ## Demo Walkthrough
 
 1. Copy `.env.demo.example` to `.env`.
-2. Fill `APP_KEY`, database, Google OAuth, and optional Gemini values.
+2. Fill `APP_KEY`, database, and Google OAuth values, including `GOOGLE_MOBILE_CLIENT_IDS` for scanner app sign-in.
 3. Run:
 
 ```powershell
@@ -119,6 +118,6 @@ EAES_ENABLE_DEV_LOGIN=true
 
 - Back up PostgreSQL before demos and before production releases.
 - Back up uploaded proposal documents from Laravel storage.
-- Keep `.env`, Google OAuth secrets, Gemini API keys, and database credentials out of git.
+- Keep `.env`, Google OAuth secrets, and database credentials out of git.
 - Rotate demo passwords before sharing recordings or screenshots.
 - Re-run `composer audit` after dependency changes.

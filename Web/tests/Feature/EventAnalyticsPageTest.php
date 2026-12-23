@@ -84,12 +84,11 @@ class EventAnalyticsPageTest extends TestCase
         config(['services.eaes.evaluation_min_responses' => 1]); // Arithmetic only; see EvaluationConfidentialityTest.
         $fixture = $this->createAnalyticsFixture();
         $eventId = $fixture['event']->id;
-        $studentId = Evaluation::where('event_id', $eventId)->value('student_id');
 
         foreach (range(1, 45) as $number) {
             Evaluation::create([
                 'event_id' => $eventId,
-                'student_id' => $studentId,
+                'student_id' => User::factory()->create()->id,
                 'section_scores' => ['activity_relevance' => 4],
                 'open_comment' => 'Feedback item '.$number,
                 'submitted_at' => now()->subMinutes($number),

@@ -209,6 +209,7 @@ class ParticipantPpaPacketService
         }
 
         [$packet, $reopenedTasks] = $result;
+        $this->workflows->clearAssignmentFailureAlerts($scope->event);
         $reopenedTasks->each(fn ($task) => $this->notifications->notifyWorkflowTaskResubmitted($task));
 
         $this->notifications->notifyParticipantScopeSubmitted(

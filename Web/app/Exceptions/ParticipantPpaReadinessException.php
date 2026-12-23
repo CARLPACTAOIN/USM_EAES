@@ -9,6 +9,6 @@ class ParticipantPpaReadinessException extends DomainException
     /** @param array<string, string> $errors */
     public function __construct(public readonly array $errors, array $labels)
     {
-        parent::__construct('Complete the following before participant packet submission: '.implode(', ', $labels).'.');
+        parent::__construct('Complete the following before you submit the proposal: '.implode(', ', $labels).'.');
     }
 }

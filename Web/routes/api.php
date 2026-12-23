@@ -20,7 +20,6 @@ Route::get('/user', function (Request $request) {
 // API Version 1 Namespace
 Route::prefix('v1')->group(function () {
     // Public routes
-    Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:api-login');
     Route::post('/auth/google/mobile', [AuthController::class, 'mobileGoogleLogin'])->middleware('throttle:api-google-login');
 
     // Protected Sanctum routes

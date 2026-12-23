@@ -91,6 +91,7 @@ class EventPermitService
         }
 
         if ($submitted) {
+            $this->proposalWorkflows->clearAssignmentFailureAlerts($submittedEvent);
             $this->notifyResubmittedWorkflowTasks($reopenedTasks);
         }
 

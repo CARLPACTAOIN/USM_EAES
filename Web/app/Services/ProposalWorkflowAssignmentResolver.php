@@ -104,7 +104,7 @@ class ProposalWorkflowAssignmentResolver
             };
 
             throw new WorkflowAssignmentResolutionException(
-                "{$roleLabel} could not be resolved for workflow step {$step->title}.",
+                "No active {$roleLabel} is assigned to {$step->title}.",
                 $roleKey,
                 $roleLabel,
                 $step->step_key,

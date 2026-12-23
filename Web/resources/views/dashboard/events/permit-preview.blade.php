@@ -68,7 +68,7 @@
             <h2 class="text-lg font-semibold">Supporting document status</h2>
             @php $attachments = $packet->attachmentsForLocation($event->location_type); @endphp
             @if($attachments->isEmpty())
-                <p class="mt-4 text-sm text-slate-600">No packet attachments are currently available.</p>
+                <p class="mt-4 text-sm text-slate-600">No attachments are available.</p>
             @else
                 <ul class="mt-4 grid gap-2 text-sm">
                     @foreach($attachments as $attachment)

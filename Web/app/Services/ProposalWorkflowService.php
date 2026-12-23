@@ -19,8 +19,10 @@ use App\Models\ProposalTemplateApplicabilityRule;
 use App\Models\ProposalWorkflowRun;
 use App\Models\ProposalWorkflowTask;
 use App\Models\User;
+use App\Notifications\EventWorkflowNotification;
 use App\Support\ProposalRevisionTargets;
 use DomainException;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -932,7 +934,7 @@ class ProposalWorkflowService
             $step = OrganizerStepApplicabilityTemplateCutover::headAttributes();
 
             throw new WorkflowAssignmentResolutionException(
-                'Organization Head could not be resolved for workflow step President Endorsement.',
+                'No active Organization Head is assigned to President Endorsement.',
                 'organization_head',
                 'Organization Head',
                 'participant_president_endorsement',
@@ -1289,6 +1291,19 @@ class ProposalWorkflowService
         ]);
     }
 
+    /**
+     * Once a proposal goes through, OSA no longer needs the earlier "no reviewer" alerts for it.
+     * They are deleted, not marked read, because a kept alert would stop a later failure from being reported.
+     */
+    public function clearAssignmentFailureAlerts(Event $event): void
+    {
+        DatabaseNotification::query()
+            ->where('type', EventWorkflowNotification::class)
+            ->where('data->kind', 'proposal_workflow_assignment_failed')
+            ->where('data->event_id', $event->id)
+            ->delete();
+    }
+
     /** Call only after the failed submission has rolled back, or the alert is discarded with it. */
     public function alertOsaAboutAssignmentFailure(Event $event, WorkflowAssignmentResolutionException $exception): void
     {
@@ -1304,7 +1319,7 @@ class ProposalWorkflowService
                 'role_key' => $exception->roleKey,
                 'role_label' => $exception->roleLabel,
                 'title' => 'Workflow assignment failed',
-                'body' => "{$exception->roleLabel} could not be resolved for {$event->title}.",
+                'body' => "No active {$exception->roleLabel} is assigned, so {$event->title} was not submitted.",
                 'action_label' => 'Open event proposals',
                 'action_url' => route('dashboard.events'),
                 'severity' => 'warning',

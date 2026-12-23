@@ -144,6 +144,18 @@ class AuthController extends ChangeNotifier {
             ? 'No scanner assignments found.'
             : 'Assigned events refreshed.';
       }
+    } on AuthApiException catch (error) {
+      if (error.statusCode == 401) {
+        // The active scanner session and its stored scans stay on this phone.
+        authToken = null;
+        await _secureStorage.delete(key: _tokenKey);
+        statusMessage = null;
+        errorMessage =
+            'Your sign-in has expired. Sign in again. Scans on this phone are kept.';
+      } else {
+        errorMessage =
+            'Could not refresh assignments. Cached assignments may be outdated.';
+      }
     } catch (error) {
       errorMessage =
           'Could not refresh assignments. Cached assignments may be outdated.';

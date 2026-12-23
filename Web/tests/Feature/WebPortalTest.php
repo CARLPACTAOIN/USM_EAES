@@ -39,6 +39,7 @@ use App\Models\User;
 use App\Models\Venue;
 use App\Notifications\EventWorkflowNotification;
 use App\Services\AdminAssignmentService;
+use App\Services\DashboardEventWorkspaceService;
 use App\Services\EventAnalyticsService;
 use App\Services\HomeAttentionService;
 use App\Services\ParticipationScopeService;
@@ -52,7 +53,9 @@ use App\Support\EventExportData;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Livewire\Livewire;
@@ -1651,6 +1654,61 @@ class WebPortalTest extends TestCase
             ->assertSessionHas('error', 'You have already submitted an evaluation for this event.');
     }
 
+    public function test_simultaneous_evaluation_submissions_store_only_one(): void
+    {
+        $this->travelTo(today()->setTime(18, 0));
+        $h = $this->createHierarchy();
+        $event = Event::create([
+            'organization_id' => $h['org']->id,
+            'title' => 'Double Click Event',
+            'status' => 'approved',
+            'start_date' => today(),
+            'end_date' => today(),
+        ]);
+        $form = EventEvaluationForm::createForEvent($event, null, $this->customEvaluationQuestions(), 'Evaluation - Double Click Event');
+        $day = EventDay::create(['event_id' => $event->id, 'day_number' => 1, 'date' => today(), 'start_time' => '08:00', 'end_time' => '17:00']);
+        $answer = [
+            'event_id' => $event->id,
+            'section_scores' => ['activity_relevance' => 4, 'facilitator_quality' => 5],
+        ];
+
+        // The other request is stored right after this one passes its own duplicate check.
+        $rival = null;
+        DB::listen(function ($query) use (&$rival, $event, $form): void {
+            if ($rival && str_starts_with($query->sql, 'select exists') && str_contains($query->sql, 'from "evaluations"')) {
+                [$studentId, $rival] = [$rival, null];
+                Evaluation::create([
+                    'event_id' => $event->id,
+                    'student_id' => $studentId,
+                    'evaluation_form_version_id' => $form->id,
+                    'section_scores' => ['activity_relevance' => 1, 'facilitator_quality' => 1],
+                    'submitted_at' => now(),
+                ]);
+            }
+        });
+
+        foreach (['portal', 'api'] as $path) {
+            $student = $this->createStudent($h['org']);
+            AttendanceRecord::create([
+                'event_id' => $event->id, 'event_day_id' => $day->id, 'student_id' => $student->id,
+                'time_in' => now(), 'society_status' => 'present_on_time', 'competition_status' => 'present_on_time',
+            ]);
+            $rival = $student->id;
+
+            if ($path === 'portal') {
+                $this->actingAs($student)->post(route('portal.evaluation.submit'), $answer)
+                    ->assertRedirect(route('portal'))
+                    ->assertSessionHas('error', 'You have already submitted an evaluation for this event.');
+            } else {
+                Sanctum::actingAs($student);
+                $this->postJson('/api/v1/evaluations', $answer)->assertStatus(422)->assertJsonPath('code', 'already_submitted');
+            }
+
+            $stored = Evaluation::where('event_id', $event->id)->where('student_id', $student->id)->sole();
+            $this->assertSame(1, $stored->section_scores['activity_relevance']);
+        }
+    }
+
     public function test_mixed_evaluation_form_collects_validates_and_reports_both_question_types(): void
     {
         config(['services.eaes.evaluation_min_responses' => 1]); // Arithmetic only; see EvaluationConfidentialityTest.
@@ -2149,8 +2207,7 @@ class WebPortalTest extends TestCase
                 'status' => $index === 1 ? 'submitted' : 'draft',
                 'start_date' => today()->addDays($index),
                 'end_date' => today()->addDays($index),
-                'created_at' => now()->subMinutes($index),
-            ]);
+            ])->forceFill(['created_at' => now()->subMinutes($index)])->save();
         }
 
         $content = $this->actingAs($societyAdmin)
@@ -2197,6 +2254,24 @@ class WebPortalTest extends TestCase
             ->assertDontSee('Navigable Event 16')
             ->call('nextPage')
             ->assertSee('Navigable Event 16');
+    }
+
+    public function test_events_created_in_the_same_second_are_not_repeated_or_skipped_between_pages(): void
+    {
+        $this->travelTo(now()->startOfSecond());
+        $h = $this->createHierarchy();
+        $admin = $this->createAdmin('Society Admin', $h['org']);
+        $created = collect(range(1, 25))->map(fn (int $index): string => Event::create([
+            'organization_id' => $h['org']->id, 'title' => 'Tied Event '.$index, 'status' => 'draft',
+        ])->id);
+
+        $seen = collect([1, 2, 3])->flatMap(function (int $page) use ($admin): array {
+            Paginator::currentPageResolver(fn (): int => $page);
+
+            return app(DashboardEventWorkspaceService::class)->eventsFor($admin, 'organized', perPage: 10)->pluck('id')->all();
+        });
+
+        $this->assertSame($created->sortDesc()->values()->all(), $seen->all());
     }
 
     public function test_events_workspace_search_is_case_insensitive(): void
@@ -2496,7 +2571,7 @@ class WebPortalTest extends TestCase
 
         Evaluation::create([
             'event_id' => $event->id,
-            'student_id' => $student->id,
+            'student_id' => $this->createStudent($h['org'])->id,
             'section_scores' => ['activity_relevance' => 4],
             'open_comment' => '   ',
 

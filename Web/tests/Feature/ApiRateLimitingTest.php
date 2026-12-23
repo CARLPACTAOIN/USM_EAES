@@ -23,32 +23,12 @@ class ApiRateLimitingTest extends TestCase
         $this->seed(RolePermissionSeeder::class);
     }
 
-    public function test_password_login_returns_stable_json_and_rate_limit_headers_when_throttled(): void
+    public function test_password_login_is_not_available(): void
     {
         $user = $this->createApiUser('rate-login@usm.edu.ph', ['Society Admin']);
-        config(['services.eaes.rate_limits.login_per_minute' => 5]);
 
-        $payload = [
-            'email' => $user->email,
-            'password' => 'wrong-password',
-            'device_name' => 'rate-limit-test-device',
-        ];
-
-        foreach (range(1, 5) as $attempt) {
-            $this->postJson('/api/v1/auth/login', $payload)->assertUnauthorized();
-        }
-
-        $response = $this->postJson('/api/v1/auth/login', $payload)
-            ->assertTooManyRequests()
-            ->assertJson([
-                'success' => false,
-                'message' => 'Too many requests. Please retry later.',
-            ]);
-
-        $this->assertIsInt($response->json('retry_after'));
-        $this->assertSame('5', $response->headers->get('X-RateLimit-Limit'));
-        $this->assertSame('0', $response->headers->get('X-RateLimit-Remaining'));
-        $this->assertNotNull($response->headers->get('Retry-After'));
+        $this->postJson('/api/v1/auth/login', ['email' => $user->email, 'password' => 'password', 'device_name' => 'phone'])
+            ->assertNotFound();
     }
 
     public function test_google_mobile_login_has_a_separate_public_limit(): void
@@ -109,7 +89,6 @@ class ApiRateLimitingTest extends TestCase
                 ->gatherMiddleware();
         };
 
-        $this->assertLimiterAttached('api-login', $routeMiddleware('api/v1/auth/login', 'POST'));
         $this->assertLimiterAttached('api-google-login', $routeMiddleware('api/v1/auth/google/mobile', 'POST'));
         $this->assertLimiterAttached('api-authenticated', $routeMiddleware('api/v1/events'));
         $this->assertLimiterAttached('api-write', $routeMiddleware('api/v1/events', 'POST'));

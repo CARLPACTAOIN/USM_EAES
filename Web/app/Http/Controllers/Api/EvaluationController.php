@@ -60,14 +60,20 @@ class EvaluationController extends Controller
         }
 
         // 3. Create the optional evaluation.
-        $evaluation = Evaluation::create([
+        $evaluation = Evaluation::createOrFirst([
             'event_id' => $eventId,
             'student_id' => $user->id,
+        ], [
             'evaluation_form_version_id' => $event->evaluation_form_version_id,
             ...EvaluationAnswers::collect($request, $event),
             'open_comment' => $request->input('open_comment'),
             'submitted_at' => Carbon::now(),
         ]);
+
+        // Another request from the same student was stored first; keep that one.
+        if (! $evaluation->wasRecentlyCreated) {
+            return response()->json(['success' => false, ...EvaluationEligibility::ALREADY_SUBMITTED], 422);
+        }
 
         return response()->json([
             'success' => true,

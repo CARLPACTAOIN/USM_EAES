@@ -30,6 +30,18 @@ const activeSessionKey = 'eaes.active_scanner_session';
 const userKey = 'eaes.mobile_user';
 const assignmentsKey = 'eaes.scanner_assignments';
 
+/// The formal tests need the isolated server that run_flutter_formal.sh starts.
+/// Under plain `flutter test` they are reported as skipped, not failed.
+bool skipWithoutFormalServer() {
+  if (Platform.environment['FORMAL_DB'] != null) return false;
+  test(
+    'formal tests',
+    () {},
+    skip: 'Run chapters/testing/tools/run_flutter_formal.sh for these tests.',
+  );
+  return true;
+}
+
 Future<Map<String, dynamic>> fixture(String command, List<String> args) async {
   final env = Platform.environment;
   if (env['FORMAL_DB'] != 'eaes_formal_mobile' ||

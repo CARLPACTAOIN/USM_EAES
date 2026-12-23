@@ -9,6 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'formal_harness.dart';
 
 void main() {
+  if (skipWithoutFormalServer()) return;
+
   // Supplementary (not one of the 71 formal cases): FR-07/FR-08 time-anchor
   // precision. Kept separate so it cannot decide the ST-08 verdict.
   group('SUP-01', () {

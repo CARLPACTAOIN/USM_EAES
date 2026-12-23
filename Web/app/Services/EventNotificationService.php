@@ -699,7 +699,6 @@ class EventNotificationService
 
         $notificationPayload = array_merge([
             'notification_key' => $key,
-            'created_label' => now()->diffForHumans(),
         ], $payload);
 
         if ($link !== null) {
@@ -754,7 +753,6 @@ class EventNotificationService
             'event_title' => $scope->event?->title,
             'participation_scope_id' => $scope->id,
             'participant_name' => $scope->displayName(),
-            'created_label' => now()->diffForHumans(),
         ], $payload);
     }
 

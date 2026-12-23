@@ -9,7 +9,6 @@ use App\Services\ScannerSessionService;
 use App\Support\ScannerAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -83,7 +82,11 @@ class AuthController extends Controller
         }
 
         $plainTextToken = $user
-            ->createToken($request->input('device_name'), self::MOBILE_ASSIGNMENT_ABILITIES)
+            ->createToken(
+                $request->input('device_name'),
+                self::MOBILE_ASSIGNMENT_ABILITIES,
+                now()->addDays((int) config('services.eaes.mobile_token_days', 30)),
+            )
             ->plainTextToken;
 
         return response()->json([
@@ -92,59 +95,6 @@ class AuthController extends Controller
             'token_type' => 'Bearer',
             'abilities' => self::MOBILE_ASSIGNMENT_ABILITIES,
             'user' => $this->mobileUserPayload($user->fresh()),
-        ]);
-    }
-
-    /**
-     * Authenticate a user (specifically scanners/officers) and return a Sanctum API token.
-     *
-     * @return JsonResponse
-     */
-    public function login(Request $request)
-    {
-        $validator = Validator::make($request->all(), [
-            'email' => 'required|email',
-            'password' => 'required|string',
-            'device_name' => 'required|string',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json([
-                'success' => false,
-                'errors' => $validator->errors(),
-            ], 422);
-        }
-
-        $user = User::where('email', $request->email)->first();
-
-        if (! $user || ! Hash::check($request->password, $user->password)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Invalid email or password.',
-            ], 401);
-        }
-
-        // Verify the user has administrative/scanning access
-        if (! $user->hasAnyRole(['Super Admin (OSA)', 'USG Admin', 'LSG Admin', 'Society Admin', 'Academic Unit Admin', 'Office Event Admin', 'HR Admin', 'Scanner'])) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Unauthorized. This account does not have scanner privileges.',
-            ], 403);
-        }
-
-        // Issue Sanctum token
-        $token = $user->createToken($request->device_name)->plainTextToken;
-
-        return response()->json([
-            'success' => true,
-            'token' => $token,
-            'user' => [
-                'id' => $user->id,
-                'name' => $user->name,
-                'email' => $user->email,
-                'organization_id' => $user->organization_id,
-                'roles' => $user->getRoleNames(),
-            ],
         ]);
     }
 
@@ -252,8 +202,9 @@ class AuthController extends Controller
         }
 
         $payload = $response->json();
+        // An empty list refuses everyone, so a missing setting cannot admit tokens from other apps.
         $clientIds = config('services.google.mobile_client_ids', []);
-        if ($clientIds !== [] && ! in_array($payload['aud'] ?? null, $clientIds, true)) {
+        if (! in_array($payload['aud'] ?? null, $clientIds, true)) {
             throw new \RuntimeException('Google ID token audience is not configured for this app.');
         }
 

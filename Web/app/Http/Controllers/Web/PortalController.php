@@ -237,14 +237,20 @@ class PortalController extends Controller
         }
 
         // Create evaluation
-        Evaluation::create([
+        $evaluation = Evaluation::createOrFirst([
             'event_id' => $eventId,
             'student_id' => $user->id,
+        ], [
             'evaluation_form_version_id' => $event->evaluation_form_version_id,
             ...EvaluationAnswers::collect($request, $event),
             'open_comment' => $request->input('open_comment'),
             'submitted_at' => Carbon::now(),
         ]);
+
+        // A double click or second tab was stored first; keep that one.
+        if (! $evaluation->wasRecentlyCreated) {
+            return redirect()->route('portal')->with('error', EvaluationEligibility::ALREADY_SUBMITTED['message']);
+        }
 
         return redirect()->route('portal')
             ->with('success', 'Evaluation submitted successfully.');

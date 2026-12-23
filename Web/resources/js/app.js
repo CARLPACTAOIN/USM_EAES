@@ -135,6 +135,7 @@ Alpine.data('ppaPacketWorkspace', ({
     initialProposalCategory = '',
     initialVenueOverlaps = null,
     isRevision = false,
+    initialTitle = '',
     submissionFailed = false,
     explicitSave = false,
     budgetErrors = {},
@@ -163,6 +164,7 @@ Alpine.data('ppaPacketWorkspace', ({
     focusedIssue: '',
     budgetBreakdown: Array.isArray(initialBudgetBreakdown) && initialBudgetBreakdown.length ? initialBudgetBreakdown : [{ item: '', amount: '', notes: '' }],
     budgetCost: initialBudgetCost ?? '',
+    proposalTitle: initialTitle,
     startDate: initialStartDate,
     endDate: initialEndDate,
     eventDays: initialEventDays,
@@ -488,6 +490,7 @@ Alpine.data('ppaPacketWorkspace', ({
     },
 
     queueSave(key, value) {
+        if (key === 'title') this.proposalTitle = value.trim();
         this.status = 'Unsaved changes';
         this.hasUnsavedChanges = true;
         this.dirtyPayload = this.mergePayload(this.dirtyPayload, { [key]: value });
@@ -605,8 +608,8 @@ Alpine.data('ppaPacketWorkspace', ({
         const confirmed = await window.eventiaConfirm({
             title: isRevision ? 'Resubmit this proposal?' : 'Submit this proposal?',
             message: isRevision
-                ? 'Send your updated packet and responses back for review.'
-                : 'Confirm first submission of this Canonical PPA Packet. It will bind the active Published Template Version to this workflow and start the institutional approval route.',
+                ? 'Send your updated proposal and responses back for review.'
+                : 'The proposal goes to its first reviewer. You cannot edit it during review unless a reviewer returns it to you.',
             action: isRevision ? 'Resubmit' : 'Submit proposal',
         });
         if (confirmed) form.submit();

@@ -367,7 +367,7 @@
 
                         @unless($hasFiles)
                             <div class="rounded-md border border-dashed border-(--color-border) p-4 text-center">
-                                <p class="text-sm text-(--color-text-secondary)">No additional supporting files attached to this packet.</p>
+                                <p class="text-sm text-(--color-text-secondary)">No additional supporting files are attached.</p>
                             </div>
                         @endunless
                     </div>

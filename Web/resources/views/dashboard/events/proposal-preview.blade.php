@@ -131,7 +131,7 @@
             <h2 class="text-lg font-semibold">Supporting documents</h2>
             @php $attachments = $packet->attachmentsForLocation($event->location_type); @endphp
             @if($attachments->isEmpty())
-                <p class="mt-4 text-sm text-slate-600">No packet attachments are currently available.</p>
+                <p class="mt-4 text-sm text-slate-600">No attachments are available.</p>
             @else
                 <div class="table-responsive mt-4">
                     <table class="data-table">

@@ -154,7 +154,7 @@ class EventProposalDraftService
         $event->loadMissing('organization');
 
         if (! $event->organization) {
-            throw new DomainException('The proposal organizer could not be resolved.');
+            throw new DomainException('The organizing organization for this proposal was not found.');
         }
 
         $this->validateParentEvent($data['parent_event_id'], $event->id);

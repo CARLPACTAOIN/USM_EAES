@@ -89,6 +89,26 @@ class OrganizerProposalDraftService
         private readonly EventSessionScheduleService $schedules,
     ) {}
 
+    /** A draft this person opened in the last day and never changed, so repeated clicks do not pile up drafts. */
+    private function recentBlankDraft(Organization $organization, User $actor, string $schoolYearId): ?Event
+    {
+        return Event::query()
+            ->where('organization_id', $organization->id)
+            ->where('school_year_id', $schoolYearId)
+            ->where('status', Event::STATUS_DRAFT)
+            ->whereNull('title')
+            ->whereNull('start_date')
+            ->where('created_at', '>=', now()->subDay())
+            ->whereColumn('updated_at', 'created_at')
+            ->whereHas('canonicalPpaPacket', fn ($packet) => $packet
+                ->where('prepared_by_user_id', $actor->id)
+                ->whereColumn('updated_at', 'created_at')
+                ->whereDoesntHave('attachments'))
+            ->with(['canonicalPpaPacket.preparedBy', 'organization', 'schoolYear'])
+            ->latest()
+            ->first();
+    }
+
     public function start(User $actor): Event
     {
         $organization = $this->authorizedOrganization($actor);
@@ -99,6 +119,10 @@ class OrganizerProposalDraftService
         }
 
         return DB::transaction(function () use ($actor, $context, $organization): Event {
+            if ($blank = $this->recentBlankDraft($organization, $actor, $context['school_year_id'])) {
+                return $blank;
+            }
+
             $snapshots = $context['snapshots'];
             $event = Event::create([
                 'organization_id' => $organization->id,

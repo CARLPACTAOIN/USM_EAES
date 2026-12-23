@@ -134,13 +134,6 @@ class UsmEaesTest extends TestCase
         ]);
 
         // 4. Authenticate Scanner via API
-        $loginResponse = $this->postJson('/api/v1/auth/login', [
-            'email' => 'admin.officer@usm.edu.ph',
-            'password' => 'password123',
-            'device_name' => 'Test Scanner Device',
-        ]);
-
-        $loginResponse->assertStatus(200);
         $token = $this->scannerTokenForEvent($event, $societyAdmin);
 
         // 5. Test Hydration API (Roster pre-caching)
@@ -337,13 +330,7 @@ class UsmEaesTest extends TestCase
         $this->ensureWorkflowApprovers($usgOrg, $usgAdmin);
         app(ProposalWorkflowService::class)->ensureDefaultPublishedTemplate();
 
-        $loginResponse = $this->postJson('/api/v1/auth/login', [
-            'email' => 'usg.officer@usm.edu.ph',
-            'password' => 'password123',
-            'device_name' => 'USG Workstation',
-        ])->assertStatus(200);
-
-        $token = $loginResponse->json('token');
+        $token = $usgAdmin->createToken('USG Workstation')->plainTextToken;
         $venue = Venue::factory()->create([
             'name' => 'University Auditorium',
             'campus_location' => 'Main Campus',
@@ -487,12 +474,8 @@ class UsmEaesTest extends TestCase
         Storage::fake('local');
 
         [$organization, $admin, $college] = $this->createOrganizationWithScanner();
-        $login = $this->postJson('/api/v1/auth/login', [
-            'email' => $admin->email,
-            'password' => 'password123',
-            'device_name' => 'Proposal API Test',
-        ])->assertOk();
-        $headers = ['Authorization' => 'Bearer '.$login->json('token')];
+        $token = $admin->createToken('Proposal API Test')->plainTextToken;
+        $headers = ['Authorization' => 'Bearer '.$token];
 
         $crossTenantOrganization = Organization::create([
             'college_id' => $college->id,
@@ -587,11 +570,7 @@ class UsmEaesTest extends TestCase
         Storage::fake('local');
 
         [$organization, $admin] = $this->createOrganizationWithScanner();
-        $login = $this->postJson('/api/v1/auth/login', [
-            'email' => $admin->email,
-            'password' => 'password123',
-            'device_name' => 'Proposal Revision Test',
-        ])->assertOk();
+        $token = $admin->createToken('Proposal Revision Test')->plainTextToken;
 
         $oldDocumentPath = 'proposal-documents/original-proposal.docx';
         Storage::disk('local')->put($oldDocumentPath, 'original proposal');
@@ -625,7 +604,7 @@ class UsmEaesTest extends TestCase
         $payload['event_days'][0]['day_number'] = 42;
         $payload['proposal_document'] = UploadedFile::fake()->create('replacement-proposal.docx', 128, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
 
-        $this->withHeaders(['Authorization' => 'Bearer '.$login->json('token')])
+        $this->withHeaders(['Authorization' => 'Bearer '.$token])
             ->patch("/api/v1/events/{$event->id}", $payload)
             ->assertOk()
             ->assertJsonPath('event.title', 'Revised API Proposal')
@@ -1901,13 +1880,9 @@ class UsmEaesTest extends TestCase
         ]);
         $this->assignAdminScope($hrAdmin, 'HR Admin', $hrOrg, null);
 
-        $login = $this->postJson('/api/v1/auth/login', [
-            'email' => 'hr.admin@usm.edu.ph',
-            'password' => 'password123',
-            'device_name' => 'HR Workstation',
-        ])->assertStatus(200);
+        $token = $hrAdmin->createToken('HR Workstation')->plainTextToken;
 
-        $response = $this->withHeaders(['Authorization' => 'Bearer '.$login->json('token')])
+        $response = $this->withHeaders(['Authorization' => 'Bearer '.$token])
             ->postJson('/api/v1/events', [
                 'title' => 'Faculty Assembly Attendance',
                 'proposal_category' => 'activity',
