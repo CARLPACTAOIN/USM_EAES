@@ -9,6 +9,7 @@ use App\Models\ProposalWorkflowRun;
 use App\Models\ProposalWorkflowTask;
 use App\Models\User;
 use App\Services\ProposalWorkflowTaskService;
+use App\Services\VenueAvailabilityService;
 use App\Support\ProposalRevisionTargets;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -19,6 +20,7 @@ class WorkflowTaskController extends Controller
     public function __construct(
         private readonly ProposalWorkflowTaskService $tasks,
         private readonly ProposalRevisionTargets $revisionTargets,
+        private readonly VenueAvailabilityService $venueAvailability,
     ) {}
 
     public function index(Request $request): View
@@ -41,12 +43,17 @@ class WorkflowTaskController extends Controller
             && $task->workflowRun->status !== ProposalWorkflowRun::STATUS_REJECTED
             && in_array($task->status, ProposalWorkflowTask::ACTIVE_STATUSES, true);
 
+        $canDecide = $task->status === ProposalWorkflowTask::STATUS_AVAILABLE
+            && $this->tasks->userCanViewTask($request->user(), $task);
+
         return view('dashboard.workflow-tasks.show', [
             'task' => $task,
             'event' => $task->workflowRun->event,
             'revisionTargetGroups' => $this->revisionTargets->optionsForTask($task),
-            'canDecide' => $task->status === ProposalWorkflowTask::STATUS_AVAILABLE
-                && $this->tasks->userCanViewTask($request->user(), $task),
+            'canDecide' => $canDecide,
+            'venueOverlaps' => $task->assigned_role === 'venue_custodian' && $canDecide
+                ? $this->venueAvailability->overlapsFor($task->workflowRun->event)
+                : null,
             'canAdministerTasks' => $canAdministerTasks,
             'canReassign' => $canReassign,
             'eligibleReplacements' => $canReassign

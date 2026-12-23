@@ -3,9 +3,12 @@
 namespace App\Http\Requests;
 
 use App\Models\Event;
+use App\Models\Venue;
 use App\Support\EvaluationQuestions;
+use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdateOrganizerProposalDraftRequest extends FormRequest
 {
@@ -24,6 +27,7 @@ class UpdateOrganizerProposalDraftRequest extends FormRequest
      */
     public function rules(): array
     {
+        $selectableVenue = Rule::exists('venues', 'id')->where(fn ($query) => $query->whereIn('id', Venue::selectable()->select('id')));
         $event = $this->route('event');
         $usesRosterProponent = $event instanceof Event && $event->usesRosterProponent();
 
@@ -34,7 +38,7 @@ class UpdateOrganizerProposalDraftRequest extends FormRequest
             'end_date' => ['sometimes', 'nullable', 'date'],
             'location_type' => ['sometimes', 'nullable', 'in:on-campus,off-campus,online'],
             'location_details' => ['sometimes', 'nullable', 'string', 'max:255'],
-            'venue_id' => ['sometimes', 'nullable', 'uuid', 'exists:venues,id'],
+            'venue_id' => ['bail', 'sometimes', 'nullable', 'uuid', $selectableVenue],
             'venue_confirmation_office' => ['sometimes', 'nullable', 'string', 'max:255'],
             'venue_confirmation_date' => ['sometimes', 'nullable', 'date'],
             'venue_confirmation_reference_number' => ['sometimes', 'nullable', 'string', 'max:255'],
@@ -53,7 +57,13 @@ class UpdateOrganizerProposalDraftRequest extends FormRequest
             'event_days.*.sessions.*.start_time' => ['nullable', 'string'],
             'event_days.*.sessions.*.end_time' => ['nullable', 'string'],
             'event_days.*.sessions.*.required_for_attendance' => ['nullable', 'boolean'],
-            'evaluation_questions' => ['sometimes', 'nullable', 'array', 'max:'.EvaluationQuestions::MAX_QUESTIONS],
+            // FR-10 / FT-44 (owner decision DEF-02, 2026-12-13): a saved form that has
+            // questions must include a Likert question; an empty list remains a valid draft.
+            'evaluation_questions' => ['sometimes', 'nullable', 'array', 'max:'.EvaluationQuestions::MAX_QUESTIONS, function (string $attribute, mixed $value, Closure $fail): void {
+                if (is_array($value) && $value !== [] && ! EvaluationQuestions::hasLikert($value)) {
+                    $fail('Add at least one Likert scale question.');
+                }
+            }],
             ...EvaluationQuestions::itemRules('evaluation_questions', 'nullable'),
             'activity_role' => ['prohibited'],
 
@@ -81,7 +91,7 @@ class UpdateOrganizerProposalDraftRequest extends FormRequest
             'canonical_packet.start_date' => ['sometimes', 'nullable', 'date'],
             'canonical_packet.end_date' => ['sometimes', 'nullable', 'date'],
             'canonical_packet.location_type' => ['sometimes', 'nullable', 'in:on-campus,off-campus,online'],
-            'canonical_packet.venue_id' => ['sometimes', 'nullable', 'uuid', 'exists:venues,id'],
+            'canonical_packet.venue_id' => ['bail', 'sometimes', 'nullable', 'uuid', $selectableVenue],
             'canonical_packet.location_details' => ['sometimes', 'nullable', 'string', 'max:255'],
             'canonical_packet.venue_confirmation_office' => ['sometimes', 'nullable', 'string', 'max:255'],
             'canonical_packet.venue_confirmation_date' => ['sometimes', 'nullable', 'date'],

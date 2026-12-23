@@ -261,7 +261,7 @@ class EventProposalSubmissionGuard
                         ? 'Choose the new venue before resubmitting.'
                         : 'Select an active on-campus venue from the catalog.',
                 ];
-            } elseif (! $packet->venue()->active()->exists()) {
+            } elseif (! $packet->venue()->selectable()->exists()) {
                 $issues[] = [
                     'section' => 'schedule_and_venue',
                     'section_index' => 2,

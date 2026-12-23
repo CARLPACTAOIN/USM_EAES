@@ -75,6 +75,15 @@ class AdminAssignment extends Model
         });
     }
 
+    /** Custodian assignments in force today; like other yearly authority, they lapse when their school year closes. */
+    public function scopeCurrentVenueCustodian(Builder $query): Builder
+    {
+        return $query->currentlyEffective()
+            ->where('role_name', 'Venue Custodian')
+            ->where(fn (Builder $year) => $year->whereNull('school_year_id')
+                ->orWhereHas('schoolYear', fn (Builder $active) => $active->where('status', SchoolYear::STATUS_ACTIVE)));
+    }
+
     public function scopeCurrentlyEffective(Builder $query): Builder
     {
         $today = today()->toDateString();

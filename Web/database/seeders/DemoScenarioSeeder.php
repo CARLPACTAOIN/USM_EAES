@@ -42,6 +42,7 @@ use App\Services\ProposalWorkflowService;
 use App\Services\ProposalWorkflowTaskService;
 use App\Services\ScannerAssignmentService;
 use App\Services\ScannerSessionService;
+use App\Services\VenueCatalogService;
 use App\Support\EvaluationQuestions;
 use App\Support\EventEvaluationForm;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -236,18 +237,18 @@ class DemoScenarioSeeder extends Seeder
         $venues = collect([
             'Mabini Student Activity Hall', 'Kadayawan Conference Room', 'Tamarind Lecture Theatre',
             'Bayanihan Covered Court', 'Pahimakas Learning Commons', 'Mindanao Extension Pavilion',
-        ])->map(function (string $name) use ($college, $custodianAssignment): Venue {
-            $venue = Venue::create([
+        ])->map(function (string $name) use ($college, $custodianAssignment, $osa): Venue {
+            $catalog = app(VenueCatalogService::class);
+            $data = [
                 'name' => $name.' (Demo)',
                 'campus_location' => 'USM Kabacan Main Campus',
                 'college_id' => $college->id,
                 'managing_office' => 'Campus Facilities Management Office',
                 'inquiry_instructions' => 'Coordinate room availability and setup with the campus facilities desk.',
-                'is_active' => true,
-            ]);
-            $venue->custodianAssignments()->attach($custodianAssignment);
+            ];
+            $building = $catalog->createBuilding($osa, $data, [$custodianAssignment->id]);
 
-            return $venue;
+            return $catalog->createSpace($building, $osa, $data);
         });
 
         $this->templates($college);

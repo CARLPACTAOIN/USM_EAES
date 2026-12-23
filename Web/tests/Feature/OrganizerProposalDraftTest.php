@@ -834,9 +834,10 @@ class OrganizerProposalDraftTest extends TestCase
 
         Sanctum::actingAs($this->organizerAdmin);
         $response = $this->patchJson($apiUrl, ['canonical_packet' => ['program_activities' => $rows]])
-            ->assertOk()->assertJsonPath('event.canonical_ppa_packet.program_activities', $rows);
+            ->assertOk();
+        $this->assertSameIgnoringObjectKeyOrder($rows, $response->json('event.canonical_ppa_packet.program_activities'));
         $this->assertNotContains('program_activities', array_column($response->json('readiness.issues'), 'field'));
-        $this->getJson($apiUrl)->assertOk()->assertJsonPath('event.canonical_ppa_packet.program_activities', $rows);
+        $this->assertSameIgnoringObjectKeyOrder($rows, $this->getJson($apiUrl)->assertOk()->json('event.canonical_ppa_packet.program_activities'));
 
         $this->patchJson($apiUrl, ['canonical_packet' => ['program_activities' => [...$rows, $legacy]]])->assertOk();
         foreach (['proposal-preview', 'permit-preview'] as $preview) {
@@ -861,16 +862,19 @@ class OrganizerProposalDraftTest extends TestCase
         $day = $this->scheduleDay($date);
         $day['sessions'][0]['end_time'] = null;
 
-        $this->patchJson(route('dashboard.proposal-drafts.save', $event), [
+        $saved = $this->patchJson(route('dashboard.proposal-drafts.save', $event), [
             'start_date' => $date,
             'end_date' => $date,
             'event_days' => [$day],
-        ])->assertOk()->assertJsonPath('event.event_days.0', $day);
+        ])->assertOk();
+        $this->assertSameIgnoringObjectKeyOrder($day, $saved->json('event.event_days.0'));
 
-        $this->patchJson(route('dashboard.proposal-drafts.save', $event), ['title' => 'Schedule draft'])
-            ->assertOk()->assertJsonPath('event.event_days.0', $day);
-        $this->get(route('dashboard.proposal-drafts.edit', $event))
-            ->assertOk()->assertViewHas('eventDays', [$day])->assertSee('Daily schedule');
+        $retitled = $this->patchJson(route('dashboard.proposal-drafts.save', $event), ['title' => 'Schedule draft'])
+            ->assertOk();
+        $this->assertSameIgnoringObjectKeyOrder($day, $retitled->json('event.event_days.0'));
+        $editor = $this->get(route('dashboard.proposal-drafts.edit', $event))
+            ->assertOk()->assertSee('Daily schedule');
+        $this->assertSameIgnoringObjectKeyOrder([$day], $editor->viewData('eventDays'));
         $this->get(route('dashboard.events.proposal-preview', $event))
             ->assertOk()->assertSee('Morning workshop')->assertSee('09:00');
         $this->assertDatabaseCount('event_days', 0);
@@ -1020,8 +1024,11 @@ class OrganizerProposalDraftTest extends TestCase
         $this->actingAs($this->organizerAdmin);
         $open = ['label' => 'What did you learn?', 'type' => 'open_ended', 'required' => false];
 
-        $response = $this->patchJson($url, ['evaluation_questions' => [$open]])->assertOk();
-        $this->assertContains('Add at least one Likert scale question.', array_column($response->json('readiness.issues'), 'message'));
+        // Owner decision DEF-02 (2026-12-13, FT-44): a form with questions but no Likert question is refused at save.
+        $this->patchJson($url, ['evaluation_questions' => [$open]])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.evaluation_questions.0', 'Add at least one Likert scale question.');
+        $this->assertNotSame([$open], EventEvaluationForm::questionsForEvent($event->fresh()));
 
         $response = $this->patchJson($url, ['evaluation_questions' => [$open, ['label' => 'Rating', 'type' => 'likert', 'required' => true]]])->assertOk();
         $this->assertNotContains('evaluation_questions', array_column($response->json('readiness.issues'), 'field'));
@@ -1084,6 +1091,56 @@ class OrganizerProposalDraftTest extends TestCase
 
         // Assert organizer packet role is organizer
         $this->assertSame(CanonicalPpaPacket::ROLE_ORGANIZER, $event->canonicalPpaPacket()->value('activity_role'));
+    }
+
+    public function test_editor_warns_about_other_events_at_the_chosen_venue(): void
+    {
+        $event = $this->startDraft();
+        $venue = Venue::factory()->create();
+        $date = today()->addMonth()->toDateString();
+        $other = Event::create([
+            'organization_id' => $this->organizer->id, 'title' => 'Rival Assembly', 'proposal_category' => 'activity',
+            'status' => Event::STATUS_APPROVED, 'lifecycle_phase' => 'scheduled', 'event_domain' => 'student_affairs',
+            'start_date' => $date, 'end_date' => $date, 'location_type' => 'on-campus', 'venue_id' => $venue->id,
+        ]);
+        $other->eventDays()->create(['day_number' => 1, 'date' => $date, 'start_time' => '09:00', 'end_time' => '11:00']);
+        $save = fn (array $data) => $this->actingAs($this->organizerAdmin)
+            ->patchJson(route('dashboard.proposal-drafts.save', $event), $data)->assertOk();
+
+        $save(['title' => 'My Proposal'])->assertJsonPath('venue_overlaps', null);
+        $save([
+            'start_date' => $date, 'end_date' => $date, 'location_type' => 'on-campus', 'venue_id' => $venue->id,
+            'event_days' => [$this->scheduleDay($date)],
+        ])->assertJsonPath('venue_overlaps.0.event', 'Rival Assembly (ISS)')->assertJsonPath('venue_overlaps.0.status', 'Occupied');
+        $this->get(route('dashboard.proposal-drafts.edit', $event))->assertOk()->assertSee('Rival Assembly');
+
+        $save(['venue_id' => Venue::factory()->create()->id])->assertJsonPath('venue_overlaps', []);
+    }
+
+    public function test_extra_location_details_survive_a_change_of_space_and_the_filled_in_name_stays_hidden(): void
+    {
+        $event = $this->startDraft();
+        [$first, $second, $third] = Venue::factory()->count(3)->create();
+        $save = fn (array $data) => $this->actingAs($this->organizerAdmin)
+            ->patchJson(route('dashboard.proposal-drafts.save', $event), $data)->assertOk();
+
+        $save(['location_type' => 'on-campus', 'venue_id' => $first->id]);
+        $save(['venue_id' => $second->id]);
+        $this->assertSame($second->displayName(), $event->fresh()->location_details);
+        $this->get(route('dashboard.proposal-drafts.edit', $event))->assertOk()
+            ->assertDontSee('value="'.e($second->displayName()).'"', false);
+
+        $save(['location_details' => 'Stage area only']);
+        $save(['venue_id' => $third->id]);
+        $this->assertSame('Stage area only', $event->fresh()->location_details);
+
+        $save(['location_type' => 'off-campus', 'location_details' => 'Convention Center']);
+        $save(['location_type' => 'on-campus', 'venue_id' => $first->id]);
+        $this->assertSame($first->displayName(), $event->fresh()->location_details);
+
+        $building = $first->building;
+        $building->update(['is_active' => false]);
+        $this->get(route('dashboard.proposal-drafts.edit', $event))->assertOk()->assertSee('is no longer available');
     }
 
     private function startDraft(): Event

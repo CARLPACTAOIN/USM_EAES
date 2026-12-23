@@ -11,7 +11,9 @@ use App\Models\Venue;
 use App\Services\EventProposalSubmissionGuard;
 use App\Services\EventSessionScheduleService;
 use App\Services\OrganizerProposalDraftService;
+use App\Services\VenueAvailabilityService;
 use App\Support\EventEvaluationForm;
+use DomainException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -23,6 +25,7 @@ class OrganizerProposalDraftController extends Controller
         private readonly OrganizerProposalDraftService $drafts,
         private readonly EventProposalSubmissionGuard $guard,
         private readonly EventSessionScheduleService $schedules,
+        private readonly VenueAvailabilityService $venueAvailability,
     ) {}
 
     public function start(Request $request): RedirectResponse
@@ -36,7 +39,7 @@ class OrganizerProposalDraftController extends Controller
     {
         $eventData = $this->drafts->view($event, $request->user());
         $readiness = $this->guard->readiness($eventData);
-        $venues = Venue::active()->orderBy('name')->get();
+        $venues = Venue::selectable()->with('building')->orderBy('name')->get();
         $isRevision = $eventData->status === Event::STATUS_REVISION_REQUESTED;
         $run = $isRevision ? $eventData->workflowRun : null;
         $revisionCycle = $run?->revisionCycles()
@@ -54,6 +57,7 @@ class OrganizerProposalDraftController extends Controller
             'packet' => $eventData->canonicalPpaPacket,
             'readiness' => $readiness,
             'venues' => $venues,
+            'venueOverlaps' => $this->venueAvailability->overlapsFor($eventData),
             'eventDays' => $this->schedules->proposalDays($eventData),
             'evaluationQuestions' => EventEvaluationForm::editableQuestions($eventData),
             'isRevision' => $isRevision,
@@ -72,7 +76,17 @@ class OrganizerProposalDraftController extends Controller
 
     public function save(UpdateOrganizerProposalDraftRequest $request, Event $event): JsonResponse|RedirectResponse
     {
-        $savedEvent = $this->drafts->save($event, $request->user(), $request->validated());
+        try {
+            $savedEvent = $this->drafts->save($event, $request->user(), $request->validated());
+        } catch (DomainException $exception) {
+            // The proposal is no longer editable (e.g. submitted and its form locked).
+            if ($request->wantsJson()) {
+                return response()->json(['success' => false, 'message' => $exception->getMessage()], 409);
+            }
+
+            return redirect()->route('dashboard.proposal-drafts.edit', $event)
+                ->with('error', $exception->getMessage());
+        }
 
         if ($request->wantsJson()) {
             return response()->json([
@@ -93,6 +107,7 @@ class OrganizerProposalDraftController extends Controller
                 ],
                 'packet' => $savedEvent->canonicalPpaPacket,
                 'readiness' => $this->guard->readiness($savedEvent),
+                'venue_overlaps' => $this->venueAvailability->overlapsFor($savedEvent),
             ]);
         }
 

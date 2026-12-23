@@ -226,11 +226,9 @@ class ProposalWorkflowTaskService
             ]);
             if ($lockedTask->assigned_role === 'venue_custodian') {
                 $scope = data_get($metadata, 'assignment.scope', []);
-                $assignment = AdminAssignment::query()->currentlyEffective()->where('user_id', $replacement->id)
-                    ->where('role_name', 'Venue Custodian')
-                    ->forCustodianSchoolYear($scope['school_year_id'] ?? null)
-                    ->whereExists(fn ($q) => $q->selectRaw('1')->from('venue_custodian_assignments')->whereColumn('venue_custodian_assignments.admin_assignment_id', 'admin_assignments.id')->where('venue_custodian_assignments.venue_id', $scope['venue_id'] ?? null))
-                    ->orderByDesc('is_primary_admin')->firstOrFail();
+                $assignment = $this->custodianAssignments($scope)
+                    ->where('user_id', $replacement->id)
+                    ->orderByDesc('is_primary_admin')->oldest('admin_assignments.created_at')->orderBy('admin_assignments.id')->firstOrFail();
                 data_set($metadata, 'assignment.source', ['type' => 'venue_custodian_assignment', 'id' => $assignment->id, 'venue_id' => $scope['venue_id']]);
             }
             data_set($metadata, 'assignment.reassigned_by', [
@@ -590,6 +588,7 @@ class ProposalWorkflowTaskService
             'assignmentHistory.newAssignee',
             'assignmentHistory.actor',
             'workflowRun.approvalTrails.actor',
+            'workflowRun.approvalTrails.workflowTask',
             'workflowRun.tasks.assignedUser',
             'workflowRun.tasks.processStep',
             'workflowRun.revisionCycles.items',
@@ -686,20 +685,18 @@ class ProposalWorkflowTaskService
      */
     private function usersWithVenueCustodianAssignment(array $scope): Collection
     {
-        $venueId = $scope['venue_id'] ?? null;
-        if (! $venueId) {
-            return new Collection;
-        }
+        return User::query()->whereIn('id', $this->custodianAssignments($scope)->select('user_id'))
+            ->orderBy('name')->get();
+    }
 
-        return User::query()->whereHas('adminAssignments', function (Builder $query) use ($venueId, $scope): void {
-            $query->where('role_name', 'Venue Custodian')->currentlyEffective()
-                ->whereExists(function ($query) use ($venueId): void {
-                    $query->selectRaw('1')->from('venue_custodian_assignments')
-                        ->whereColumn('venue_custodian_assignments.admin_assignment_id', 'admin_assignments.id')
-                        ->where('venue_custodian_assignments.venue_id', $venueId);
-                })
-                ->forCustodianSchoolYear($scope['school_year_id'] ?? null);
-        })->orderBy('name')->get();
+    private function custodianAssignments(array $scope): Builder
+    {
+        return AdminAssignment::query()->currentlyEffective()->where('role_name', 'Venue Custodian')
+            ->forCustodianSchoolYear($scope['school_year_id'] ?? null)
+            ->whereIn('id', fn ($links) => $links->select('admin_assignment_id')
+                ->from('building_custodian_assignments')
+                ->join('venues', 'venues.building_id', '=', 'building_custodian_assignments.building_id')
+                ->where('venues.id', $scope['venue_id'] ?? null));
     }
 
     private function pauseIneligibleCustodian(ProposalWorkflowTask $task): void

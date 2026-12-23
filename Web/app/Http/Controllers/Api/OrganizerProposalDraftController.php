@@ -7,6 +7,7 @@ use App\Http\Requests\UpdateOrganizerProposalDraftRequest;
 use App\Models\Event;
 use App\Services\EventProposalSubmissionGuard;
 use App\Services\OrganizerProposalDraftService;
+use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -39,7 +40,12 @@ class OrganizerProposalDraftController extends Controller
 
     public function update(UpdateOrganizerProposalDraftRequest $request, Event $event): JsonResponse
     {
-        $savedEvent = $this->drafts->save($event, $request->user(), $request->validated());
+        try {
+            $savedEvent = $this->drafts->save($event, $request->user(), $request->validated());
+        } catch (DomainException $exception) {
+            // The proposal is no longer editable (e.g. submitted and its form locked).
+            return response()->json(['message' => $exception->getMessage()], 409);
+        }
 
         return response()->json([
             'event' => $this->payload($savedEvent),

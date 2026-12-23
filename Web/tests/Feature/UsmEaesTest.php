@@ -344,7 +344,7 @@ class UsmEaesTest extends TestCase
         ])->assertStatus(200);
 
         $token = $loginResponse->json('token');
-        $venue = Venue::create([
+        $venue = Venue::factory()->create([
             'name' => 'University Auditorium',
             'campus_location' => 'Main Campus',
             'managing_office' => 'Physical Plant and Facilities Office',

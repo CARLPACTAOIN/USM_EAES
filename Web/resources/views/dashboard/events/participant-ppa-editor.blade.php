@@ -4,7 +4,7 @@
         $status = $scope->ppa_required ? $scope->ppa_status : 'not_required';
         $permit = $event->currentPermitVersion;
         $parent = $event->canonicalPpaPacket;
-        $venue = $permit?->venue_name_snapshot ?: ($parent?->venue?->name ?: ($event->venue?->name ?: $packet->location_details));
+        $venue = $permit?->venue_name_snapshot ?: ($parent?->venue?->label() ?: ($event->venue?->label() ?: $packet->location_details));
         $objectives = is_array($packet->specific_objectives)
             ? implode("\n", $packet->specific_objectives)
             : ($packet->specific_objectives ?? '');

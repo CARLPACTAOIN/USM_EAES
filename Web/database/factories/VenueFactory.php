@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Models\Venue;
+use App\Models\VenueBuilding;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -26,6 +27,17 @@ class VenueFactory extends Factory
             'is_active' => true,
             'retired_at' => null,
         ];
+    }
+
+    public function configure(): static
+    {
+        return $this->afterMaking(function (Venue $venue): void {
+            $building = $venue->building_id
+                ? VenueBuilding::findOrFail($venue->building_id)
+                : VenueBuilding::factory()->create($venue->only(['name', 'campus_location', 'college_id', 'managing_office', 'inquiry_instructions']));
+            $venue->building()->associate($building);
+            $venue->fill($building->only(['campus_location', 'college_id', 'managing_office']));
+        });
     }
 
     public function retired(): static

@@ -171,7 +171,7 @@ class EventPermitService
                 'workflow_run_id' => $run->id,
                 'version_number' => $versionNumber,
                 'venue_id' => $lockedEvent->venue_id,
-                'venue_name_snapshot' => $lockedEvent->venue?->name ?: $lockedEvent->location_details,
+                'venue_name_snapshot' => $lockedEvent->venue?->label() ?: $lockedEvent->location_details,
                 'venue_location_snapshot' => $lockedEvent->venue?->campus_location,
                 'location_type' => $lockedEvent->location_type,
                 'location_details' => $lockedEvent->location_details,
@@ -467,7 +467,7 @@ class EventPermitService
             'approved_at' => $approvedAt->format(DATE_ATOM),
             'venue' => [
                 'id' => $event->venue_id,
-                'name' => $event->venue?->name ?: $event->location_details,
+                'name' => $event->venue?->label() ?: $event->location_details,
                 'location' => $event->venue?->campus_location,
                 'details' => $event->location_details,
             ],

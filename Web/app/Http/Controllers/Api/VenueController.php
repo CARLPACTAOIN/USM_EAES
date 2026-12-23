@@ -21,7 +21,8 @@ class VenueController extends Controller
 
         return response()->json([
             'success' => true,
-            'venues' => Venue::active()->with('college')->orderBy('name')->get(),
+            'venues' => Venue::selectable()->with(['building', 'college'])->orderBy('name')->get()
+                ->map(fn (Venue $venue) => ['name' => $venue->label(), 'inquiry_instructions' => $venue->effectiveInquiryInstructions()] + $venue->toArray()),
         ]);
     }
 

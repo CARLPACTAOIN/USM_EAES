@@ -16,7 +16,9 @@ use App\Models\RawScan;
 use App\Models\University;
 use App\Models\User;
 use App\Models\Venue;
+use App\Models\VenueBuilding;
 use App\Services\AdminAssignmentService;
+use App\Services\VenueCatalogService;
 use App\Support\EvaluationQuestions;
 use App\Support\EventEvaluationForm;
 use Carbon\Carbon;
@@ -348,14 +350,16 @@ class DemoDataSeeder extends Seeder
 
         $osaAdmin = $this->upsertUser('osa.demo@usm.edu.ph', 'Demo OSA Admin', null, null, null);
         $this->ensureAdminAssignment($assignmentService, $osaAdmin, AdminAssignmentService::OSA_ROLE, null, null, AdminAssignment::YEAR_UNASSIGNED, $osaAdmin, false);
-        $demoVenue = Venue::firstOrCreate(
-            ['name' => 'University Gymnasium', 'campus_location' => 'Main Campus'],
-            [
-                'managing_office' => 'Physical Plant and Facilities Office',
-                'inquiry_instructions' => 'Confirm availability directly with PPFO before recording the reservation in Eventia.',
-                'is_active' => true,
-            ]
-        );
+        $catalog = app(VenueCatalogService::class);
+        $data = [
+            'name' => 'University Gymnasium', 'campus_location' => 'Main Campus',
+            'managing_office' => 'Physical Plant and Facilities Office',
+            'inquiry_instructions' => 'Confirm availability directly with PPFO before recording the reservation in Eventia.',
+        ];
+        $building = VenueBuilding::where('name', $data['name'])->where('campus_location', $data['campus_location'])->first()
+            ?? $catalog->createBuilding($osaAdmin, $data);
+        $demoVenue = $building->spaces()->where('name', $data['name'])->first()
+            ?? $catalog->createSpace($building, $osaAdmin, $data);
 
         // 2. Loop through and create Colleges, Programs, and Organizations
         foreach ($orgsData as $data) {
@@ -742,7 +746,7 @@ class DemoDataSeeder extends Seeder
             ['event_id' => $event->id, 'version_number' => 1],
             [
                 'venue_id' => $venue->id,
-                'venue_name_snapshot' => $venue->name,
+                'venue_name_snapshot' => $venue->label(),
                 'venue_location_snapshot' => $venue->campus_location,
                 'location_type' => 'on-campus',
                 'location_details' => $venue->displayName(),

@@ -27,13 +27,16 @@ use App\Models\SchoolYear;
 use App\Models\University;
 use App\Models\User;
 use App\Models\Venue;
+use App\Models\VenueBuilding;
 use App\Services\AdminAssignmentService;
 use App\Services\EventPermitService;
 use App\Services\EventProposalDraftService;
 use App\Services\EventProposalSubmissionGuard;
+use App\Services\OrganizerProposalDraftService;
 use App\Services\ParticipationScopeService;
 use App\Services\ProposalWorkflowService;
 use App\Services\ProposalWorkflowTaskService;
+use App\Services\VenueCatalogService;
 use App\Services\VenueCustodianTemplateCutover;
 use App\Support\EvaluationQuestions;
 use App\Support\EventEvaluationForm;
@@ -45,6 +48,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -119,12 +123,21 @@ class VenueConfirmationTest extends TestCase
             ->set('name', 'University Auditorium')->set('campusLocation', 'Administration Complex')
             ->set('collegeId', $college->id)->set('managingOffice', 'Campus Facilities Office')
             ->set('inquiryInstructions', 'Email the office before filing the PPA.')
-            ->call('save')->assertSet('notice', 'Venue created.');
+            ->call('saveBuilding')->assertHasNoErrors();
 
-        $venue = Venue::firstOrFail();
+        $building = VenueBuilding::firstOrFail();
         Livewire::actingAs($osa)->test(VenueCatalog::class)
-            ->call('retire', $venue->id)->assertSet('notice', 'Venue retired. Historical permits remain unchanged.')
-            ->call('reactivate', $venue->id)->assertSet('notice', 'Venue reactivated.');
+            ->call('addSpace', $building->id)->set('spaceName', 'Main Hall')->call('saveSpace')->assertHasNoErrors();
+        $venue = Venue::firstOrFail();
+        $this->assertSame($college->id, $venue->college_id);
+        Livewire::actingAs($osa)->test(VenueCatalog::class)
+            ->call('confirmRetireSpace', $venue->id)->call('retireSpace')
+            ->assertSet('notice', 'Main Hall was retired. Its scheduled events were not cancelled.')
+            ->call('reactivateSpace', $venue->id)->assertSet('notice', 'Main Hall was reactivated.')
+            ->call('retireBuilding', $building->id)
+            ->assertSet('notice', 'University Auditorium was retired. Its scheduled events were not cancelled.')
+            ->call('reactivateBuilding', $building->id);
+        $this->assertTrue($building->fresh()->is_active);
 
         $this->actingAs($organizer)->get(route('dashboard.venues'))->assertForbidden();
         $this->assertDatabaseHas('audit_logs', ['target_id' => $venue->id, 'action' => 'venue-created']);
@@ -146,12 +159,12 @@ class VenueConfirmationTest extends TestCase
         $otherVenue = Venue::factory()->create();
 
         Livewire::actingAs($osa)->test(VenueCatalog::class)
-            ->call('edit', $venue->id)
+            ->call('editBuilding', $venue->building_id)
             ->set('custodianAssignmentIds', [$assignment->id])
-            ->call('save')->assertHasNoErrors();
+            ->call('saveBuilding')->assertHasNoErrors();
 
-        $this->assertDatabaseHas('venue_custodian_assignments', ['venue_id' => $venue->id, 'admin_assignment_id' => $assignment->id]);
-        $this->assertDatabaseMissing('venue_custodian_assignments', ['venue_id' => $otherVenue->id, 'admin_assignment_id' => $assignment->id]);
+        $this->assertDatabaseHas('building_custodian_assignments', ['building_id' => $venue->building_id, 'admin_assignment_id' => $assignment->id]);
+        $this->assertDatabaseMissing('building_custodian_assignments', ['building_id' => $otherVenue->building_id, 'admin_assignment_id' => $assignment->id]);
     }
 
     public function test_incomplete_proposal_can_be_saved_but_not_submitted(): void
@@ -180,14 +193,13 @@ class VenueConfirmationTest extends TestCase
             ->set('managingOffice', 'Facilities')
             ->set('collegeId', $college->id)
             ->set('custodianAssignmentIds', [$assignment->id])
-            ->call('save')
+            ->call('saveBuilding')
             ->assertHasNoErrors()
             ->assertSet('collegeId', '')
             ->assertSet('custodianAssignmentIds', [])
-            ->assertSee('venue-form-new-1')
-            ->assertSee('Custodian: Test Venue Custodian');
+            ->assertSeeInOrder(['Custodian', 'Test Venue Custodian']);
 
-        $venue = Venue::where('name', 'New Hall')->sole();
+        $venue = VenueBuilding::where('name', 'New Hall')->sole();
         $this->assertSame($college->id, $venue->college_id);
         $this->assertSame($assignment->id, $venue->custodianAssignments()->sole()->id);
     }
@@ -195,7 +207,7 @@ class VenueConfirmationTest extends TestCase
     public function test_venue_catalog_compares_normalized_names_and_campuses_and_allows_unchanged_edits(): void
     {
         $osa = $this->admin('Super Admin (OSA)');
-        $venue = Venue::factory()->create(['name' => ' USM Gymnasium. ', 'campus_location' => 'Main Campus']);
+        $venue = VenueBuilding::factory()->create(['name' => ' USM Gymnasium. ', 'campus_location' => 'Main Campus']);
 
         $this->assertSame('USM Gymnasium.', $venue->name);
         foreach (['usm  gymnasium', 'USM Gymnasium'] as $duplicate) {
@@ -203,28 +215,30 @@ class VenueConfirmationTest extends TestCase
                 ->set('name', $duplicate)
                 ->set('campusLocation', ' main  Campus! ')
                 ->set('managingOffice', 'Facilities')
-                ->call('save')
+                ->call('saveBuilding')
                 ->assertHasErrors('name')
-                ->assertSee(Venue::DUPLICATE_NAME_MESSAGE);
+                ->assertSee(VenueBuilding::DUPLICATE_NAME_MESSAGE);
         }
 
         $catalog = Livewire::actingAs($osa)->test(VenueCatalog::class);
-        $catalog->call('edit', $venue->id)
+        $catalog->call('editBuilding', $venue->id)
             ->set('managingOffice', 'Campus Facilities')
-            ->call('save')
+            ->call('saveBuilding')
             ->assertHasNoErrors();
         $this->assertSame('Campus Facilities', $venue->fresh()->managing_office);
 
         $catalog->set('name', 'USM Gymnasium')
             ->set('campusLocation', 'Other Campus')
             ->set('managingOffice', 'Facilities')
-            ->call('save')
+            ->call('saveBuilding')
             ->assertHasNoErrors();
-        $this->assertDatabaseCount('venues', 2);
+        $this->assertDatabaseCount('venue_buildings', 2);
     }
 
     public function test_walkthrough_migrations_keep_legacy_venue_ids_and_revoke_duplicate_custodian_grants(): void
     {
+        $buildings = require database_path('migrations/2026_12_23_025824_introduce_venue_buildings.php');
+        $buildings->down();
         $venueMigration = require database_path('migrations/2026_12_12_171500_normalize_venue_catalog_names.php');
         $venueMigration->down();
         $earliestVenue = (string) Str::uuid();
@@ -250,15 +264,135 @@ class VenueConfirmationTest extends TestCase
         $kept = AdminAssignment::create($assignment);
         $kept->forceFill(['created_at' => now()->subDay()])->save();
         $duplicate = AdminAssignment::create($assignment);
-        Venue::findOrFail($laterVenue)->custodianAssignments()->attach($duplicate);
+        DB::table('venue_custodian_assignments')->insert(['venue_id' => $laterVenue, 'admin_assignment_id' => $duplicate->id]);
 
         $custodianMigration->up();
 
         $this->assertSame(AdminAssignment::STATUS_ACTIVE, $kept->fresh()->status);
         $this->assertSame(AdminAssignment::STATUS_REVOKED, $duplicate->fresh()->status);
         $this->assertStringContainsString($kept->id, $duplicate->fresh()->revocation_reason);
-        $this->assertSame(2, Venue::findOrFail($laterVenue)->custodianAssignments()->count());
+        $this->assertSame(2, DB::table('venue_custodian_assignments')->where('venue_id', $laterVenue)->count());
         $this->assertDatabaseHas('venue_custodian_assignments', ['venue_id' => $laterVenue, 'admin_assignment_id' => $kept->id]);
+        $buildings->up();
+        $this->assertSame(2, Venue::findOrFail($laterVenue)->custodianAssignments()->count());
+        $this->assertNotSame(Venue::findOrFail($laterVenue)->building_id, Venue::findOrFail($earliestVenue)->building_id);
+    }
+
+    private function buildingScenario(): array
+    {
+        [, $organization] = $this->hierarchy();
+        $osa = $this->admin('Super Admin (OSA)');
+        $organizer = $this->admin('Society Admin', $organization);
+        $assignments = collect([1, 2])->map(fn () => app(AdminAssignmentService::class)->createAssignment(
+            User::factory()->create(), 'Venue Custodian', null, null, '2026-2027', null, null, 'Custodian', $osa, false
+        ));
+        [$older, $newer] = $assignments;
+        $older->forceFill(['created_at' => now()->subDay()])->save();
+        $catalog = app(VenueCatalogService::class);
+        $building = $catalog->createBuilding($osa, [
+            'name' => 'CBDEM Building', 'campus_location' => 'Main', 'managing_office' => 'Facilities',
+        ], [$newer->id, $older->id]);
+        $space = $catalog->createSpace($building, $older->user, ['name' => 'Room 204']);
+        $draft = fn () => app(EventProposalDraftService::class)->create(
+            $organizer, $this->proposalData($organization, $space), UploadedFile::fake()->create('proposal.pdf', 100, 'application/pdf'), null
+        );
+
+        return [$catalog, $osa, $organizer, $older, $newer, $space, $draft];
+    }
+
+    public function test_new_space_routes_to_oldest_custodian_and_replacement_pauses_open_task(): void
+    {
+        [$catalog, $osa, $organizer, $older, $newer, $space, $draft] = $this->buildingScenario();
+        $this->withToken($organizer->createToken('venues')->plainTextToken)->getJson('/api/v1/venues')
+            ->assertOk()->assertJsonPath('venues.0.name', 'Room 204, CBDEM Building');
+        $event = app(EventPermitService::class)->submit($draft(), $organizer);
+        $task = $event->workflowRun->tasks()->where('assigned_role', 'venue_custodian')->sole();
+        $this->assertSame($older->user_id, $task->assigned_user_id);
+        $catalog->updateBuilding($space->building, $osa, [], [$newer->id]);
+        $this->assertSame(ProposalWorkflowTask::STATUS_PAUSED, $task->fresh()->status);
+        $this->assertSame([$newer->user_id], app(ProposalWorkflowTaskService::class)->eligibleReplacements($task->fresh())->modelKeys());
+    }
+
+    public function test_space_move_pauses_old_task_and_preserves_issued_permit_after_renames(): void
+    {
+        [$catalog, $osa, $organizer, $older, $newer, $space, $draft] = $this->buildingScenario();
+        $approved = $this->approveAvailableWorkflowTasks(app(EventPermitService::class)->submit($draft(), $organizer));
+        $permit = $approved->permitVersions()->sole();
+        $this->assertSame('Room 204, CBDEM Building', $permit->venue_name_snapshot);
+        $pending = app(EventPermitService::class)->submit($draft(), $organizer);
+        $task = $pending->workflowRun->tasks()->where('assigned_role', 'venue_custodian')->sole();
+        $catalog->updateBuilding($space->building, $osa, ['name' => 'East Wing']);
+        $catalog->updateSpace($space, $older->user, ['name' => 'Studio']);
+        $target = $catalog->createBuilding($osa, ['name' => 'West Wing', 'campus_location' => 'South', 'managing_office' => 'Library'], [$newer->id]);
+        $moved = $catalog->moveSpace($space, $target, $osa);
+        $this->assertSame('Studio, West Wing', $moved->label());
+        $this->assertSame('South', $moved->campus_location);
+        $this->assertSame(ProposalWorkflowTask::STATUS_PAUSED, $task->fresh()->status);
+        $this->assertSame($permit->getRawOriginal(), $permit->fresh()->getRawOriginal());
+        $this->actingAs($newer->user);
+        $this->assertTrue($catalog->upcomingEvents($moved)->contains($approved));
+        $catalog->retireSpace($moved, $newer->user);
+        $this->assertSame(Event::STATUS_APPROVED, $approved->fresh()->status);
+    }
+
+    public function test_building_migration_round_trip_preserves_custody_open_tasks_packets_and_permits(): void
+    {
+        [, , $organizer, , , $space, $draft] = $this->buildingScenario();
+        $this->approveAvailableWorkflowTasks(app(EventPermitService::class)->submit($draft(), $organizer));
+        $pending = app(EventPermitService::class)->submit($draft(), $organizer);
+        $this->assertTrue($pending->workflowRun->tasks()->where('assigned_role', 'venue_custodian')->exists());
+        $snapshot = fn () => collect(['proposal_workflow_tasks', 'events', 'canonical_ppa_packets', 'event_permit_versions'])
+            ->mapWithKeys(fn ($table) => [$table => DB::table($table)->orderBy('id')->get()->toJson()])->all();
+        $before = $snapshot();
+        $ids = $space->custodianAssignments()->pluck('admin_assignments.id')->sort()->values()->all();
+        $migration = require database_path('migrations/2026_12_23_025824_introduce_venue_buildings.php');
+        $migration->down();
+        $this->assertSame($ids, DB::table('venue_custodian_assignments')->where('venue_id', $space->id)->orderBy('admin_assignment_id')->pluck('admin_assignment_id')->all());
+        $this->assertSame($before, $snapshot());
+        $migration->up();
+        $this->assertSame(Venue::count(), Venue::has('building')->count());
+        $this->assertSame($space->name, $space->fresh()->label());
+        $this->assertSame($ids, $space->fresh()->custodianAssignments()->pluck('admin_assignments.id')->sort()->values()->all());
+        $this->assertSame($before, $snapshot());
+        $migration->down();
+        $this->assertSame($ids, DB::table('venue_custodian_assignments')->where('venue_id', $space->id)->orderBy('admin_assignment_id')->pluck('admin_assignment_id')->all());
+        $migration->up();
+    }
+
+    public function test_retired_buildings_and_spaces_block_selection_autosave_and_submission(): void
+    {
+        [$catalog, $osa, $organizer, , , $space, $draft] = $this->buildingScenario();
+        $event = $draft();
+        foreach (['space', 'building'] as $kind) {
+            if ($kind === 'space') {
+                $catalog->retireSpace($space, $osa);
+            } else {
+                $catalog->reactivateSpace($space, $osa);
+                $catalog->retireBuilding($space->building, $osa);
+            }
+            $this->assertFalse(Venue::selectable()->whereKey($space)->exists());
+            try {
+                $draft();
+                $this->fail('Retired selection accepted.');
+            } catch (DomainException $e) {
+                $this->assertStringContainsString('active on-campus venue', $e->getMessage());
+            }
+            try {
+                app(OrganizerProposalDraftService::class)->save($event, $organizer, ['canonical_packet' => ['venue_id' => $space->id]]);
+                $this->fail('Retired autosave accepted.');
+            } catch (ValidationException $e) {
+                $this->assertArrayHasKey('venue_id', $e->errors());
+            }
+            try {
+                app(EventPermitService::class)->submit($event, $organizer);
+                $this->fail('Retired submission accepted.');
+            } catch (DomainException $e) {
+                $this->assertStringContainsString('active on-campus venue', $e->getMessage());
+            }
+            $this->assertSame(Event::STATUS_DRAFT, $event->fresh()->status);
+        }
+        $catalog->reactivateBuilding($space->building, $osa);
+        $this->assertTrue(Venue::selectable()->whereKey($space)->exists());
     }
 
     public function test_valid_confirmation_creates_immutable_permit_version(): void
@@ -930,6 +1064,30 @@ class VenueConfirmationTest extends TestCase
         $organization = Organization::create(['college_id' => $college->id, 'department_id' => $department->id, 'name' => $acronym, 'acronym' => $acronym, 'type' => $type, 'status' => 'active']);
 
         return [$college, $organization];
+    }
+
+    public function test_custodian_sees_overlapping_events_when_deciding(): void
+    {
+        [, $organization] = $this->hierarchy();
+        $osa = $this->admin('Super Admin (OSA)');
+        $organizer = $this->admin('Society Admin', $organization);
+        $venue = Venue::factory()->create();
+        $this->configureVenueCustodian($venue, $osa);
+        $event = app(EventProposalDraftService::class)->create($organizer, $this->proposalData($organization, $venue), UploadedFile::fake()->create('proposal.pdf', 100, 'application/pdf'), null);
+        app(EventPermitService::class)->submit($event->fresh(), $organizer);
+        $task = $event->fresh()->workflowRun->tasks()->where('assigned_role', 'venue_custodian')->firstOrFail();
+        $task->update(['status' => ProposalWorkflowTask::STATUS_AVAILABLE, 'available_at' => now()]);
+        $custodian = User::findOrFail($task->assigned_user_id);
+
+        $this->actingAs($custodian)->get(route('dashboard.workflow-tasks.show', $task))->assertOk()
+            ->assertSee('No other recorded events at this time');
+
+        $day = $event->fresh()->eventDays()->firstOrFail();
+        $other = $this->confirmedEvent($organization, $venue, ['title' => 'Rival Assembly', 'status' => Event::STATUS_APPROVED]);
+        $other->eventDays()->update(['date' => $day->date, 'start_time' => $day->start_time, 'end_time' => $day->end_time]);
+
+        $this->get(route('dashboard.workflow-tasks.show', $task))->assertOk()
+            ->assertSeeInOrder(['Other events use this venue at this time', 'Rival Assembly', 'Occupied', 'Review outcome']);
     }
 
     private function configureVenueCustodian(Venue $venue, User $actor): void

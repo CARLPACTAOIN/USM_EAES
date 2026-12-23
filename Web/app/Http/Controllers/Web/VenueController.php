@@ -32,6 +32,16 @@ class VenueController extends Controller
         return view('dashboard.venues.availability');
     }
 
+    public function schedule(): View
+    {
+        return view('dashboard.venues.schedule');
+    }
+
+    public function spaces(): View
+    {
+        return view('dashboard.venues.spaces');
+    }
+
     public function downloadEvidence(Request $request, Event $event): StreamedResponse
     {
         $this->authorizeEvent($request->user(), $event);

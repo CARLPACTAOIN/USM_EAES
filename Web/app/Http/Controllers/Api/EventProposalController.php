@@ -41,7 +41,7 @@ class EventProposalController extends Controller
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
-        $query = Event::with(['canonicalPpaPacket', 'organization', 'eventDays.sessions', 'venue']);
+        $query = Event::with(['canonicalPpaPacket', 'organization', 'eventDays.sessions', 'venue.building']);
         $scope = $this->adminScopes->forUser($user);
 
         if (! $scope) {
@@ -58,7 +58,7 @@ class EventProposalController extends Controller
             return response()->json(['success' => false, 'message' => 'Admin assignment organization scope not found.'], 400);
         }
 
-        $events = $query->latest()->get();
+        $events = $query->visibleTo($scope)->latest()->get();
 
         return response()->json([
             'success' => true,
@@ -386,7 +386,7 @@ class EventProposalController extends Controller
     /** @return array<string, mixed> */
     private function eventPayload(Event $event): array
     {
-        $event->loadMissing(['canonicalPpaPacket.attachments', 'organization', 'eventDays.sessions', 'venue']);
+        $event->loadMissing(['canonicalPpaPacket.attachments', 'organization', 'eventDays.sessions', 'venue.building']);
         $attributes = $event->toArray();
         if ($event->location_type !== 'off-campus') {
             $attributes = array_replace($attributes, VenueConfirmationEvidence::EMPTY_ATTRIBUTES);
@@ -397,10 +397,10 @@ class EventProposalController extends Controller
             ...$attributes,
             'venue' => $event->venue ? [
                 'id' => $event->venue->id,
-                'name' => $event->venue->name,
+                'name' => $event->venue->label(),
                 'campus_location' => $event->venue->campus_location,
                 'managing_office' => $event->venue->managing_office,
-                'inquiry_instructions' => $event->venue->inquiry_instructions,
+                'inquiry_instructions' => $event->venue->effectiveInquiryInstructions(),
             ] : null,
             'venue_confirmation' => $event->location_type === 'off-campus' ? [
                 'office' => $event->venue_confirmation_office,

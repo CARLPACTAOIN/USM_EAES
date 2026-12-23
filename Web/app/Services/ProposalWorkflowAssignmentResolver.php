@@ -191,6 +191,8 @@ class ProposalWorkflowAssignmentResolver
             ->where('role_name', 'Venue Custodian')
             ->forCustodianSchoolYear($event->school_year_id)
             ->orderByDesc('is_primary_admin')
+            ->oldest('admin_assignments.created_at')
+            ->orderBy('admin_assignments.id')
             ->first();
 
         return [

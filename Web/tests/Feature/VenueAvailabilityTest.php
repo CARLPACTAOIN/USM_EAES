@@ -15,6 +15,7 @@ use App\Models\SchoolYear;
 use App\Models\University;
 use App\Models\User;
 use App\Models\Venue;
+use App\Models\VenueBuilding;
 use App\Services\AdminAssignmentService;
 use App\Services\EventProposalDraftService;
 use App\Services\VenueAvailabilityService;
@@ -67,6 +68,25 @@ class VenueAvailabilityTest extends TestCase
         $this->assertSame('09:00', $mainGym['events'][0]['buffer_start_time']);
         $this->assertSame('available', $libraryHall['status']);
         $this->assertFalse(collect($mainGym['events'])->contains('title', 'Draft Assembly'));
+    }
+
+    public function test_same_named_spaces_on_one_campus_never_share_usage_or_warnings(): void
+    {
+        [, $organization] = $this->hierarchy();
+        [$east, $west] = collect(['East', 'West'])->map(fn ($name) => Venue::factory()->for(
+            VenueBuilding::factory()->create(['name' => $name, 'campus_location' => 'Main']), 'building'
+        )->create(['name' => 'Room 204']));
+        $date = today()->addMonth()->toDateString();
+        $this->event($organization, ['title' => 'East Assembly', 'status' => Event::STATUS_APPROVED, 'venue_id' => $east->id], $date, '10:00', '12:00');
+        $service = app(VenueAvailabilityService::class);
+        $rows = collect($service->availabilityFor($date)['venues'])->keyBy('venue_id');
+        $this->assertSame('East Assembly', $rows[$east->id]['events'][0]['title']);
+        $this->assertSame('available', $rows[$west->id]['status']);
+        $this->assertEmpty($rows[$west->id]['events']);
+        $days = [['date' => $date]];
+        $this->assertCount(1, $service->warningsForVenueSchedule($east->id, $days)['confirmed']);
+        $this->assertEmpty($service->warningsForVenueSchedule($west->name, $days, venueId: $west->id)['confirmed']);
+        $this->assertEmpty($service->warningsForVenueSchedule('Room 204', $days)['confirmed']);
     }
 
     public function test_manual_submitted_venues_are_tentative_and_normalized_by_casing_and_whitespace(): void

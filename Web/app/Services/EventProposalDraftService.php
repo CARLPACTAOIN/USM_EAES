@@ -266,7 +266,7 @@ class EventProposalDraftService
             throw new DomainException('A proposal cannot be linked to itself as a parent permit.');
         }
 
-        $parentEvent = Event::with('organization')->find($parentEventId);
+        $parentEvent = Event::with('organization')->visibleTo(null)->find($parentEventId);
 
         if (! $parentEvent) {
             throw new DomainException('The selected parent permit is invalid.');
@@ -306,7 +306,7 @@ class EventProposalDraftService
             return ['venue_id' => null, 'location_details' => $data['location_details']];
         }
 
-        $venue = Venue::active()->find($data['venue_id']);
+        $venue = Venue::selectable()->with('building')->find($data['venue_id']);
         if (! $venue) {
             throw new DomainException('Select an active on-campus venue from the catalog.');
         }

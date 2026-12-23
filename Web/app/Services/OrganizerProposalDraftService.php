@@ -155,8 +155,16 @@ class OrganizerProposalDraftService
             }
 
             if (array_key_exists('venue_id', $eventUpdates) && $eventUpdates['venue_id']) {
-                $venue = Venue::active()->find($eventUpdates['venue_id']);
-                if ($venue && empty($eventUpdates['location_details'])) {
+                $venue = Venue::selectable()->with('building')->find($eventUpdates['venue_id']);
+                if (! $venue) {
+                    throw ValidationException::withMessages(['venue_id' => 'Select an active on-campus venue from the catalog.']);
+                }
+                // Details typed for the previous space survive a change of space; the filled-in venue name does not.
+                $keepsTypedDetails = ! array_key_exists('location_details', $eventUpdates)
+                    && $event->venue
+                    && filled($event->location_details)
+                    && $event->location_details !== $event->venue->displayName();
+                if (! $keepsTypedDetails && empty($eventUpdates['location_details'])) {
                     $eventUpdates['location_details'] = $venue->displayName();
                 }
             }
@@ -403,14 +411,22 @@ class OrganizerProposalDraftService
         return filter_var($data[$key] ?? false, FILTER_VALIDATE_BOOLEAN);
     }
 
-    private function authorizedOrganization(User $actor): Organization
+    public function canCreateInternal(User $actor): bool
+    {
+        $scope = $this->adminScopes->forUser($actor);
+
+        return $actor->can('create-proposals') && $scope?->internalYearId()
+            && $scope->organization?->type !== 'hr_unit'
+            && in_array($scope->organization?->type, self::RECOGNIZED_ORGANIZER_TYPES, true);
+    }
+
+    public function authorizedOrganization(User $actor): Organization
     {
         if (! $actor->can('create-proposals') || $actor->hasRole('Super Admin (OSA)')) {
             throw new AuthorizationException('Only an authorized organizer can manage proposal drafts.');
         }
 
-        $organizationId = $this->adminScopes->forUser($actor)?->organizationId;
-        $organization = $organizationId ? Organization::find($organizationId) : null;
+        $organization = $this->adminScopes->forUser($actor)?->organization;
 
         if (! $organization || ! in_array($organization->type, self::RECOGNIZED_ORGANIZER_TYPES, true)) {
             throw new AuthorizationException('An active recognized organizer context is required to manage proposal drafts.');

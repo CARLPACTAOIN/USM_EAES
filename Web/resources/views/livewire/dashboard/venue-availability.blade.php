@@ -5,8 +5,11 @@
 
     <section class="card p-5">
         <p class="mb-4 text-sm text-(--color-text-secondary)">{{ $availability['disclaimer'] }}</p>
-        <div class="grid gap-4 sm:grid-cols-2 md:grid-cols-3">
-            <div>
+        {{-- Phones: date and times first; the other filters fold behind "More filters" so results appear sooner.
+             The toggle opens by itself when one of those filters is in use. Desktop shows every field. --}}
+        <div class="grid gap-4 sm:grid-cols-2 md:grid-cols-3 availability-filters"
+             x-data="{ more: @js($status !== 'all' || $source !== 'all' || filled($search)) }">
+            <div class="availability-date">
                 <label class="form-label" for="availability-date">Date</label>
                 <input id="availability-date" type="date" class="form-input" wire:model.live="date" required>
             </div>
@@ -18,6 +21,12 @@
                 <label class="form-label" for="availability-end">End time</label>
                 <input id="availability-end" type="time" class="form-input" wire:model.live="endTime">
             </div>
+            <button type="button" class="availability-more-toggle text-link" x-on:click="more = !more" :aria-expanded="more.toString()" aria-controls="availability-more-fields">
+                <span x-text="more ? 'Fewer filters' : 'More filters'">More filters</span>
+                @php($activeMore = ($status !== 'all' ? 1 : 0) + ($source !== 'all' ? 1 : 0) + (filled($search) ? 1 : 0))
+                @if($activeMore)<span class="badge badge-neutral">{{ $activeMore }} active</span>@endif
+            </button>
+            <div id="availability-more-fields" class="availability-more-fields" x-show="more">
             <div>
                 <label class="form-label" for="availability-status">Status</label>
                 <select id="availability-status" class="form-input form-select" wire:model.live="status">
@@ -38,6 +47,7 @@
             <div>
                 <label class="form-label" for="availability-search">Search</label>
                 <input id="availability-search" type="search" class="form-input" placeholder="Venue or office" wire:model.live.debounce.300ms="search">
+            </div>
             </div>
         </div>
         <div class="mt-4 flex justify-end">
@@ -63,8 +73,16 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @forelse($availability['venues'] as $venue)
-                        <tr wire:key="availability-{{ $venue['source'] }}-{{ md5($venue['normalized_name']) }}">
+                    @php($previousGroup = null)
+                    @forelse(collect($availability['venues'])->groupBy(fn ($row) => $row['building_id'] ?? 'manual')->flatten(1) as $venue)
+                        @php($group = $venue['building_id'] ?? 'manual')
+                        @if($group !== $previousGroup && $venue['display_name'] !== ($venue['building_name'] ?? null))
+                            <tr wire:key="availability-group-{{ $group }}" class="table-group-row">
+                                <th colspan="4" scope="colgroup">{{ $venue['building_name'] ?? 'Other venue names typed in proposals' }}</th>
+                            </tr>
+                        @endif
+                        @php($previousGroup = $group)
+                        <tr wire:key="availability-{{ $venue['venue_id'] ?? md5($venue['normalized_name']) }}">
                             <td>
                                 <p class="font-medium text-(--color-text-primary)">{{ $venue['display_name'] }}</p>
                                 <p class="text-xs text-(--color-text-tertiary)">
@@ -97,9 +115,10 @@
                                             <div wire:key="venue-event-{{ $event['id'] ?? $loop->index }}" class="rounded-md border border-(--color-border) bg-(--color-surface-raised) p-3">
                                                 <p class="font-medium text-(--color-text-primary)">{{ $event['title'] }}</p>
                                                 <p class="text-xs text-(--color-text-secondary)">
-                                                    {{ $event['organization'] ?? 'Organizer unavailable' }}
-                                                    · {{ Str::headline($event['status']) }}
-                                                    · {{ $event['date'] }} {{ $event['start_time'] }}-{{ $event['end_time'] }}
+                                                    @if($event['id'])
+                                                        {{ $event['organization'] ?? 'Organizer unavailable' }} · {{ Str::headline($event['status']) }} ·
+                                                    @endif
+                                                    {{ $event['date'] }} {{ $event['start_time'] }}-{{ $event['end_time'] }}
                                                 </p>
                                                 @if($event['usage_status'] === 'used')
                                                     <p class="mt-1 text-xs text-(--color-text-tertiary)">Buffered window: {{ $event['buffer_start_time'] }}-{{ $event['buffer_end_time'] }}</p>

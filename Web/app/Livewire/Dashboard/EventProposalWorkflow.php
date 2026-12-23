@@ -149,12 +149,12 @@ class EventProposalWorkflow extends Component
 
     private function event(): Event
     {
-        return Event::findOrFail($this->eventId);
+        return Event::visibleTo(null)->findOrFail($this->eventId);
     }
 
     private function eventForDisplay(): Event
     {
-        return Event::with(['canonicalPpaPacket.attachments', 'organization', 'eventDays', 'venue', 'permitVersions', 'workflowRun.tasks.assignedUser'])->findOrFail($this->eventId);
+        return Event::visibleTo(null)->with(['canonicalPpaPacket.attachments', 'organization', 'eventDays', 'venue', 'permitVersions', 'workflowRun.tasks.assignedUser'])->findOrFail($this->eventId);
     }
 
     private function authorizeEventAccess(Event $event): void

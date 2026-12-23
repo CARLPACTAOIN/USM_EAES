@@ -27,6 +27,7 @@
         initialEventDays: @js($eventDays),
         initialProgramActivities: @js($packet?->program_activities ?? []),
         initialProposalCategory: @js($event->proposal_category),
+        initialVenueOverlaps: @js($venueOverlaps),
         isRevision: @js($isRevision),
         submissionFailed: @js(session()->has('error') || ($errors->any() && ! $errors->has('delete_draft'))),
     })">
@@ -418,27 +419,48 @@
                         <div class="venue-panel" x-show="locationType" x-cloak>
                             <div x-show="locationType === 'on-campus'">
                                 <label for="draft-venue-id" class="form-label">Campus venue <span class="text-red-500">*</span></label>
-                                <select id="draft-venue-id" name="venue_id" class="form-input form-select" x-ref="venueSelect" aria-describedby="draft-venue-id-help"
-                                    @change="queueSave('venue_id', $event.target.value)">
-                                    <option value="">Select a campus venue</option>
-                                    @foreach($venues as $venue)
-                                        <option value="{{ $venue->id }}" @selected($event->venue_id === $venue->id)>
-                                            {{ $venue->displayName() }}
-                                        </option>
+                                <select id="draft-venue-id" name="venue_id" class="form-input form-select" data-searchable x-ref="venueSelect" aria-describedby="draft-venue-id-help"
+                                    @change="venueOverlaps = null; queueSave('venue_id', $event.target.value)">
+                                    <option value="">Search by building or space</option>
+                                    @foreach($venues->groupBy('building_id') as $spaces)
+                                        <optgroup label="{{ $spaces->first()->building->name }} ({{ $spaces->first()->building->campus_location }})">
+                                            @foreach($spaces as $venue)
+                                                <option value="{{ $venue->id }}" @selected($event->venue_id === $venue->id)>{{ $venue->label() }}</option>
+                                            @endforeach
+                                        </optgroup>
                                     @endforeach
                                 </select>
-                                <p id="draft-venue-id-help" class="form-helper">Only active venues are listed. The venue’s custodian reviews this proposal; book the venue itself with its office as usual.</p>
+                                @if($event->venue_id && ! $venues->contains('id', $event->venue_id))
+                                    <p class="form-error">{{ $event->venue?->label() ?? 'The venue you chose' }} is no longer available. Choose another before you submit.</p>
+                                @endif
+                                <p id="draft-venue-id-help" class="form-helper">Only active venues are listed. The building’s Custodian reviews this proposal; book the venue itself with its office as usual.</p>
+                                <div id="draft-venue-overlaps" role="status">
+                                    <template x-if="venueOverlaps?.length">
+                                        <div class="proposal-notice proposal-notice--warning mt-3 text-sm">
+                                            <strong>Other events use this venue at this time</strong>
+                                            <ul>
+                                                <template x-for="overlap in venueOverlaps" :key="overlap.key">
+                                                    <li x-text="`${overlap.when}: ${overlap.event}. ${overlap.status}.`"></li>
+                                                </template>
+                                            </ul>
+                                            <p>Approved events include one hour before and after for setup and cleanup. You can still submit, but the custodian will see this too.</p>
+                                        </div>
+                                    </template>
+                                    <template x-if="venueOverlaps?.length === 0">
+                                        <p class="form-helper mt-2">No other events are recorded in Eventia at this venue and time.</p>
+                                    </template>
+                                </div>
                             </div>
 
                             <div>
                                 <label for="draft-location-details" class="form-label">
-                                    <span x-show="locationType === 'on-campus'">Room or area <span class="venue-optional">(optional)</span></span>
+                                    <span x-show="locationType === 'on-campus'">Extra location details <span class="venue-optional">(optional)</span></span>
                                     <span x-show="locationType === 'off-campus'">Venue name and full address <span class="text-red-500">*</span></span>
                                     <span x-show="locationType === 'online'">Platform or meeting link <span class="text-red-500">*</span></span>
                                 </label>
                                 <input id="draft-location-details" name="location_details" type="text" class="form-input"
-                                    value="{{ $event->location_details }}"
-                                    :placeholder="{ 'on-campus': 'e.g. Room 204, IT Building', 'off-campus': 'e.g. Southpoint Convention Center, Kabacan, Cotabato', 'online': 'e.g. Zoom, meeting ID 123 456 7890' }[locationType] || ''"
+                                    value="{{ $event->venue && $event->location_details === $event->venue->displayName() ? '' : $event->location_details }}"
+                                    :placeholder="{ 'on-campus': 'e.g. Stage area only', 'off-campus': 'e.g. Southpoint Convention Center, Kabacan, Cotabato', 'online': 'e.g. Zoom, meeting ID 123 456 7890' }[locationType] || ''"
                                     @input="queueSave('location_details', $event.target.value)" @change="queueSave('location_details', $event.target.value)">
                             </div>
 
