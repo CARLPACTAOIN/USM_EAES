@@ -1180,4 +1180,36 @@ class ProposalWorkflowAssignmentResolutionTest extends TestCase
             'approved_at' => now(),
         ]);
     }
+
+    public function test_every_missing_reviewer_is_named_before_and_at_submission(): void
+    {
+        $context = $this->createGovernedOrganization('society', 'Two Gaps Society', withDepartment: true, includeSecurity: false);
+        AdminAssignment::where('user_id', $context['chair']->id)->update(['status' => AdminAssignment::STATUS_REVOKED]);
+        $this->createTemplateForOrganizationType('society', [
+            ['chair_review', 'Chair Review', 'dept_chair', 'department'],
+            ['security_clearance', 'Security Clearance', 'chief_security', 'university'],
+            ['osa_review', 'OSA Review', 'osa', 'university'],
+        ]);
+        $event = $this->createEvent($context);
+        $event->update(['status' => Event::STATUS_DRAFT]);
+        $this->authorizeSecretarySubmission($context);
+        $department = $context['department']->name;
+
+        $problems = app(ProposalSubmissionOverview::class)->reviewRoute($event, $context['secretary'])['problems'];
+        $this->assertSame([
+            "No Department Chairperson for {$department} is assigned yet (“Chair Review”).",
+            'No Chief Security is assigned yet (“Security Clearance”).',
+        ], $problems);
+
+        try {
+            app(EventPermitService::class)->submit($event, $context['secretary']);
+            $this->fail('Missing reviewers must stop the submission.');
+        } catch (WorkflowAssignmentResolutionException $exception) {
+            $this->assertStringContainsString("2 reviewers are not assigned yet: Department Chairperson for {$department} (“Chair Review”); Chief Security (“Security Clearance”).", $exception->submitterMessage());
+        }
+
+        $this->assertSame(Event::STATUS_DRAFT, $event->fresh()->status);
+        $this->assertSame(0, ProposalWorkflowRun::count());
+        $this->assertSame(2, $context['osa']->fresh()->notifications()->where('data->kind', 'proposal_workflow_assignment_failed')->count());
+    }
 }

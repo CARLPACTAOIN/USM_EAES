@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 class SchoolYear extends Model
 {
@@ -98,6 +99,15 @@ class SchoolYear extends Model
             ->whereDate('starts_on', '>', $active->starts_on)
             ->oldest('starts_on')
             ->first();
+    }
+
+    /**
+     * The earliest day approver authority may start. An activated year counts from today even when its
+     * calendar start is still ahead, so every approver OSA appoints can act at once.
+     */
+    public function authorityStartsOn(): Carbon
+    {
+        return $this->status === self::STATUS_ACTIVE && $this->starts_on->isFuture() ? today() : $this->starts_on;
     }
 
     public function isTransitionOpen(): bool

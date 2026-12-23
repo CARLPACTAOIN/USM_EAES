@@ -7,10 +7,12 @@ use App\Http\Requests\UpdateOrganizerProposalDraftRequest;
 use App\Models\Event;
 use App\Models\ProposalRevisionCycle;
 use App\Models\ProposalWorkflowTask;
+use App\Models\User;
 use App\Models\Venue;
 use App\Services\EventProposalSubmissionGuard;
 use App\Services\EventSessionScheduleService;
 use App\Services\OrganizerProposalDraftService;
+use App\Services\ProposalSubmissionOverview;
 use App\Services\VenueAvailabilityService;
 use App\Support\EventEvaluationForm;
 use DomainException;
@@ -26,6 +28,7 @@ class OrganizerProposalDraftController extends Controller
         private readonly EventProposalSubmissionGuard $guard,
         private readonly EventSessionScheduleService $schedules,
         private readonly VenueAvailabilityService $venueAvailability,
+        private readonly ProposalSubmissionOverview $submissions,
     ) {}
 
     public function start(Request $request): RedirectResponse
@@ -38,7 +41,7 @@ class OrganizerProposalDraftController extends Controller
     public function edit(Request $request, Event $event): View
     {
         $eventData = $this->drafts->view($event, $request->user());
-        $readiness = $this->guard->readiness($eventData);
+        $readiness = $this->readiness($eventData, $request->user());
         $venues = Venue::selectable()->with('building')->orderBy('name')->get();
         $isRevision = $eventData->status === Event::STATUS_REVISION_REQUESTED;
         $run = $isRevision ? $eventData->workflowRun : null;
@@ -106,12 +109,21 @@ class OrganizerProposalDraftController extends Controller
                     'venue_confirmation_document_original_name' => $savedEvent->venue_confirmation_document_original_name,
                 ],
                 'packet' => $savedEvent->canonicalPpaPacket,
-                'readiness' => $this->guard->readiness($savedEvent),
+                'readiness' => $this->readiness($savedEvent, $request->user()),
                 'venue_overlaps' => $this->venueAvailability->overlapsFor($savedEvent),
             ]);
         }
 
         return redirect()->route('dashboard.proposal-drafts.edit', $event)
             ->with('success', 'Draft saved.');
+    }
+
+    /** Form completeness, plus the reviewers OSA has not assigned yet once the form itself is complete. */
+    private function readiness(Event $event, User $user): array
+    {
+        $readiness = $this->guard->readiness($event);
+        $checkRoute = $readiness['missing_count'] === 0 && $event->status === Event::STATUS_DRAFT;
+
+        return $readiness + ['route_problems' => $checkRoute ? $this->submissions->reviewRoute($event, $user)['problems'] : []];
     }
 }

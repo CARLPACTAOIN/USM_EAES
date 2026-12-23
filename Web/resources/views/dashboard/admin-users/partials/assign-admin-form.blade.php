@@ -38,7 +38,7 @@
             organizations: @js($assignmentOrganizations),
             colleges: @js($assignmentColleges),
             schoolYears: @js($schoolYears->mapWithKeys(fn ($year) => [
-                $year->label => ['start' => $year->starts_on->toDateString(), 'end' => $year->ends_on->toDateString()],
+                $year->label => ['start' => $year->authorityStartsOn()->toDateString(), 'end' => $year->ends_on->toDateString()],
             ])),
             defaultYear: @js($currentAy),
             academicYear: @js(old('academic_year', $currentAy)),

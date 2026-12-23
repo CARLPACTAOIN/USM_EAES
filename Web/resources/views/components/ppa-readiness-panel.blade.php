@@ -25,7 +25,15 @@
         </div>
     </div>
 
-    <div x-show="missingCount === 0" class="p-4 rounded bg-(--color-surface-raised) border border-(--color-border) text-xs text-(--color-success) flex items-center gap-2">
+    <div x-show="missingCount === 0 && routeProblems.length" x-cloak role="status" class="p-4 rounded bg-(--color-surface-raised) border border-(--color-border) text-sm space-y-2">
+        <p class="font-semibold text-(--color-text-primary)">Your form is complete, but OSA still needs to assign reviewers</p>
+        <ul class="list-disc pl-5 space-y-1 text-(--color-text-secondary)">
+            <template x-for="problem in routeProblems" :key="problem"><li x-text="problem"></li></template>
+        </ul>
+        <p class="text-(--color-text-secondary)">Nothing in your draft needs to change. OSA is alerted when you try to submit.</p>
+    </div>
+
+    <div x-show="missingCount === 0 && !routeProblems.length" class="p-4 rounded bg-(--color-surface-raised) border border-(--color-border) text-xs text-(--color-success) flex items-center gap-2">
         <span class="text-base">✓</span>
         <span>Everything required is filled in. Ready to submit.</span>
     </div>

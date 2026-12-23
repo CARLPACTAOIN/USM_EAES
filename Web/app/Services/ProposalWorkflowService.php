@@ -406,7 +406,7 @@ class ProposalWorkflowService
     /**
      * Describe the review steps a first submission would create, without writing anything.
      *
-     * @return list<array{title: string, reviewer: string|null, role: string|null, role_key: string|null, not_required: bool, not_required_reason?: string, approved_on_submission?: bool, unassigned: bool}>
+     * @return list<array{title: string, reviewer: string|null, role: string|null, role_key: string|null, not_required: bool, not_required_reason?: string, approved_on_submission?: bool, scope_name?: string|null, unassigned: bool}>
      */
     public function previewOrganizerRoute(Event $event, User $actor): array
     {
@@ -447,7 +447,7 @@ class ProposalWorkflowService
                 try {
                     $assignment = $this->assignmentResolver->resolve($event, $step, $actor);
                 } catch (WorkflowAssignmentResolutionException $exception) {
-                    return ['role' => $exception->roleLabel, 'unassigned' => true] + $preview;
+                    return ['role' => $exception->roleLabel, 'scope_name' => $exception->scopeName, 'unassigned' => true] + $preview;
                 }
 
                 if ($this->presidentSubmitted($assignment, $organizationType, $actor)) {
@@ -811,6 +811,7 @@ class ProposalWorkflowService
                     && ($organizationType !== null || $this->organizationTypeExclusion($step, null, $hrOrganizerType) !== [])) ? ['submitter_based_endorsement' => true] : []),
         ]);
 
+        $unresolved = [];
         foreach ($steps as $step) {
             $hasPrerequisites = $step->dependencies->isNotEmpty();
 
@@ -823,14 +824,21 @@ class ProposalWorkflowService
                 ? ['reason' => ProposalProcessStep::NO_PARTICIPANT_ORGANIZATION_ROUTE]
                 : $this->organizationTypeExclusion($step, $organizationType, $hrOrganizerType);
             $notRequired = $exemption !== [] || $this->custodianStepIsExempt($step, $event, $scope);
-            $assignment = $notRequired
-                ? [
-                    'assigned_user_id' => null,
-                    'assigned_role' => $this->assignmentResolver->normalizeRoleKey(data_get($step->condition_config, 'assigned_role')),
-                    'assigned_scope' => $exemption !== [] ? data_get($step->condition_config, 'assigned_scope') : 'venue',
-                    'metadata' => [],
-                ]
-                : $this->assignmentResolver->resolve($event, $step, $actor, $scope);
+            try {
+                $assignment = $notRequired
+                    ? [
+                        'assigned_user_id' => null,
+                        'assigned_role' => $this->assignmentResolver->normalizeRoleKey(data_get($step->condition_config, 'assigned_role')),
+                        'assigned_scope' => $exemption !== [] ? data_get($step->condition_config, 'assigned_scope') : 'venue',
+                        'metadata' => [],
+                    ]
+                    : $this->assignmentResolver->resolve($event, $step, $actor, $scope);
+            } catch (WorkflowAssignmentResolutionException $exception) {
+                // Collected so the submitter and OSA see every missing reviewer at once.
+                $unresolved[] = $exception;
+
+                continue;
+            }
 
             $autoApproved = $this->presidentSubmitted($assignment, $organizationType, $actor);
 
@@ -859,6 +867,11 @@ class ProposalWorkflowService
             } elseif ($autoApproved) {
                 $this->recordPresidentSubmissionApproval($run, $createdTask, $actor, $status, $submittedAt, $this->presidentSubmissionEvidence($assignment, $organizationType));
             }
+        }
+
+        if ($unresolved !== []) {
+            // The caller's transaction rolls the partly built run back.
+            throw WorkflowAssignmentResolutionException::combine($unresolved);
         }
 
         $allTasks = $run->tasks()->with('processStep.dependencies')->get()->keyBy('process_step_id');
@@ -1307,6 +1320,13 @@ class ProposalWorkflowService
     /** Call only after the failed submission has rolled back, or the alert is discarded with it. */
     public function alertOsaAboutAssignmentFailure(Event $event, WorkflowAssignmentResolutionException $exception): void
     {
+        foreach ($exception->failures() as $failure) {
+            $this->alertOsaAboutMissingReviewer($event, $failure);
+        }
+    }
+
+    private function alertOsaAboutMissingReviewer(Event $event, WorkflowAssignmentResolutionException $exception): void
+    {
         $key = "proposal_workflow_assignment_failed:{$event->id}:{$exception->stepKey}:{$exception->roleKey}";
 
         User::role('Super Admin (OSA)')->get()->each(function (User $recipient) use ($event, $exception, $key): void {
@@ -1319,7 +1339,7 @@ class ProposalWorkflowService
                 'role_key' => $exception->roleKey,
                 'role_label' => $exception->roleLabel,
                 'title' => 'Workflow assignment failed',
-                'body' => "No active {$exception->roleLabel} is assigned, so {$event->title} was not submitted.",
+                'body' => "No active {$exception->roleLabel}".(filled($exception->scopeName) ? " for {$exception->scopeName}" : '')." is assigned, so {$event->title} was not submitted.",
                 'action_label' => 'Open event proposals',
                 'action_url' => route('dashboard.events'),
                 'severity' => 'warning',

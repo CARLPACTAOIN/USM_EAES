@@ -79,26 +79,7 @@ class ProposalSubmissionOverview
             }
         }
 
-        $route = [];
-        $routeProblems = [];
-        $venueChosen = $event->location_type !== 'on-campus' || $event->venue_id;
-
-        try {
-            foreach ($this->workflows->previewOrganizerRoute($event, $user) as $step) {
-                // Before a venue is chosen a custodian cannot resolve yet; that is not an OSA setup fault.
-                if ($step['unassigned'] && $step['role_key'] === 'venue_custodian' && ! $venueChosen) {
-                    $step = ['unassigned' => false, 'role' => 'Depends on the venue you choose'] + $step;
-                }
-
-                if ($step['unassigned']) {
-                    $routeProblems[] = "No eligible {$step['role']} is assigned for “{$step['title']}”.";
-                }
-
-                $route[] = $step;
-            }
-        } catch (DomainException) {
-            $routeProblems[] = 'The approval process for this kind of proposal is not set up correctly.';
-        }
+        ['route' => $route, 'problems' => $routeProblems] = $this->reviewRoute($event, $user);
 
         return [
             'readiness' => $readiness,
@@ -112,5 +93,37 @@ class ProposalSubmissionOverview
             'submitLabel' => $this->workflows->submissionNeedsPresident($event, $user) ? 'Submit to President' : 'Submit proposal',
             'editUrl' => $editUrl,
         ];
+    }
+
+    /**
+     * The review steps, and everything OSA still has to set up before they can start.
+     *
+     * @return array{route: list<array<string, mixed>>, problems: list<string>}
+     */
+    public function reviewRoute(Event $event, User $user): array
+    {
+        $route = [];
+        $routeProblems = [];
+        $venueChosen = $event->location_type !== 'on-campus' || $event->venue_id;
+
+        try {
+            foreach ($this->workflows->previewOrganizerRoute($event, $user) as $step) {
+                // Before a venue is chosen a custodian cannot resolve yet; that is not an OSA setup fault.
+                if ($step['unassigned'] && $step['role_key'] === 'venue_custodian' && ! $venueChosen) {
+                    $step = ['unassigned' => false, 'role' => 'Depends on the venue you choose'] + $step;
+                }
+
+                if ($step['unassigned']) {
+                    $where = filled($step['scope_name'] ?? null) ? " for {$step['scope_name']}" : '';
+                    $routeProblems[] = "No {$step['role']}{$where} is assigned yet (“{$step['title']}”).";
+                }
+
+                $route[] = $step;
+            }
+        } catch (DomainException) {
+            $routeProblems[] = 'The approval process for this kind of proposal is not set up correctly.';
+        }
+
+        return ['route' => $route, 'problems' => $routeProblems];
     }
 }

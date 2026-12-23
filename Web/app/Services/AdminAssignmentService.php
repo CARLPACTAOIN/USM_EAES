@@ -336,11 +336,11 @@ class AdminAssignmentService
             throw ValidationException::withMessages(['academic_year' => 'Select an existing School Year for the Custodian assignment.']);
         }
 
-        $start = $termStart === null ? $schoolYear->starts_on : Carbon::parse($termStart)->startOfDay();
+        $start = $termStart === null ? $schoolYear->authorityStartsOn() : Carbon::parse($termStart)->startOfDay();
         $end = $termEnd === null ? $schoolYear->ends_on : Carbon::parse($termEnd)->startOfDay();
         $errors = [];
 
-        if ($start->lt($schoolYear->starts_on)) {
+        if ($start->lt($schoolYear->authorityStartsOn())) {
             $errors['term_start'] = 'The term start must be on or after the School Year starts.';
         }
         if ($end->gt($schoolYear->ends_on)) {

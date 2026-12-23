@@ -160,10 +160,32 @@ class SchoolYearLifecycleService
                 'closed_at' => null,
             ]);
 
+            $this->startCustodianTerms($schoolYear);
+
             $this->audit($schoolYear, $actor, 'activate-school-year', ['closed_school_years' => $closedSchoolYears]);
 
             return $schoolYear->fresh($this->relationships());
         }, attempts: 5);
+    }
+
+    /** Custodians appointed for the whole year start with its activation, like the other approvers. */
+    private function startCustodianTerms(SchoolYear $schoolYear): void
+    {
+        if (! $schoolYear->starts_on->isFuture()) {
+            return;
+        }
+
+        $waiting = AdminAssignment::query()->with('user')
+            ->where('school_year_id', $schoolYear->id)
+            ->where('role_name', 'Venue Custodian')
+            ->where('status', AdminAssignment::STATUS_ACTIVE)
+            ->whereDate('term_start', $schoolYear->starts_on)
+            ->get();
+
+        foreach ($waiting as $assignment) {
+            $assignment->update(['term_start' => $schoolYear->authorityStartsOn()]);
+            $this->assignments->syncUserProjection($assignment->user);
+        }
     }
 
     public function openTransition(SchoolYear $schoolYear, array $data, User $actor): SchoolYear

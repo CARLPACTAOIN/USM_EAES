@@ -29,6 +29,12 @@
 
             <x-error-summary title="That change was not made." :when="!old('school_year_form')" />
 
+            @if($unfilledCount)
+                <x-proposal-notice tone="plain" :title="$unfilledCount.' '.Str::plural('approver role', $unfilledCount).' not filled for '.$activeYear->label">
+                    <p>Proposals that need these approvers cannot be submitted. <a class="text-link" href="{{ route('dashboard.school-years.workspace.setup', $activeYear) }}">Review and fill roles</a></p>
+                </x-proposal-notice>
+            @endif
+
             <section class="card admin-access-table-card" aria-label="School years">
                 <div class="admin-access-record-list">
                     @forelse($schoolYears as $year)
@@ -68,6 +74,7 @@
                                         </form>
                                     </div>
                                 @elseif($year->status === \App\Models\SchoolYear::STATUS_ACTIVE)
+                                    <a class="btn btn-ghost btn-sm" href="{{ route('dashboard.school-years.workspace.setup', $year) }}">Approver setup</a>
                                     <button type="button" class="btn btn-secondary btn-sm" data-modal-open="transition-{{ $year->id }}">
                                         {{ $year->isTransitionOpen() ? 'Close transition' : 'Open transition' }}
                                     </button>

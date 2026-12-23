@@ -10,6 +10,7 @@ use App\Http\Requests\UpdateSchoolYearRequest;
 use App\Models\SchoolYear;
 use App\Models\User;
 use App\Services\SchoolYearLifecycleService;
+use App\Services\SchoolYearSetupService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,15 +18,48 @@ use Illuminate\View\View;
 
 class SchoolYearController extends Controller
 {
-    public function workspace(Request $request): View
+    public function workspace(Request $request, SchoolYearSetupService $setup): View
     {
         $this->authorizeOsa($request);
+        $activeYear = SchoolYear::active();
 
         return view('dashboard.school-years.index', [
             'schoolYears' => SchoolYear::orderByDesc('starts_on')->get(),
-            'activeYear' => SchoolYear::active(),
+            'activeYear' => $activeYear,
+            'unfilledCount' => $activeYear ? $setup->gaps($activeYear)->count() : 0,
             'today' => today(),
         ]);
+    }
+
+    /** What the active School Year still needs before proposals can move through it. */
+    public function setup(Request $request, SchoolYear $schoolYear, SchoolYearSetupService $setup): View
+    {
+        $this->authorizeOsa($request);
+        abort_unless($schoolYear->status === SchoolYear::STATUS_ACTIVE, 404);
+
+        return view('dashboard.school-years.setup', [
+            'schoolYear' => $schoolYear,
+            'groups' => $setup->gaps($schoolYear)->groupBy('role'),
+        ]);
+    }
+
+    public function carryOver(Request $request, SchoolYear $schoolYear, SchoolYearSetupService $setup): RedirectResponse
+    {
+        $this->authorizeOsa($request);
+        abort_unless($schoolYear->status === SchoolYear::STATUS_ACTIVE, 404);
+
+        $data = $request->validate([
+            'keys' => ['required', 'array'],
+            'keys.*' => ['string', 'max:120'],
+        ], ['keys.required' => 'Select at least one role to carry over.']);
+
+        $result = $setup->carryOver($schoolYear, $data['keys'], $request->user());
+        $count = $result['carried'];
+
+        $response = redirect()->route('dashboard.school-years.workspace.setup', $schoolYear)
+            ->with($count ? 'success' : 'error', $count ? $count.' '.str('role')->plural($count).' carried over.' : 'Nothing was carried over.');
+
+        return $result['skipped'] === [] ? $response : $response->withErrors($result['skipped']);
     }
 
     public function index(Request $request): JsonResponse
@@ -67,7 +101,8 @@ class SchoolYearController extends Controller
     public function activate(
         Request $request,
         SchoolYear $schoolYear,
-        SchoolYearLifecycleService $service
+        SchoolYearLifecycleService $service,
+        SchoolYearSetupService $setup,
     ): JsonResponse|RedirectResponse {
         $this->authorizeOsa($request);
 
@@ -77,6 +112,11 @@ class SchoolYearController extends Controller
         ]) : [];
 
         $schoolYear = $service->activate($schoolYear, $request->user(), $confirmation['confirmation_label'] ?? null, $confirmation['previous_active_id'] ?? null);
+
+        if ($request->routeIs('dashboard.school-years.workspace.*') && $setup->gaps($schoolYear)->isNotEmpty()) {
+            return redirect()->route('dashboard.school-years.workspace.setup', $schoolYear)
+                ->with('success', 'School Year activated. Fill the roles below so proposals can move forward.');
+        }
 
         return $this->respond($request, $schoolYear, 'School Year activated.');
     }
