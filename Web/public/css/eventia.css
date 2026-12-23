@@ -215,6 +215,7 @@ html.drawer-open, html.drawer-open body { overflow: hidden; }
 .callout > div { flex: 1 1 24rem; }
 .callout h2 { font-size: 1.25rem; font-stretch: 112%; font-weight: 700; }
 .callout p { max-width: 60ch; margin-top: 4px; color: #d3e3d6; }
+.callout p .text-link { color: #fff; }
 .eaes-app-body .callout .btn { border-color: var(--color-gold); background: var(--color-gold); color: var(--color-text-primary); }
 .eaes-app-body .callout .btn:hover { background: #ffc64d; }
 
