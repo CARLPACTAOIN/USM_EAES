@@ -318,6 +318,16 @@
                         </section>
                     </div>
 
+                    @unless(\App\Support\PrivacyNotice::acceptedBy($user))
+                        <div class="card-body pt-0">
+                            <label class="flex items-start gap-3 text-sm">
+                                <input type="checkbox" name="privacy_consent" value="1" class="mt-1" required @checked(old('privacy_consent')) @error('privacy_consent') aria-invalid="true" aria-describedby="privacy-consent-error" @enderror>
+                                <span>I have read the <a class="text-link" href="{{ route('privacy') }}" target="_blank" rel="noopener">privacy notice</a> and agree that Eventia records my details, attendance, and evaluations.</span>
+                            </label>
+                            @error('privacy_consent') <p id="privacy-consent-error" class="form-error">{{ $message }}</p> @enderror
+                        </div>
+                    @endunless
+
                     <div class="card-footer portal-form-actions">
                         <button type="button"
                                 @click="if (@js($profileComplete)) { isEditing = false; } else { window.location.href = @js(route('portal')); }"
@@ -345,7 +355,7 @@
                     </li>
                 @endforeach
             </ol>
-            <p class="profile-privacy"><strong>Your data stays private</strong> Profile details are used only for attendance matching and event evaluation within Eventia.</p>
+            <p class="profile-privacy"><strong>Your data stays private</strong> Profile details are used only for attendance matching and event evaluation within Eventia. <a class="text-link" href="{{ route('privacy') }}">Read the privacy notice</a></p>
         </aside>
         </div>
     </div>

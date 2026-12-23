@@ -18,6 +18,7 @@ use App\Support\EvaluationAnswers;
 use App\Support\EvaluationEligibility;
 use App\Support\EvaluationWindow;
 use App\Support\EventEvaluationForm;
+use App\Support\PrivacyNotice;
 use App\Support\YearLevels;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -138,6 +139,13 @@ class PortalController extends Controller
             'user', 'colleges', 'departmentsByCollege', 'programsByDepartment', 'orgsByProgram', 'yearLevelOptions',
             'yearToConfirm', 'membershipSchoolYear', 'otherMemberships', 'canAddOtherMemberships', 'availableOtherOrganizations'
         ));
+    }
+
+    public function acceptPrivacy(Request $request): RedirectResponse
+    {
+        PrivacyNotice::accept($request->user());
+
+        return redirect()->route('portal')->with('success', 'Thank you. Your agreement is recorded.');
     }
 
     /**

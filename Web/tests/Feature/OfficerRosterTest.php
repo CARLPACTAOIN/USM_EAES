@@ -721,6 +721,7 @@ class OfficerRosterTest extends TestCase
             'year_level' => '3rd_year',
             'student_id_number' => '24-00999',
             'qr_code_value' => 'QR-OFFICER-999',
+            'privacy_consent' => '1',
         ];
 
         $this->actingAs($adviser)->postJson(route('dashboard.officer-rosters.verify', [$org, $roster]))->assertOk();

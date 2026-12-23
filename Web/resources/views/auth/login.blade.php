@@ -67,7 +67,7 @@
                             </svg>
                             <span>Continue with USM Google account</span>
                         </a>
-                        <p id="google-login-help" class="sign-in-help">Only <strong>{{ '@'.$allowedDomain }}</strong> accounts can sign in.</p>
+                        <p id="google-login-help" class="sign-in-help">Only <strong>{{ '@'.$allowedDomain }}</strong> accounts can sign in. <a href="{{ route('privacy') }}">Privacy notice</a></p>
                     </div>
                 </div>
 
@@ -148,6 +148,7 @@
 
     <footer class="landing-footer">
         <p>Eventia: USM Event Attendance & Evaluation System</p>
+        <a href="{{ route('privacy') }}">Privacy notice</a>
         <a href="#top">Back to sign in</a>
     </footer>
 </x-layouts.guest>

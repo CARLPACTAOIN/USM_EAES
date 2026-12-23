@@ -19,6 +19,19 @@
         </section>
     @endif
 
+    @if($profileComplete && ! \App\Support\PrivacyNotice::acceptedBy($user))
+        <section class="callout" aria-labelledby="privacy-agreement">
+            <div>
+                <h2 id="privacy-agreement">Review how Eventia uses your data</h2>
+                <p>Read the <a class="text-link" href="{{ route('privacy') }}">privacy notice</a>, then confirm that you agree.</p>
+            </div>
+            <form method="POST" action="{{ route('portal.privacy.accept') }}">
+                @csrf
+                <button type="submit" class="btn">I have read it and agree</button>
+            </form>
+        </section>
+    @endif
+
     <section aria-labelledby="pending-evaluations">
         <div class="section-head">
             <h2 id="pending-evaluations">Pending evaluations</h2>

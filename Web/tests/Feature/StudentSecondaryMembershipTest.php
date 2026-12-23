@@ -357,6 +357,7 @@ class StudentSecondaryMembershipTest extends TestCase
             'year_level' => '3rd_year',
             'student_id_number' => '24-00123',
             'qr_code_value' => 'QR-SECONDARY-MEMBERSHIP',
+            'privacy_consent' => '1',
         ];
     }
 

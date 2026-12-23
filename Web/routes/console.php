@@ -200,5 +200,6 @@ Schedule::command('eaes:dispatch-queue-outbox')->everyMinute()->withoutOverlappi
 Schedule::command('eaes:requeue-stalled-scans')->everyTenMinutes()->withoutOverlapping()->onOneServer();
 Schedule::command('eaes:queue-health --alert')->everyTenMinutes()->withoutOverlapping()->onOneServer();
 Schedule::command('eaes:backup')->dailyAt('02:00')->when(fn (): bool => config('services.eaes.backup.enabled'))->withoutOverlapping()->onOneServer();
+Schedule::command('eaes:prune-unlinked-scans')->dailyAt('03:00')->onOneServer();
 Schedule::command('sanctum:prune-expired --hours=24')->daily()->onOneServer();
 Schedule::command('eaes:dispatch-emails')->everyMinute()->withoutOverlapping()->onOneServer();

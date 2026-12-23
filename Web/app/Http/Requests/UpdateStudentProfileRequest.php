@@ -7,6 +7,7 @@ use App\Models\Organization;
 use App\Models\Program;
 use App\Models\SchoolYear;
 use App\Services\StudentProfileService;
+use App\Support\PrivacyNotice;
 use App\Support\YearLevels;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -35,6 +36,7 @@ class UpdateStudentProfileRequest extends FormRequest
         $user = $this->user();
 
         return [
+            'privacy_consent' => PrivacyNotice::acceptedBy($user) ? ['nullable'] : ['accepted'],
             'college_id' => ['required', 'uuid', 'exists:colleges,id'],
             'department_id' => ['required', 'uuid', 'exists:departments,id'],
             'program_id' => ['required', 'uuid', 'exists:programs,id'],
@@ -122,6 +124,7 @@ class UpdateStudentProfileRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'privacy_consent.accepted' => 'Read the privacy notice and tick the box to continue.',
             'student_id_number.regex' => 'Enter a valid student ID number, example: 23-72634.',
             'student_id_number.in' => 'Your student ID number is locked. Ask OSA to correct it.',
             'qr_code_value.in' => 'Your QR code is locked. Ask OSA to change it if you have a new ID card.',

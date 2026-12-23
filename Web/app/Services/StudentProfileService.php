@@ -11,6 +11,7 @@ use App\Models\OrganizationOfficerRoster;
 use App\Models\Program;
 use App\Models\SchoolYear;
 use App\Models\User;
+use App\Support\PrivacyNotice;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
@@ -193,6 +194,7 @@ class StudentProfileService
                 $this->leaveFormerCollegeOrganizations($user, $data['college_id'], $activeSchoolYear);
             }
 
+            PrivacyNotice::accept($user);
             $firstIdentity = blank($user->student_id_number) || blank($user->qr_code_value);
 
             $user->update([

@@ -32,7 +32,7 @@ class NotificationCenter extends Component
     {
         $user = auth()->user();
 
-        $notifications = $user->notifications()->latest()->paginate(20);
+        $notifications = $user->notifications()->latest()->orderBy('id')->paginate(20);
         $needsActionItems = app(EventNotificationService::class)->needsActionItemsForUser($user, 8);
         $eventIds = $notifications->getCollection()->pluck('data.event_id')
             ->filter(fn ($id): bool => Str::isUuid($id))

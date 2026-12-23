@@ -1016,6 +1016,7 @@ class WebPortalTest extends TestCase
         $admin = $this->createAdmin('Society Admin', $h['org']);
 
         foreach (range(1, 22) as $index) {
+            $this->travel(1)->seconds();
             $this->notifyWorkflow($admin, [
                 'notification_key' => 'notification_center_page:'.$index,
                 'title' => 'Paged Notification '.$index,
@@ -1025,12 +1026,12 @@ class WebPortalTest extends TestCase
 
         Livewire::actingAs($admin)
             ->test(NotificationCenter::class)
-            ->assertSee('Paged Notification 1')
-            ->assertDontSee('Paged Notification 21')
+            ->assertSee('Paged Notification 22')
+            ->assertSee('Paged Notification 3')
             ->assertSee('wire:click="gotoPage', false)
             ->call('gotoPage', 2, 'page')
-            ->assertSee('Paged Notification 21')
-            ->assertSee('Paged Notification 22')
+            ->assertSee('Paged Notification 2')
+            ->assertDontSee('Paged Notification 22')
             ->call('markAllRead')
             ->assertDispatched('notifications-updated');
 
@@ -1067,6 +1068,7 @@ class WebPortalTest extends TestCase
                 'year_level' => '3rd_year',
                 'student_id_number' => '23-00100',
                 'qr_code_value' => 'QR-UNIQUE-001',
+                'privacy_consent' => '1',
             ])
             ->assertRedirect(route('portal.profile'))
             ->assertSessionHas('success');
@@ -1113,6 +1115,7 @@ class WebPortalTest extends TestCase
                     'year_level' => '3rd_year',
                     'student_id_number' => $studentId,
                     'qr_code_value' => 'QR-UNIQUE-001',
+                    'privacy_consent' => '1',
                 ])
                 ->assertSessionHasErrors([
                     'student_id_number' => 'Enter a valid student ID number, example: 23-72634.',
@@ -1178,6 +1181,7 @@ class WebPortalTest extends TestCase
             'year_level' => '3rd_year',
             'student_id_number' => '23-00150',
             'qr_code_value' => 'QR-UNIQUE-PATH',
+            'privacy_consent' => '1',
         ];
 
         $this->actingAs($student)
@@ -1236,6 +1240,7 @@ class WebPortalTest extends TestCase
                 'year_level' => '4th_year',
                 'student_id_number' => '23-00160',
                 'qr_code_value' => 'QR-CONFIRM-SY',
+                'privacy_consent' => '1',
             ])
             ->assertRedirect(route('portal.profile'));
 
@@ -1276,6 +1281,7 @@ class WebPortalTest extends TestCase
                 'year_level' => '3rd_year',
                 'student_id_number' => '23-00152',
                 'qr_code_value' => 'QR-UNIQUE-LEGACY-SY',
+                'privacy_consent' => '1',
             ])
             ->assertRedirect(route('portal.profile'));
 
@@ -1307,6 +1313,7 @@ class WebPortalTest extends TestCase
                 'year_level' => '3rd_year',
                 'student_id_number' => '23-00151',
                 'qr_code_value' => 'QR-UNIQUE-NO-SY',
+                'privacy_consent' => '1',
             ])
             ->assertSessionHasErrors('school_year');
 
@@ -1330,6 +1337,7 @@ class WebPortalTest extends TestCase
             'organization_id' => $h['org']->id,
             'student_id_number' => '23-00101',
             'qr_code_value' => 'QR-UNIQUE-YEAR',
+            'privacy_consent' => '1',
         ];
 
         $this->actingAs($student)
@@ -1358,6 +1366,7 @@ class WebPortalTest extends TestCase
                 'year_level' => '3rd_year',
                 'student_id_number' => '23-00200',
                 'qr_code_value' => 'QR-TAKEN',
+                'privacy_consent' => '1',
             ])
             ->assertSessionHasErrors('qr_code_value');
     }
@@ -1379,6 +1388,7 @@ class WebPortalTest extends TestCase
                 'year_level' => '3rd_year',
                 'student_id_number' => '23-00201',
                 'qr_code_value' => 'QR-UNIQUE-002',
+                'privacy_consent' => '1',
             ])
             ->assertSessionHasErrors('student_id_number');
     }

@@ -10,6 +10,7 @@ use App\Models\EventParticipationScope;
 use App\Models\Organization;
 use App\Models\PendingStudentLink;
 use App\Models\Program;
+use App\Models\RawScan;
 use App\Models\SchoolYear;
 use App\Models\User;
 use App\Services\AttendanceSyncPersistenceService;
@@ -50,7 +51,7 @@ class StudentIdentityTest extends TestCase
     {
         $student = $this->student();
         $this->register($student, '23-00001', 'QR-MINE')->assertSessionHasNoErrors();
-        $this->assertSame('student-identity-registered', AuditLog::where('target_id', $student->id)->sole()->action);
+        $this->assertSame('student-identity-registered', AuditLog::where('target_id', $student->id)->where('action', 'like', 'student-%')->sole()->action);
 
         $this->register($student, '23-00002', 'QR-FRIEND')->assertSessionHasErrors(['student_id_number', 'qr_code_value']);
         $this->register($student, '23-00001', 'QR-MINE', ['year_level' => '4th_year'])->assertSessionHasNoErrors();
@@ -154,6 +155,7 @@ class StudentIdentityTest extends TestCase
             'year_level' => '3rd_year',
             'student_id_number' => $id,
             'qr_code_value' => $qr,
+            'privacy_consent' => '1',
             ...$overrides,
         ]);
     }
@@ -205,5 +207,45 @@ class StudentIdentityTest extends TestCase
         $this->assertSame(['faculty_or_staff_pending', ['Faculty']], [$staff->user_type, $staff->getRoleNames()->all()]);
         $this->assertSame('student', $registered->fresh()->user_type);
         $this->assertSame('Library staff', AuditLog::where('action', 'student-account-moved-to-staff')->sole()->details['reason']);
+    }
+
+    public function test_student_agrees_to_the_privacy_notice_once(): void
+    {
+        $this->get(route('privacy'))->assertOk()->assertSee('Data Privacy Act of 2012')->assertSee('Office of Student Affairs');
+        $this->get(route('login'))->assertOk()->assertSee(route('privacy'));
+
+        $student = $this->student();
+        $this->register($student, '23-00001', 'QR-1', ['privacy_consent' => null])
+            ->assertSessionHasErrors(['privacy_consent' => 'Read the privacy notice and tick the box to continue.']);
+        $this->assertNull($student->fresh()->student_id_number);
+
+        $this->register($student, '23-00001', 'QR-1')->assertSessionHasNoErrors();
+        $this->assertNotNull($student->fresh()->privacy_accepted_at);
+        $this->register($student->fresh(), '23-00001', 'QR-1', ['privacy_consent' => null])->assertSessionHasNoErrors();
+        $this->assertSame(1, AuditLog::where('action', 'privacy-notice-accepted')->count());
+
+        // A student registered before the notice, or before a newer version, is asked in the portal.
+        $student->fresh()->forceFill(['privacy_accepted_version' => '2020-01-01'])->save();
+        $this->actingAs($student->fresh())->get(route('portal'))->assertOk()->assertSee('Review how Eventia uses your data');
+        $this->post(route('portal.privacy.accept'))->assertRedirect(route('portal'));
+        $this->get(route('portal'))->assertOk()->assertDontSee('Review how Eventia uses your data');
+    }
+
+    public function test_never_linked_scans_are_deleted_only_after_the_configured_period(): void
+    {
+        [$event, $scope] = $this->event();
+        $this->scan($event, $scope, 'QR-NOBODY', 'time_in', 8);
+        $event->update(['start_date' => today()->subDays(400), 'end_date' => today()->subDays(400)]);
+        [$recent, $recentScope] = $this->event();
+        $this->scan($recent, $recentScope, 'QR-RECENT', 'time_in', 8);
+
+        $this->artisan('eaes:prune-unlinked-scans')->assertSuccessful();
+        $this->assertSame(2, RawScan::count());
+
+        config(['services.eaes.unlinked_scan_retention_days' => 365]);
+        $this->artisan('eaes:prune-unlinked-scans')->assertSuccessful();
+        $this->assertSame(['QR-RECENT'], RawScan::pluck('qr_code_value')->all());
+        $this->assertSame(['QR-RECENT'], PendingStudentLink::pluck('qr_code_value')->all());
+        $this->get(route('privacy'))->assertSee('are deleted 365 days after the event');
     }
 }

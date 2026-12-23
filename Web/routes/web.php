@@ -46,6 +46,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [AuthController::class, 'login'])->name('login');
 
 Route::redirect('/login', '/');
+Route::view('/privacy', 'privacy')->name('privacy');
 
 // Google OAuth
 Route::get('/auth/google', [GoogleAuthController::class, 'redirectToGoogle'])->name('auth.google');
@@ -99,6 +100,7 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('/profile/organizations/{membership}', [PortalController::class, 'removeOtherOrganization'])->whereUuid('membership')->name('portal.profile.organizations.destroy');
         Route::get('/evaluations', [PortalController::class, 'evaluations'])->name('portal.evaluations');
         Route::get('/evaluations/{event}', [PortalController::class, 'evaluation'])->name('portal.evaluation');
+        Route::post('/privacy', [PortalController::class, 'acceptPrivacy'])->name('portal.privacy.accept');
         Route::post('/evaluations', [PortalController::class, 'submitEvaluation'])->name('portal.evaluation.submit');
     });
 
