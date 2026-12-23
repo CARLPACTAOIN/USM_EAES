@@ -1,11 +1,11 @@
 <div class="space-y-1">
     <span class="badge badge-{{ str_replace('_', '-', $event->status) }}">
-        {{ ucwords(str_replace('_', ' ', $event->status)) }}
+        {{ $event->isInternal() && $event->status === 'approved' ? 'Published' : ucwords(str_replace('_', ' ', $event->status)) }}
     </span>
     {{-- The lifecycle phase is only computed for approved and completed events (EventLifecycleService::determinePhase). --}}
     @if(in_array($event->status, ['approved', 'completed'], true))
         <div class="text-xs text-(--color-text-tertiary)">
-            Phase: {{ ucwords(str_replace('_', ' ', $event->lifecycle_phase ?? 'scheduled')) }}
+            Phase: {{ \App\Services\EventLifecycleService::phaseLabel($event->lifecycle_phase) }}
         </div>
     @endif
 
@@ -25,7 +25,7 @@
     @if(!$isParticipatingWorkspace && $user?->can('create-proposals') && $event->status === 'draft')
         <span class="status-nudge status-nudge--warning">
             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
-            Next: Review and submit
+            {{ $event->isInternal() ? 'Next: Publish event' : 'Next: Review and submit' }}
         </span>
     @elseif(!$isParticipatingWorkspace && $user?->can('create-proposals') && $event->status === 'revision_requested')
         <span class="status-nudge status-nudge--warning">

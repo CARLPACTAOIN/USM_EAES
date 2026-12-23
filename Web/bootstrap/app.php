@@ -32,6 +32,8 @@ return Application::configure(basePath: dirname(__DIR__))
         );
 
         $middleware->append(SecurityHeaders::class);
+        $middleware->web(append: [\App\Http\Middleware\RestrictInternalEvents::class]);
+        $middleware->api(append: [\App\Http\Middleware\RestrictInternalEvents::class]);
 
         $middleware->alias([
             'authority.context' => EnsureAuthorityContext::class,

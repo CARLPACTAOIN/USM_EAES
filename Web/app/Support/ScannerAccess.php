@@ -51,6 +51,15 @@ class ScannerAccess
             && (self::isScannerActor($user) || self::hasScannerSessionToken($user, $token));
     }
 
+    public static function authorizeInternalSession(User $user, Event $event): void
+    {
+        if ($event->isInternal()) {
+            abort_unless(! $user->hasRole('Super Admin (OSA)')
+                && (self::hasScannerSessionForEvent($user, $event, $user->currentAccessToken())
+                    || self::canAccessEvent($user, $event)), 403);
+        }
+    }
+
     public static function canAccessEvent(User $user, Event $event): bool
     {
         if (self::hasActiveAssignmentForEvent($user, $event)) {

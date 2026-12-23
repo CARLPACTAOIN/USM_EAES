@@ -29,6 +29,7 @@
 
             @if($canAssignScanners && $event->status === 'approved')
                 <form wire:submit="assignScanners" class="scanner-form">
+                    @unless($event->isInternal())
                     <div>
                         <label for="scanner-scope-{{ $event->id }}" class="form-label">Participating organization</label>
                         <select
@@ -46,6 +47,7 @@
                         @error('scopeId') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
                     </div>
 
+                    @endunless
                     <div class="relative" x-data="{ scannerSearchFocused: false }">
                         <label for="scanner-search-{{ $event->id }}" class="form-label">Search eligible scanner</label>
                         <input

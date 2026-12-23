@@ -77,7 +77,7 @@ class DashboardEventWorkspaceService
     public function eventForWorkspacePage(User $user, string $workspace, string $eventId): ?Event
     {
         $event = $workspace === 'participating'
-            ? $this->baseEventQuery()->where('status', '!=', Event::STATUS_DRAFT)->find($eventId)
+            ? $this->baseEventQuery()->visibleTo(null)->where('status', '!=', Event::STATUS_DRAFT)->find($eventId)
             : $this->findWorkspaceEvent($user, $workspace, $eventId);
 
         if ($event) {
@@ -138,7 +138,7 @@ class DashboardEventWorkspaceService
 
         $needsRevisionAttention = $canEditProposal && $event->status === 'revision_requested';
         $attendanceRulesMissing = ! $event->attendance_policy_locked && $event->event_late_cutoff_min === null && in_array($event->status, ['draft', 'revision_requested', 'submitted', 'approved'], true);
-        $needsRulesAttention = $canUseAttendanceRules && $attendanceRulesMissing
+        $needsRulesAttention = ! $event->isInternal() && $canUseAttendanceRules && $attendanceRulesMissing
             && (! $isParticipatingWorkspace || $managedScannerScopes->contains(fn (EventParticipationScope $scope): bool => $scope->late_cutoff_min === null));
         $isOsa = $user->hasEffectiveOsaAuthority();
         $canAcknowledge = ! $isOsa && $primaryParticipantScope?->current_admin_owns_scope && ! $primaryParticipantScope->invitation_acknowledged_at;
@@ -270,7 +270,7 @@ class DashboardEventWorkspaceService
         }
 
         return SchoolYear::query()->where('status', SchoolYear::STATUS_CLOSED)
-            ->whereIn('id', Event::query()->select('school_year_id')
+            ->whereIn('id', Event::query()->visibleTo(null)->select('school_year_id')
                 ->whereIn('organization_id', EventReportAccess::historicalOrganizationIds($user, $activeYear))
                 ->where('status', '!=', Event::STATUS_DRAFT))
             ->latest('starts_on')->get(['id', 'label']);
@@ -327,7 +327,7 @@ class DashboardEventWorkspaceService
 
         if (! $isOsa && $schoolYearId && $workspace === 'organized') {
             $hostIds = $activeYear ? EventReportAccess::historicalOrganizationIds($user, $activeYear) : [];
-            $query->where('school_year_id', $schoolYearId)
+            $query->visibleTo(null)->where('school_year_id', $schoolYearId)
                 ->whereHas('schoolYear', fn ($year) => $year->where('status', SchoolYear::STATUS_CLOSED))
                 ->whereIn('organization_id', $hostIds)
                 ->where('status', '!=', Event::STATUS_DRAFT);
@@ -359,6 +359,8 @@ class DashboardEventWorkspaceService
 
     private function applyParticipatingEventScope($query, User $user): void
     {
+        $query->visibleTo(null);
+
         $scope = $this->adminScopes->forUser($user);
 
         if (! $scope) {
@@ -507,7 +509,7 @@ class DashboardEventWorkspaceService
             $hasOrganizerScope = $event->participationScopes
                 ->contains('participation_role', EventParticipationScope::ROLE_ORGANIZER);
 
-            if ($hasOrganizerScope) {
+            if ($hasOrganizerScope || ($event->isInternal() && $event->status === Event::STATUS_DRAFT)) {
                 return;
             }
 

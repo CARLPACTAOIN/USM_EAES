@@ -80,7 +80,7 @@ class EventAttendanceRules extends Component
             return;
         }
 
-        $validated = $this->validateOnlyEventCutoff();
+        $validated = $this->validateOnlyEventCutoff($event);
 
         $event->update([
             'event_late_cutoff_min' => $validated['eventLateCutoffMin'],
@@ -89,6 +89,7 @@ class EventAttendanceRules extends Component
         $freshCutoff = $event->fresh()->event_late_cutoff_min;
         $this->eventLateCutoffMin = $freshCutoff !== null ? (string) $freshCutoff : '';
         $this->notice = 'Attendance rules updated.';
+        $this->dispatch('notifications-updated');
     }
 
     public function saveScopeCutoff(string $scopeId): void
@@ -272,6 +273,8 @@ class EventAttendanceRules extends Component
 
     private function authorizeDisplayAccess(Event $event): void
     {
+        abort_if($event->isInternal() && ! $this->adminScope()?->canAccessEvent($event), 403);
+
         $user = auth()->user();
         $adminScope = $this->adminScope();
 
@@ -438,10 +441,10 @@ class EventAttendanceRules extends Component
             ->all();
     }
 
-    private function validateOnlyEventCutoff(): array
+    private function validateOnlyEventCutoff(Event $event): array
     {
         $this->validate([
-            'eventLateCutoffMin' => ['nullable', 'integer', 'min:0', 'max:240'],
+            'eventLateCutoffMin' => [$event->isInternal() ? 'required' : 'nullable', 'integer', 'min:0', 'max:240'],
         ], [], [
             'eventLateCutoffMin' => 'event late cutoff',
         ]);

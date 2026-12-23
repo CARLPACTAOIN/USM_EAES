@@ -281,6 +281,7 @@ class PendingQrLinks extends Component
     private function applyPendingLinkTenantScope($query, User $user): void
     {
         $scope = app(AdminScopeService::class)->forUser($user);
+        $query->whereHas('event', fn ($events) => $events->visibleTo($scope));
 
         if (! $scope) {
             $query->whereRaw('1 = 0');
@@ -316,6 +317,7 @@ class PendingQrLinks extends Component
     private function authorizePendingLinkAccess(PendingStudentLink $pendingLink, User $user): void
     {
         $scope = app(AdminScopeService::class)->forUser($user);
+        abort_if($pendingLink->event?->isInternal() && ! $scope?->canAccessEvent($pendingLink->event), 403);
 
         if (! $scope) {
             abort(403, 'Access denied. No active admin assignment found.');

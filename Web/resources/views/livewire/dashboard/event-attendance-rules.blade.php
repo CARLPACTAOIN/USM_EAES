@@ -17,7 +17,7 @@
         <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div>
                 <h3 class="font-semibold text-sm text-(--color-text-primary)">Event late cutoff</h3>
-                <p class="text-xs text-(--color-text-tertiary)">When set, this value applies to every participating organization.</p>
+                <p class="text-xs text-(--color-text-tertiary)">{{ $event->isInternal() ? 'This cutoff applies to all members.' : 'When set, this value applies to every participating organization.' }}</p>
             </div>
             <span class="badge {{ $attendancePolicyLocked ? 'badge-rejected' : 'badge-approved' }}">
                 {{ $attendancePolicyLocked ? 'Locked' : 'Editable' }}
@@ -38,12 +38,15 @@
                 <div class="cutoff-editor-main">
                     <label class="cutoff-input-field">
                         <span>Custom minutes</span>
+                        @unless($event->isInternal())
+                        <small class="block text-xs font-normal text-(--color-text-secondary)">Leave blank to use each organization's cutoff.</small>
+                        @endunless
                         <input id="event-cutoff-{{ $event->id }}"
                                type="number"
                                min="0"
                                max="240"
                                class="form-input text-sm @error('eventLateCutoffMin') form-input-error @enderror"
-                               placeholder="Leave blank to use organization cutoffs"
+                               placeholder="0–240"
                                x-model="cutoff"
                                @disabled($attendancePolicyLocked)>
                     </label>
@@ -88,6 +91,7 @@
                         <span class="cutoff-preset-value">30 min</span>
                         <span class="cutoff-preset-label">Flexible</span>
                     </button>
+                    @unless($event->isInternal())
                     <button type="button"
                             class="cutoff-preset cutoff-preset-muted"
                             data-cutoff-value=""
@@ -98,6 +102,7 @@
                         <span class="cutoff-preset-value">Fallback</span>
                         <span class="cutoff-preset-label">By organization</span>
                     </button>
+                    @endunless
                 </div>
             </form>
         @else
@@ -220,6 +225,7 @@
     </section>
     @endunless
 
+    @unless($event->isInternal())
     <section class="proposal-modal-section">
         <div class="flex flex-col gap-1">
             <h3 class="font-semibold text-sm text-(--color-text-primary)">Participant fallback cutoffs</h3>
@@ -335,4 +341,5 @@
             @endforelse
         </div>
     </section>
+    @endunless
 </div>

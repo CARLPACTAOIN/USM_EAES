@@ -25,6 +25,10 @@ class EvaluationWindow
 
     public static function closesAt(Event $event): ?Carbon
     {
+        if ($event->isInternal()) {
+            return null;
+        }
+
         $finalDay = self::finalEventDay($event);
 
         if (! $finalDay) {

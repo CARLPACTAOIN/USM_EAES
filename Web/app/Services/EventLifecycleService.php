@@ -27,6 +27,19 @@ class EventLifecycleService
 
     public const PHASE_COMPLETED = 'completed';
 
+    /**
+     * Reader-facing phase names. "Processing" told reviewers nothing: the phase means evaluation has closed
+     * but attendance is still being resolved (pending links, unlinked or unprocessed scans, open scanner sessions).
+     */
+    public static function phaseLabel(?string $phase): string
+    {
+        return match ($phase ?? self::PHASE_SCHEDULED) {
+            self::PHASE_ACTIVE => 'In progress',
+            self::PHASE_PROCESSING => 'Resolving attendance',
+            default => str($phase ?? self::PHASE_SCHEDULED)->replace('_', ' ')->title()->toString(),
+        };
+    }
+
     public function __construct(
         private readonly EventSessionScheduleService $sessionSchedules,
         private readonly EmailDeliveryService $emails,
@@ -104,7 +117,7 @@ class EventLifecycleService
             return self::PHASE_SCHEDULED;
         }
 
-        if ($now->lt($evaluationClosesAt)) {
+        if (! $event->isInternal() && $now->lt($evaluationClosesAt)) {
             return self::PHASE_EVALUATION_OPEN;
         }
 
@@ -136,6 +149,10 @@ class EventLifecycleService
 
     public function evaluationClosesAt(Event $event): ?Carbon
     {
+        if ($event->isInternal()) {
+            return null;
+        }
+
         [, $finalEnd] = $this->eventBounds($event);
 
         return $finalEnd ? $this->evaluationDeadline($finalEnd) : null;

@@ -49,6 +49,10 @@ class EventAccessGuard
     {
         $scope = $this->adminScopes->forUser($user);
 
+        if ($event->isInternal()) {
+            return $scope?->canAccessEvent($event) ? null : 'Organizer access required.';
+        }
+
         if ($scope?->isOrganizationScoped() && ! $scope->matchesEventSchoolYear($event)) {
             return 'Access denied. Restricted to your School Year boundary.';
         }

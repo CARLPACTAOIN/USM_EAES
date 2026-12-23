@@ -115,6 +115,7 @@ class EventAnalyticsParticipantFilters extends Component
             'scopeOptions' => $this->scopeOptions,
             'dayOptions' => $this->dayOptions,
             'statusOptions' => $this->statusOptions(),
+            'internal' => $event->isInternal(),
             'validationOptions' => $this->validationOptions(),
             'yearLevelOptions' => YearLevels::options(),
         ]);
@@ -205,11 +206,9 @@ class EventAnalyticsParticipantFilters extends Component
     private function validationOptions(): array
     {
         return [
-            'all' => 'All responses and sessions',
+            'all' => 'All sessions',
             'complete' => 'Has a complete session',
             'partial' => 'No complete session',
-            'evaluated' => 'Evaluated',
-            'not_evaluated' => 'Missing evaluation',
         ];
     }
 }

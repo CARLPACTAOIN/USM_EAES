@@ -29,7 +29,8 @@ class EmailDeliveryService
 
     public function enqueueWorkflow(User $user, string $key, array $payload): void
     {
-        if (! $this->enabled()) {
+        if (! $this->enabled() || (Str::isUuid($payload['event_id'] ?? null)
+            && Event::find($payload['event_id'])?->isInternal())) {
             return;
         }
 
@@ -63,7 +64,7 @@ class EmailDeliveryService
 
     public function enqueueEvaluation(Event $event, Carbon $closesAt, ?Carbon $at = null): int
     {
-        if (! $this->enabled() || $event->status !== Event::STATUS_APPROVED
+        if ($event->isInternal() || ! $this->enabled() || $event->status !== Event::STATUS_APPROVED
             || ! $event->evaluation_form_version_id || $closesAt->lte($at ?? now())) {
             return 0;
         }
@@ -109,7 +110,7 @@ class EmailDeliveryService
         }
 
         $inserted = 0;
-        Event::query()
+        Event::query()->visibleTo(null)
             ->where('status', Event::STATUS_APPROVED)
             ->where('lifecycle_phase', EventLifecycleService::PHASE_EVALUATION_OPEN)
             ->whereNotNull('evaluation_form_version_id')
@@ -293,7 +294,8 @@ class EmailDeliveryService
                 return null;
             }
 
-            if ($delivery->category === EmailDelivery::STUDENT && ! $this->eligibleForEvaluation($delivery)) {
+            if ($delivery->event?->isInternal()
+                || ($delivery->category === EmailDelivery::STUDENT && ! $this->eligibleForEvaluation($delivery))) {
                 $delivery->update(['status' => EmailDelivery::EXPIRED, 'claimed_at' => null]);
 
                 return null;

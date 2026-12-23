@@ -188,6 +188,8 @@ class ScannerAssignmentService
     public function assignmentsForUser(User $user): Collection
     {
         return $user->scannerAssignments()
+            ->when($user->hasRole('Super Admin (OSA)'), fn ($query) => $query
+                ->whereHas('event', fn ($events) => $events->visibleTo(null)))
             ->with(['participationScope.organization', 'event.organization', 'event.eventDays', 'scannerSessions'])
             ->active()
             ->latest()
@@ -298,6 +300,10 @@ class ScannerAssignmentService
 
     private function applyParticipationScope(Builder $query, EventParticipationScope $participationScope): void
     {
+        if ($participationScope->event?->isInternal()) {
+            $query->whereDoesntHave('roles', fn ($roles) => $roles->where('name', 'Super Admin (OSA)'));
+        }
+
         if ($participationScope->capture_mode === 'delegated_scanning' && $participationScope->delegated_to_organization_id) {
             $delegatedOrgId = $participationScope->delegated_to_organization_id;
             $scopeSchoolYearId = $participationScope->school_year_id ?: $participationScope->event?->school_year_id;

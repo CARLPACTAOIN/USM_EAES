@@ -12,6 +12,7 @@ use App\Notifications\EventWorkflowNotification;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class EventNotificationService
 {
@@ -567,7 +568,7 @@ class EventNotificationService
             ->with(['event.organization', 'organization', 'delegatedOrganization', 'college'])
             ->where('participation_role', EventParticipationScope::ROLE_PARTICIPANT)
             ->where('status', EventParticipationScope::STATUS_ACTIVE)
-            ->whereHas('event', fn ($query) => $query->where('status', '!=', 'draft'))
+            ->whereHas('event', fn ($query) => $query->visibleTo(null)->where('status', '!=', 'draft'))
             ->where(function ($query): void {
                 $query->whereNull('invitation_acknowledged_at')
                     ->orWhere(function ($query): void {
@@ -622,7 +623,6 @@ class EventNotificationService
     {
         return [
             'unread_count' => $user->unreadNotifications()->count(),
-            'needs_action_count' => $this->needsActionItemsForUser($user)->count(),
         ];
     }
 
@@ -640,7 +640,7 @@ class EventNotificationService
                 ->where('participation_role', EventParticipationScope::ROLE_PARTICIPANT)
                 ->where('status', EventParticipationScope::STATUS_ACTIVE)
                 ->where('ppa_status', EventParticipationScope::PPA_SUBMITTED)
-                ->whereHas('event', fn ($query) => $query->where('status', '!=', 'draft'))
+                ->whereHas('event', fn ($query) => $query->visibleTo(null)->where('status', '!=', 'draft'))
                 ->latest('submitted_at')
                 ->limit($limit)
                 ->get()
@@ -652,7 +652,7 @@ class EventNotificationService
         return EventParticipationScope::query()
             ->with(['event.organization', 'organization', 'delegatedOrganization'])
             ->where('status', EventParticipationScope::STATUS_ACTIVE)
-            ->whereHas('event', fn ($query) => $query->where('status', '!=', 'draft'))
+            ->whereHas('event', fn ($query) => $query->visibleTo(null)->where('status', '!=', 'draft'))
             ->get()
             ->filter(function (EventParticipationScope $scope) use ($adminScope): bool {
                 if ($scope->participation_role === EventParticipationScope::ROLE_ORGANIZER) {
@@ -682,6 +682,11 @@ class EventNotificationService
 
     public function notifyUser(User $user, string $key, array $payload): bool
     {
+        if (isset($payload['event_id']) && Str::isUuid($payload['event_id'])
+            && Event::find($payload['event_id'])?->isInternal()) {
+            return false;
+        }
+
         if ($this->hasNotificationKey($user, $key)) {
             return false;
         }

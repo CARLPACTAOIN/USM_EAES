@@ -82,6 +82,7 @@
                     </div>
                 </div>
 
+                @unless($internal)
                 <div class="analytics-filter-field">
                     <label class="analytics-filter-label" for="event-participant-scope">Participating organization</label>
                     <select id="event-participant-scope" name="scope_id" wire:model="scopeId" class="form-select analytics-filter-control">
@@ -91,6 +92,7 @@
                         @endforeach
                     </select>
                 </div>
+                @endunless
 
                 <div class="analytics-filter-field">
                     <label class="analytics-filter-label" for="event-participant-day">Day</label>
@@ -112,7 +114,7 @@
                 </div>
 
                 <div class="analytics-filter-field">
-                    <label class="analytics-filter-label" for="event-participant-validation">Session or evaluation</label>
+                    <label class="analytics-filter-label" for="event-participant-validation">Session</label>
                     <select id="event-participant-validation" name="validation" wire:model="validation" class="form-select analytics-filter-control">
                         @foreach($validationOptions as $value => $text)
                             <option value="{{ $value }}" @selected($validation === (string) $value)>{{ $text }}</option>
@@ -191,7 +193,6 @@
                     <th>Organization</th>
                     <th>Status</th>
                     <th>Validation</th>
-                    <th>Evaluation</th>
                     <th class="text-right">Time in / out</th>
                 </tr>
             </thead>
@@ -213,11 +214,10 @@
                         <td>
                             <span class="analytics-chip {{ $row['has_complete_session'] ? 'analytics-tone-good' : 'analytics-tone-warn' }}"><span class="analytics-chip-dot"></span>{{ $row['has_complete_session'] ? 'Has complete session' : 'No complete session' }}</span>
                         </td>
-                        <td><span class="analytics-chip {{ $row['evaluation_submitted'] ? 'analytics-tone-good' : 'analytics-tone-neutral' }}"><span class="analytics-chip-dot"></span>{{ $row['evaluation_submitted'] ? 'Submitted' : 'Missing' }}</span></td>
                         <td class="text-right text-xs font-data text-(--color-text-secondary)">{{ $row['time_in'] ?: 'None' }} / {{ $row['time_out'] ?: 'None' }}</td>
                     </tr>
                 @empty
-                    <tr><td colspan="6" class="analytics-empty">No participants match the filters.</td></tr>
+                    <tr><td colspan="5" class="analytics-empty">No participants match the filters.</td></tr>
                 @endforelse
             </tbody>
         </table>

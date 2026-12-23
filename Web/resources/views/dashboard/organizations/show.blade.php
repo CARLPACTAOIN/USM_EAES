@@ -111,6 +111,9 @@
                 <h2 id="organization-events" class="font-semibold">Events</h2>
             </div>
             <div class="admin-access-record-list">
+                @if($internalCount !== null)
+                    <p class="p-4">Published internal events ({{ $countYear->label }}) <strong>{{ $internalCount }}</strong></p>
+                @endif
                 @forelse($events as $event)
                     <article class="admin-access-record-row">
                         <h3 class="admin-access-record-main font-semibold break-words">

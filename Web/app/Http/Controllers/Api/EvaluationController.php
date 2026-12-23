@@ -38,7 +38,7 @@ class EvaluationController extends Controller
         }
 
         $eventId = $request->input('event_id');
-        $event = Event::with('evaluationFormVersion')->findOrFail($eventId);
+        $event = Event::with('evaluationFormVersion')->visibleTo(null)->findOrFail($eventId);
         // Attendance, window, and duplicate checks shared with the portal (walkthrough F-075, F-076);
         // checked before the answers so a closed window is reported as closed.
         $event->load('eventDays');

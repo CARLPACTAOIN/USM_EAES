@@ -36,7 +36,7 @@ class TenantScopeMiddleware
         $targetOrganizationId = null;
         $targetEvent = null;
 
-        if ($request->has('event_id')) {
+        if (! $request->route('event') && $request->has('event_id')) {
             $targetEvent = Event::find($request->input('event_id'));
             if ($targetEvent) {
                 $targetOrganizationId = $targetEvent->organization_id;
@@ -61,6 +61,13 @@ class TenantScopeMiddleware
             if ($org instanceof Organization) {
                 $targetOrganizationId = $org->id;
             }
+        }
+
+        if ($targetEvent instanceof Event && $targetEvent->isInternal()) {
+            abort_unless($permission === 'scan-qr-codes', 403);
+            ScannerAccess::authorizeInternalSession($user, $targetEvent);
+
+            return $next($request);
         }
 
         // Enforce boundaries based on roles if a target organization is specified

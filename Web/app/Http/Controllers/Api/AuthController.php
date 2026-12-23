@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Event;
 use App\Models\User;
 use App\Services\ScannerSessionService;
+use App\Support\ScannerAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -178,6 +179,7 @@ class AuthController extends Controller
             ], 404);
         }
 
+        ScannerAccess::authorizeInternalSession($request->user(), $event);
         $access = $this->scannerSessions->validateRequest($request, $event, allowCompleted: true);
         if (! $access['allowed']) {
             return response()->json([
@@ -226,7 +228,12 @@ class AuthController extends Controller
      */
     public function logout(Request $request)
     {
-        $request->user()->currentAccessToken()->delete();
+        $user = $request->user();
+        $user->currentAccessToken()->delete();
+        // Owner decision O-02 (2026-12-13): signing out also revokes this account's
+        // scanner-activation tokens. Scanner sessions stay active, so after a new
+        // sign-in the device reactivates (token reissue) and pending scans still sync.
+        $user->tokens()->where('name', 'like', 'scanner-%')->delete();
 
         return response()->json([
             'success' => true,

@@ -40,6 +40,10 @@ class EventWorkspaceController extends Controller
             $organized !== null || $participating !== null => $workspace->actionsFor($event, $user, $participating !== null),
             default => [],
         };
+        if ($event->isInternal()) {
+            return view('dashboard.events.internal', compact('event', 'actions'));
+        }
+
         $checklist = $readOnly || $participating ? [] : $checklists->viewData($event, $user);
 
         $participantScope = $actions['participantPpaScope'] ?? null;

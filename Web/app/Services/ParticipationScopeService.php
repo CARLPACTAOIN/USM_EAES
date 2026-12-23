@@ -39,7 +39,7 @@ class ParticipationScopeService
 
     private function organizerTypeCanInvite(Event $event): bool
     {
-        return in_array($event->organization?->type, ['usg', 'lsg', 'academic_unit', 'administrative_office'], true);
+        return ! $event->isInternal() && in_array($event->organization?->type, ['usg', 'lsg', 'academic_unit', 'administrative_office'], true);
     }
 
     public function ensureOrganizerScope(Event $event): EventParticipationScope
@@ -49,6 +49,7 @@ class ParticipationScopeService
         $organization = $event->organization;
         $isHrDomain = $event->event_domain === 'hr' || $organization?->type === 'hr_unit';
 
+        $requiresPpa = ! $isHrDomain && ! $event->isInternal();
         $organizerScope = $event->participationScopes()->firstOrCreate([
             'participation_role' => EventParticipationScope::ROLE_ORGANIZER,
             'status' => EventParticipationScope::STATUS_ACTIVE,
@@ -59,8 +60,8 @@ class ParticipationScopeService
             'organization_id' => $organization?->id,
             'college_id' => $organization?->college_id,
             'participant_name_snapshot' => $this->participantName($organization, 'Organizer'),
-            'ppa_required' => ! $isHrDomain,
-            'ppa_status' => $isHrDomain ? EventParticipationScope::PPA_NOT_REQUIRED : $this->ppaStatusFromEventStatus($event->status),
+            'ppa_required' => $requiresPpa,
+            'ppa_status' => $requiresPpa ? $this->ppaStatusFromEventStatus($event->status) : EventParticipationScope::PPA_NOT_REQUIRED,
             'ppa_softcopy_path' => $event->proposal_document_path,
             'ppa_softcopy_original_name' => $event->proposal_document_original_name,
             'approved_at' => in_array($event->status, [Event::STATUS_APPROVED, Event::STATUS_COMPLETED], true) ? now() : null,
@@ -103,6 +104,8 @@ class ParticipationScopeService
         ?string $participantNameSnapshot = null,
         array $departmentIds = [],
     ): array {
+        abort_if($event->isInternal(), 403);
+
         abort_unless($this->canInviteParticipants($event, $actor), 403);
 
         $organizationIds = collect($organizationIds)->filter()->unique()->values();
@@ -287,6 +290,8 @@ class ParticipationScopeService
 
     public function syncParticipantScopeFromLinkedEvent(Event $parentEvent, Event $linkedEvent, User $actor): EventParticipationScope
     {
+        abort_if($parentEvent->isInternal() || $linkedEvent->isInternal(), 403);
+
         $linkedEvent->loadMissing('organization');
         $organization = $linkedEvent->organization;
 
@@ -400,7 +405,7 @@ class ParticipationScopeService
     public function workspaceParticipantScopes(Event $event, User $user): EloquentCollection
     {
         $authority = $this->adminScopes->forUser($user);
-        if (! $authority || $event->status === Event::STATUS_DRAFT) {
+        if ($event->isInternal() || ! $authority || $event->status === Event::STATUS_DRAFT) {
             return new EloquentCollection;
         }
 
@@ -430,6 +435,10 @@ class ParticipationScopeService
 
     public function authorityCanManageScope(?AdminScope $adminScope, EventParticipationScope $scope, bool $forParticipantPpa = false): bool
     {
+        if ($scope->event?->isInternal()) {
+            return ! $forParticipantPpa && $adminScope?->canAccessEvent($scope->event) === true;
+        }
+
         if (! $adminScope) {
             return false;
         }
@@ -489,6 +498,10 @@ class ParticipationScopeService
 
     public function canViewScope(User $admin, EventParticipationScope $scope): bool
     {
+        if ($scope->event?->isInternal()) {
+            return $this->adminScopes->forUser($admin)?->canAccessEvent($scope->event) === true;
+        }
+
         $adminScope = $this->adminScopes->forUser($admin);
         if (! $adminScope) {
             return false;
@@ -532,6 +545,10 @@ class ParticipationScopeService
 
         if ($requireRuntimeApproval && $this->runtimeGuard($scope)) {
             return User::query()->whereRaw('1 = 0');
+        }
+
+        if ($scope->event?->isInternal()) {
+            return $scope->event->internalMembers();
         }
 
         if ($scope->event?->event_domain === 'hr' || $scope->participant_type === 'hr_unit') {
@@ -770,6 +787,10 @@ class ParticipationScopeService
 
     public function canResolveStudentForPendingLink(PendingStudentLink $pendingStudentLink, User $student, ?User $admin = null): bool
     {
+        if ($pendingStudentLink->event?->isInternal()) {
+            return $pendingStudentLink->event->internalMembers()->whereKey($student)->exists();
+        }
+
         // 1. Must be a student account
         if (! $student->hasRole('Student') && $student->user_type !== 'student') {
             return false;

@@ -124,6 +124,6 @@
         </tbody>
     </table>
 
-    <p class="footer">This export is generated from Eventia attendance records and evaluation response status.</p>
+    <p class="footer">This export is generated from Eventia attendance records{{ $event->isInternal() ? '' : ' and evaluation response status' }}.</p>
 </body>
 </html>

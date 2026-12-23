@@ -395,6 +395,8 @@ class EventParticipantScopes extends Component
 
     private function authorizeDisplayAccess(Event $event): void
     {
+        abort_if($event->isInternal(), 403);
+
         $user = auth()->user();
         $adminScope = $this->adminScope();
 

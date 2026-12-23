@@ -41,7 +41,12 @@ class OrganizationController extends Controller
 
         $assignments = $isOsa ? $organization->adminAssignments()->currentlyEffective()
             ->with('user')->orderBy('role_name')->get() : collect();
-        $events = $organization->events()->orderByDesc('start_date')->latest()->limit(5)->get();
+        $countYear = $schoolYear;
+        if ($isOsa && $request->filled('school_year_id')) {
+            $selected = $request->validate(['school_year_id' => ['uuid', 'exists:school_years,id']]);
+            $countYear = SchoolYear::findOrFail($selected['school_year_id']);
+        }
+        $events = $organization->events()->visibleTo($adminScopes->forUser($user))->orderByDesc('start_date')->latest()->limit(5)->get();
 
         return view('dashboard.organizations.show', [
             'organization' => $organization,
@@ -52,6 +57,10 @@ class OrganizationController extends Controller
             'canManageLogo' => $canManageLogo,
             'assignments' => $assignments,
             'events' => $events,
+            'countYear' => $countYear,
+            'internalCount' => $isOsa && $countYear ? $organization->events()
+                ->where('school_year_id', $countYear->id)->where('approval_mode', 'internal')
+                ->whereIn('status', ['approved', 'completed'])->count() : null,
             'breadcrumb' => Breadcrumbs::organizationParent($isOsa, $canManageLogo),
         ]);
     }

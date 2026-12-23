@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Support\AdminScope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -26,6 +28,34 @@ class Event extends Model
     public const STATUS_REJECTED = 'rejected';
 
     public const STATUS_COMPLETED = 'completed';
+
+    protected $attributes = ['approval_mode' => 'ppa'];
+
+    public function isInternal(): bool
+    {
+        return $this->approval_mode === 'internal';
+    }
+
+    /** Apply before any broader tenant, adviser or OSA permissions. */
+    public function scopeVisibleTo(Builder $query, ?AdminScope $scope): Builder
+    {
+        return $query->where(function (Builder $events) use ($scope): void {
+            $events->where('approval_mode', 'ppa');
+            if ($year = $scope?->internalYearId()) {
+                $events->orWhere(fn (Builder $own) => $own
+                    ->where('organization_id', $scope->organizationId)
+                    ->where('school_year_id', $year));
+            }
+        });
+    }
+
+    public function internalMembers(): Builder
+    {
+        return User::query()->whereIn('users.id', OrganizationMembership::query()
+            ->select('user_id')->where('organization_id', $this->organization_id)
+            ->where('school_year_id', $this->school_year_id)
+            ->where('status', OrganizationMembership::STATUS_ACTIVE));
+    }
 
     protected $fillable = [
         'organization_id',
@@ -75,6 +105,7 @@ class Event extends Model
     protected function casts(): array
     {
         return [
+            'internal_confirmed_at' => 'datetime',
             'start_date' => 'date',
             'end_date' => 'date',
             'venue_confirmation_date' => 'date',
@@ -191,7 +222,7 @@ class Event extends Model
 
     public function requiresVenueConfirmation(): bool
     {
-        return $this->event_domain !== 'hr';
+        return ! $this->isInternal() && $this->event_domain !== 'hr';
     }
 
     public function parentEvent(): BelongsTo

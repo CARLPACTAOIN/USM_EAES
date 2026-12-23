@@ -44,6 +44,7 @@
             </p>
         </div>
         @if($canCreateProposals && !$schoolYearId)
+            <div class="flex flex-wrap items-center gap-3">
             <form method="POST" action="{{ route('dashboard.proposal-drafts.start') }}">
                 @csrf
                 <button type="submit" class="btn btn-primary shrink-0">
@@ -51,6 +52,10 @@
                     Start proposal
                 </button>
             </form>
+            @if($canCreateInternal)
+                <a class="btn btn-secondary" href="{{ route('dashboard.internal-events.create') }}">Create internal event</a>
+            @endif
+            </div>
         @endif
     </div>
 
@@ -94,6 +99,16 @@
             {{ ucwords(str_replace('_', ' ', $status)) }}
         </a>
         @endforeach
+    </div>
+    {{-- Phones: the status row would scroll sideways and cut a label, so the same filter is a select. --}}
+    <div class="events-status-select mb-4">
+        <label for="events-status-select">Status</label>
+        <select id="events-status-select" class="form-select" x-on:change="$wire.setStatus($event.target.value || null)">
+            <option value="" @selected($currentStatus === '')>All statuses</option>
+            @foreach($statusFilters as $status)
+                <option value="{{ $status }}" @selected($currentStatus === $status)>{{ ucwords(str_replace('_', ' ', $status)) }}</option>
+            @endforeach
+        </select>
     </div>
 
     <form method="GET"
@@ -202,12 +217,12 @@
                         x-show="eventRowVisible($el.dataset.eventSearch)">
                         <td data-label="Event">
                             @if($workspaceUrl)
-                                <a class="text-link font-medium" href="{{ $workspaceUrl }}">{{ $event->title }}</a>
+                                <a class="text-link font-medium" href="{{ $workspaceUrl }}">{{ $event->title ?: ($event->isInternal() ? 'Untitled internal event' : 'Untitled proposal') }}</a>
                             @else
-                                <p class="font-medium text-(--color-text-primary)">{{ $event->title }}</p>
+                                <p class="font-medium text-(--color-text-primary)">{{ $event->title ?: ($event->isInternal() ? 'Untitled internal event' : 'Untitled proposal') }}</p>
                             @endif
                             <p class="text-xs text-(--color-text-tertiary)">
-                                {{ ucfirst($event->proposal_category ?? 'activity') }} &middot; {{ $eventDays->count() }} day(s)
+                                {{ $event->isInternal() ? 'Internal' : ucfirst($event->proposal_category ?? 'activity') }} &middot; {{ $eventDays->count() }} day(s)
                             </p>
                             @if($readOnly)
                                 <span class="badge">Read-only</span>
@@ -239,6 +254,9 @@
                             </div>
                         </td>
                         <td data-label="PPA" class="events-table-secondary">
+                            @if($event->isInternal())
+                                Members only
+                            @else
                             @include('livewire.dashboard.events-workspace-packet', [
                                 'event' => $event,
                                 'isParticipatingWorkspace' => $isParticipatingWorkspace,
@@ -246,6 +264,7 @@
                                 'approvedScopeCount' => $approvedScopeCount,
                                 'participantScopeCount' => $participantScopeCount,
                             ])
+                            @endif
                         </td>
                         <td data-label="Status">
                             @include('livewire.dashboard.events-workspace-status', [
@@ -259,14 +278,18 @@
                             ])
                         </td>
                         <td data-label="Exports" class="events-table-secondary">
-                            @if(!$isParticipatingWorkspace)
+                            @if($event->isInternal())
+                                @if($canViewResults)
+                                    <a class="text-link" href="{{ $workspaceUrl }}#results">Attendance</a>
+                                @endif
+                            @elseif(!$isParticipatingWorkspace)
                                 <button type="button"
                                         class="btn btn-sm btn-secondary event-export-button"
                                         aria-haspopup="dialog"
                                         aria-controls="export-modal"
                                         title="Open export options"
                                         data-export-trigger
-                                        data-export-title="{{ $event->title }}"
+                                        data-export-title="{{ $event->title ?: ($event->isInternal() ? 'Untitled internal event' : 'Untitled proposal') }}"
                                         data-attendance-pdf="{{ route('dashboard.events.exports.attendance.pdf', $event->id) }}"
                                         data-attendance-excel="{{ route('dashboard.events.exports.attendance.excel', $event->id) }}"
                                         data-evaluations-pdf="{{ route('dashboard.events.exports.evaluations.pdf', $event->id) }}"
@@ -281,7 +304,9 @@
                         <td data-label="Actions" class="text-right">
                             <div class="event-actions-cell">
                                 <div class="event-primary-cta">
-                                    @if($canEditProposal)
+                                    @if($event->isInternal() && $canEditProposal)
+                                        <a class="btn btn-sm btn-primary" href="{{ route('dashboard.internal-events.edit', $event) }}">Continue draft</a>
+                                    @elseif($canEditProposal)
                                         <a class="btn btn-sm btn-primary" href="{{ route('dashboard.events.checklist', $event) }}">
                                             {{ $event->status === 'draft' ? 'Review' : 'Corrections' }}
                                         </a>
@@ -339,7 +364,14 @@
                                     @elseif($isOsaViewer)
                                         {{ $isParticipatingWorkspace ? 'Participant PPAs appear here once an organization is invited to a submitted proposal.' : 'Proposals appear here once an organization submits one.' }}
                                     @else
-                                        {{ $isParticipatingWorkspace ? 'Invited events appear here after the organizer submits the parent proposal.' : 'Create your first event proposal to get started.' }}
+                                        @if($isParticipatingWorkspace)
+                                            Invited events appear here after the organizer submits the parent proposal.
+                                        @elseif($canCreateProposals)
+                                            Create your first event proposal to get started.
+                                        @else
+                                            Events you organize appear here.
+                                            @can('access-workflow-tasks') Proposals waiting for your decision are in <a class="text-link" href="{{ route('dashboard.workflow-tasks.index') }}" wire:navigate>Approvals</a>.@endcan
+                                        @endif
                                     @endif
                                 </p>
                             </div>

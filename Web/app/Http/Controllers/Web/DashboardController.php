@@ -91,8 +91,7 @@ class DashboardController extends Controller
             'approved_events' => (clone $eventsQuery)->where('status', 'approved')->count(),
             'pending_qr_links' => $pendingLinksQuery->count(),
         ];
-        $attentionItems = app(HomeAttentionService::class)->itemsFor($user);
-        $notificationSummary = $this->eventNotifications->summaryForUser($user);
+        $attentionItems = app(HomeAttentionService::class)->itemsForRequest($user);
         $notificationDropdownItems = $user->notifications()
             ->latest()
             ->limit(8)
@@ -105,12 +104,14 @@ class DashboardController extends Controller
             ->get();
         $needsSchoolYear = $user->hasRole(AdminAssignmentService::OSA_ROLE) && SchoolYear::active() === null;
 
+        $canCreateInternal = app(\App\Services\OrganizerProposalDraftService::class)->canCreateInternal($user);
+
         return view('dashboard.index', compact(
+            'canCreateInternal',
             'needsSchoolYear',
             'stats',
             'recentEvents',
             'attentionItems',
-            'notificationSummary',
             'notificationDropdownItems'
         ));
     }
@@ -849,7 +850,7 @@ class DashboardController extends Controller
         }
 
         $validated = $request->validate([
-            'event_late_cutoff_min' => 'nullable|integer|min:0|max:240',
+            'event_late_cutoff_min' => [$event->isInternal() ? 'required' : 'nullable', 'integer', 'min:0', 'max:240'],
         ]);
 
         $event->update([
@@ -1526,6 +1527,7 @@ class DashboardController extends Controller
     private function applyPendingLinkTenantScope($query, User $user): void
     {
         $scope = $this->adminScopes->forUser($user);
+        $query->whereHas('event', fn ($events) => $events->visibleTo($scope));
 
         if (! $scope) {
             $query->whereRaw('1 = 0');
@@ -1608,6 +1610,7 @@ class DashboardController extends Controller
     private function authorizePendingLinkAccess(PendingStudentLink $pendingLink, User $user): void
     {
         $scope = $this->adminScopes->forUser($user);
+        abort_if($pendingLink->event?->isInternal() && ! $scope?->canAccessEvent($pendingLink->event), 403);
 
         if (! $scope) {
             abort(403, 'Access denied. No active admin assignment found.');

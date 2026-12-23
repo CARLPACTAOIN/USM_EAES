@@ -27,6 +27,10 @@ class EventReportAccess
 
     public static function canViewHistory(Event $event, User $user): bool
     {
+        if ($event->isInternal()) {
+            return false;
+        }
+
         if ($user->hasEffectiveOsaAuthority() || ! $event->organization_id
             || $event->status === Event::STATUS_DRAFT || ! $event->isFromClosedSchoolYear()) {
             return false;
@@ -53,6 +57,10 @@ class EventReportAccess
 
     public static function isAdviserViewer(Event $event, User $user): bool
     {
+        if ($event->isInternal()) {
+            return false;
+        }
+
         $event->loadMissing('organization');
 
         if ($user->hasEffectiveOsaAuthority() || ! $event->organization || $event->status === Event::STATUS_DRAFT) {

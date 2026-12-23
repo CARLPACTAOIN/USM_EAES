@@ -78,6 +78,7 @@ class ScannerAssignmentController extends Controller
 
         $assignment->loadMissing(['participationScope.organization', 'event.eventDays', 'event.organization', 'scannerUser']);
         $event = $assignment->event;
+        abort_if($event->isInternal() && $request->user()->hasRole('Super Admin (OSA)'), 403);
         $this->lifecycle->update($event);
         $event->refresh()->loadMissing(['eventDays', 'organization']);
 

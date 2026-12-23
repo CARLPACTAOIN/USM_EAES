@@ -110,7 +110,7 @@ class AnalyticsOverviewController extends Controller
         if ($schoolYearsQuery->isNotEmpty()) {
             $schoolYears = $schoolYearsQuery;
         } else {
-            $schoolYears = Event::query()
+            $schoolYears = Event::query()->visibleTo(null)
                 ->where('status', Event::STATUS_COMPLETED)
                 ->orderByDesc('start_date')
                 ->pluck('start_date')

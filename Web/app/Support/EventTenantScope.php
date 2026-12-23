@@ -12,6 +12,7 @@ class EventTenantScope
     public static function apply($query, User $user): void
     {
         $scope = app(AdminScopeService::class)->forUser($user);
+        $query->visibleTo($scope);
 
         if (! $scope) {
             $query->whereRaw('1 = 0');
@@ -55,6 +56,7 @@ class EventTenantScope
     public static function authorizeOrganization(Event $event, User $user): AdminScope
     {
         $scope = app(AdminScopeService::class)->forUser($user);
+        abort_if($event->isInternal() && ! $scope?->canAccessEvent($event), 403);
 
         if (! $scope) {
             abort(403, 'Access denied. No active admin assignment found.');

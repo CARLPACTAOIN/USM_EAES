@@ -122,7 +122,8 @@ class EventsWorkspace extends Component
         $user = auth()->user();
         abort_unless($user instanceof User, 403);
 
-        app(DashboardEventWorkspaceService::class)->eventForWorkspace($user, $this->workspace, $eventId);
+        $event = app(DashboardEventWorkspaceService::class)->eventForWorkspace($user, $this->workspace, $eventId);
+        abort_if($event->isInternal(), 403);
 
         if ($modal === 'proposal-edit') {
             $this->redirectRoute('dashboard.proposal-drafts.edit', ['event' => $eventId]);
@@ -178,6 +179,7 @@ class EventsWorkspace extends Component
             'user' => $user,
             'workspaceService' => $workspaceService,
             'eventAccess' => app(EventAccessGuard::class),
+            'canCreateInternal' => app(\App\Services\OrganizerProposalDraftService::class)->canCreateInternal($user),
             'canCreateProposals' => $user->can('create-proposals'),
             'workspace' => $this->workspace,
             'schoolYearId' => $schoolYearId,

@@ -7,6 +7,8 @@ use App\Models\College;
 use App\Models\Department;
 use App\Models\Event;
 use App\Models\Organization;
+use App\Models\SchoolYear;
+use App\Services\AdminAssignmentService;
 
 class AdminScope
 {
@@ -111,8 +113,23 @@ class AdminScope
         return false;
     }
 
+    public function internalYearId(): ?string
+    {
+        if (! $this->organizationId || ! in_array($this->roleName, AdminAssignmentService::OSA_ASSIGNABLE_ROLES, true)) {
+            return null;
+        }
+
+        // Yearless appointments carry authority for the active year only.
+        return $this->schoolYearId ?? SchoolYear::active()?->id;
+    }
+
     public function canAccessEvent(Event $event): bool
     {
+        if ($event->isInternal()) {
+            return $event->organization_id === $this->organizationId
+                && $event->school_year_id && $event->school_year_id === $this->internalYearId();
+        }
+
         if ($this->isSuperAdmin()) {
             return true;
         }

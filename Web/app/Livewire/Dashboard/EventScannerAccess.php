@@ -346,7 +346,7 @@ class EventScannerAccess extends Component
 
     private function event(): Event
     {
-        return Event::findOrFail($this->eventId);
+        return Event::visibleTo(app(AdminScopeService::class)->forUser(auth()->user()))->findOrFail($this->eventId);
     }
 
     private function initializeDefaultScope(): void

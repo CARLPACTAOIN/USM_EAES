@@ -160,6 +160,7 @@ class PendingStudentLinkController extends Controller
     private function applyTenantScope($query, User $user): void
     {
         $scope = $this->adminScopes->forUser($user);
+        $query->whereHas('event', fn ($events) => $events->visibleTo($scope));
 
         if (! $scope) {
             $query->whereRaw('1 = 0');
@@ -183,6 +184,7 @@ class PendingStudentLinkController extends Controller
     private function authorizeTenantAccess(PendingStudentLink $pendingStudentLink, User $user): void
     {
         $scope = $this->adminScopes->forUser($user);
+        abort_if($pendingStudentLink->event?->isInternal() && ! $scope?->canAccessEvent($pendingStudentLink->event), 403);
 
         if ($pendingStudentLink->participationScope && $this->participationScopes->canViewScope($user, $pendingStudentLink->participationScope)) {
             return;

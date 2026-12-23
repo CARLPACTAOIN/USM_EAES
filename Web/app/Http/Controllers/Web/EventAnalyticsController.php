@@ -17,7 +17,11 @@ class EventAnalyticsController extends Controller
         $adviserView = EventReportAccess::authorize($event, $request->user());
 
         $analytics = $this->analytics->summary($event);
-        // Advisers get aggregates only; named written answers stay with officers and OSA.
+        if ($event->isInternal()) {
+            return view('dashboard.analytics.internal', compact('event', 'analytics'));
+        }
+
+        // Advisers get aggregates only; written answers, always unnamed, stay with officers and OSA.
         $analytics['comments'] = $adviserView ? collect() : $this->analytics->commentsForEvent($event);
         $analytics['text_answers'] = $adviserView ? collect() : $this->analytics->textAnswersForEvent($event);
 

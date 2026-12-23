@@ -249,7 +249,11 @@ class ScannerSessionService
     /** @return array{server_time_utc: string, time_anchor_id: string} */
     public function issueTimeAnchor(ScannerSession $session): array
     {
-        $issued = now()->utc();
+        // Truncate to whole milliseconds once, so the stored issued_at_ms and the
+        // server_time_utc sent to the scanner are the same instant
+        // (getTimestampMs() rounds, while the ".v" format truncates).
+        $now = now()->utc();
+        $issued = $now->copy()->setMicrosecond(intdiv($now->microsecond, 1000) * 1000);
         $id = (string) Str::uuid();
         DB::table('scanner_time_anchors')->insert([
             'id' => $id, 'scanner_session_id' => $session->id,
@@ -280,6 +284,11 @@ class ScannerSessionService
 
         $deviceId = $this->requestDeviceId($request);
         $deviceHash = $deviceId !== null ? hash('sha256', $deviceId) : null;
+        if ($event->isInternal() && ($user->hasRole('Super Admin (OSA)')
+            || (! $session?->assignment_id && ! ScannerAccess::canAccessEvent($user, $event)))) {
+            return $this->deny(403, 'Unauthorized event boundary check.', 'event_boundary');
+        }
+
         $boundDeviceContact = $deviceHash !== null && $session?->device_fingerprint_hash
             && hash_equals($session->device_fingerprint_hash, $deviceHash);
         if ($boundDeviceContact) {

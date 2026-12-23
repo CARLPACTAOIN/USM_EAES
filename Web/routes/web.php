@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\Dev\DevLoginController;
+use App\Http\Controllers\Web\AccountController;
 use App\Http\Controllers\Web\AdminAccessController;
 use App\Http\Controllers\Web\AnalyticsOverviewController;
 use App\Http\Controllers\Web\AuthController;
@@ -16,6 +17,7 @@ use App\Http\Controllers\Web\OfficerRosterController;
 use App\Http\Controllers\Web\OfficerRosterWorkspaceController;
 use App\Http\Controllers\Web\OrganizationController;
 use App\Http\Controllers\Web\OrganizationProfileController;
+use App\Http\Controllers\Web\InternalEventController;
 use App\Http\Controllers\Web\OrganizerProposalDraftController;
 use App\Http\Controllers\Web\ParticipantPermitController;
 use App\Http\Controllers\Web\ParticipantPpaEditorController;
@@ -57,6 +59,7 @@ Route::middleware(['auth'])->group(function () {
     // The task service also authorizes former officers to read their completed decisions.
     Route::get('/dashboard/workflow-tasks/{task}', [WorkflowTaskController::class, 'show'])->name('dashboard.workflow-tasks.show');
 
+    Route::get('/account', [AccountController::class, 'show'])->name('account.show');
     Route::view('/account/no-workspace', 'auth.no-workspace')->name('account.no-workspace');
 
     Route::middleware(['can:access-workflow-tasks', 'authority.context'])->prefix('dashboard')->group(function () {
@@ -104,6 +107,8 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/notifications', [NotificationController::class, 'index'])->name('dashboard.notifications');
         Route::post('/notifications/{notification}/read', [NotificationController::class, 'markRead'])->name('dashboard.notifications.read');
         Route::post('/notifications/read-all', [NotificationController::class, 'readAll'])->name('dashboard.notifications.read-all');
+        Route::get('/venue-schedule', [VenueController::class, 'schedule'])->name('dashboard.venue-schedule');
+        Route::get('/my-spaces', [VenueController::class, 'spaces'])->name('dashboard.my-spaces');
         Route::get('/events/{event}/proposal-preview', [DashboardController::class, 'proposalPreview'])->name('dashboard.events.proposal-preview');
         Route::get('/events/{event}/permit-preview', [DashboardController::class, 'permitPreview'])->name('dashboard.events.permit-preview');
         Route::get('/events/{event}/proposal-document', [DashboardController::class, 'downloadProposal'])->name('dashboard.events.proposal-document');
@@ -118,6 +123,12 @@ Route::middleware(['auth'])->group(function () {
             Route::get('/organization-profile', [OrganizationProfileController::class, 'show'])->name('dashboard.organization-profile');
             Route::put('/organization-profile/logo', [OrganizationProfileController::class, 'updateLogo'])->name('dashboard.organization-profile.logo.update');
             Route::delete('/organization-profile/logo', [OrganizationProfileController::class, 'destroyLogo'])->name('dashboard.organization-profile.logo.destroy');
+
+            Route::get('/internal-events/create', [InternalEventController::class, 'edit'])->name('dashboard.internal-events.create');
+            Route::post('/internal-events', [InternalEventController::class, 'save'])->name('dashboard.internal-events.store');
+            Route::get('/internal-events/{event}/edit', [InternalEventController::class, 'edit'])->name('dashboard.internal-events.edit');
+            Route::patch('/internal-events/{event}', [InternalEventController::class, 'save'])->name('dashboard.internal-events.update');
+            Route::delete('/internal-events/{event}', [InternalEventController::class, 'destroy'])->name('dashboard.internal-events.destroy');
 
             // Events / PPA
             Route::get('/events', [DashboardController::class, 'events'])->name('dashboard.events');

@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\OrganizerProposalDraftController;
 use App\Http\Controllers\Api\PendingStudentLinkController;
 use App\Http\Controllers\Api\ScannerAssignmentController;
 use App\Http\Controllers\Api\VenueController;
+use App\Http\Controllers\Web\InternalEventController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -33,6 +34,10 @@ Route::prefix('v1')->group(function () {
         // Event Proposals (PPA)
         Route::get('/events', [EventProposalController::class, 'index']);
         Route::get('/venues', [VenueController::class, 'index']);
+        Route::post('/internal-events', [InternalEventController::class, 'save'])->name('api.internal-events.store')->middleware('throttle:api-write');
+        Route::get('/internal-events/{event}', [InternalEventController::class, 'edit'])->name('api.internal-events.edit');
+        Route::patch('/internal-events/{event}', [InternalEventController::class, 'save'])->name('api.internal-events.update')->middleware('throttle:api-write');
+        Route::delete('/internal-events/{event}', [InternalEventController::class, 'destroy'])->name('api.internal-events.destroy')->middleware('throttle:api-write');
         Route::post('/proposal-drafts', [OrganizerProposalDraftController::class, 'store'])->middleware(['tenant.scope:create-proposals', 'throttle:api-write']);
         Route::get('/proposal-drafts/{event}', [OrganizerProposalDraftController::class, 'show'])->middleware('tenant.scope:create-proposals');
         Route::patch('/proposal-drafts/{event}', [OrganizerProposalDraftController::class, 'update'])->middleware(['tenant.scope:create-proposals', 'throttle:api-write']);
