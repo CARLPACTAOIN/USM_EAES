@@ -101,7 +101,7 @@ class ProposalWorkflowTaskService
             ->with(['workflowRun.event.organization', 'workflowRun.participationScope.organization', 'assignedUser', 'processStep'])
             ->where('assigned_user_id', $user->id)
             ->whereIn('status', $statuses)
-            ->whereHas('workflowRun', fn (Builder $query) => $query->where('status', '!=', ProposalWorkflowRun::STATUS_REJECTED))
+            ->whereHas('workflowRun', fn (Builder $query) => $query->whereNotIn('status', ProposalWorkflowRun::CLOSED_STATUSES))
             ->orderByRaw('available_at is null')
             ->latest('available_at')
             ->orderBy('display_order')
@@ -142,7 +142,7 @@ class ProposalWorkflowTaskService
         return ProposalWorkflowTask::query()
             ->with(['workflowRun.event', 'workflowRun.participationScope.organization'])
             ->where('status', ProposalWorkflowTask::STATUS_PAUSED)
-            ->whereHas('workflowRun', fn (Builder $query) => $query->where('status', '!=', ProposalWorkflowRun::STATUS_REJECTED))
+            ->whereHas('workflowRun', fn (Builder $query) => $query->whereNotIn('status', ProposalWorkflowRun::CLOSED_STATUSES))
             ->latest('updated_at')
             ->get()
             ->filter(fn (ProposalWorkflowTask $task): bool => $task->needsReassignment());
@@ -168,7 +168,7 @@ class ProposalWorkflowTaskService
      */
     public function eligibleReplacements(ProposalWorkflowTask $task): Collection
     {
-        if ($task->workflowRun->status === ProposalWorkflowRun::STATUS_REJECTED) {
+        if ($task->workflowRun->isClosed()) {
             return new Collection;
         }
 
@@ -198,8 +198,8 @@ class ProposalWorkflowTaskService
 
         return DB::transaction(function () use ($task, $replacement, $actor, $reason): WorkflowTaskAssignmentHistory {
             $run = ProposalWorkflowRun::query()->lockForUpdate()->findOrFail($task->workflow_run_id);
-            if ($run->status === ProposalWorkflowRun::STATUS_REJECTED) {
-                throw ValidationException::withMessages(['task' => 'Rejected approvals are closed to reassignment.']);
+            if ($run->isClosed()) {
+                throw ValidationException::withMessages(['task' => 'This approval is closed to reassignment.']);
             }
             $lockedTask = $run->tasks()->lockForUpdate()->findOrFail($task->id);
             $lockedTask->setRelation('workflowRun', $run);
@@ -320,7 +320,7 @@ class ProposalWorkflowTaskService
             // Submission, decisions and permit issuance lock the event before its workflow run.
             $event = Event::query()->lockForUpdate()->findOrFail($task->workflowRun->event_id);
             $run = ProposalWorkflowRun::query()->lockForUpdate()->findOrFail($task->workflow_run_id);
-            abort_if($run->status === ProposalWorkflowRun::STATUS_REJECTED, 403, 'Rejected approvals are closed to decisions.');
+            abort_if($run->isClosed(), 403, 'This approval is closed to decisions.');
             $run->setRelation('event', $event);
             $lockedTask = $run->tasks()->with('processStep')->lockForUpdate()->findOrFail($task->id);
             $lockedTask->setRelation('workflowRun', $run);
@@ -475,7 +475,7 @@ class ProposalWorkflowTaskService
         if ($task->assigned_user_id !== $user->id) {
             return false;
         }
-        if ($statuses === self::ACTIVE_STATUSES && $task->workflowRun->status === ProposalWorkflowRun::STATUS_REJECTED) {
+        if ($statuses === self::ACTIVE_STATUSES && $task->workflowRun->isClosed()) {
             return false;
         }
 
@@ -715,7 +715,7 @@ class ProposalWorkflowTaskService
             $run = ProposalWorkflowRun::query()->lockForUpdate()->findOrFail($task->workflow_run_id);
             $locked = $run->tasks()->lockForUpdate()->findOrFail($task->id);
             $locked->setRelation('workflowRun', $run);
-            if ($run->status !== ProposalWorkflowRun::STATUS_REJECTED) {
+            if (! $run->isClosed()) {
                 $this->pauseLockedApproverIfIneligible($locked);
             }
             $task->setRawAttributes($locked->getAttributes(), true);

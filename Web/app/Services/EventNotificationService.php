@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\AdminAssignment;
 use App\Models\Event;
 use App\Models\EventParticipationScope;
+use App\Models\EventScannerAssignment;
 use App\Models\ProposalWorkflowRun;
 use App\Models\ProposalWorkflowTask;
 use App\Models\User;
@@ -568,7 +569,7 @@ class EventNotificationService
             ->with(['event.organization', 'organization', 'delegatedOrganization', 'college'])
             ->where('participation_role', EventParticipationScope::ROLE_PARTICIPANT)
             ->where('status', EventParticipationScope::STATUS_ACTIVE)
-            ->whereHas('event', fn ($query) => $query->visibleTo(null)->where('status', '!=', 'draft'))
+            ->whereHas('event', fn ($query) => $query->visibleTo(null)->whereNotIn('status', [Event::STATUS_DRAFT, Event::STATUS_CANCELLED]))
             ->where(function ($query): void {
                 $query->whereNull('invitation_acknowledged_at')
                     ->orWhere(function ($query): void {
@@ -612,7 +613,7 @@ class EventNotificationService
 
         return $scope->participation_role === EventParticipationScope::ROLE_PARTICIPANT
             && $scope->status === EventParticipationScope::STATUS_ACTIVE
-            && $scope->event?->status !== 'draft'
+            && ! in_array($scope->event?->status, [Event::STATUS_DRAFT, Event::STATUS_CANCELLED], true)
             && $adminScope
             && ! $adminScope->isSuperAdmin()
             && $scope->event && $adminScope->matchesEventSchoolYear($scope->event)
@@ -640,7 +641,7 @@ class EventNotificationService
                 ->where('participation_role', EventParticipationScope::ROLE_PARTICIPANT)
                 ->where('status', EventParticipationScope::STATUS_ACTIVE)
                 ->where('ppa_status', EventParticipationScope::PPA_SUBMITTED)
-                ->whereHas('event', fn ($query) => $query->visibleTo(null)->where('status', '!=', 'draft'))
+                ->whereHas('event', fn ($query) => $query->visibleTo(null)->whereNotIn('status', [Event::STATUS_DRAFT, Event::STATUS_CANCELLED]))
                 ->latest('submitted_at')
                 ->limit($limit)
                 ->get()
@@ -652,7 +653,7 @@ class EventNotificationService
         return EventParticipationScope::query()
             ->with(['event.organization', 'organization', 'delegatedOrganization'])
             ->where('status', EventParticipationScope::STATUS_ACTIVE)
-            ->whereHas('event', fn ($query) => $query->visibleTo(null)->where('status', '!=', 'draft'))
+            ->whereHas('event', fn ($query) => $query->visibleTo(null)->whereNotIn('status', [Event::STATUS_DRAFT, Event::STATUS_CANCELLED]))
             ->get()
             ->filter(function (EventParticipationScope $scope) use ($adminScope): bool {
                 if ($scope->participation_role === EventParticipationScope::ROLE_ORGANIZER) {
@@ -678,6 +679,40 @@ class EventNotificationService
                     : ($this->participantPacketUrl($scope, $user) ?? route('dashboard.events', ['workspace' => 'participating']))
             ))
             ->values();
+    }
+
+    /** Tells everyone who was involved: the organizer, OSA, reviewers, invited organizations, and scanners. */
+    public function notifyEventCancelled(Event $event, User $actor): int
+    {
+        $scope = $this->participationScopesForNotification($event);
+        $payload = [
+            'title' => 'Event cancelled',
+            'body' => "{$event->title} was cancelled. Reason: {$event->cancellation_reason}",
+            'severity' => 'warning',
+            'needs_action' => false,
+        ];
+        $key = 'event_cancelled:'.$event->id;
+
+        $sent = $this->notifyUsers($this->organizerAndOsaRecipients($scope)->reject(fn (User $user): bool => $user->is($actor)), $key, 'event_cancelled', $scope, $payload + [
+            'action_label' => 'Open event', 'action_url' => route('dashboard.events.show', $event),
+        ]);
+
+        $participants = $event->participationScopes()->with(['organization', 'delegatedOrganization'])
+            ->where('participation_role', EventParticipationScope::ROLE_PARTICIPANT)
+            ->where('status', EventParticipationScope::STATUS_ACTIVE)->get()
+            ->flatMap(fn (EventParticipationScope $participant): Collection => $this->participantRecipientAdmins($participant));
+        $sent += $this->notifyUsers($participants, $key, 'event_cancelled', $scope, $payload + [
+            'action_label' => 'Open events', 'action_url' => route('dashboard.events', ['workspace' => 'participating']),
+        ]);
+
+        // Reviewers and scanners no longer have a page for this event, so the message itself says everything.
+        $reviewers = ProposalWorkflowTask::query()->with('assignedUser')
+            ->whereHas('workflowRun', fn ($run) => $run->where('event_id', $event->id))
+            ->whereIn('status', [ProposalWorkflowTask::STATUS_AVAILABLE, ProposalWorkflowTask::STATUS_PAUSED, ProposalWorkflowTask::STATUS_APPROVED])
+            ->get()->pluck('assignedUser');
+        $scanners = $event->scannerAssignments()->with('scannerUser')->where('status', EventScannerAssignment::STATUS_ACTIVE)->get()->pluck('scannerUser');
+
+        return $sent + $this->notifyUsers($reviewers->merge($scanners)->filter()->reject(fn (User $user): bool => $user->is($actor)), $key, 'event_cancelled', $scope, $payload);
     }
 
     public function notifyUser(User $user, string $key, array $payload): bool

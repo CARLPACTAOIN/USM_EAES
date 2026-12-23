@@ -133,6 +133,7 @@ Route::middleware(['auth'])->group(function () {
             // Events / PPA
             Route::get('/events', [DashboardController::class, 'events'])->name('dashboard.events');
             Route::post('/proposal-drafts', [OrganizerProposalDraftController::class, 'start'])->name('dashboard.proposal-drafts.start');
+            Route::post('/proposal-drafts/{event}/copy', [OrganizerProposalDraftController::class, 'copyCancelled'])->name('dashboard.proposal-drafts.copy');
             Route::get('/proposal-drafts/{event}/edit', [OrganizerProposalDraftController::class, 'edit'])->name('dashboard.proposal-drafts.edit');
             Route::patch('/proposal-drafts/{event}', [OrganizerProposalDraftController::class, 'save'])->name('dashboard.proposal-drafts.save');
             Route::delete('/proposal-drafts/{event}', [OrganizerProposalDraftController::class, 'destroy'])->name('dashboard.proposal-drafts.destroy');

@@ -10,6 +10,7 @@ use App\Models\EventParticipationScope;
 use App\Models\Organization;
 use App\Models\User;
 use App\Models\Venue;
+use App\Support\EventEvaluationForm;
 use App\Support\VenueConfirmationEvidence;
 use DomainException;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -107,6 +108,46 @@ class OrganizerProposalDraftService
             ->with(['canonicalPpaPacket.preparedBy', 'organization', 'schoolYear'])
             ->latest()
             ->first();
+    }
+
+    /**
+     * A postponed event starts over as a new draft: same content, but no dates, venue, or files,
+     * because those need fresh confirmation and approval.
+     */
+    public function startFromCancelled(Event $cancelled, User $actor): Event
+    {
+        $this->authorize($cancelled, $actor);
+        if (! $cancelled->isCancelled()) {
+            throw new DomainException('Only a cancelled event can be copied to a new draft.');
+        }
+
+        $cancelled->loadMissing('canonicalPpaPacket');
+
+        return DB::transaction(function () use ($cancelled, $actor): Event {
+            $draft = $this->start($actor);
+            $draft->update(Arr::only($cancelled->getAttributes(), ['title', 'proposal_category', 'location_type']) + [
+                'target_demographics' => ['evaluation_questions' => EventEvaluationForm::editableQuestions($cancelled)]
+                    + Arr::except($cancelled->target_demographics ?? [], ['event_days', 'evaluation_questions']),
+                'budget_allocations' => $cancelled->budget_allocations,
+            ]);
+
+            if ($source = $cancelled->canonicalPpaPacket) {
+                $draft->canonicalPpaPacket->update(collect(self::PACKET_FIELDS)
+                    ->reject(fn (string $field): bool => str_starts_with($field, 'proponent_') || str_starts_with($field, 'venue_')
+                        || in_array($field, ['start_date', 'end_date', 'location_details', 'schedule_summary'], true))
+                    ->mapWithKeys(fn (string $field): array => [$field => $source->{$field}])
+                    ->all());
+            }
+
+            AuditLog::create([
+                'target_id' => $draft->id,
+                'admin_id' => $actor->id,
+                'action' => 'proposal-draft-copied',
+                'details' => ['event_id' => $draft->id, 'copied_from_event_id' => $cancelled->id],
+            ]);
+
+            return $draft->fresh();
+        });
     }
 
     public function start(User $actor): Event

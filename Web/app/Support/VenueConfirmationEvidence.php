@@ -40,13 +40,17 @@ class VenueConfirmationEvidence
     /** Schedule cleanup before replacing or clearing an event's current confirmation evidence. */
     public static function discardAfterCommit(Event $event, ?CanonicalPpaPacket $packet): void
     {
-        $paths = collect([
+        self::discardUnreferencedAfterCommit(self::paths($event, $packet));
+    }
+
+    /** @return Collection<int, string|null> */
+    public static function paths(Event $event, ?CanonicalPpaPacket $packet): Collection
+    {
+        return collect([
             $event->venue_confirmation_document_path,
             $packet?->venue_confirmation_document_path,
             ...($packet?->attachments()->where('attachment_type', CanonicalPpaAttachment::TYPE_VENUE_CONFIRMATION)->pluck('path')->all() ?? []),
         ]);
-
-        self::discardUnreferencedAfterCommit($paths);
     }
 
     /** @param Collection<int, string|null> $paths */

@@ -141,7 +141,7 @@ class DashboardEventWorkspaceService
         $needsRulesAttention = ! $event->isInternal() && $canUseAttendanceRules && $attendanceRulesMissing
             && (! $isParticipatingWorkspace || $managedScannerScopes->contains(fn (EventParticipationScope $scope): bool => $scope->late_cutoff_min === null));
         $isOsa = $user->hasEffectiveOsaAuthority();
-        $canAcknowledge = ! $isOsa && $primaryParticipantScope?->current_admin_owns_scope && ! $primaryParticipantScope->invitation_acknowledged_at;
+        $canAcknowledge = ! $isOsa && ! $event->isCancelled() && $primaryParticipantScope?->current_admin_owns_scope && ! $primaryParticipantScope->invitation_acknowledged_at;
         $canUseScanners = ! $isOsa && $user->can('assign-scanners-own') && ($hasScannerHistory || $hasAssignableScannerScope);
         $canViewResults = ! $isParticipatingWorkspace && in_array($event->status, ['approved', 'completed'], true);
 
@@ -284,8 +284,8 @@ class DashboardEventWorkspaceService
     public function statusFiltersFor(User $user): array
     {
         return $user->hasEffectiveOsaAuthority()
-            ? [Event::STATUS_SUBMITTED, Event::STATUS_UNDER_REVIEW, Event::STATUS_REVISION_REQUESTED, Event::STATUS_APPROVED, Event::STATUS_REJECTED, Event::STATUS_COMPLETED]
-            : [Event::STATUS_DRAFT, Event::STATUS_SUBMITTED, Event::STATUS_UNDER_REVIEW, Event::STATUS_REVISION_REQUESTED, Event::STATUS_APPROVED, Event::STATUS_REJECTED, Event::STATUS_COMPLETED];
+            ? [Event::STATUS_SUBMITTED, Event::STATUS_UNDER_REVIEW, Event::STATUS_REVISION_REQUESTED, Event::STATUS_APPROVED, Event::STATUS_REJECTED, Event::STATUS_CANCELLED, Event::STATUS_COMPLETED]
+            : [Event::STATUS_DRAFT, Event::STATUS_SUBMITTED, Event::STATUS_UNDER_REVIEW, Event::STATUS_REVISION_REQUESTED, Event::STATUS_APPROVED, Event::STATUS_REJECTED, Event::STATUS_CANCELLED, Event::STATUS_COMPLETED];
     }
 
     private function baseEventQuery()

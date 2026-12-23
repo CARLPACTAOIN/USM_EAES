@@ -6,6 +6,7 @@ use App\Exceptions\WorkflowAssignmentResolutionException;
 use App\Models\Event;
 use App\Models\EventParticipationScope;
 use App\Services\AdminScopeService;
+use App\Services\EventCancellationService;
 use App\Services\EventNotificationService;
 use App\Services\EventPermitService;
 use App\Services\ProposalSubmissionOverview;
@@ -33,6 +34,8 @@ class EventProposalWorkflow extends Component
     public ?string $errorNotice = null;
 
     public string $amendmentReason = '';
+
+    public string $cancellationReason = '';
 
     public function mount(
         string $eventId,
@@ -127,7 +130,50 @@ class EventProposalWorkflow extends Component
         $this->redirectRoute('dashboard.events.checklist', ['event' => $this->eventId]);
     }
 
-    public function render(ProposalSubmissionOverview $overview, EventPermitService $permits)
+    public function undoVenueAmendment(EventPermitService $permits): void
+    {
+        $this->resetFeedback();
+
+        try {
+            $event = $this->event();
+            $this->authorizeEventAccess($event);
+            $permits->undoVenueAmendment($event, auth()->user());
+        } catch (DomainException $exception) {
+            $this->errorNotice = $exception->getMessage();
+
+            return;
+        }
+
+        session()->flash('success', 'Venue change cancelled. The approved venue is back and its permit was reissued.');
+        $this->dispatchWorkflowUpdated();
+        $this->redirectRoute('dashboard.events.checklist', ['event' => $this->eventId]);
+    }
+
+    public function cancelEvent(EventCancellationService $cancellations): void
+    {
+        $this->resetFeedback();
+        $this->validate([
+            'cancellationReason' => ['required', 'string', 'max:1000'],
+        ], [
+            'cancellationReason.required' => 'Enter why the event is cancelled.',
+        ], ['cancellationReason' => 'reason']);
+
+        try {
+            $event = $this->event();
+            $this->authorizeEventAccess($event);
+            $cancellations->cancel($event, auth()->user(), $this->cancellationReason);
+        } catch (DomainException $exception) {
+            $this->errorNotice = $exception->getMessage();
+
+            return;
+        }
+
+        session()->flash('success', 'Event cancelled. Everyone involved was notified.');
+        $this->dispatchWorkflowUpdated();
+        $this->redirectRoute('dashboard.events.show', ['event' => $this->eventId]);
+    }
+
+    public function render(ProposalSubmissionOverview $overview, EventPermitService $permits, EventCancellationService $cancellations)
     {
         $event = $this->eventForDisplay();
         $user = auth()->user();
@@ -140,6 +186,8 @@ class EventProposalWorkflow extends Component
             'event' => $event,
             'submission' => $needsSubmission ? $overview->for($event, $user) : null,
             'canAmendVenue' => ! $this->isParticipatingWorkspace && $permits->canStartVenueAmendment($event, $user),
+            'canUndoAmendment' => ! $this->isParticipatingWorkspace && $permits->canUndoVenueAmendment($event, $user),
+            'canCancel' => ! $this->isParticipatingWorkspace && $cancellations->canCancel($event, $user),
             'primaryParticipantScope' => $this->primaryParticipantScopeId
                 ? EventParticipationScope::find($this->primaryParticipantScopeId)
                 : null,

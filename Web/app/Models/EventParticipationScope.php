@@ -227,6 +227,7 @@ class EventParticipationScope extends Model
     {
         return $this->isParticipant()
             && $this->status === self::STATUS_ACTIVE
+            && ! $this->event?->isCancelled()
             && $this->ppa_required
             && in_array($this->ppa_status, [self::PPA_DRAFT, self::PPA_REVISION_REQUESTED], true);
     }

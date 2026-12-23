@@ -177,6 +177,7 @@ body {
 .badge-revision-requested { background: var(--color-warning-light); color: var(--color-warning); }
 .badge-approved    { background: var(--color-success-light); color: var(--color-success); }
 .badge-rejected    { background: var(--color-destructive-light); color: var(--color-destructive); }
+.badge-cancelled   { background: var(--color-destructive-light); color: var(--color-destructive); }
 .badge-completed   { background: var(--color-accent-light); color: var(--color-accent); }
 .badge-pending     { background: var(--color-warning-light); color: var(--color-warning); }
 .badge-resolved    { background: var(--color-success-light); color: var(--color-success); }

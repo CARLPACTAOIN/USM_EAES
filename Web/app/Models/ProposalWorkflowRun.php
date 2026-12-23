@@ -53,6 +53,14 @@ class ProposalWorkflowRun extends Model
         ];
     }
 
+    /** Nobody can decide, reassign, or resubmit steps of a rejected or cancelled proposal. */
+    public const CLOSED_STATUSES = [self::STATUS_REJECTED, self::STATUS_CANCELLED];
+
+    public function isClosed(): bool
+    {
+        return in_array($this->status, self::CLOSED_STATUSES, true);
+    }
+
     /** @param Collection<string, ProposalWorkflowTask> $tasksByStep */
     public function organizationEndorsementIsPending(Collection $tasksByStep): bool
     {

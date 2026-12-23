@@ -101,7 +101,7 @@ class OrganizerChecklistService
                 ->where('target_id', $event->id)
                 ->where('action', 'venue-amendment-initiated')
                 ->get(),
-            'nextExpectedAction' => $this->nextExpectedAction($tasks, $actionableTasks, $returnedTasks),
+            'nextExpectedAction' => $this->nextExpectedAction($event, $tasks, $actionableTasks, $returnedTasks),
             'focusedTask' => $focusedTask,
             'organizerScope' => $event->organizerParticipationScope,
             'canAdministerTasks' => $this->workflowTasks->userCanAdministerTask($user),
@@ -191,8 +191,17 @@ class OrganizerChecklistService
      * @param  Collection<int, ProposalWorkflowTask>  $returnedTasks
      * @return array{kind: string, heading: string, description: string, tasks: Collection<int, ProposalWorkflowTask>}
      */
-    private function nextExpectedAction(Collection $tasks, Collection $actionableTasks, Collection $returnedTasks): array
+    private function nextExpectedAction(Event $event, Collection $tasks, Collection $actionableTasks, Collection $returnedTasks): array
     {
+        if ($event->isCancelled()) {
+            return [
+                'kind' => 'cancelled',
+                'heading' => 'Event cancelled',
+                'description' => 'The review stopped when the event was cancelled.',
+                'tasks' => collect(),
+            ];
+        }
+
         if ($returnedTasks->isNotEmpty()) {
             return [
                 'kind' => 'organizer_correction',

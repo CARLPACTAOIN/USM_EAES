@@ -14,6 +14,7 @@ use App\Models\SchoolYear;
 use App\Models\User;
 use App\Services\AdminAssignmentService;
 use App\Services\EventPermitService;
+use App\Services\ParticipantPpaPacketService;
 use App\Services\ParticipationScopeService;
 use App\Services\ProposalWorkflowTaskService;
 use App\Support\EvaluationQuestions;
@@ -170,5 +171,13 @@ abstract class ParticipantWorkflowTestCase extends TestCase
         }
 
         return $event->currentPermitVersion()->firstOrFail();
+    }
+
+    protected function approveParticipant(array $fixture): void
+    {
+        ['scope' => $scope, 'president' => $president] = $fixture;
+        app(ParticipantPpaPacketService::class)->submitPacket($scope->fresh(), $president, $this->participantData($president));
+        $task = $this->approveParticipantReviewsBeforeOsa($scope->workflowRun()->sole());
+        app(ProposalWorkflowTaskService::class)->decide($task, $this->osa, 'approved');
     }
 }

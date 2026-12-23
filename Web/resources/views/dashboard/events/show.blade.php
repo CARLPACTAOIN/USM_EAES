@@ -63,6 +63,10 @@
             </x-page-header>
         </div>
 
+        @if($event->isCancelled())
+            @include('dashboard.events.partials.cancelled-notice')
+        @endif
+
         @if($hasRevisionAttention || $participantRevisionNote || ($actions['needsRulesAttention'] ?? false))
             <aside class="card space-y-2 p-4" aria-label="Needs attention">
                 @if($hasRevisionAttention)
@@ -168,6 +172,9 @@
                     <a class="text-link" href="{{ route('dashboard.events.checklist', $event) }}">Approval record</a>
                     @if($canAmendVenue)
                         <p><a class="text-link" href="{{ route('dashboard.events.checklist', $event) }}#change-approved-venue">Change the approved venue</a></p>
+                    @endif
+                    @if($canCancel)
+                        <p><a class="text-link" href="{{ route('dashboard.events.checklist', $event) }}#cancel-event">Cancel or postpone this event</a></p>
                     @endif
                 </section>
                 @endunless

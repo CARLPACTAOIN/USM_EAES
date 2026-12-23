@@ -29,6 +29,8 @@ class Event extends Model
 
     public const STATUS_COMPLETED = 'completed';
 
+    public const STATUS_CANCELLED = 'cancelled';
+
     protected $attributes = ['approval_mode' => 'ppa'];
 
     public function isInternal(): bool
@@ -64,7 +66,7 @@ class Event extends Model
         'parent_event_id',
         'title',
         'proposal_category',
-        'status', // Proposal workflow: "draft", "submitted", "under_review", "revision_requested", "approved", "rejected", "completed"
+        'status', // Proposal workflow: "draft", "submitted", "under_review", "revision_requested", "approved", "rejected", "completed", "cancelled"
         'college_name_snapshot',
         'department_name_snapshot',
         'program_name_snapshot',
@@ -106,6 +108,7 @@ class Event extends Model
     {
         return [
             'internal_confirmed_at' => 'datetime',
+            'cancelled_at' => 'datetime',
             'start_date' => 'date',
             'end_date' => 'date',
             'venue_confirmation_date' => 'date',
@@ -124,6 +127,16 @@ class Event extends Model
     public function schoolYear(): BelongsTo
     {
         return $this->belongsTo(SchoolYear::class);
+    }
+
+    public function canceller(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'cancelled_by');
+    }
+
+    public function isCancelled(): bool
+    {
+        return $this->status === self::STATUS_CANCELLED;
     }
 
     public function isFromClosedSchoolYear(): bool

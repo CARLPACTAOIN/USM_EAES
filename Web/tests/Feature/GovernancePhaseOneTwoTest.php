@@ -258,7 +258,7 @@ class GovernancePhaseOneTwoTest extends TestCase
         $this->assertSame(SchoolYear::STATUS_ACTIVE, $previous->fresh()->status);
 
         $this->post($activation, ['confirmation_label' => $next->label, 'previous_active_id' => $previous->id])
-            ->assertRedirect($workspace)->assertSessionHasNoErrors();
+            ->assertRedirect(route('dashboard.school-years.workspace.setup', $next))->assertSessionHasNoErrors();
 
         $this->assertSame(SchoolYear::STATUS_CLOSED, $previous->fresh()->status);
         $this->assertTrue(SchoolYear::active()->is($next));
@@ -290,7 +290,7 @@ class GovernancePhaseOneTwoTest extends TestCase
         $this->post(route('dashboard.school-years.workspace.activate', $draft), [
             'confirmation_label' => $draft->label,
             'previous_active_id' => '',
-        ])->assertRedirect($workspace)->assertSessionHasNoErrors();
+        ])->assertRedirect(route('dashboard.school-years.workspace.setup', $draft))->assertSessionHasNoErrors();
 
         $this->get(route('dashboard'))->assertOk()->assertDontSee('No active school year');
     }

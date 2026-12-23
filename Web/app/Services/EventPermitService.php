@@ -18,6 +18,7 @@ use App\Models\User;
 use App\Support\EventEvaluationForm;
 use App\Support\VenueConfirmationEvidence;
 use DomainException;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -263,7 +264,13 @@ class EventPermitService
                 throw new DomainException('An amendment reason is required.');
             }
 
+            $undo = $this->amendmentUndoState($event);
             $returnedTasks = $this->proposalWorkflows->returnVenueDependentTasksForAmendment($event, $actor, $reason);
+            if ($run = $event->workflowRun()->first()) {
+                $metadata = $run->metadata ?? [];
+                data_set($metadata, 'venue_amendment.undo.event', $undo);
+                $run->update(['metadata' => $metadata]);
+            }
 
             $event->permitVersions()->whereNull('superseded_at')->update(['superseded_at' => now()]);
             $this->participantPermits->supersedeForEvent($event);
@@ -309,6 +316,115 @@ class EventPermitService
 
             return $event->fresh();
         });
+    }
+
+    public function canUndoVenueAmendment(Event $event, User $actor): bool
+    {
+        if (blank($event->pending_venue_amendment_reason)
+            || ! in_array($event->status, [Event::STATUS_REVISION_REQUESTED, Event::STATUS_SUBMITTED, Event::STATUS_UNDER_REVIEW], true)
+            || $event->workflowRun?->isClosed()
+            || ! data_get($event->workflowRun?->metadata, 'venue_amendment.undo.run')) {
+            return false;
+        }
+
+        try {
+            $this->authorizeOrganizer($event, $actor);
+        } catch (DomainException) {
+            return $actor->hasEffectiveOsaAuthority();
+        }
+
+        return true;
+    }
+
+    /** Drops a venue change that is not approved yet and brings the approved permit, venue, and schedule back. */
+    public function undoVenueAmendment(Event $event, User $actor): Event
+    {
+        return DB::transaction(function () use ($event, $actor): Event {
+            $event = Event::query()
+                ->lock(DB::getDriverName() === 'pgsql' ? 'for no key update' : true)
+                ->findOrFail($event->id);
+            $run = $event->workflowRun()->lockForUpdate()->first();
+            $event->setRelation('workflowRun', $run);
+
+            if (! $this->canUndoVenueAmendment($event, $actor)) {
+                throw new DomainException('This venue change can no longer be cancelled.');
+            }
+
+            $undo = data_get($run->metadata, 'venue_amendment.undo.event');
+            $packet = $event->canonicalPpaPacket()->first();
+            $scope = $this->participationScopes->ensureOrganizerScope($event);
+            $changedEvidence = VenueConfirmationEvidence::paths($event, $packet);
+
+            foreach ([[$event, $undo['event']], [$packet, $undo['packet']], [$scope, $undo['scope']]] as [$model, $before]) {
+                if ($model && $before) {
+                    $model->setRawAttributes(array_replace($model->getAttributes(), $before))->save();
+                }
+            }
+            if ($packet) {
+                $packet->attachments()->where('attachment_type', CanonicalPpaAttachment::TYPE_VENUE_CONFIRMATION)->delete();
+                foreach ($undo['attachments'] as $attributes) {
+                    (new CanonicalPpaAttachment)->setRawAttributes($attributes)->save();
+                }
+            }
+
+            $event->unsetRelation('eventDays');
+            if ($this->sessionSchedules->proposalDays($event) != $undo['event_days']) {
+                $this->sessionSchedules->replaceEventDays($event, $undo['event_days']);
+            }
+
+            $this->proposalWorkflows->restoreTasksAfterAmendment($run);
+            $this->reissueApprovedPermit($event, $actor);
+            VenueConfirmationEvidence::discardUnreferencedAfterCommit($changedEvidence);
+
+            $this->audit($event, $actor, 'venue-amendment-cancelled', ['permit_version' => $event->permit_version]);
+            $this->notifications->notifyPermitWorkflow($event, 'venue-amendment-cancelled');
+
+            return $event->fresh();
+        });
+    }
+
+    /** @return array<string, mixed> */
+    private function amendmentUndoState(Event $event): array
+    {
+        $packet = $event->canonicalPpaPacket()->first();
+        // Attendance rules can still change during a venue change, so only the approved proposal is restored.
+        $eventFields = [
+            'status', 'title', 'proposal_category', 'start_date', 'end_date', 'location_type', 'location_details', 'venue_id',
+            ...array_keys(VenueConfirmationEvidence::EMPTY_ATTRIBUTES), 'target_demographics', 'budget_allocations', 'resolution_number',
+            'proposal_document_path', 'proposal_document_original_name', 'evaluation_form_version_id', 'pending_venue_amendment_reason',
+        ];
+
+        return [
+            'event' => Arr::only($event->getAttributes(), $eventFields),
+            'event_days' => $this->sessionSchedules->proposalDays($event),
+            'packet' => $packet ? Arr::except($packet->getAttributes(), ['id', 'created_at', 'updated_at']) : null,
+            'attachments' => $packet?->attachments()->where('attachment_type', CanonicalPpaAttachment::TYPE_VENUE_CONFIRMATION)
+                ->get()->map->getAttributes()->all() ?? [],
+            'scope' => Arr::only($this->participationScopes->ensureOrganizerScope($event)->fresh()->getAttributes(), [
+                'ppa_status', 'ppa_softcopy_path', 'ppa_softcopy_original_name', 'submitted_by', 'submitted_at',
+                'reviewed_by', 'reviewed_at', 'review_remarks', 'approved_at',
+            ]),
+        ];
+    }
+
+    /** Issued permits never change, so the approved one comes back as a new version with the same content. */
+    private function reissueApprovedPermit(Event $event, User $actor): void
+    {
+        $approved = $event->permitVersions()->reorder()->orderByDesc('version_number')->firstOrFail();
+        $versionNumber = $event->permit_version + 1;
+        $reference = preg_replace('/-R\d+$/', '', $approved->verification_reference)
+            .'-R'.$versionNumber;
+        $permit = $approved->replicate(['superseded_at'])->fill([
+            'version_number' => $versionNumber,
+            'amendment_reason' => "Venue change cancelled. Same approval as version {$approved->version_number}.",
+            'verification_reference' => $reference,
+            'permit_snapshot' => array_replace($approved->permit_snapshot, ['version_number' => $versionNumber, 'verification_reference' => $reference]),
+        ]);
+        $permit->save();
+        $this->createPermitCopyOwners($permit, $event, now());
+        $event->update(['permit_version' => $versionNumber]);
+        $this->participantPermits->issueForEvent($event);
+        $this->audit($event, $actor, 'permit-version-created', ['permit_version' => $versionNumber, 'reissued_from_version' => $approved->version_number]);
     }
 
     private function isCompletedOrganizerOsaPermitGateDecision(ProposalWorkflowTask $task, User $actor): bool

@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\DecideWorkflowTaskRequest;
 use App\Http\Requests\ReassignWorkflowTaskRequest;
-use App\Models\ProposalWorkflowRun;
 use App\Models\ProposalWorkflowTask;
 use App\Models\User;
 use App\Services\ProposalWorkflowTaskService;
@@ -40,7 +39,7 @@ class WorkflowTaskController extends Controller
 
         $canAdministerTasks = $this->tasks->userCanAdministerTask($request->user(), $task);
         $canReassign = $canAdministerTasks
-            && $task->workflowRun->status !== ProposalWorkflowRun::STATUS_REJECTED
+            && ! $task->workflowRun->isClosed()
             && in_array($task->status, ProposalWorkflowTask::ACTIVE_STATUSES, true);
 
         $canDecide = $task->status === ProposalWorkflowTask::STATUS_AVAILABLE

@@ -6,8 +6,6 @@ use App\Models\EventParticipationScope;
 use App\Models\Organization;
 use App\Models\ParticipantPermitVersion;
 use App\Services\EventPermitService;
-use App\Services\ParticipantPpaPacketService;
-use App\Services\ProposalWorkflowTaskService;
 use Illuminate\Support\Carbon;
 use Tests\Support\ParticipantWorkflowTestCase;
 
@@ -148,13 +146,5 @@ class ParticipantPermitTest extends ParticipantWorkflowTestCase
         $version = $scope->currentPermitVersion()->firstOrFail();
         $this->assertSame($id, $version->id);
         $this->assertSame($parent->id, $version->parent_permit_version_id);
-    }
-
-    private function approveParticipant(array $fixture): void
-    {
-        ['scope' => $scope, 'president' => $president] = $fixture;
-        app(ParticipantPpaPacketService::class)->submitPacket($scope->fresh(), $president, $this->participantData($president));
-        $task = $this->approveParticipantReviewsBeforeOsa($scope->workflowRun()->sole());
-        app(ProposalWorkflowTaskService::class)->decide($task, $this->osa, 'approved');
     }
 }

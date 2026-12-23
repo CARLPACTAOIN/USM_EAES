@@ -472,7 +472,7 @@ class ProposalWorkflowAssignmentResolutionTest extends TestCase
                     $this->fail('A rejected run accepted a sibling decision.');
                 } catch (HttpException $exception) {
                     $this->assertSame(403, $exception->getStatusCode());
-                    $this->assertStringContainsString('Rejected approvals', $exception->getMessage());
+                    $this->assertStringContainsString('This approval is closed', $exception->getMessage());
                 }
             }
 

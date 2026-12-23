@@ -38,6 +38,18 @@ class OrganizerProposalDraftController extends Controller
         return redirect()->route('dashboard.proposal-drafts.edit', $event);
     }
 
+    public function copyCancelled(Request $request, Event $event): RedirectResponse
+    {
+        try {
+            $draft = $this->drafts->startFromCancelled($event, $request->user());
+        } catch (DomainException $exception) {
+            return back()->with('error', $exception->getMessage());
+        }
+
+        return redirect()->route('dashboard.proposal-drafts.edit', $draft)
+            ->with('success', 'New draft created. Set the new dates and venue, and attach the files again.');
+    }
+
     public function edit(Request $request, Event $event): View
     {
         $eventData = $this->drafts->view($event, $request->user());

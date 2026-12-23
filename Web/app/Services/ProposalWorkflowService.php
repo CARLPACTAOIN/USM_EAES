@@ -23,6 +23,7 @@ use App\Notifications\EventWorkflowNotification;
 use App\Support\ProposalRevisionTargets;
 use DomainException;
 use Illuminate\Notifications\DatabaseNotification;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -114,8 +115,8 @@ class ProposalWorkflowService
         if (! $run) {
             return collect();
         }
-        if ($run->status === ProposalWorkflowRun::STATUS_REJECTED) {
-            throw new DomainException('Rejected approvals are closed.');
+        if ($run->isClosed()) {
+            throw new DomainException('This approval is closed.');
         }
 
         $returnedTasks = ProposalWorkflowTask::query()
@@ -289,8 +290,8 @@ class ProposalWorkflowService
         if (! $run) {
             return collect();
         }
-        if ($run->status === ProposalWorkflowRun::STATUS_REJECTED) {
-            throw new DomainException('Rejected approvals are closed.');
+        if ($run->isClosed()) {
+            throw new DomainException('This approval is closed.');
         }
 
         $tasks = ProposalWorkflowTask::query()
@@ -322,6 +323,10 @@ class ProposalWorkflowService
         }
 
         $returnedAt = now();
+        $undo = [
+            'run' => $run->getAttributes(),
+            'tasks' => $tasks->mapWithKeys(fn (ProposalWorkflowTask $task): array => [$task->id => $task->fresh()->getAttributes()])->all(),
+        ];
         $organizationType = data_get($run->metadata, 'organization_type');
         $returnedTasks = $tasks->filter(fn (ProposalWorkflowTask $task): bool => $this->isVenueDependentTask($task)
             && ! $task->processStep?->excludesOrganizationType($organizationType));
@@ -341,6 +346,7 @@ class ProposalWorkflowService
             ],
             'returned_at' => $returnedAt->toIso8601String(),
             'permit_version' => $event->permit_version,
+            'undo' => $undo,
         ]);
 
         $run->update([
@@ -376,6 +382,25 @@ class ProposalWorkflowService
         });
 
         return $returnedTasks->map->fresh(['assignedUser', 'workflowRun.event.organization']);
+    }
+
+    /** Puts the approvals back exactly as they were before the venue change; its decision history stays. */
+    public function restoreTasksAfterAmendment(ProposalWorkflowRun $run): void
+    {
+        $undo = data_get($run->metadata, 'venue_amendment.undo');
+        $now = now();
+
+        ProposalRevisionCycle::query()->where('workflow_run_id', $run->id)
+            ->whereIn('status', [ProposalRevisionCycle::STATUS_OPEN, ProposalRevisionCycle::STATUS_SUBMITTED])
+            ->update(['status' => ProposalRevisionCycle::STATUS_CLOSED, 'updated_at' => $now]);
+
+        foreach ($run->tasks()->lockForUpdate()->get() as $task) {
+            if ($before = $undo['tasks'][$task->id] ?? null) {
+                $task->setRawAttributes(array_replace($task->getAttributes(), Arr::except($before, ['updated_at'])))->save();
+            }
+        }
+
+        $run->setRawAttributes(array_replace($run->getAttributes(), Arr::except($undo['run'], ['updated_at'])))->save();
     }
 
     /**

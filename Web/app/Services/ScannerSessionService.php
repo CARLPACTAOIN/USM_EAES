@@ -301,7 +301,8 @@ class ScannerSessionService
             $session->update(['last_seen_at' => now()]);
         }
 
-        if ($event->status !== 'approved' && $event->status !== 'completed') {
+        // Scans taken before a cancellation may still be uploaded.
+        if ($event->status !== 'approved' && $event->status !== 'completed' && ! ($forSync && $event->isCancelled())) {
             return $this->deny(423, 'Scanner session is locked until the event proposal is approved.', 'proposal_locked');
         }
 

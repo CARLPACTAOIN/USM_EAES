@@ -10,6 +10,9 @@
     @elseif($notice && $event->status === \App\Models\Event::STATUS_SUBMITTED)
         @include('livewire.dashboard.proposal-workflow.submitted')
     @else
+        @if($event->isCancelled())
+            @include('dashboard.events.partials.cancelled-notice')
+        @endif
         @if($event->pending_venue_amendment_reason)
             @php($previousPermit = $event->permitVersions->first())
             <x-proposal-notice tone="warning" title="Venue change in progress">
@@ -19,10 +22,17 @@
                     <div><dt>Proposed venue</dt><dd>{{ $event->venue?->displayName() ?? $event->location_details ?? 'Not chosen yet' }}</dd></div>
                 </dl>
                 <p>Scanning stays locked until OSA approves the replacement permit.</p>
+                @if($canUndoAmendment)
+                    <p>You can still keep the approved venue. The proposed change is dropped, the approved permit is reissued, and scanners can start new sessions.</p>
+                    <button type="button" class="btn btn-secondary" wire:click="undoVenueAmendment" wire:loading.attr="disabled" wire:target="undoVenueAmendment">
+                        <span wire:loading.remove wire:target="undoVenueAmendment">Cancel change and keep approved venue</span>
+                        <span wire:loading wire:target="undoVenueAmendment" role="status">Restoring…</span>
+                    </button>
+                @endif
             </x-proposal-notice>
         @endif
 
-        @if(! $event->workflowRun)
+        @if(! $event->workflowRun && ! $event->isCancelled())
             <x-proposal-notice :title="'Proposal '.str($event->status)->replace('_', ' ')">No step-by-step review record is available for this proposal.</x-proposal-notice>
         @endif
 
@@ -48,6 +58,24 @@
                     <button type="submit" class="btn btn-secondary" wire:loading.attr="disabled" wire:target="startVenueAmendment">
                         <span wire:loading.remove wire:target="startVenueAmendment">Start venue change</span>
                         <span wire:loading wire:target="startVenueAmendment">Starting…</span>
+                    </button>
+                </form>
+            </details>
+        @endif
+        @if($canCancel)
+            <details id="cancel-event" class="proposal-disclosure" wire:ignore.self
+                     x-data x-init="if (window.location.hash === '#cancel-event') $el.open = true">
+                <summary>Cancel this event</summary>
+                <form wire:submit="cancelEvent">
+                    <p>This cannot be undone. The review stops, any permit is no longer valid, the venue is released, and scanning ends. The organizer, OSA, reviewers, invited organizations, and scanners are told why. If the event is only postponed, cancel it here and then copy it to a new draft with new dates.</p>
+                    <label for="cancellation-reason-{{ $event->id }}" class="form-label">Why is the event cancelled?</label>
+                    <textarea id="cancellation-reason-{{ $event->id }}" rows="3" maxlength="1000" wire:model="cancellationReason"
+                              class="form-input @error('cancellationReason') form-input-error @enderror"
+                              @error('cancellationReason') aria-invalid="true" aria-describedby="cancellation-error-{{ $event->id }}" @enderror></textarea>
+                    @error('cancellationReason') <span id="cancellation-error-{{ $event->id }}" class="form-error" role="alert">{{ $message }}</span> @enderror
+                    <button type="submit" class="btn btn-destructive" wire:loading.attr="disabled" wire:target="cancelEvent">
+                        <span wire:loading.remove wire:target="cancelEvent">Cancel event</span>
+                        <span wire:loading wire:target="cancelEvent" role="status">Cancelling…</span>
                     </button>
                 </form>
             </details>
