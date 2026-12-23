@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Jobs\ResolveAttendanceJob;
+use App\Models\AttendanceRecord;
 use App\Models\College;
 use App\Models\Department;
 use App\Models\Event;
@@ -197,13 +198,12 @@ class CorrectedAudienceAttendanceProcessingTest extends TestCase
         ]);
     }
 
-    public function test_resolve_attendance_job_resolves_eligible_attendee_and_discards_ineligible_attendee(): void
+    public function test_resolve_attendance_job_resolves_accepted_scans(): void
     {
         $setup = $this->createScenario();
         $event = $setup['event'];
         $scope = $setup['scope'];
         $eligible = $setup['eligibleStudent'];
-        $ineligible = $setup['otherDeptStudent'];
 
         $day = $event->eventDays->first();
         $session = $day->sessions->first();
@@ -241,23 +241,7 @@ class CorrectedAudienceAttendanceProcessingTest extends TestCase
             'dedup_key' => 'dedup-job-eligible-out',
         ]);
 
-        RawScan::create([
-            'id' => (string) Str::uuid(),
-            'event_id' => $event->id,
-            'event_participation_scope_id' => $scope->id,
-            'event_day_id' => $day->id,
-            'event_day_session_id' => $session->id,
-            'student_id' => $ineligible->id,
-            'qr_code_value' => $ineligible->qr_code_value,
-            'scan_type' => 'time_in',
-            'scanned_at' => today()->setTime(8, 5, 0),
-            'server_received_at' => now(),
-            'device_id' => 'device-test-3',
-            'manual_entry' => false,
-            'dedup_key' => 'dedup-job-ineligible-in',
-        ]);
-
-        $job = new ResolveAttendanceJob($event->id, [$eligible->id, $ineligible->id], $scope->id);
+        $job = new ResolveAttendanceJob($event->id, [$eligible->id], $scope->id);
         $job->handle(app(EventAnalyticsCache::class));
 
         // Eligible student receives attendance record
@@ -268,15 +252,83 @@ class CorrectedAudienceAttendanceProcessingTest extends TestCase
             'completion_status' => 'complete',
         ]);
 
-        // Ineligible attendee must NOT receive attendance record
-        $this->assertDatabaseMissing('attendance_records', [
-            'event_id' => $event->id,
-            'student_id' => $ineligible->id,
-        ]);
-
-        // Raw scans for both must have processed_at marked
         $this->assertNotNull(RawScan::where('dedup_key', 'dedup-job-eligible-in')->first()->processed_at);
-        $this->assertNotNull(RawScan::where('dedup_key', 'dedup-job-ineligible-in')->first()->processed_at);
+    }
+
+    public function test_later_membership_change_does_not_remove_recorded_attendance(): void
+    {
+        $setup = $this->createScenario();
+        $event = $setup['event'];
+        $scope = $setup['scope'];
+        $student = $setup['eligibleStudent'];
+
+        $this->createLinkedScan($setup, $student, 'time_in', 8);
+        (new ResolveAttendanceJob($event->id, [$student->id], $scope->id))->handle(app(EventAnalyticsCache::class));
+        $record = AttendanceRecord::where('event_id', $event->id)->where('student_id', $student->id)->sole();
+        $this->assertSame('partial', $record->completion_status);
+
+        // The Time-Out was accepted before the student moved to another organization.
+        $this->createLinkedScan($setup, $student, 'time_out', 12);
+        $this->removeFromAudience($setup, $student);
+
+        (new ResolveAttendanceJob($event->id, [$student->id], $scope->id))->handle(app(EventAnalyticsCache::class));
+
+        $recalculated = AttendanceRecord::where('event_id', $event->id)->where('student_id', $student->id)->sole();
+        $this->assertSame($record->id, $recalculated->id);
+        $this->assertSame('complete', $recalculated->completion_status);
+    }
+
+    public function test_membership_change_before_processing_does_not_discard_an_accepted_scan(): void
+    {
+        $setup = $this->createScenario();
+        $event = $setup['event'];
+        $scope = $setup['scope'];
+        $student = $setup['eligibleStudent'];
+
+        $scan = $this->createLinkedScan($setup, $student, 'time_in', 8);
+        $this->removeFromAudience($setup, $student);
+
+        (new ResolveAttendanceJob($event->id, [$student->id], $scope->id))->handle(app(EventAnalyticsCache::class));
+
+        $this->assertDatabaseHas('attendance_records', [
+            'event_id' => $event->id,
+            'event_participation_scope_id' => $scope->id,
+            'student_id' => $student->id,
+            'society_status' => 'present_on_time',
+        ]);
+        $this->assertNotNull($scan->fresh()->processed_at);
+    }
+
+    /** @param  array<string, mixed>  $setup */
+    private function removeFromAudience(array $setup, User $student): void
+    {
+        OrganizationMembership::where('user_id', $student->id)->update(['status' => 'inactive']);
+
+        $this->assertFalse(
+            app(ParticipationScopeService::class)->userBelongsToScope($student->fresh(), $setup['scope']->fresh()),
+            'The student must be outside the audience for this test to prove anything.'
+        );
+    }
+
+    /** @param  array<string, mixed>  $setup */
+    private function createLinkedScan(array $setup, User $student, string $type, int $hour): RawScan
+    {
+        $day = $setup['event']->eventDays->first();
+
+        return RawScan::create([
+            'event_id' => $setup['event']->id,
+            'event_participation_scope_id' => $setup['scope']->id,
+            'event_day_id' => $day->id,
+            'event_day_session_id' => $day->sessions->first()->id,
+            'student_id' => $student->id,
+            'qr_code_value' => $student->qr_code_value,
+            'scan_type' => $type,
+            'scanned_at' => today()->setTime($hour, 0),
+            'server_received_at' => now(),
+            'device_id' => 'device-membership-change',
+            'manual_entry' => false,
+            'dedup_key' => 'dedup-membership-change-'.$type,
+        ]);
     }
 
     public function test_pending_qr_resolution_validates_student_credentials_and_corrected_hierarchy(): void
