@@ -20,6 +20,7 @@
         initialMissingCount: @js($readiness['missing_count']),
         initialIssues: @js($readiness['issues']),
         initialRouteProblems: @js($readiness['route_problems']),
+        initialDateWarnings: @js($readiness['date_warnings']),
         initialGroupedIssues: @js($readiness['grouped_issues']),
         initialBudgetBreakdown: @js($packet?->budget_breakdown ?? []),
         initialBudgetCost: @js($packet?->budget_cost),

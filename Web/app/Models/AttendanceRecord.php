@@ -23,6 +23,7 @@ class AttendanceRecord extends Model
         'competition_status', // "present_on_time", "late", "late_cutoff", "absent"
         'left_early',
         'completion_status',
+        'is_corrected', // A counted scan was added by an organizer
     ];
 
     protected function casts(): array
@@ -31,6 +32,7 @@ class AttendanceRecord extends Model
             'time_in' => 'datetime',
             'time_out' => 'datetime',
             'left_early' => 'boolean',
+            'is_corrected' => 'boolean',
         ];
     }
 

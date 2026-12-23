@@ -715,6 +715,22 @@ class EventNotificationService
         return $sent + $this->notifyUsers($reviewers->merge($scanners)->filter()->reject(fn (User $user): bool => $user->is($actor)), $key, 'event_cancelled', $scope, $payload);
     }
 
+    /**
+     * Tells OSA that a background part of Eventia needs the server administrator. Sent once a day per topic.
+     *
+     * @param  list<string>  $problems
+     */
+    public function notifyOsaOfSystemProblem(string $topic, array $problems): void
+    {
+        foreach ($this->osaRecipients() as $osa) {
+            $this->notifyUser($osa, "system-problem:{$topic}:".today()->toDateString(), [
+                'kind' => 'system_problem',
+                'title' => 'Eventia needs attention from the server administrator',
+                'message' => implode(' ', $problems),
+            ]);
+        }
+    }
+
     public function notifyUser(User $user, string $key, array $payload): bool
     {
         if (isset($payload['event_id']) && Str::isUuid($payload['event_id'])

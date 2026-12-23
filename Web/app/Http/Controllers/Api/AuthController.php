@@ -59,7 +59,7 @@ class AuthController extends Controller
                 'name' => $googleUser['name'] ?? Str::before($email, '@'),
                 'google_sub' => $googleUser['sub'] ?? null,
                 'password' => null,
-                'user_type' => $this->userTypeForEmail($email),
+                'user_type' => User::typeForEmail($email),
             ]
         );
 
@@ -71,14 +71,14 @@ class AuthController extends Controller
             $updates['name'] = $googleUser['name'];
         }
         if (! $user->user_type) {
-            $updates['user_type'] = $this->userTypeForEmail($email);
+            $updates['user_type'] = User::typeForEmail($email);
         }
         if ($updates !== []) {
             $user->forceFill($updates)->save();
         }
 
         if (! $user->hasAnyRole(['Student', 'Faculty', 'Super Admin (OSA)', 'USG Admin', 'LSG Admin', 'Society Admin', 'Academic Unit Admin', 'Office Event Admin', 'HR Admin', 'Scanner'])) {
-            $user->assignRole($this->userTypeForEmail($email) === 'student' ? 'Student' : 'Faculty');
+            $user->assignRole(User::typeForEmail($email) === 'student' ? 'Student' : 'Faculty');
         }
 
         $plainTextToken = $user
@@ -229,13 +229,6 @@ class AuthController extends Controller
             'user_type' => $user->user_type,
             'roles' => $user->getRoleNames(),
         ];
-    }
-
-    private function userTypeForEmail(string $email): string
-    {
-        return Str::startsWith(Str::lower($email), 's.')
-            ? 'student'
-            : 'faculty_or_staff_pending';
     }
 
     private function allowedEmailDomain(): string

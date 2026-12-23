@@ -190,4 +190,20 @@ class StudentIdentityTest extends TestCase
             'updated_at' => now(),
         ]]);
     }
+
+    public function test_osa_moves_a_staff_member_with_an_s_address_to_a_staff_account(): void
+    {
+        $staff = $this->student();
+        $registered = $this->student();
+        $this->register($registered, '23-00001', 'QR-1')->assertSessionHasNoErrors();
+
+        $this->actingAs($this->osa)->get(route('dashboard.student-ids', ['student' => $staff->id]))->assertOk()->assertSee('Change to staff account');
+        $this->post(route('dashboard.student-ids.staff', $staff), ['staff_reason' => 'Library staff'])->assertSessionHasNoErrors();
+        $this->post(route('dashboard.student-ids.staff', $registered), ['staff_reason' => 'x'])->assertSessionHasErrors('staff_reason');
+
+        $staff->refresh();
+        $this->assertSame(['faculty_or_staff_pending', ['Faculty']], [$staff->user_type, $staff->getRoleNames()->all()]);
+        $this->assertSame('student', $registered->fresh()->user_type);
+        $this->assertSame('Library staff', AuditLog::where('action', 'student-account-moved-to-staff')->sole()->details['reason']);
+    }
 }

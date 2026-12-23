@@ -829,6 +829,20 @@ class ProposalWorkflowTaskService
             ]);
         }
 
+        $event = $task->workflowRun->event;
+        if (in_array($decision, [ProposalWorkflowTask::DECISION_APPROVED, ProposalWorkflowTask::DECISION_NOT_REQUIRED], true) && $event->start_date?->lte(today())) {
+            if (($event->end_date ?? $event->start_date)->lt(today())) {
+                throw ValidationException::withMessages([
+                    'decision' => 'This event has already ended, so it can no longer be approved. Reject it, or return it for new dates.',
+                ]);
+            }
+            if (blank($remarks)) {
+                throw ValidationException::withMessages([
+                    'remarks' => 'This event has already started. Explain why it is being approved now.',
+                ]);
+            }
+        }
+
         if ($decision === ProposalWorkflowTask::DECISION_REVISION_REQUESTED && $revisionTarget === null) {
             throw ValidationException::withMessages([
                 'revision_target_key' => 'Select the packet section or attachment requirement that needs revision.',

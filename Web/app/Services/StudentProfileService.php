@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AttendanceRecord;
 use App\Models\AuditLog;
 use App\Models\Organization;
 use App\Models\OrganizationMembership;
@@ -252,6 +253,29 @@ class StudentProfileService
         $this->scanLinker->matchStudent($user);
 
         return $user;
+    }
+
+    /** OSA moves a staff member whose address starts with "s." out of the student account type (final audit L-04). */
+    public function moveToStaff(User $user, User $actor, string $reason): void
+    {
+        DB::transaction(function () use ($user, $actor, $reason): void {
+            $user = User::lockForUpdate()->findOrFail($user->id);
+            if ($user->student_id_number || $user->qr_code_value || $user->organizationMemberships()->exists() || AttendanceRecord::where('student_id', $user->id)->exists()) {
+                throw ValidationException::withMessages([
+                    'staff_reason' => 'This account already has student records, so it cannot become a staff account.',
+                ]);
+            }
+
+            $user->update(['user_type' => 'faculty_or_staff_pending']);
+            $user->removeRole('Student');
+            $user->assignRole('Faculty');
+            AuditLog::create([
+                'target_id' => $user->id,
+                'admin_id' => $actor->id,
+                'action' => 'student-account-moved-to-staff',
+                'details' => ['reason' => $reason],
+            ]);
+        });
     }
 
     /**

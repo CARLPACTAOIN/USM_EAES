@@ -430,6 +430,17 @@
                 <section @class(['card p-5 decision-card', 'is-decided' => $statusCompleted && ! $canDecide]) aria-labelledby="decision-controls-heading">
                     <h2 id="decision-controls-heading" class="font-semibold text-(--color-text-primary)">Your decision</h2>
 
+                    @if($dateWarnings !== [])
+                        <div class="proposal-notice proposal-notice--warning mt-4 text-sm">
+                            <strong>Check the event dates</strong>
+                            <ul>
+                                @foreach($dateWarnings as $dateWarning)
+                                    <li>{{ $dateWarning }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endif
+
                     @if($venueOverlaps !== null)
                         <div @class(['proposal-notice mt-4 text-sm', 'proposal-notice--warning' => $venueOverlaps !== [], 'proposal-notice--plain' => $venueOverlaps === []])>
                             @if($venueOverlaps === [])

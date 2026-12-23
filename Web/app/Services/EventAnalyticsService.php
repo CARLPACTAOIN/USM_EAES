@@ -128,6 +128,7 @@ class EventAnalyticsService
                 'scope_ids' => $scopeIds,
                 'scope_names' => $scopeNames,
                 'attended' => $studentRecords->whereNotNull('time_in')->isNotEmpty(),
+                'is_corrected' => $studentRecords->contains('is_corrected', true),
                 'has_complete_session' => $studentRecords->where('completion_status', 'complete')->isNotEmpty(),
                 'status' => $status,
                 'days' => $days,

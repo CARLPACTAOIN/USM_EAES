@@ -117,7 +117,7 @@ class ParticipantWorkflowGateTest extends TestCase
         app(ProposalWorkflowTaskService::class)->decide(
             $task,
             $fixture['osa'],
-            ProposalWorkflowTask::DECISION_APPROVED
+            ProposalWorkflowTask::DECISION_APPROVED, 'Reviewed before the event started.'
         );
 
         $this->assertSame(ProposalWorkflowRun::STATUS_APPROVED, $run->fresh()->status);
@@ -355,7 +355,7 @@ class ParticipantWorkflowGateTest extends TestCase
         app(ProposalWorkflowTaskService::class)->decide(
             $task,
             $fixture['osa'],
-            ProposalWorkflowTask::DECISION_APPROVED
+            ProposalWorkflowTask::DECISION_APPROVED, 'Reviewed before the event started.'
         );
 
         $this->assertSame(EventParticipationScope::PPA_APPROVED, $fixture['scope']->fresh()->ppa_status);
@@ -403,7 +403,7 @@ class ParticipantWorkflowGateTest extends TestCase
         app(ProposalWorkflowTaskService::class)->decide(
             $task,
             $fixture['osa'],
-            ProposalWorkflowTask::DECISION_APPROVED
+            ProposalWorkflowTask::DECISION_APPROVED, 'Reviewed before the event started.'
         );
 
         app(EventAnalyticsCache::class)->invalidateEvent($fixture['event']->id);

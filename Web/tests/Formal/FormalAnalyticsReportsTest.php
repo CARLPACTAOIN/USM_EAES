@@ -79,7 +79,7 @@ class FormalAnalyticsReportsTest extends FormalTestCase
         $this->assertNotContains('Evaluation submitted', $attendance[0]);
         $this->assertSame(array_map(fn (User $student, string $yearLevel): array => [
             'Day 1', 'Formal Session', $organization->name, $student->name, $student->student_id_number, $student->program_code, $yearLevel, 'FES',
-            'Nov 25, 2026 08:00 AM', 'Nov 25, 2026 12:00 PM', 'Present On Time', '15', 'No', 'Complete',
+            'Nov 25, 2026 08:00 AM', 'Nov 25, 2026 12:00 PM', 'Present On Time', '15', 'No', 'Complete', 'No',
         ], $students, ['2nd Year', '3rd Year', '3rd Year', '3rd Year', '3rd Year']), array_slice($attendance, 1));
         $attendancePdf = $this->pdfText($this->get(route('dashboard.events.exports.attendance.pdf', $event)));
         foreach ([$event->title, $students[0]->name, $students[1]->name, '26-99001', '26-99002'] as $text) {

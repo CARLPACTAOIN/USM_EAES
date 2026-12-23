@@ -72,6 +72,12 @@ class User extends Authenticatable
         return $this->belongsTo(Organization::class);
     }
 
+    /** Accounts with an "s." address start as students (PRD onboarding); OSA can move one to staff. */
+    public static function typeForEmail(string $email): string
+    {
+        return str_starts_with(strtolower($email), 's.') ? 'student' : 'faculty_or_staff_pending';
+    }
+
     public function adminAssignments(): HasMany
     {
         return $this->hasMany(AdminAssignment::class);

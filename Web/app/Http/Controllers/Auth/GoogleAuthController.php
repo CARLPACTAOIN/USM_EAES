@@ -60,7 +60,7 @@ class GoogleAuthController extends Controller
                 'email' => $email,
                 'google_sub' => $googleUser->getId(),
                 'password' => null, // Password is null since they authenticate via Google OAuth
-                'user_type' => $this->userTypeForEmail($email),
+                'user_type' => User::typeForEmail($email),
             ]);
 
             $user->assignRole($user->user_type === 'student' ? 'Student' : 'Faculty');
@@ -71,7 +71,7 @@ class GoogleAuthController extends Controller
                 $updates['google_sub'] = $googleUser->getId();
             }
             if (! $user->user_type) {
-                $updates['user_type'] = $this->userTypeForEmail($email);
+                $updates['user_type'] = User::typeForEmail($email);
             }
             if ($updates !== []) {
                 $user->forceFill($updates)->save();
@@ -86,12 +86,5 @@ class GoogleAuthController extends Controller
     private function allowedEmailDomain(): string
     {
         return Str::lower(ltrim((string) config('services.eaes.allowed_email_domain', 'usm.edu.ph'), '@'));
-    }
-
-    private function userTypeForEmail(string $email): string
-    {
-        return Str::startsWith(Str::lower($email), 's.')
-            ? 'student'
-            : 'faculty_or_staff_pending';
     }
 }

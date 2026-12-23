@@ -213,6 +213,9 @@
                         <td><span class="analytics-chip {{ $toneClass($effectiveStatus) }}"><span class="analytics-chip-dot"></span>{{ $label($effectiveStatus) }}</span></td>
                         <td>
                             <span class="analytics-chip {{ $row['has_complete_session'] ? 'analytics-tone-good' : 'analytics-tone-warn' }}"><span class="analytics-chip-dot"></span>{{ $row['has_complete_session'] ? 'Has complete session' : 'No complete session' }}</span>
+                            @if($row['is_corrected'])
+                                <span class="mt-1 analytics-chip analytics-tone-warn"><span class="analytics-chip-dot"></span>Corrected by organizer</span>
+                            @endif
                         </td>
                         <td class="text-right text-xs font-data text-(--color-text-secondary)">{{ $row['time_in'] ?: 'None' }} / {{ $row['time_out'] ?: 'None' }}</td>
                     </tr>

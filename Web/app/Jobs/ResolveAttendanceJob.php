@@ -243,6 +243,7 @@ class ResolveAttendanceJob implements ShouldQueue
                                     'competition_status' => $attendanceStatus,
                                     'left_early' => $leftEarly,
                                     'completion_status' => $completionStatus,
+                                    'is_corrected' => filled($timeInScan?->correction_reason) || filled($timeOutScan?->correction_reason),
                                 ]
                             );
 

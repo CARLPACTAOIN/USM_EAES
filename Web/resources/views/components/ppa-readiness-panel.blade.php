@@ -25,6 +25,13 @@
         </div>
     </div>
 
+    <div x-show="dateWarnings.length" x-cloak role="status" class="proposal-notice proposal-notice--warning text-sm">
+        <strong>Check the event dates</strong>
+        <ul>
+            <template x-for="warning in dateWarnings" :key="warning"><li x-text="warning"></li></template>
+        </ul>
+    </div>
+
     <div x-show="missingCount === 0 && routeProblems.length" x-cloak role="status" class="p-4 rounded bg-(--color-surface-raised) border border-(--color-border) text-sm space-y-2">
         <p class="font-semibold text-(--color-text-primary)">Your form is complete, but OSA still needs to assign reviewers</p>
         <ul class="list-disc pl-5 space-y-1 text-(--color-text-secondary)">

@@ -613,7 +613,7 @@ class AdminAccessController extends Controller
             'name' => $request->input('name') ?: str($email)->before('@')->replace('.', ' ')->title(),
             'email' => $email,
             'password' => $request->filled('password') ? Hash::make($request->input('password')) : null,
-            'user_type' => str_starts_with(strtolower($email), 's.') ? 'student' : 'faculty_or_staff_pending',
+            'user_type' => User::typeForEmail($email),
         ]);
 
         if ($user->user_type === 'student' && ! $user->hasRole('Student')) {

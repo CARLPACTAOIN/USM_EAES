@@ -9,6 +9,7 @@ use App\Models\ProposalWorkflowTask;
 use App\Models\User;
 use App\Services\ProposalWorkflowTaskService;
 use App\Services\VenueAvailabilityService;
+use App\Support\EventDateWarnings;
 use App\Support\ProposalRevisionTargets;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -50,6 +51,7 @@ class WorkflowTaskController extends Controller
             'event' => $task->workflowRun->event,
             'revisionTargetGroups' => $this->revisionTargets->optionsForTask($task),
             'canDecide' => $canDecide,
+            'dateWarnings' => $canDecide ? EventDateWarnings::for($task->workflowRun->event) : [],
             'venueOverlaps' => $task->assigned_role === 'venue_custodian' && $canDecide
                 ? $this->venueAvailability->overlapsFor($task->workflowRun->event)
                 : null,

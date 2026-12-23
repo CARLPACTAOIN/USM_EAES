@@ -146,6 +146,10 @@ Artisan::command('eaes:deployment-check {--profile= : demo or production}', func
         $errors[] = 'EAES_SCHEDULER_MANAGED must be true when the production scheduler is supervised.';
     }
 
+    if ($isProduction && ! config('services.eaes.backup.enabled')) {
+        $warnings[] = 'EAES_BACKUP_ENABLED is false, so no automatic backups are made.';
+    }
+
     if ($isProduction) {
         $errors = array_merge($errors, $emails->productionConfigurationErrors());
     }
@@ -194,5 +198,7 @@ Schedule::call(fn () => app(ProposalWorkflowTaskService::class)->pauseIneligible
 Schedule::command('eaes:send-participant-scope-reminders')->dailyAt('08:00');
 Schedule::command('eaes:dispatch-queue-outbox')->everyMinute()->withoutOverlapping()->onOneServer();
 Schedule::command('eaes:requeue-stalled-scans')->everyTenMinutes()->withoutOverlapping()->onOneServer();
+Schedule::command('eaes:queue-health --alert')->everyTenMinutes()->withoutOverlapping()->onOneServer();
+Schedule::command('eaes:backup')->dailyAt('02:00')->when(fn (): bool => config('services.eaes.backup.enabled'))->withoutOverlapping()->onOneServer();
 Schedule::command('sanctum:prune-expired --hours=24')->daily()->onOneServer();
 Schedule::command('eaes:dispatch-emails')->everyMinute()->withoutOverlapping()->onOneServer();

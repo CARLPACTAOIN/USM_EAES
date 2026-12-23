@@ -1,4 +1,5 @@
 import com.android.build.api.dsl.ApplicationExtension
+import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -6,6 +7,14 @@ plugins {
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// Release signing details live in android/key.properties, which is never committed.
+// DEPLOYMENT_HARDENING.md explains how to create the key and back it up.
+val keystoreProperties = Properties().apply {
+    val file = rootProject.file("key.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+val hasReleaseKey = keystoreProperties.getProperty("storeFile") != null
 
 configure<ApplicationExtension> {
     namespace = "edu.usm.eaes.eaes_scanner"
@@ -28,11 +37,24 @@ configure<ApplicationExtension> {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (hasReleaseKey) {
+            create("release") {
+                storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Without a release key the build still runs for local testing, but must not be distributed.
+            signingConfig = signingConfigs.getByName(if (hasReleaseKey) "release" else "debug")
+            if (!hasReleaseKey) {
+                logger.warn("android/key.properties is missing: a release build made now is signed with the debug key. Do not distribute it.")
+            }
         }
     }
 }

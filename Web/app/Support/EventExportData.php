@@ -194,6 +194,7 @@ class EventExportData
             'Late cutoff (min)',
             'Left early',
             'Session completion',
+            'Corrected by organizer',
         ]];
 
         $records
@@ -230,11 +231,12 @@ class EventExportData
                     (string) $event->lateCutoffMinutesFor($record->participationScope),
                     self::yesNo($record->left_early),
                     self::label($record->completion_status),
+                    self::yesNo($record->is_corrected),
                 ];
             });
 
         if ($records->isEmpty()) {
-            $rows[] = ['No attendance records found for this event.', '', '', '', '', '', '', '', '', '', '', '', '', ''];
+            $rows[] = ['No attendance records found for this event.', ...array_fill(0, 14, '')];
         }
 
         return $rows;

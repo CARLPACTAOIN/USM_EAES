@@ -30,6 +30,8 @@ class RawScan extends Model
         'manual_entry',
         'dedup_key',
         'rejection_reason',
+        'correction_reason', // Set only on scans an organizer added (final audit M-03)
+        'corrected_by',
     ];
 
     protected function casts(): array
@@ -40,6 +42,11 @@ class RawScan extends Model
             'processed_at' => 'datetime',
             'manual_entry' => 'boolean',
         ];
+    }
+
+    public function corrector(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'corrected_by');
     }
 
     public function event(): BelongsTo

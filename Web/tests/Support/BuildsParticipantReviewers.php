@@ -76,7 +76,7 @@ trait BuildsParticipantReviewers
         $service = app(ProposalWorkflowTaskService::class);
         foreach ($run->tasks()->where('assigned_role', '!=', 'osa')->get() as $task) {
             if ($task->refresh()->status === ProposalWorkflowTask::STATUS_AVAILABLE) {
-                $service->decide($task, $task->assignedUser, ProposalWorkflowTask::DECISION_APPROVED);
+                $service->decide($task, $task->assignedUser, ProposalWorkflowTask::DECISION_APPROVED, 'Reviewed before the event started.');
             }
         }
 

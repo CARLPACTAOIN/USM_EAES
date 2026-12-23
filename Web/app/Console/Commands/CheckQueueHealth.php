@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Services\EventNotificationService;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -11,11 +12,11 @@ use Throwable;
 
 class CheckQueueHealth extends Command
 {
-    protected $signature = 'eaes:queue-health';
+    protected $signature = 'eaes:queue-health {--alert : Notify OSA when a check fails}';
 
     protected $description = 'Check Redis reachability and Eventia queue backlog thresholds.';
 
-    public function handle(): int
+    public function handle(EventNotificationService $notifications): int
     {
         $errors = [];
         $queueConnection = config('queue.default');
@@ -30,7 +31,7 @@ class CheckQueueHealth extends Command
                     $errors[] = 'Redis did not return PONG.';
                 }
 
-                foreach (['attendance', 'default', 'ai'] as $queue) {
+                foreach (['attendance', 'default'] as $queue) {
                     $depth = (int) Redis::connection()->lLen('queues:'.$queue);
                     $this->line("{$queue} queue depth: {$depth}");
 
@@ -60,6 +61,17 @@ class CheckQueueHealth extends Command
             }
         }
 
+        // Counts what people notice: scans that arrived but were never turned into attendance.
+        $stalledScans = DB::table('raw_scans')
+            ->whereNotNull('student_id')
+            ->whereNull('processed_at')
+            ->where('created_at', '<', now()->subMinutes($thresholds['max_scan_wait_minutes']))
+            ->count();
+        $this->line("Scans waiting too long: {$stalledScans}");
+        if ($stalledScans > 0) {
+            $errors[] = "{$stalledScans} scans have waited more than {$thresholds['max_scan_wait_minutes']} minutes. The queue worker may have stopped.";
+        }
+
         if (Schema::hasTable('failed_jobs')) {
             $recentFailedJobs = DB::table('failed_jobs')
                 ->where('failed_at', '>=', now()->subHour())
@@ -73,6 +85,10 @@ class CheckQueueHealth extends Command
 
         foreach ($errors as $error) {
             $this->error('[fail] '.$error);
+        }
+
+        if ($errors !== [] && $this->option('alert')) {
+            $notifications->notifyOsaOfSystemProblem('queue', ['Attendance, notifications, or emails may be delayed.', ...$errors]);
         }
 
         if ($errors !== []) {

@@ -85,7 +85,7 @@ class FormalParticipantTest extends ParticipantWorkflowTestCase
         $this->assertSame(2, $run->templateVersion->version_number);
         foreach ($run->tasks()->get() as $task) {
             if ($task->refresh()->status === 'available') {
-                $this->actingAs($task->assignedUser)->post(route('dashboard.workflow-tasks.decide', $task), ['decision' => 'approved'])
+                $this->actingAs($task->assignedUser)->post(route('dashboard.workflow-tasks.decide', $task), ['decision' => 'approved', 'remarks' => 'Reviewed before the event started.'])
                     ->assertSessionHasNoErrors()->assertSessionMissing('error');
             }
         }

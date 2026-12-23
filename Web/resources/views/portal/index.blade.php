@@ -54,6 +54,7 @@
                         };
                     @endphp
                     <span class="record-badges">
+                        @if($record->is_corrected)<span class="badge badge-pending">Corrected by organizer</span>@endif
                         <span class="badge {{ $record->completion_status === 'complete' ? 'badge-approved' : 'badge-pending' }}">{{ $record->completion_status === 'complete' ? 'Complete' : 'Partial' }}</span>
                         <span class="badge {{ $punctualityTone }}">{{ $punctualityLabel }}</span>
                     </span>

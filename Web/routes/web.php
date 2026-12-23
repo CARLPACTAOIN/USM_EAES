@@ -5,6 +5,7 @@ use App\Http\Controllers\Dev\DevLoginController;
 use App\Http\Controllers\Web\AccountController;
 use App\Http\Controllers\Web\AdminAccessController;
 use App\Http\Controllers\Web\AnalyticsOverviewController;
+use App\Http\Controllers\Web\AttendanceCorrectionController;
 use App\Http\Controllers\Web\AuthController;
 use App\Http\Controllers\Web\AuthorityContextController;
 use App\Http\Controllers\Web\DashboardController;
@@ -110,6 +111,10 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/notifications/read-all', [NotificationController::class, 'readAll'])->name('dashboard.notifications.read-all');
         Route::get('/venue-schedule', [VenueController::class, 'schedule'])->name('dashboard.venue-schedule');
         Route::get('/my-spaces', [VenueController::class, 'spaces'])->name('dashboard.my-spaces');
+        Route::get('/events/{event}/attendance-corrections', [AttendanceCorrectionController::class, 'index'])->name('dashboard.events.attendance-corrections');
+        Route::get('/events/{event}/attendance-corrections/search', [AttendanceCorrectionController::class, 'search'])->name('dashboard.events.attendance-corrections.search');
+        Route::post('/events/{event}/attendance-corrections', [AttendanceCorrectionController::class, 'store'])->name('dashboard.events.attendance-corrections.store');
+        Route::delete('/events/{event}/attendance-corrections/{scan}', [AttendanceCorrectionController::class, 'destroy'])->name('dashboard.events.attendance-corrections.destroy');
         Route::get('/events/{event}/proposal-preview', [DashboardController::class, 'proposalPreview'])->name('dashboard.events.proposal-preview');
         Route::get('/events/{event}/permit-preview', [DashboardController::class, 'permitPreview'])->name('dashboard.events.permit-preview');
         Route::get('/events/{event}/proposal-document', [DashboardController::class, 'downloadProposal'])->name('dashboard.events.proposal-document');
@@ -200,6 +205,7 @@ Route::middleware(['auth'])->group(function () {
             Route::get('/student-ids', [StudentIdentityController::class, 'index'])->name('dashboard.student-ids');
             Route::get('/student-ids/search', [AdminAccessController::class, 'searchStudents'])->name('dashboard.student-ids.search');
             Route::patch('/student-ids/{student}', [StudentIdentityController::class, 'update'])->name('dashboard.student-ids.update');
+            Route::post('/student-ids/{student}/staff', [StudentIdentityController::class, 'moveToStaff'])->name('dashboard.student-ids.staff');
             Route::get('/admin-access', [AdminAccessController::class, 'index'])->name('dashboard.admin-access');
             Route::get('/admin-users/search', [AdminAccessController::class, 'searchUsers'])->name('dashboard.admin-users.search');
             Route::get('/admin-users/search/osa', [AdminAccessController::class, 'searchOsaCandidates'])->name('dashboard.admin-users.osa.search');

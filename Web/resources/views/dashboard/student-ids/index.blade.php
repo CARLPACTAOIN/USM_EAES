@@ -50,6 +50,20 @@
                 <button type="submit" class="btn btn-primary">Save correction</button>
             </form>
 
+            @if(blank($student->student_id_number) && blank($student->qr_code_value))
+                <form method="POST" action="{{ route('dashboard.student-ids.staff', $student) }}" class="card p-4 sm:p-5 space-y-4" aria-labelledby="staff-account-heading">
+                    @csrf
+                    <div class="section-head"><h2 id="staff-account-heading">Not a student?</h2></div>
+                    <p class="text-sm text-(--color-text-secondary)">Addresses that start with “s.” open as student accounts. If this person is staff, change the account so they can be appointed as staff.</p>
+                    <div>
+                        <label for="staff_reason" class="form-label">Reason <span class="text-(--color-destructive)">*</span></label>
+                        <input type="text" id="staff_reason" name="staff_reason" maxlength="1000" required value="{{ old('staff_reason') }}" class="form-input @error('staff_reason') form-input-error @enderror">
+                        @error('staff_reason') <p class="form-error">{{ $message }}</p> @enderror
+                    </div>
+                    <button type="submit" class="btn btn-secondary">Change to staff account</button>
+                </form>
+            @endif
+
             <section class="card overflow-hidden" aria-labelledby="identity-history-heading">
                 <div class="section-head p-4 pb-0"><h2 id="identity-history-heading">History</h2></div>
                 @if($history->isEmpty())

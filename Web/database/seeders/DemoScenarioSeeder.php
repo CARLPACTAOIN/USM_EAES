@@ -531,7 +531,10 @@ class DemoScenarioSeeder extends Seeder
         if (! $workflow->userCanViewTask($task->assignedUser, $task)) {
             throw new RuntimeException('Ineligible demo workflow assignee for '.$task->assigned_role.' ('.$task->assignedUser->email.').');
         }
-        $workflow->decide($task, $task->assignedUser, $decision, $remarks, $targets);
+        // Demo events that already took place were approved the day before, as real ones must be.
+        $start = $task->workflowRun->event->start_date;
+        $decidedAt = $start->lte(today()) ? $start->copy()->subDay()->setTime(9, 0) : now();
+        Carbon::withTestNow($decidedAt, fn () => $workflow->decide($task, $task->assignedUser, $decision, $remarks, $targets));
     }
 
     private function templates(College $college): void

@@ -1275,7 +1275,7 @@ class DashboardController extends Controller
             'name' => $request->name,
             'email' => $request->email,
             'password' => Hash::make($request->password),
-            'user_type' => str_starts_with(strtolower($request->email), 's.') ? 'student' : 'faculty_or_staff_pending',
+            'user_type' => User::typeForEmail($request->email),
         ]);
 
         if ($newAdmin->user_type === 'student') {

@@ -644,4 +644,43 @@ class ProposalWorkflowTaskDecisionTest extends TestCase
             ],
         ]);
     }
+
+    public function test_late_approval_warns_the_reviewer_and_needs_a_reason_or_is_refused(): void
+    {
+        $actor = $this->osaUser('osa.late');
+        $step = $this->step('osa_review', 'OSA Review', 1);
+        $this->publishVersion();
+        [$event, $run] = $this->workflowRun($actor);
+        $task = $this->task($run, $step, $actor, ProposalWorkflowTask::STATUS_AVAILABLE);
+        $page = route('dashboard.workflow-tasks.show', $task);
+        $decide = route('dashboard.workflow-tasks.decide', $task);
+        $approve = ['decision' => ProposalWorkflowTask::DECISION_APPROVED];
+
+        $this->actingAs($actor)->get($page)->assertOk()->assertDontSee('Check the event dates');
+
+        $event->update(['start_date' => today()->subDays(2), 'end_date' => today()->subDay()]);
+        $this->get($page)->assertOk()->assertSee('This event has already ended');
+        $this->post($decide, $approve + ['remarks' => 'Late'])->assertSessionHasErrors('decision');
+
+        $event->update(['start_date' => today(), 'end_date' => today()]);
+        $this->get($page)->assertOk()->assertSee('Approving it now needs a reason');
+        $this->post($decide, $approve)->assertSessionHasErrors(['remarks' => 'This event has already started. Explain why it is being approved now.']);
+        $this->assertSame(ProposalWorkflowTask::STATUS_AVAILABLE, $task->fresh()->status);
+
+        $this->post($decide, $approve + ['remarks' => 'Papers were signed yesterday.'])->assertSessionHasNoErrors();
+        $this->assertSame(ProposalWorkflowTask::STATUS_APPROVED, $task->fresh()->status);
+    }
+
+    public function test_reviewer_sees_when_the_dates_are_outside_the_school_year(): void
+    {
+        $actor = $this->osaUser('osa.year');
+        $step = $this->step('osa_review', 'OSA Review', 1);
+        $this->publishVersion();
+        [$event, $run] = $this->workflowRun($actor);
+        $task = $this->task($run, $step, $actor, ProposalWorkflowTask::STATUS_AVAILABLE);
+        $event->update(['start_date' => today()->addYear(), 'end_date' => today()->addYear()]);
+
+        $this->actingAs($actor)->get(route('dashboard.workflow-tasks.show', $task))
+            ->assertOk()->assertSee('The dates are outside School Year 2026-2027');
+    }
 }

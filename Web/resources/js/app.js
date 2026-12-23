@@ -126,6 +126,7 @@ Alpine.data('ppaPacketWorkspace', ({
     initialMissingCount = 0,
     initialIssues = [],
     initialRouteProblems = [],
+    initialDateWarnings = [],
     initialGroupedIssues = {},
     initialBudgetBreakdown = [],
     initialBudgetCost = '',
@@ -162,6 +163,7 @@ Alpine.data('ppaPacketWorkspace', ({
     missingCount: initialMissingCount,
     issues: initialIssues,
     routeProblems: initialRouteProblems,
+    dateWarnings: initialDateWarnings,
     groupedIssues: initialGroupedIssues,
     focusedIssue: '',
     budgetBreakdown: Array.isArray(initialBudgetBreakdown) && initialBudgetBreakdown.length ? initialBudgetBreakdown : [{ item: '', amount: '', notes: '' }],
@@ -554,6 +556,7 @@ Alpine.data('ppaPacketWorkspace', ({
                     this.issues = data.readiness.issues || [];
                     this.groupedIssues = data.readiness.grouped_issues || {};
                     this.routeProblems = data.readiness.route_problems || [];
+                    this.dateWarnings = data.readiness.date_warnings || [];
                 }
             }
         } catch (error) {

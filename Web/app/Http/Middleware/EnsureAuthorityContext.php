@@ -20,7 +20,8 @@ class EnsureAuthorityContext
     {
         if ($request->user()) {
             if ($this->adminScopes->lacksAuthorityAssignment($request->user())) {
-                if ($request->routeIs('dashboard')) {
+                // Both pages people land on after signing in, so a lapsed role never opens on an error page.
+                if ($request->isMethod('GET') && $request->routeIs('dashboard', 'dashboard.workflow-tasks.index')) {
                     return redirect()->guest(route('authority-context.index'));
                 }
 

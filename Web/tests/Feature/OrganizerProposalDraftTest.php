@@ -1196,4 +1196,17 @@ class OrganizerProposalDraftTest extends TestCase
         $start();
         $this->assertSame(3, Event::count(), 'An old blank draft is left alone.');
     }
+
+    public function test_saving_dates_outside_the_school_year_returns_a_warning(): void
+    {
+        $event = $this->startDraft();
+        $year = $event->schoolYear;
+        $save = fn ($date) => $this->patchJson(route('dashboard.proposal-drafts.save', $event), [
+            'start_date' => $date->toDateString(), 'end_date' => $date->toDateString(),
+        ])->assertOk();
+
+        $save($year->ends_on->copy()->addDay())
+            ->assertJsonPath('readiness.date_warnings.0', fn (string $warning): bool => str_contains($warning, "outside School Year {$year->label}"));
+        $save($year->ends_on)->assertJsonPath('readiness.date_warnings', []);
+    }
 }

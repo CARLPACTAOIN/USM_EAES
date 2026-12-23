@@ -1609,4 +1609,22 @@ class AdminOnboardingTest extends TestCase
 
         return $admin;
     }
+
+    public function test_lapsed_custodian_lands_on_the_role_page_instead_of_an_error(): void
+    {
+        $custodian = User::factory()->create();
+        $custodian->assignRole('Venue Custodian');
+        $custodian->adminAssignments()->create([
+            'role_name' => 'Venue Custodian',
+            'academic_year' => AdminAssignment::YEAR_UNASSIGNED,
+            'status' => AdminAssignment::STATUS_ACTIVE,
+            'term_end' => today()->subDay(),
+        ]);
+
+        $this->actingAs($custodian)->get(route('dashboard.workflow-tasks.index'))
+            ->assertRedirect(route('authority-context.index'));
+        $this->get(route('authority-context.index'))->assertOk()
+            ->assertSee('No active administrative role is assigned to this account.')
+            ->assertSee(route('logout'));
+    }
 }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 use App\Models\Event;
+use App\Services\AttendanceCorrectionService;
 use App\Services\DashboardEventWorkspaceService;
 use App\Services\EventAccessGuard;
 use App\Services\EventCancellationService;
@@ -22,6 +23,7 @@ class EventWorkspaceController extends Controller
         OrganizerChecklistService $checklists,
         EventPermitService $permits,
         EventCancellationService $cancellations,
+        AttendanceCorrectionService $corrections,
     ): View {
         $user = $request->user();
         abort_unless($access->canOpenWorkspace($event, $user), 403);
@@ -42,8 +44,9 @@ class EventWorkspaceController extends Controller
             $organized !== null || $participating !== null => $workspace->actionsFor($event, $user, $participating !== null),
             default => [],
         };
+        $canCorrectAttendance = ! $readOnly && $corrections->scopesFor($event, $user)->isNotEmpty();
         if ($event->isInternal()) {
-            return view('dashboard.events.internal', compact('event', 'actions'));
+            return view('dashboard.events.internal', compact('event', 'actions', 'canCorrectAttendance'));
         }
 
         $checklist = $readOnly || $participating ? [] : $checklists->viewData($event, $user);
@@ -77,6 +80,7 @@ class EventWorkspaceController extends Controller
             'participating' => $participating !== null,
             'isOsa' => $isOsa,
             'readOnly' => $readOnly,
+            'canCorrectAttendance' => $canCorrectAttendance,
             'canAmendVenue' => ! $readOnly && $organized !== null && $permits->canStartVenueAmendment($event, $user),
             'canCancel' => ! $readOnly && $organized !== null && $cancellations->canCancel($event, $user),
             'primaryLabel' => $primaryLabel,

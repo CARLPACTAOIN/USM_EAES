@@ -14,6 +14,7 @@ use App\Services\EventSessionScheduleService;
 use App\Services\OrganizerProposalDraftService;
 use App\Services\ProposalSubmissionOverview;
 use App\Services\VenueAvailabilityService;
+use App\Support\EventDateWarnings;
 use App\Support\EventEvaluationForm;
 use DomainException;
 use Illuminate\Contracts\View\View;
@@ -136,6 +137,6 @@ class OrganizerProposalDraftController extends Controller
         $readiness = $this->guard->readiness($event);
         $checkRoute = $readiness['missing_count'] === 0 && $event->status === Event::STATUS_DRAFT;
 
-        return $readiness + ['route_problems' => $checkRoute ? $this->submissions->reviewRoute($event, $user)['problems'] : []];
+        return $readiness + ['route_problems' => $checkRoute ? $this->submissions->reviewRoute($event, $user)['problems'] : [], 'date_warnings' => EventDateWarnings::for($event)];
     }
 }

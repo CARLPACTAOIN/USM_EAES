@@ -63,6 +63,8 @@ Production recommendation:
 - Run a Redis-compatible server on the configured `REDIS_HOST` and `REDIS_PORT`.
 - Run persistent queue workers for both the `attendance` queue (scanner sync resolution) and the `default` queue: `php artisan queue:work --queue=attendance,default --tries=3`.
 - Run Laravel scheduler every minute.
+- The scheduler runs `eaes:queue-health --alert` every ten minutes. When scans wait more than 30 minutes, jobs fail, or Redis is unreachable, OSA gets one notification a day. Limits are the `EAES_QUEUE_HEALTH_*` settings.
+- The alert needs a running scheduler. Also point an outside uptime monitor at `/up`, so someone is told if the whole server stops.
 
 Local/demo fallback:
 
@@ -116,8 +118,47 @@ EAES_ENABLE_DEV_LOGIN=true
 
 ## Backups And Secrets
 
-- Back up PostgreSQL before demos and before production releases.
-- Back up uploaded proposal documents from Laravel storage.
+- Set `EAES_BACKUP_ENABLED=true` to back up the database and uploaded files every day at 2:00 AM. Set `EAES_BACKUP_PATH` to another disk or a synced folder that only the server administrator can open, because the files contain student records.
+- Backups older than `EAES_BACKUP_KEEP_DAYS` (14) are removed only after a new one succeeds. A failed backup notifies OSA.
+- Set `EAES_POSTGRES_BIN` when `pg_dump` and `pg_restore` are not on the `PATH`, for example `C:\Program Files\PostgreSQL\16\bin`.
+- Run `php artisan eaes:backup` by hand before a demo and before every release.
 - Keep `.env`, Google OAuth secrets, and database credentials out of git.
 - Rotate demo passwords before sharing recordings or screenshots.
 - Re-run `composer audit` after dependency changes.
+
+### Test a restore
+
+Do this before the pilot and once every semester. It uses a separate database, so live data is not touched.
+
+```powershell
+createdb -h 127.0.0.1 -U postgres eaes_restore_test
+pg_restore -h 127.0.0.1 -U postgres --no-owner --exit-on-error -d eaes_restore_test path\to\eventia-YYYYMMDD-HHMMSS.dump
+psql -h 127.0.0.1 -U postgres -d eaes_restore_test -c "select (select count(*) from users) users, (select count(*) from events) events, (select count(*) from attendance_records) attendance"
+dropdb -h 127.0.0.1 -U postgres eaes_restore_test
+```
+
+Compare the counts with the live system. To recover after a failure, restore into a new empty database, unzip the matching `-files.zip` into `storage`, point `.env` to the new database, then run `php artisan migrate` and `php artisan storage:link`.
+
+## Android Release Key
+
+The scanner app must be signed with one permanent key. If the key is lost, installed phones cannot be updated and every scanner must uninstall the app first, which deletes scans that were not uploaded.
+
+1. Create the key once, outside the project folder:
+
+   ```powershell
+   keytool -genkeypair -v -keystore C:\Keys\eventia-release.jks -alias eventia -keyalg RSA -keysize 2048 -validity 10000
+   ```
+
+2. Create `Application/android/key.properties` (ignored by git):
+
+   ```properties
+   storeFile=C:/Keys/eventia-release.jks
+   storePassword=...
+   keyAlias=eventia
+   keyPassword=...
+   ```
+
+3. Keep the `.jks` file and its passwords in two safe places, such as a USM-controlled drive and a password manager. Never commit them.
+4. Add the SHA-1 fingerprint (`keytool -list -v -keystore C:\Keys\eventia-release.jks`) to the Android client in Google Cloud Console, or Google sign-in will fail in the release app.
+5. Build with `flutter build apk --release`. If the build warns that `key.properties` is missing, do not distribute that file.
+6. Phones that have a debug-signed copy must upload all scans, uninstall it, then install the release version.

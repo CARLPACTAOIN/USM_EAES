@@ -226,11 +226,17 @@
             </section>
         @endif
 
-        @if($hasAttendance)
+        @if($hasAttendance || $canCorrectAttendance)
             <section id="attendance" aria-labelledby="attendance-heading" class="card min-w-0 space-y-4 p-4 sm:p-5">
                 <div class="section-head">
-                    <h2 id="attendance-heading">Attendance setup</h2>
+                    <h2 id="attendance-heading">{{ $hasAttendance ? 'Attendance setup' : 'Attendance' }}</h2>
                 </div>
+                @if($canCorrectAttendance)
+                    <div class="flex flex-wrap items-center gap-3">
+                        <a class="btn btn-secondary" href="{{ route('dashboard.events.attendance-corrections', $event) }}">Correct attendance</a>
+                        <p class="text-sm text-(--color-text-secondary)">Add a Time-In or Time-Out that a scanner missed.</p>
+                    </div>
+                @endif
                 @if($actions['canUseAttendanceRules'] ?? false)
                     <livewire:dashboard.event-attendance-rules :event-id="$event->id" :is-participating-workspace="$participating" />
                 @endif

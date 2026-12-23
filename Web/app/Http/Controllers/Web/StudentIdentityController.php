@@ -66,6 +66,15 @@ class StudentIdentityController extends Controller
             : $back->with('success', 'Nothing was changed.');
     }
 
+    public function moveToStaff(Request $request, string $student, StudentProfileService $profiles): RedirectResponse
+    {
+        $student = $this->students()->findOrFail($student);
+        $data = $request->validate(['staff_reason' => ['required', 'string', 'max:1000']], ['staff_reason.required' => 'Enter the reason for this change.']);
+        $profiles->moveToStaff($student, $request->user(), $data['staff_reason']);
+
+        return redirect()->route('dashboard.student-ids')->with('success', "{$student->name} now has a staff account.");
+    }
+
     private function students(): Builder
     {
         return User::query()->where('user_type', 'student');

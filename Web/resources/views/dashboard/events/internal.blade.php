@@ -33,6 +33,9 @@
             <section id="results" class="card space-y-3 p-5">
                 <h2 class="font-semibold">Attendance reports</h2>
                 <div class="flex flex-wrap gap-3">
+                @if($canCorrectAttendance)
+                    <a class="btn btn-secondary" href="{{ route('dashboard.events.attendance-corrections', $event) }}">Correct attendance</a>
+                @endif
                 <a class="btn btn-secondary" href="{{ route('dashboard.events.exports.attendance.pdf', $event) }}">Attendance PDF</a>
                 <a class="btn btn-secondary" href="{{ route('dashboard.events.exports.attendance.excel', $event) }}">Attendance Excel</a>
                 </div>
