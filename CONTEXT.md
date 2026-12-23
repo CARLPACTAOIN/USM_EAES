@@ -117,8 +117,16 @@ The event-specific audience boundary for organizer or participant attendance, sc
 _Avoid_: Event-wide roster, duplicated participant event
 
 **Venue Custodian**:
-The institutional approver responsible for confirming or denying use of a managed venue after the permit path reaches venue-use approval.
+The institutional approver responsible for confirming or denying use of a managed venue after the permit path reaches venue-use approval. OSA assigns Custodians to Buildings; each one reviews proposals for, and maintains, the Spaces in the Buildings in their current custody.
 _Avoid_: Venue owner, reservation clerk
+
+**Building**:
+A place OSA puts in a Venue Custodian's custody, such as CBDEM Building. It may be an outdoor area and may have no college. Only OSA creates, edits, retires, or reactivates Buildings and assigns their Custodians.
+_Avoid_: Facility, venue group
+
+**Space**:
+One separately bookable place in a Building, such as Room 204. It is the `venues` record that events, packets, and permits refer to, and overlap checks are per Space. Written with its Building as "Room 204, CBDEM Building".
+_Avoid_: Sub-venue, unit
 
 **Permit Copy Owner**:
 An actor that must retain an official copy of the approved permit after completion. In the current process, OSA, the Office of Security, and the organizing society are permit copy owners.
@@ -159,3 +167,7 @@ _Avoid_: Workflow progress, task status
 **Signature Flag**:
 A legacy compatibility or export field that represents an approval formerly tracked as a physical signature. New workflow behavior should treat workflow task decisions as the source of truth instead of signature flags.
 _Avoid_: Approval source of truth
+
+**Internal Event**:
+A members-only, attendance-only event that the organizer publishes without a PPA, permit, or evaluation. OSA sees only the number published per organization.
+_Avoid_: Unapproved event, HR event

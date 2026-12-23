@@ -15,7 +15,7 @@ Project facts for checking the rendered web app. The general workflow (which too
 | Maribel de la Cruz (OSA) | Setup pages, approval routes, access and appointments, cross-organization views; the longest sidebar |
 | Janelle Dizon (Society Admin and student) | Organizer flows, Organization group, admin plus Student portal navigation |
 | Lourdes Villanueva (Adviser) | Approver-only navigation, roster verification |
-| Teresita Ramos (Venue Custodian) | Narrowest approver role: Approvals and Notifications only |
+| Teresita Ramos (Venue Custodian) | Narrowest approver role: Approvals, Venue schedule, and Notifications only |
 | Paolo Aquino (student) | Student portal and its bottom tabs |
 
 Check only the personas whose view the change affects.

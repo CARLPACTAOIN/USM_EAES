@@ -52,9 +52,25 @@ That gives OSA 11 items in 5 groups instead of 12 in 3, but daily work sits in t
 
 ### Approvers only (Adviser, Chair, Dean, Chief Security, Custodian)
 
-Approvals · Notifications · Organization (advisers with roster access). Custodians get Notifications too (Q-02 decided 2026-12-08, task P1-06).
+Approvals · Notifications · Organization (advisers with roster access). Custodians get Notifications too (Q-02 decided 2026-12-08, task P1-06) and Venue schedule (owner request, 2026-12-23).
 
 **Status:** Decided (owner, 2026-12-08, Q-03). The outline paper is not final, so the interface uses these labels and the manuscript follows later. Every rename is logged in [MANUSCRIPT-TERMINOLOGY.md](MANUSCRIPT-TERMINOLOGY.md). Renames touch tests that assert labels (`OfficerRosterTest` asserts "My Organizations"); update them in the same task.
+
+### Count badges (2026-12-23)
+
+A badge counts only what the signed-in person must act on, and disappears at zero. Rules live in `SidebarBadgeService`.
+
+| Item | Counts |
+| --- | --- |
+| Home | Everything in "Waiting for you"; Events and Approvals show their share of the same list |
+| Events | Returned proposals, invitations and participant PPAs to complete, missing attendance rules (organization admins) |
+| Approvals | Tasks the person can decide now; for OSA, also paused tasks that need reassignment |
+| Unlinked scans | Pending scans of the officer's own organization |
+| Officer rosters, or Organization when there is no roster list | Submitted rosters and pending change requests (Adviser); rosters returned for changes (outgoing officers) |
+| My profile | 1 while the profile is incomplete or the School Year's organization is unconfirmed |
+| Evaluations | Unanswered evaluations whose window is open |
+
+OSA has no badge on Events, Unlinked scans, or Organizations: those lists are oversight, and other people act on them.
 
 ## 3. Consolidation decisions
 
