@@ -122,15 +122,16 @@ class VenueScreensTest extends TestCase
 
     private function assertNotReachable(callable $action): void
     {
+        // Older Livewire versions throw here; newer ones return the 404 the browser receives.
         try {
-            $action();
+            $response = $action();
         } catch (ModelNotFoundException) {
             $this->addToAssertionCount(1);
 
             return;
         }
 
-        $this->fail('The record should be out of reach.');
+        $response->assertNotFound();
     }
 
     /** @return array{User, AdminAssignment} */
