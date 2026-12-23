@@ -520,7 +520,8 @@ class ProposalWorkflowTaskDecisionTest extends TestCase
 
         $databaseUpdateWasBlocked = false;
         try {
-            DB::table('approval_trails')->where('id', $trail->id)->update(['remarks' => 'Changed directly.']);
+            // Savepoint: PostgreSQL aborts the enclosing transaction when the trigger fires.
+            DB::transaction(fn () => DB::table('approval_trails')->where('id', $trail->id)->update(['remarks' => 'Changed directly.']));
         } catch (QueryException) {
             $databaseUpdateWasBlocked = true;
         }

@@ -576,7 +576,7 @@ class ProposalWorkflowAssignmentResolutionTest extends TestCase
         $submitted = app(EventPermitService::class)->submit($event, $context['secretary']);
 
         $this->assertSame(Event::STATUS_SUBMITTED, $submitted->status);
-        $this->assertSame($snapshots, $submitted->only($snapshotFields));
+        $this->assertSameIgnoringObjectKeyOrder($snapshots, $submitted->only($snapshotFields));
         $tasks = $submitted->workflowRun->tasks()->get()->keyBy('step_key');
         foreach (['head' => $president, 'chair' => $chair, 'dean' => $dean] as $step => $current) {
             $this->assertSame($current->id, $tasks[$step]->assigned_user_id);

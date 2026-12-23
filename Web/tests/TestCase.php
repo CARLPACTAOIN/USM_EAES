@@ -20,4 +20,27 @@ abstract class TestCase extends BaseTestCase
 
         return $user->assignRole(AdminAssignmentService::OSA_ROLE);
     }
+
+    /**
+     * Strict comparison that ignores the key order of associative arrays (JSON
+     * objects) but keeps list order. PostgreSQL jsonb does not preserve object
+     * key order, while SQLite does.
+     */
+    protected function assertSameIgnoringObjectKeyOrder(mixed $expected, mixed $actual, string $message = ''): void
+    {
+        $this->assertSame(self::sortObjectKeys($expected), self::sortObjectKeys($actual), $message);
+    }
+
+    private static function sortObjectKeys(mixed $value): mixed
+    {
+        if (! is_array($value)) {
+            return $value;
+        }
+        $value = array_map(self::sortObjectKeys(...), $value);
+        if (! array_is_list($value)) {
+            ksort($value);
+        }
+
+        return $value;
+    }
 }
