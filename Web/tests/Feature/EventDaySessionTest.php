@@ -275,6 +275,62 @@ class EventDaySessionTest extends TestCase
             ->count());
     }
 
+    public function test_time_out_after_midnight_is_not_an_early_departure(): void
+    {
+        [$event, $scope, $day, $student] = $this->attendanceContext();
+        $day->update(['start_time' => '19:00:00', 'end_time' => '23:30:00']);
+
+        $record = $this->resolveScans($event, $scope, $student, '19:00:00', '+1 day 00:10:00');
+
+        $this->assertSame('present_on_time', $record->society_status);
+        $this->assertFalse((bool) $record->left_early);
+        $this->assertSame('complete', $record->completion_status);
+    }
+
+    public function test_early_time_in_before_midnight_is_on_time(): void
+    {
+        [$event, $scope, $day, $student] = $this->attendanceContext();
+        $day->update(['start_time' => '00:15:00', 'end_time' => '03:00:00']);
+
+        $record = $this->resolveScans($event, $scope, $student, '-1 day 23:40:00', '03:00:00');
+
+        $this->assertSame('present_on_time', $record->society_status);
+        $this->assertSame('complete', $record->completion_status);
+    }
+
+    public function test_real_late_arrival_and_early_departure_near_midnight_are_still_marked(): void
+    {
+        [$event, $scope, $day, $student] = $this->attendanceContext();
+        $day->update(['start_time' => '19:00:00', 'end_time' => '23:30:00']);
+
+        $record = $this->resolveScans($event, $scope, $student, '19:10:00', '23:14:59');
+
+        $this->assertSame('late', $record->society_status);
+        $this->assertTrue((bool) $record->left_early);
+        $this->assertSame('partial', $record->completion_status);
+    }
+
+    public function test_fractions_of_a_second_do_not_make_a_student_late(): void
+    {
+        [$event, $scope, , $student] = $this->attendanceContext();
+
+        $record = $this->resolveScans($event, $scope, $student, '08:00:00.250', '16:45:00');
+
+        $this->assertSame('present_on_time', $record->society_status);
+        $this->assertSame('complete', $record->completion_status);
+    }
+
+    private function resolveScans(Event $event, EventParticipationScope $scope, User $student, string $timeIn, string $timeOut): AttendanceRecord
+    {
+        foreach (['time_in' => $timeIn, 'time_out' => $timeOut] as $type => $time) {
+            RawScan::create($this->rawScanCandidate($event, $scope, 'resolve-'.$type, $student, $type, $time));
+        }
+
+        (new ResolveAttendanceJob($event->id, [$student->id], $scope->id))->handle(app(EventAnalyticsCache::class));
+
+        return AttendanceRecord::query()->where('event_id', $event->id)->where('student_id', $student->id)->sole();
+    }
+
     /** Owner decision O-01 (2026-12-13). */
     public function test_time_out_scanned_before_time_in_is_rejected_and_not_paired(): void
     {

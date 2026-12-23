@@ -199,9 +199,9 @@ class ResolveAttendanceJob implements ShouldQueue
                             $lateCutoffMinutes = $event->lateCutoffMinutesFor($scope);
 
                             if ($timeIn) {
-                                // Compare time portion
-                                $scanTime = Carbon::createFromTimeString($timeIn->format('H:i:s'));
-                                $sessionStartTime = Carbon::createFromTimeString($session->start_time);
+                                // Compare full dates, because a scan window can cross midnight. Whole seconds only.
+                                $scanTime = $timeIn->copy()->startOfSecond();
+                                $sessionStartTime = $sessionSchedules->sessionDateTime($day, $session->start_time);
                                 $diffInMinutes = $sessionStartTime->diffInMinutes($scanTime, false); // Negative if early
 
                                 if ($diffInMinutes <= 0) {
@@ -216,12 +216,11 @@ class ResolveAttendanceJob implements ShouldQueue
                             // 2. Calculate Left-Early anomaly
                             $leftEarly = false;
                             if ($timeOut) {
-                                $scanTimeOut = Carbon::createFromTimeString($timeOut->format('H:i:s'));
-                                $sessionEndTime = Carbon::createFromTimeString($session->end_time);
+                                $sessionEndTime = $sessionSchedules->sessionDateTime($day, $session->end_time);
 
                                 // If they scan out earlier than end_time minus buffer threshold
                                 $cutoffTime = $sessionEndTime->copy()->subMinutes($event->left_early_buffer_min);
-                                if ($scanTimeOut->lt($cutoffTime)) {
+                                if ($timeOut->lt($cutoffTime)) {
                                     $leftEarly = true;
                                 }
                             }
