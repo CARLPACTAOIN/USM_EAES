@@ -55,14 +55,18 @@
                     </p>
                     @if($selectedStatus === 'pending')
                         <p class="text-xs text-(--color-text-secondary)">
-                            Resolution queues attendance processing after the student is linked.
+                            An event is completed once its unlinked scans are resolved or flagged, or {{ $reviewDays }} days after it ends. Scans still pending then can be resolved later.
+                        </p>
+                    @elseif($selectedStatus === 'flagged')
+                        <p class="text-xs text-(--color-text-secondary)">
+                            Flagged scans are not counted as attendance. Unflag a scan to return it to Pending.
                         </p>
                     @endif
                 </div>
             </form>
         </div>
 
-        <div class="overflow-x-auto" wire:loading.delay.class="opacity-60" wire:target="status,search,source,clearFilters,resolveLink,flagLink">
+        <div class="overflow-x-auto" wire:loading.delay.class="opacity-60" wire:target="status,search,source,clearFilters,resolveLink,flagLink,unflagLink">
             <table class="data-table">
                 <thead>
                     <tr>
@@ -72,7 +76,7 @@
                         <th>Organization</th>
                         <th>Scans</th>
                         <th>Status</th>
-                        @if($selectedStatus === 'pending')
+                        @if($selectedStatus !== 'linked')
                             <th class="text-right">Actions</th>
                         @endif
                     </tr>
@@ -208,11 +212,22 @@
                                     </form>
                                 </div>
                             </td>
+                            @elseif($link->status === 'flagged')
+                            <td class="text-right">
+                                <button type="button"
+                                        wire:click="unflagLink('{{ $link->id }}')"
+                                        wire:loading.attr="disabled"
+                                        wire:target="unflagLink('{{ $link->id }}')"
+                                        class="btn btn-sm btn-secondary">
+                                    <span wire:loading.remove wire:target="unflagLink('{{ $link->id }}')">Unflag</span>
+                                    <span wire:loading wire:target="unflagLink('{{ $link->id }}')">Unflagging...</span>
+                                </button>
+                            </td>
                             @endif
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="{{ $selectedStatus === 'pending' ? 7 : 6 }}">
+                            <td colspan="{{ $selectedStatus === 'linked' ? 6 : 7 }}">
                                 <div class="empty-state py-8">
                                     <svg class="empty-state-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                                     <p class="empty-state-title">No {{ strtolower($statusLabels[$selectedStatus]) }} scans</p>
@@ -221,7 +236,7 @@
                                     @endif
                                     <p class="empty-state-description">{{ match ($selectedStatus) {
                                         'linked' => 'Scans appear here after an administrator links them to a student.',
-                                        'flagged' => 'Scans appear here after an administrator flags them for review.',
+                                        'flagged' => 'Scans appear here after an administrator flags them as not belonging to a participant.',
                                         default => 'Scans appear here when Eventia cannot link them to a student.',
                                     } }}</p>
                                 </div>

@@ -97,9 +97,25 @@ class AttendanceSyncPersistenceService
     private function createPendingStudentLinks(Event $event, EventParticipationScope $scope, Collection $persistedCandidates): void
     {
         $timestamp = now();
-        $pendingLinks = $persistedCandidates
+        $unlinkedScans = $persistedCandidates
             ->filter(fn (array $scan): bool => $scan['student_id'] === null)
-            ->unique('qr_code_value')
+            ->unique('qr_code_value');
+
+        if ($unlinkedScans->isEmpty()) {
+            return;
+        }
+
+        // A code already flagged for this scope keeps that decision when it is scanned again.
+        $flaggedValues = DB::table('pending_student_links')
+            ->where('event_id', $event->id)
+            ->where('event_participation_scope_id', $scope->id)
+            ->where('status', 'flagged')
+            ->whereIn('qr_code_value', $unlinkedScans->pluck('qr_code_value')->all())
+            ->pluck('qr_code_value')
+            ->all();
+
+        $pendingLinks = $unlinkedScans
+            ->reject(fn (array $scan): bool => in_array($scan['qr_code_value'], $flaggedValues, true))
             ->map(fn (array $scan): array => [
                 'id' => (string) Str::uuid(),
                 'event_id' => $event->id,

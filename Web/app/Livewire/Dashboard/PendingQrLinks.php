@@ -216,6 +216,63 @@ class PendingQrLinks extends Component
         $this->dispatch('pending-qr-link-flagged', id: $linkId);
     }
 
+    public function unflagLink(string $linkId): void
+    {
+        $this->resetFeedback();
+
+        $this->authorizePendingLinkAccess(
+            PendingStudentLink::with(['participationScope', 'organization'])->findOrFail($linkId),
+            auth()->user(),
+        );
+
+        $this->errorNotice = DB::transaction(function () use ($linkId): ?string {
+            $link = PendingStudentLink::lockForUpdate()->findOrFail($linkId);
+
+            if ($link->status !== 'flagged') {
+                return 'Only flagged scans can be unflagged.';
+            }
+
+            // Only one pending row is allowed per code, event, and participation scope.
+            $alreadyPending = PendingStudentLink::where('event_id', $link->event_id)
+                ->where('event_participation_scope_id', $link->event_participation_scope_id)
+                ->where('qr_code_value', $link->qr_code_value)
+                ->where('status', 'pending')
+                ->exists();
+            if ($alreadyPending) {
+                return 'This QR code is already in Pending for this event.';
+            }
+
+            AuditLog::create([
+                'target_id' => $link->id,
+                'admin_id' => auth()->id(),
+                'action' => 'unflag-pending-student-link',
+                'details' => [
+                    'event_id' => $link->event_id,
+                    'qr_code_value' => $link->qr_code_value,
+                    'organization_id' => $link->organization_id,
+                    'event_participation_scope_id' => $link->event_participation_scope_id,
+                    'reason' => 'Flag removed for another review.',
+                    'previous_flag_reason' => $link->notes,
+                    'previously_flagged_by' => $link->flagged_by,
+                    'outcome' => 'pending',
+                ],
+            ]);
+
+            $link->update([
+                'status' => 'pending',
+                'flagged_by' => null,
+                'flagged_at' => null,
+                'notes' => null,
+            ]);
+
+            return null;
+        });
+
+        if ($this->errorNotice === null) {
+            $this->notice = 'Scan returned to Pending.';
+        }
+    }
+
     public function render()
     {
         $this->authorizeDashboardAccess();
@@ -226,6 +283,7 @@ class PendingQrLinks extends Component
             'pendingLinks' => $this->query($status === 'linked' ? 'resolved' : $status)->paginate(15),
             'selectedStatus' => $status,
             'statusLabels' => self::STATUS_LABELS,
+            'reviewDays' => (int) config('services.eaes.unlinked_scan_review_days', 14),
         ]);
     }
 

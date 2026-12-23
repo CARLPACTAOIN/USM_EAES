@@ -62,6 +62,7 @@ return [
         'scan_early_checkin_buffer_min' => (int) env('EAES_SCAN_EARLY_CHECKIN_BUFFER_MIN', 60),
         'checkout_grace_period_min' => (int) env('EAES_CHECKOUT_GRACE_PERIOD_MIN', 60),
         'sync_grace_period_hours' => (int) env('EAES_SYNC_GRACE_PERIOD_HOURS', 72),
+        'unlinked_scan_review_days' => (int) env('EAES_UNLINKED_SCAN_REVIEW_DAYS', 14),
         'redis_unavailable_retry_after' => (int) env('EAES_REDIS_UNAVAILABLE_RETRY_AFTER', 30),
         'queue_health' => [
             'max_queue_depth' => (int) env('EAES_QUEUE_HEALTH_MAX_QUEUE_DEPTH', 10000),

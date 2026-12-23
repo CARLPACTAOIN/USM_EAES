@@ -123,7 +123,7 @@ class EventLifecycleService
 
         $this->expirePastDueScannerSessions($event, $now);
 
-        if (! $this->completionRequirementsSatisfied($event)) {
+        if (! $this->completionRequirementsSatisfied($event, $now)) {
             return self::PHASE_PROCESSING;
         }
 
@@ -200,15 +200,18 @@ class EventLifecycleService
         return $finalEnd?->copy()->addHours((int) config('services.eaes.sync_grace_period_hours', 72));
     }
 
-    public function completionRequirementsSatisfied(Event $event): bool
+    /** When scans that nobody linked or flagged stop holding the event open. They can still be linked later. */
+    public function unlinkedScanReviewEndsAt(Event $event): ?Carbon
     {
-        $pendingLinks = PendingStudentLink::where('event_id', $event->id)
-            ->where('status', 'pending')
-            ->exists();
+        [, $finalEnd] = $this->eventBounds($event);
 
-        $unresolvedScans = RawScan::where('event_id', $event->id)
-            ->whereNull('student_id')
-            ->exists();
+        return $finalEnd?->copy()->addDays((int) config('services.eaes.unlinked_scan_review_days', 14));
+    }
+
+    public function completionRequirementsSatisfied(Event $event, ?Carbon $now = null): bool
+    {
+        $reviewEndsAt = $this->unlinkedScanReviewEndsAt($event);
+        $reviewOpen = ! $reviewEndsAt || ($now ?? now())->lt($reviewEndsAt);
 
         $unprocessedScans = RawScan::where('event_id', $event->id)
             ->whereNotNull('student_id')
@@ -219,7 +222,22 @@ class EventLifecycleService
             ->where('status', ScannerSession::STATUS_ACTIVE)
             ->exists();
 
-        return ! $pendingLinks && ! $unresolvedScans && ! $unprocessedScans && ! $activeSessions;
+        return ! $unprocessedScans && ! $activeSessions && ! ($reviewOpen && $this->hasUndecidedScans($event));
+    }
+
+    /** Unlinked scans that are neither linked to a student nor flagged as not belonging to one. */
+    private function hasUndecidedScans(Event $event): bool
+    {
+        return PendingStudentLink::where('event_id', $event->id)->where('status', 'pending')->exists()
+            || RawScan::where('event_id', $event->id)
+                ->whereNull('student_id')
+                ->whereNotExists(fn ($flagged) => $flagged->from('pending_student_links')
+                    ->whereColumn('pending_student_links.event_id', 'raw_scans.event_id')
+                    ->whereColumn('pending_student_links.qr_code_value', 'raw_scans.qr_code_value')
+                    ->where('pending_student_links.status', 'flagged')
+                    ->where(fn ($scope) => $scope->whereNull('pending_student_links.event_participation_scope_id')
+                        ->orWhereColumn('pending_student_links.event_participation_scope_id', 'raw_scans.event_participation_scope_id')))
+                ->exists();
     }
 
     private function isWithinAnyEventDay(Collection $days, Carbon $now): bool
