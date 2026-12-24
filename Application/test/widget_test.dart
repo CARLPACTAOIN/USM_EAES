@@ -154,7 +154,7 @@ void main() {
     );
 
     expect(find.text('Eventia'), findsOneWidget);
-    expect(find.text('SCANNER'), findsOneWidget);
+    expect(find.text('Scanner'), findsOneWidget);
     expect(find.text('Sign in with Google'), findsOneWidget);
   });
 
@@ -308,6 +308,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('View hydrated roster'), findsOneWidget);
+    await tester.ensureVisible(find.text('View hydrated roster'));
     await tester.tap(find.text('View hydrated roster'));
     await tester.pumpAndSettle();
 

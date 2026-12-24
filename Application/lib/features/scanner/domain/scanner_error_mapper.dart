@@ -173,7 +173,8 @@ class ScannerErrorMapper {
 
     if (status == 429 || status == 503) {
       return MappedScannerError(
-        message: 'The server is busy. Your scans remain saved and will retry shortly.',
+        message:
+            'The server is busy. Your scans remain saved and will retry shortly.',
         category: ScannerErrorCategory.serverError,
         technicalDetails: technical,
       );

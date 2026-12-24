@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../../config/app_colors.dart';
+import '../../../../ui/components.dart';
 import '../../domain/roster_student.dart';
 import '../scanner_controller.dart';
 
@@ -117,150 +118,125 @@ class _HydratedRosterScreenState extends State<HydratedRosterScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    final isDark = c.isDark;
-
-    return Container(
-      decoration: BoxDecoration(
-        gradient: RadialGradient(
-          center: const Alignment(0.0, -0.6),
-          radius: 1.4,
-          colors: [c.gradientStart, c.gradientMid, c.gradientEnd],
-          stops: const [0.0, 0.45, 1.0],
-        ),
+    return Scaffold(
+      appBar: EventiaAppBar(
+        title: const Text('Hydrated roster'),
+        actions: [
+          IconButton(
+            tooltip: widget.controller.busy
+                ? 'Refreshing roster'
+                : 'Refresh roster',
+            onPressed: widget.controller.busy ? null : _refreshRoster,
+            icon: widget.controller.busy
+                ? const ButtonSpinner(color: Colors.white)
+                : const Icon(Icons.refresh_rounded),
+          ),
+        ],
       ),
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          foregroundColor: isDark ? Colors.white : AppColors.brandGreenDark,
-          titleTextStyle: TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            color: isDark ? Colors.white : AppColors.brandGreenDark,
-          ),
-          title: const Text('Hydrated roster'),
-          actions: [
-            IconButton(
-              tooltip: widget.controller.busy
-                  ? 'Refreshing roster'
-                  : 'Refresh roster',
-              onPressed: widget.controller.busy ? null : _refreshRoster,
-              icon: widget.controller.busy
-                  ? const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.refresh_rounded),
-            ),
-          ],
-        ),
-        body: SafeArea(
-          top: false,
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _RosterHeader(controller: widget.controller),
-                    const SizedBox(height: 14),
-                    TextField(
-                      controller: _searchController,
-                      onChanged: _onSearchChanged,
-                      textInputAction: TextInputAction.search,
-                      decoration: InputDecoration(
-                        labelText: 'Search hydrated roster',
-                        prefixIcon: const Icon(Icons.search_rounded),
-                        suffixIcon: _query.trim().isEmpty
-                            ? null
-                            : IconButton(
-                                tooltip: 'Clear search',
-                                onPressed: () {
-                                  _searchController.clear();
-                                  _onSearchChanged('');
-                                },
-                                icon: const Icon(Icons.close_rounded),
-                              ),
-                        filled: true,
-                        fillColor: c.inputFill,
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide(color: c.inputBorder),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide(
-                            color: c.inputBorderFocused,
-                            width: 1.5,
-                          ),
-                        ),
-                      ),
+      body: SafeArea(
+        top: false,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _RosterHeader(controller: widget.controller),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: _searchController,
+                    onChanged: _onSearchChanged,
+                    textInputAction: TextInputAction.search,
+                    decoration: InputDecoration(
+                      labelText: 'Search hydrated roster',
+                      prefixIcon: const Icon(Icons.search_rounded),
+                      suffixIcon: _query.trim().isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: 'Clear search',
+                              onPressed: () {
+                                _searchController.clear();
+                                _onSearchChanged('');
+                              },
+                              icon: const Icon(Icons.close_rounded),
+                            ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              Expanded(child: _buildRosterBody(context)),
-            ],
-          ),
+            ),
+            Expanded(child: _buildRosterBody(context)),
+          ],
         ),
       ),
     );
   }
 
   Widget _buildRosterBody(BuildContext context) {
-    final c = AppColors.of(context);
+    if (_loading) return const Center(child: CircularProgressIndicator());
 
-    if (_loading) {
-      return Center(
-        child: CircularProgressIndicator(
-          color: c.isDark ? AppColors.usmGold : AppColors.brandGreen,
+    if (widget.controller.rosterCount == 0) {
+      return _scrollable(
+        EmptyState(
+          icon: Icons.cloud_download_outlined,
+          title: 'Roster not downloaded',
+          message: 'Hydrate the participant roster before offline scanning.',
+          action: FilledButton.icon(
+            onPressed: widget.controller.busy ? null : _refreshRoster,
+            icon: const Icon(Icons.download_rounded, size: 20),
+            label: Text(
+              widget.controller.busy ? 'Downloading...' : 'Hydrate Roster',
+            ),
+          ),
         ),
       );
     }
 
-    if (widget.controller.rosterCount == 0) {
-      return _RosterEmptyState(
-        icon: Icons.cloud_download_outlined,
-        title: 'Roster not downloaded',
-        message: 'Hydrate the participant roster before offline scanning.',
-        actionLabel: widget.controller.busy
-            ? 'Downloading...'
-            : 'Hydrate Roster',
-        onAction: widget.controller.busy ? null : _refreshRoster,
-      );
-    }
-
     if (_students.isEmpty) {
-      return const _RosterEmptyState(
-        icon: Icons.manage_search_rounded,
-        title: 'No matching students',
-        message: 'Try a different name, program, or student ID number.',
+      return _scrollable(
+        const EmptyState(
+          icon: Icons.manage_search_rounded,
+          title: 'No matching students',
+          message: 'Try a different name, program, or student ID number.',
+        ),
       );
     }
 
     return RefreshIndicator(
       onRefresh: _refreshRoster,
-      child: ListView.builder(
+      child: CustomScrollView(
         controller: _scrollController,
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-        itemCount: _students.length + (_loadingMore ? 1 : 0),
-        itemBuilder: (context, index) {
-          if (index >= _students.length) {
-            return const Padding(
-              padding: EdgeInsets.symmetric(vertical: 18),
-              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-            );
-          }
-
-          return _RosterStudentRow(student: _students[index]);
-        },
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+            sliver: DecoratedSliver(
+              decoration: EventiaCard.decoration(AppColors.of(context)),
+              sliver: SliverList.separated(
+                itemCount: _students.length,
+                separatorBuilder: (_, _) => const Divider(),
+                itemBuilder: (context, index) =>
+                    _RosterStudentRow(student: _students[index]),
+              ),
+            ),
+          ),
+          if (_loadingMore)
+            const SliverPadding(
+              padding: EdgeInsets.only(bottom: 24),
+              sliver: SliverToBoxAdapter(
+                child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+              ),
+            ),
+        ],
       ),
     );
   }
+
+  Widget _scrollable(Widget child) => ListView(
+    physics: const AlwaysScrollableScrollPhysics(),
+    children: [child],
+  );
 }
 
 class _RosterHeader extends StatelessWidget {
@@ -276,65 +252,19 @@ class _RosterHeader extends StatelessWidget {
         ? '1 hydrated student'
         : '${controller.rosterCount} hydrated students';
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: c.panel,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: c.panelBorder),
-        boxShadow: [
-          BoxShadow(
-            color: c.softShadow,
-            blurRadius: 18,
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: c.brandWash,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Icon(
-              Icons.groups_2_rounded,
-              color: c.isDark ? AppColors.usmGold : AppColors.brandGreen,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  rosterLabel,
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: c.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  scope,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 12,
-                    height: 1.35,
-                    color: c.onSurfaceMuted,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+    final text = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(rosterLabel, style: text.headlineSmall),
+        const SizedBox(height: 2),
+        Text(
+          scope,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: text.bodyMedium?.copyWith(color: c.inkSoft),
+        ),
+      ],
     );
   }
 }
@@ -353,126 +283,27 @@ class _RosterStudentRow extends StatelessWidget {
         student.studentIdNumber!,
     ];
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: c.panel,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: c.panelBorder),
-      ),
-      child: Row(
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: c.goldWash,
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: Icon(
-              Icons.person_outline_rounded,
-              color: c.isDark ? AppColors.usmGold : AppColors.brandGreen,
-            ),
+          Text(
+            student.name,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: text.titleSmall,
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  student.name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                    height: 1.25,
-                    color: c.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  meta.isEmpty ? 'No program listed' : meta.join(' - '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 12,
-                    color: c.onSurfaceMuted,
-                  ),
-                ),
-              ],
-            ),
+          const SizedBox(height: 2),
+          Text(
+            meta.isEmpty ? 'No program listed' : meta.join(' - '),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: text.bodySmall?.copyWith(color: c.inkSoft),
           ),
         ],
       ),
-    );
-  }
-}
-
-class _RosterEmptyState extends StatelessWidget {
-  const _RosterEmptyState({
-    required this.icon,
-    required this.title,
-    required this.message,
-    this.actionLabel,
-    this.onAction,
-  });
-
-  final IconData icon;
-  final String title;
-  final String message;
-  final String? actionLabel;
-  final VoidCallback? onAction;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(32, 56, 32, 24),
-      physics: const AlwaysScrollableScrollPhysics(),
-      children: [
-        Icon(
-          icon,
-          size: 48,
-          color: c.isDark ? AppColors.usmGold : AppColors.brandGreen,
-        ),
-        const SizedBox(height: 16),
-        Text(
-          title,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            color: c.onSurface,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          message,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 13,
-            height: 1.45,
-            color: c.onSurfaceMuted,
-          ),
-        ),
-        if (actionLabel != null) ...[
-          const SizedBox(height: 20),
-          Center(
-            child: FilledButton.icon(
-              onPressed: onAction,
-              icon: const Icon(Icons.download_rounded),
-              label: Text(actionLabel!),
-            ),
-          ),
-        ],
-      ],
     );
   }
 }

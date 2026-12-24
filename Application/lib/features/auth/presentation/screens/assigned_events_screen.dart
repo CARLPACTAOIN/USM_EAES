@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../../config/app_colors.dart';
-import '../../../../config/theme_provider.dart';
+import '../../../../ui/brand.dart';
+import '../../../../ui/components.dart';
 import '../../../scanner/presentation/scanner_controller.dart';
 import '../../../scanner/presentation/scanner_home_screen.dart';
 import '../../domain/scanner_assignment.dart';
 import '../auth_controller.dart';
 
-class AssignedEventsScreen extends StatefulWidget {
+/// Home screen: the active scanner session, then the other assigned events.
+class AssignedEventsScreen extends StatelessWidget {
   const AssignedEventsScreen({
     super.key,
     required this.authController,
@@ -19,185 +20,88 @@ class AssignedEventsScreen extends StatefulWidget {
   final ScannerController scannerController;
 
   @override
-  State<AssignedEventsScreen> createState() => _AssignedEventsScreenState();
-}
-
-class _AssignedEventsScreenState extends State<AssignedEventsScreen>
-    with SingleTickerProviderStateMixin {
-  // --- Brand tokens (mode-invariant accents are in AppColors) ---------------
-
-  late final AnimationController _entranceController;
-  late final Animation<double> _headerOpacity;
-  late final Animation<double> _listSlide;
-  late final Animation<double> _listOpacity;
-
-  @override
-  void initState() {
-    super.initState();
-    _entranceController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 900),
-    );
-    _headerOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _entranceController,
-        curve: const Interval(0.0, 0.4, curve: Curves.easeOut),
-      ),
-    );
-    _listSlide = Tween<double>(begin: 30.0, end: 0.0).animate(
-      CurvedAnimation(
-        parent: _entranceController,
-        curve: const Interval(0.15, 0.7, curve: Curves.easeOutCubic),
-      ),
-    );
-    _listOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _entranceController,
-        curve: const Interval(0.15, 0.6, curve: Curves.easeOut),
-      ),
-    );
-    _entranceController.forward();
-  }
-
-  @override
-  void dispose() {
-    _entranceController.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final text = Theme.of(context).textTheme;
     final c = AppColors.of(context);
-    SystemChrome.setSystemUIOverlayStyle(
-      SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
-        statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
-      ),
-    );
+    final busy = authController.busy;
 
     return Scaffold(
-      extendBodyBehindAppBar: true,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        foregroundColor: isDark ? Colors.white : AppColors.brandGreenDark,
-        titleTextStyle: TextStyle(
-          fontFamily: 'Inter',
-          fontSize: 18,
-          fontWeight: FontWeight.w700,
-          color: isDark ? Colors.white : AppColors.brandGreenDark,
-        ),
-        title: Row(
+      appBar: EventiaAppBar(
+        title: const Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.event_note_rounded,
-              size: 20,
-              color: AppColors.usmGold.withValues(alpha: 0.80),
-            ),
-            const SizedBox(width: 10),
-            const Flexible(
-              child: Text(
-                'Assigned Events',
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
+            EventiaMarkTile(),
+            SizedBox(width: 10),
+            Flexible(child: Text('Eventia', overflow: TextOverflow.ellipsis)),
           ],
         ),
         actions: [
           IconButton(
             tooltip: 'Refresh assignments',
-            onPressed: widget.authController.busy
-                ? null
-                : () => widget.authController.refreshAssignments(),
+            onPressed: busy ? null : authController.refreshAssignments,
             icon: const Icon(Icons.refresh_rounded),
           ),
+          const ThemeToggleButton(),
           IconButton(
             tooltip: 'Sign out',
-            onPressed: widget.authController.busy
-                ? null
-                : widget.authController.signOut,
+            onPressed: busy ? null : authController.signOut,
             icon: const Icon(Icons.logout_rounded),
           ),
-          _ThemeToggleButton(),
-          const SizedBox(width: 4),
         ],
       ),
-      body: Builder(
-        builder: (context) {
-          return Container(
-            width: double.infinity,
-            height: double.infinity,
-            decoration: BoxDecoration(
-              gradient: RadialGradient(
-                center: const Alignment(0.0, -0.6),
-                radius: 1.4,
-                colors: [c.gradientStart, c.gradientMid, c.gradientEnd],
-                stops: const [0.0, 0.45, 1.0],
-              ),
-            ),
-            child: AnimatedBuilder(
-              animation: _entranceController,
-              builder: (context, _) => RefreshIndicator(
-                onRefresh: widget.authController.refreshAssignments,
-                color: AppColors.usmGold,
-                child: ListView(
-                  padding: EdgeInsets.fromLTRB(
-                    16,
-                    MediaQuery.of(context).padding.top + kToolbarHeight + 8,
-                    16,
-                    32,
-                  ),
+      body: RefreshIndicator(
+        onRefresh: authController.refreshAssignments,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 24, 16, 32),
+          children: [
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Header
-                    Opacity(
-                      opacity: _headerOpacity.value,
-                      child: _buildHeader(context),
+                    Text('Assigned events', style: text.headlineMedium),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Events you can scan attendance for.',
+                      style: text.bodyLarge?.copyWith(color: c.inkSoft),
                     ),
-                    const SizedBox(height: 16),
-                    // Content
-                    Opacity(
-                      opacity: _listOpacity.value,
-                      child: Transform.translate(
-                        offset: Offset(0, _listSlide.value),
-                        child: _buildContent(context),
-                      ),
-                    ),
+                    const SizedBox(height: 20),
+                    ..._messages(),
+                    ..._content(context),
                   ],
                 ),
               ),
             ),
-          );
-        },
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildHeader(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (widget.authController.statusMessage != null)
-          _GlassBanner(
-            icon: Icons.info_outline_rounded,
-            message: widget.authController.statusMessage!,
-            color: AppColors.accentGreen,
-          ),
-        if (widget.authController.errorMessage != null)
-          _GlassBanner(
-            icon: Icons.wifi_off_rounded,
-            message: widget.authController.errorMessage!,
-            color: AppColors.errorRedLight,
-            isError: true,
-          ),
-      ],
-    );
-  }
+  List<Widget> _messages() => [
+    if (authController.statusMessage != null) ...[
+      Notice(
+        tone: Tone.success,
+        icon: Icons.info_outline_rounded,
+        title: authController.statusMessage!,
+      ),
+      const SizedBox(height: 12),
+    ],
+    if (authController.errorMessage != null) ...[
+      Notice(
+        tone: Tone.danger,
+        icon: Icons.error_outline_rounded,
+        title: authController.errorMessage!,
+      ),
+      const SizedBox(height: 12),
+    ],
+  ];
 
-  Widget _buildContent(BuildContext context) {
-    final activeSession = widget.scannerController.session;
-    final assignmentsToShow = widget.authController.assignments.where((a) {
+  List<Widget> _content(BuildContext context) {
+    final activeSession = scannerController.session;
+    final assignmentsToShow = authController.assignments.where((a) {
       if (activeSession == null) return true;
       if (a.id == activeSession.assignmentId) return false;
       if (a.eventId == activeSession.eventId &&
@@ -208,52 +112,53 @@ class _AssignedEventsScreenState extends State<AssignedEventsScreen>
       return true;
     }).toList();
 
-    return Column(
-      children: [
-        if (widget.scannerController.hasSession) ...[
-          _ActiveSessionCard(
-            title:
-                widget.scannerController.eventTitle ?? 'Active scanner event',
-            onOpen: () => _openScanner(context),
-          ),
-          const SizedBox(height: 16),
-        ],
-        if (assignmentsToShow.isEmpty && !widget.scannerController.hasSession)
-          const _EmptyAssignmentsState()
-        else if (assignmentsToShow.isNotEmpty)
-          ...assignmentsToShow.map(
-            (assignment) => Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: _AssignmentCard(
-                assignment: assignment,
-                busy: widget.authController.busy,
-                onActivate: () async {
-                  final activated = await widget.authController
-                      .activateAssignment(assignment, widget.scannerController);
-                  if (activated && context.mounted) {
-                    _openScanner(context);
-                  }
-                },
-              ),
-            ),
-          ),
+    return [
+      if (scannerController.hasSession) ...[
+        _ActiveSessionCard(
+          title: scannerController.eventTitle ?? 'Active scanner event',
+          onOpen: () => _openScanner(context),
+        ),
+        const SizedBox(height: 16),
       ],
-    );
+      if (assignmentsToShow.isEmpty && !scannerController.hasSession)
+        const EventiaCard(
+          padding: EdgeInsets.zero,
+          child: EmptyState(
+            icon: Icons.assignment_ind_outlined,
+            title: 'No scanner assignments',
+            message:
+                'You are signed in, but no admin has assigned this account as a scanner for an active event.',
+          ),
+        ),
+      for (final assignment in assignmentsToShow) ...[
+        _AssignmentCard(
+          assignment: assignment,
+          busy: authController.busy,
+          onActivate: () async {
+            final activated = await authController.activateAssignment(
+              assignment,
+              scannerController,
+            );
+            if (activated && context.mounted) {
+              _openScanner(context);
+            }
+          },
+        ),
+        const SizedBox(height: 12),
+      ],
+    ];
   }
 
   void _openScanner(BuildContext context) {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => ScannerHomeScreen(controller: widget.scannerController),
+        builder: (_) => ScannerHomeScreen(controller: scannerController),
       ),
     );
   }
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-//  Active Session Card
-// ═══════════════════════════════════════════════════════════════════════════════
-
+/// Canopy panel with the gold action, as the web uses for the next thing to do.
 class _ActiveSessionCard extends StatelessWidget {
   const _ActiveSessionCard({required this.title, required this.onOpen});
 
@@ -262,96 +167,37 @@ class _ActiveSessionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final c = AppColors.of(context);
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [AppColors.brandGreen, const Color(0xFF1E6B54)],
-        ),
-        border: Border.all(
-          color: AppColors.usmGold.withValues(alpha: 0.25),
-          width: 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.brandGreen.withValues(alpha: 0.40),
-            blurRadius: 20,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        color: AppColors.canopy,
+        borderRadius: BorderRadius.circular(8),
+        border: c.isDark ? Border.all(color: AppColors.canopyLine) : null,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppColors.usmGold,
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.usmGold.withValues(alpha: 0.5),
-                      blurRadius: 6,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                'ACTIVE SESSION',
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.usmGold,
-                  letterSpacing: 1.2,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
           Text(
             title,
-            maxLines: 2,
+            maxLines: 3,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 17,
-              fontWeight: FontWeight.w700,
-              color: Colors.white,
-            ),
+            style: text.headlineSmall?.copyWith(color: Colors.white),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           Text(
             'Scanner session is active on this device.',
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 12,
-              color: Colors.white.withValues(alpha: 0.60),
-            ),
+            style: text.bodyMedium?.copyWith(color: AppColors.onCanopySoft),
           ),
-          const SizedBox(height: 14),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: onOpen,
-              icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
-              label: const Text('Open scanner'),
-              style: FilledButton.styleFrom(
-                backgroundColor: Colors.white.withValues(alpha: 0.15),
-                foregroundColor: Colors.white,
-                minimumSize: const Size(0, 46),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  side: BorderSide(color: Colors.white.withValues(alpha: 0.20)),
-                ),
-              ),
+          const SizedBox(height: 18),
+          FilledButton.icon(
+            onPressed: onOpen,
+            icon: const Icon(Icons.qr_code_scanner_rounded, size: 20),
+            label: const Text('Open scanner'),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.gold,
+              foregroundColor: AppColors.ink900,
             ),
           ),
         ],
@@ -359,10 +205,6 @@ class _ActiveSessionCard extends StatelessWidget {
     );
   }
 }
-
-// ═══════════════════════════════════════════════════════════════════════════════
-//  Assignment Card (glassmorphic)
-// ═══════════════════════════════════════════════════════════════════════════════
 
 class _AssignmentCard extends StatelessWidget {
   const _AssignmentCard({
@@ -385,174 +227,76 @@ class _AssignmentCard extends StatelessWidget {
     final isBlockedByActiveSession =
         assignment.activationState == 'blocked_active_session';
     final c = AppColors.of(context);
+    final text = Theme.of(context).textTheme;
+    final label = assignment.label;
 
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        color: c.isDark ? c.panel : null,
-        gradient: c.isDark
-            ? null
-            : LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  c.brandWash,
-                  Colors.white,
-                  canActivate
-                      ? c.goldWash.withValues(alpha: 0.58)
-                      : c.blueWash.withValues(alpha: 0.52),
-                ],
-                stops: const [0.0, 0.52, 1.0],
-              ),
-        border: Border.all(
-          color: c.isDark
-              ? c.panelBorder
-              : (canActivate
-                    ? AppColors.usmGold.withValues(alpha: 0.36)
-                    : AppColors.accentBlue.withValues(alpha: 0.22)),
-          width: 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: c.softShadow,
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+    return EventiaCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (!c.isDark) ...[
-            Container(
-              height: 4,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(999),
-                gradient: LinearGradient(
-                  colors: [
-                    AppColors.brandGreen,
-                    AppColors.usmGold,
-                    canActivate ? AppColors.accentGreen : AppColors.accentBlue,
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-          ],
-          _AssignmentHeader(
-            assignment: assignment,
-            statusLabel: _labelForStatus(assignment),
-            canActivate: canActivate,
+          StatusTag(
+            sentenceCase(_labelForStatus(assignment)),
+            tone: canActivate
+                ? Tone.success
+                : isBlockedByActiveSession
+                ? Tone.warning
+                : Tone.neutral,
           ),
-          const SizedBox(height: 12),
-          // Divider
-          Container(
-            height: 1,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [Colors.transparent, c.divider, Colors.transparent],
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Text(
-            assignment.label == null || assignment.label!.isEmpty
-                ? 'Event scanner'
-                : assignment.label!,
+            assignment.eventTitle,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: text.titleLarge,
+          ),
+          const SizedBox(height: 2),
+          Text(
+            assignment.organizationAcronym ??
+                assignment.organizationName ??
+                'USM event',
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 13,
-              color: c.onSurfaceMuted,
-            ),
+            style: text.bodyMedium?.copyWith(color: c.inkSoft),
           ),
-          if (assignment.participationScopeName != null) ...[
-            const SizedBox(height: 4),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  Icons.groups_rounded,
-                  size: 14,
-                  color: AppColors.usmGold.withValues(alpha: 0.70),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    'Scope: ${assignment.participationScopeName}',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.usmGold.withValues(alpha: 0.70),
-                    ),
-                  ),
-                ),
-              ],
+          const SizedBox(height: 14),
+          const Divider(),
+          const SizedBox(height: 12),
+          if (assignment.eventTimeRangeLabel != null)
+            _Fact(
+              icon: Icons.schedule_rounded,
+              text: assignment.eventTimeRangeLabel!,
             ),
-          ],
-          if (assignment.eventTimeRangeLabel != null) ...[
-            const SizedBox(height: 6),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  Icons.schedule_rounded,
-                  size: 14,
-                  color: AppColors.usmGold.withValues(alpha: 0.75),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    assignment.eventTimeRangeLabel!,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: c.onSurface,
-                    ),
-                  ),
-                ),
-              ],
+          if (assignment.participationScopeName != null)
+            _Fact(
+              icon: Icons.groups_outlined,
+              text: 'Scope: ${assignment.participationScopeName}',
             ),
-          ],
+          _Fact(
+            icon: Icons.badge_outlined,
+            text: label == null || label.isEmpty ? 'Event scanner' : label,
+          ),
           const SizedBox(height: 4),
           Text(
             _helperText(assignment),
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 11,
-              color: c.onSurfaceMuted.withValues(alpha: c.isDark ? 0.65 : 0.9),
-              height: 1.4,
-            ),
+            style: text.bodySmall?.copyWith(color: c.inkSoft),
           ),
           const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: canActivate && !busy ? onActivate : null,
-              icon: Icon(
-                canActivate && !isResume
-                    ? Icons.play_arrow_rounded
-                    : isResume
-                    ? Icons.replay_rounded
-                    : Icons.lock_outline_rounded,
-                size: 18,
-              ),
-              label: Text(
-                canActivate
-                    ? (isResume ? 'Resume scanner' : 'Activate event')
-                    : (isBlockedByActiveSession
-                          ? 'Admin revoke needed'
-                          : 'Activation blocked'),
-              ),
-              style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+          FilledButton.icon(
+            onPressed: canActivate && !busy ? onActivate : null,
+            icon: Icon(
+              !canActivate
+                  ? Icons.lock_outline_rounded
+                  : isResume
+                  ? Icons.replay_rounded
+                  : Icons.play_arrow_rounded,
+              size: 20,
+            ),
+            label: Text(
+              canActivate
+                  ? (isResume ? 'Resume scanner' : 'Activate event')
+                  : (isBlockedByActiveSession
+                        ? 'Admin revoke needed'
+                        : 'Activation blocked'),
             ),
           ),
         ],
@@ -589,264 +333,30 @@ class _AssignmentCard extends StatelessWidget {
   }
 }
 
-class _AssignmentHeader extends StatelessWidget {
-  const _AssignmentHeader({
-    required this.assignment,
-    required this.statusLabel,
-    required this.canActivate,
-  });
-
-  final ScannerAssignment assignment;
-  final String statusLabel;
-  final bool canActivate;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    final titleSection = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          assignment.eventTitle,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-            color: c.onSurface,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          assignment.organizationAcronym ??
-              assignment.organizationName ??
-              'USM event',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 12,
-            color: c.onSurfaceMuted,
-          ),
-        ),
-      ],
-    );
-
-    final statusBadge = _StatusChip(label: statusLabel, active: canActivate);
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isNarrow = constraints.maxWidth < 270;
-
-        if (isNarrow) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              titleSection,
-              const SizedBox(height: 8),
-              Align(alignment: Alignment.centerLeft, child: statusBadge),
-            ],
-          );
-        }
-
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: titleSection),
-            const SizedBox(width: 12),
-            statusBadge,
-          ],
-        );
-      },
-    );
-  }
-}
-
-// ═══════════════════════════════════════════════════════════════════════════════
-//  Status Chip
-// ═══════════════════════════════════════════════════════════════════════════════
-
-class _StatusChip extends StatelessWidget {
-  const _StatusChip({required this.label, required this.active});
-
-  final String label;
-  final bool active;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = active
-        ? AppColors.accentGreen
-        : AppColors.of(context).onSurfaceMuted;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        color: color.withValues(alpha: 0.12),
-        border: Border.all(color: color.withValues(alpha: 0.30)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            active
-                ? Icons.check_circle_outline_rounded
-                : Icons.lock_outline_rounded,
-            size: 13,
-            color: color,
-          ),
-          const SizedBox(width: 5),
-          Text(
-            label,
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: color,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ═══════════════════════════════════════════════════════════════════════════════
-//  Empty State
-// ═══════════════════════════════════════════════════════════════════════════════
-
-class _EmptyAssignmentsState extends StatelessWidget {
-  const _EmptyAssignmentsState();
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    return Container(
-      padding: const EdgeInsets.all(28),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        color: c.panel,
-        border: Border.all(color: c.panelBorder),
-      ),
-      child: Column(
-        children: [
-          Container(
-            width: 64,
-            height: 64,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: c.quietIconSurface,
-            ),
-            child: Icon(
-              Icons.assignment_ind_outlined,
-              size: 32,
-              color: AppColors.usmGold.withValues(alpha: 0.60),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'No scanner assignments',
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: c.onSurface,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'You are signed in, but no admin has assigned this account as a scanner for an active event.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 13,
-              color: c.onSurfaceMuted,
-              height: 1.5,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ═══════════════════════════════════════════════════════════════════════════════
-//  Glass Banner (status / error)
-// ═══════════════════════════════════════════════════════════════════════════════
-
-class _GlassBanner extends StatelessWidget {
-  const _GlassBanner({
-    required this.icon,
-    required this.message,
-    required this.color,
-    this.isError = false,
-  });
+class _Fact extends StatelessWidget {
+  const _Fact({required this.icon, required this.text});
 
   final IconData icon;
-  final String message;
-  final Color color;
-  final bool isError;
+  final String text;
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(12),
-          color: color.withValues(alpha: 0.10),
-          border: Border.all(color: color.withValues(alpha: 0.25)),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, color: color, size: 20),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                message,
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 13,
-                  color: isError ? color : c.onSurface,
-                  height: 1.4,
-                ),
-              ),
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: AppColors.of(context).accent),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              text,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodyMedium,
             ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ═══════════════════════════════════════════════════════════════════════════════
-//  Theme Toggle
-// ═══════════════════════════════════════════════════════════════════════════════
-
-class _ThemeToggleButton extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return IconButton(
-      tooltip: isDark ? 'Switch to light mode' : 'Switch to dark mode',
-      onPressed: () => ThemeProvider.instance.toggleTheme(),
-      icon: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 350),
-        transitionBuilder: (child, animation) {
-          return RotationTransition(
-            turns: Tween(begin: 0.75, end: 1.0).animate(animation),
-            child: FadeTransition(opacity: animation, child: child),
-          );
-        },
-        child: Icon(
-          isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-          key: ValueKey(isDark),
-          color: AppColors.usmGold,
-          size: 22,
-        ),
+          ),
+        ],
       ),
     );
   }

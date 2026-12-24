@@ -4,6 +4,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../config/app_colors.dart';
+import '../../../../ui/components.dart';
 
 import '../../domain/scan_type.dart';
 import '../scanner_controller.dart';
@@ -86,7 +87,7 @@ class _SessionSetupScreenState extends State<SessionSetupScreen> {
         final hasSession = widget.controller.hasSession;
 
         return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
+          padding: const EdgeInsets.fromLTRB(16, 24, 16, 32),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 560),
@@ -134,65 +135,16 @@ class _NoSessionContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Center(
-          child: Container(
-            width: 120,
-            height: 120,
-            decoration: BoxDecoration(
-              color: c.quietIconSurface,
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: AppColors.usmGold.withValues(alpha: 0.15),
-                width: 1.5,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.usmGold.withValues(alpha: 0.08),
-                  blurRadius: 40,
-                  spreadRadius: 4,
-                ),
-              ],
-            ),
-            child: Icon(
-              Icons.qr_code_scanner_rounded,
-              size: 56,
-              color: AppColors.usmGold.withValues(alpha: 0.60),
-            ),
-          ),
-        ),
-        const SizedBox(height: 24),
-        Text(
-          'No Active Session',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 22,
-            fontWeight: FontWeight.w800,
-            color: c.onSurface,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
+    return EmptyState(
+      icon: Icons.qr_code_scanner_rounded,
+      title: 'No Active Session',
+      message:
           'Activate one of your assigned events before capturing attendance offline.',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 13,
-            color: c.onSurfaceMuted,
-            height: 1.5,
-          ),
-        ),
-        const SizedBox(height: 24),
-        FilledButton.icon(
-          onPressed: onReturnToAssignments,
-          icon: const Icon(Icons.assignment_ind_rounded),
-          label: const Text('Back to assigned events'),
-        ),
-      ],
+      action: FilledButton.icon(
+        onPressed: onReturnToAssignments,
+        icon: const Icon(Icons.arrow_back_rounded, size: 20),
+        label: const Text('Back to assigned events'),
+      ),
     );
   }
 }
@@ -219,8 +171,6 @@ class _SessionActiveContent extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         EventReadyCard(controller: controller),
-        const SizedBox(height: 12),
-        SyncSummaryStrip(controller: controller),
         if (controller.needsOnlineReactivation) ...[
           const SizedBox(height: 12),
           FilledButton.icon(
@@ -229,13 +179,15 @@ class _SessionActiveContent extends StatelessWidget {
             label: const Text('Reactivate online'),
           ),
         ],
-        const SizedBox(height: 28),
+        const SizedBox(height: 24),
         if (controller.rosterCount == 0) ...[
           _HydrateRosterPrompt(controller: controller, onHydrate: onHydrate),
-          const SizedBox(height: 28),
+          const SizedBox(height: 24),
         ],
         ScanModeButtons(onTimeIn: onTimeIn, onTimeOut: onTimeOut),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
+        SyncSummaryStrip(controller: controller),
+        const SizedBox(height: 8),
         if (controller.rosterCount > 0)
           Wrap(
             alignment: WrapAlignment.center,
@@ -244,38 +196,16 @@ class _SessionActiveContent extends StatelessWidget {
             children: [
               TextButton.icon(
                 onPressed: onViewRoster,
-                icon: Icon(
-                  Icons.groups_2_rounded,
-                  size: 18,
-                  color: AppColors.usmGold.withValues(alpha: 0.78),
-                ),
-                label: Text(
-                  'View hydrated roster',
-                  style: TextStyle(
-                    color: AppColors.usmGold.withValues(alpha: 0.78),
-                  ),
-                ),
+                icon: const Icon(Icons.groups_outlined, size: 20),
+                label: const Text('View hydrated roster'),
               ),
               TextButton.icon(
                 onPressed: controller.busy ? null : onHydrate,
                 icon: controller.busy
-                    ? const SizedBox.square(
-                        dimension: 16,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: AppColors.usmGold,
-                        ),
-                      )
-                    : Icon(
-                        Icons.refresh_rounded,
-                        size: 18,
-                        color: AppColors.usmGold.withValues(alpha: 0.70),
-                      ),
+                    ? const ButtonSpinner()
+                    : const Icon(Icons.refresh_rounded, size: 20),
                 label: Text(
                   controller.busy ? 'Refreshing...' : 'Refresh roster',
-                  style: TextStyle(
-                    color: AppColors.usmGold.withValues(alpha: 0.70),
-                  ),
                 ),
               ),
             ],
@@ -296,67 +226,24 @@ class _HydrateRosterPrompt extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.orange.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.orange.withValues(alpha: 0.25)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.warning_amber_rounded, color: AppColors.usmGold, size: 22),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Roster not downloaded',
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.usmGold,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Download the student roster before scanning offline so the '
-                  'app can identify students without a network connection.',
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 12,
-                    color: c.onSurfaceMuted,
-                    height: 1.5,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                FilledButton.icon(
-                  onPressed: controller.busy ? null : onHydrate,
-                  icon: controller.busy
-                      ? const SizedBox.square(
-                          dimension: 16,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Icon(Icons.download_rounded, size: 18),
-                  label: Text(
-                    controller.busy ? 'Downloading roster…' : 'Hydrate Roster',
-                  ),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Colors.orange.shade700,
-                    minimumSize: const Size(0, 42),
-                  ),
-                ),
-              ],
-            ),
+    return Notice(
+      tone: Tone.warning,
+      icon: Icons.warning_amber_rounded,
+      title: 'Roster not downloaded',
+      detail:
+          'Download the student roster before scanning offline so the '
+          'app can identify students without a network connection.',
+      child: Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: FilledButton.icon(
+          onPressed: controller.busy ? null : onHydrate,
+          icon: controller.busy
+              ? const ButtonSpinner()
+              : const Icon(Icons.download_rounded, size: 20),
+          label: Text(
+            controller.busy ? 'Downloading roster…' : 'Hydrate Roster',
           ),
-        ],
+        ),
       ),
     );
   }

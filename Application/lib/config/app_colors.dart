@@ -1,136 +1,141 @@
 import 'package:flutter/material.dart';
 
-/// Centralized colour tokens for the Eventia scanner app.
+/// Meaning of a tinted surface. Tints appear only when a status means it.
+enum Tone { neutral, success, warning, danger, info }
+
+/// Colour tokens for the Eventia scanner app.
 ///
-/// Every colour that changes between dark and light mode lives here.
-/// Widgets should call `AppColors.of(context)` (or use `AppColors.dark` /
-/// `AppColors.light` directly) instead of duplicating hex literals.
+/// The light palette mirrors the tokens in `Web/public/css/eventia.css`; the
+/// dark palette is the same canopy green taken down for night venues. Green is
+/// structure and action, and gold marks the current place.
 class AppColors {
   const AppColors._({
-    required this.surface,
+    required this.ground,
     required this.card,
-    required this.cardElevated,
-    required this.navBarBg,
-    required this.navBarBorder,
-    required this.onSurface,
-    required this.onSurfaceMuted,
-    required this.gradientStart,
-    required this.gradientMid,
-    required this.gradientEnd,
-    required this.inputFill,
-    required this.inputBorder,
-    required this.inputBorderFocused,
-    required this.divider,
-    required this.chipBorder,
-    required this.appBarBg,
+    required this.inset,
+    required this.ink,
+    required this.inkSoft,
+    required this.heading,
+    required this.accent,
+    required this.primary,
+    required this.border,
+    required this.borderStrong,
+    required this.success,
+    required this.successTint,
+    required this.warning,
+    required this.warningTint,
+    required this.danger,
+    required this.dangerTint,
+    required this.info,
+    required this.infoTint,
     required this.brightness,
   });
 
-  // --- Mode-invariant brand tokens ------------------------------------------
-  static const Color brandGreen = Color(0xFF1B4D3E);
-  static const Color brandGreenDark = Color(0xFF0F2E25);
-  static const Color usmGold = Color(0xFFD4A843);
-  static const Color usmGoldLight = Color(0xFFF0D078);
-  static const Color accentBlue = Color(0xFF2563EB);
-  static const Color accentGreen = Color(0xFF34D399);
-  static const Color errorRed = Color(0xFFDC2626);
-  static const Color errorRedLight = Color(0xFFFCA5A5);
-  static const Color googleBlue = Color(0xFF4285F4);
+  // --- Brand tokens, the same in both modes ---------------------------------
+  static const Color canopy = Color(0xFF0A3D25);
+  static const Color canopyLine = Color(0xFF23533A);
+  static const Color field = Color(0xFF0E5D36);
+  static const Color gold = Color(0xFFF3B229);
+  static const Color leaf = Color(0xFFF3F8EF);
+  static const Color ink900 = Color(0xFF11291C);
 
-  // --- Per-mode palettes ----------------------------------------------------
-  static const AppColors dark = AppColors._(
-    surface: Color(0xFF0A0F1E),
-    card: Color(0xFF0D2A22), // green-tinted (was #111827)
-    cardElevated: Color(0xFF1E293B),
-    navBarBg: Color(0xFF0D2A22), // green-tinted
-    navBarBorder: Color(0x1AD4A843), // gold @ 10%
-    onSurface: Color(0xFFE2E8F0),
-    onSurfaceMuted: Color(0xFF6B7280),
-    gradientStart: Color(0xFF1B4D3E),
-    gradientMid: Color(0xFF0F2E25),
-    gradientEnd: Color(0xFF071A14),
-    inputFill: Color(0xFF1E293B),
-    inputBorder: Color(0xFF334155),
-    inputBorderFocused: Color(0xFFD4A843),
-    divider: Color(0x1AD4A843), // gold @ 10%
-    chipBorder: Color(0x33D4A843), // gold @ 20%
-    appBarBg: Color(0xFF0F2E25),
-    brightness: Brightness.dark,
-  );
+  /// Secondary text on canopy.
+  static const Color onCanopySoft = Color(0xFFC3D8C8);
 
   static const AppColors light = AppColors._(
-    surface: Color(0xFFF1F7F3),
+    ground: leaf,
     card: Color(0xFFFFFFFF),
-    cardElevated: Color(0xFFF9FBFA),
-    navBarBg: Color(0xFFFFFFFF),
-    navBarBorder: Color(0x401B4D3E),
-    onSurface: Color(0xFF0F172A),
-    onSurfaceMuted: Color(0xFF536B5E),
-    gradientStart: Color(0xFFD9F0E5),
-    gradientMid: Color(0xFFFFF2C7),
-    gradientEnd: Color(0xFFE6F0FF),
-    inputFill: Color(0xFFFFFFFF),
-    inputBorder: Color(0xFFC9D8D0),
-    inputBorderFocused: Color(0xFF1B4D3E),
-    divider: Color(0xFFDCE7DF),
-    chipBorder: Color(0xFFC9D8D0),
-    appBarBg: Color(0xFF1B4D3E),
+    inset: Color(0xFFE9F1E4),
+    ink: ink900,
+    inkSoft: Color(0xFF43584B),
+    heading: canopy,
+    accent: field,
+    primary: field,
+    border: Color(0xFFD5E1CF),
+    borderStrong: Color(0xFF92AA95),
+    success: Color(0xFF17693D),
+    successTint: Color(0xFFDFF0E2),
+    warning: Color(0xFF875309),
+    warningTint: Color(0xFFFDF0D0),
+    danger: Color(0xFFA3231B),
+    dangerTint: Color(0xFFFDE4E2),
+    info: Color(0xFF35584A),
+    infoTint: Color(0xFFE4EEE8),
     brightness: Brightness.light,
   );
 
-  // --- Per-mode properties --------------------------------------------------
-  final Color surface;
+  static const AppColors dark = AppColors._(
+    ground: Color(0xFF071D12),
+    card: Color(0xFF0F2C1D),
+    inset: Color(0xFF173A28),
+    ink: Color(0xFFEEF5EA),
+    inkSoft: Color(0xFFAFC8B7),
+    heading: Color(0xFFF3F8EF),
+    accent: Color(0xFF93D3AB),
+    primary: Color(0xFF1F7A4A),
+    border: Color(0xFF24492F),
+    borderStrong: Color(0xFF4F7A61),
+    success: Color(0xFF9BDCB2),
+    successTint: Color(0xFF17452C),
+    warning: Color(0xFFF7CB6B),
+    warningTint: Color(0xFF423410),
+    danger: Color(0xFFFFB4AB),
+    dangerTint: Color(0xFF4E1D19),
+    info: Color(0xFFBAD3C6),
+    infoTint: Color(0xFF1D3D30),
+    brightness: Brightness.dark,
+  );
+
+  /// Page background.
+  final Color ground;
   final Color card;
-  final Color cardElevated;
-  final Color navBarBg;
-  final Color navBarBorder;
-  final Color onSurface;
-  final Color onSurfaceMuted;
-  final Color gradientStart;
-  final Color gradientMid;
-  final Color gradientEnd;
-  final Color inputFill;
-  final Color inputBorder;
-  final Color inputBorderFocused;
-  final Color divider;
-  final Color chipBorder;
-  final Color appBarBg;
+
+  /// Quiet fill inside a card or control track.
+  final Color inset;
+  final Color ink;
+  final Color inkSoft;
+
+  /// Page and event titles.
+  final Color heading;
+
+  /// Green for icons, links and selected labels.
+  final Color accent;
+
+  /// Fill of the primary button; its label is white.
+  final Color primary;
+  final Color border;
+  final Color borderStrong;
+  final Color success;
+  final Color successTint;
+  final Color warning;
+  final Color warningTint;
+  final Color danger;
+  final Color dangerTint;
+  final Color info;
+  final Color infoTint;
   final Brightness brightness;
 
   bool get isDark => brightness == Brightness.dark;
 
-  Color get panel => isDark
-      ? Colors.white.withValues(alpha: 0.05)
-      : Colors.white.withValues(alpha: 0.92);
+  /// Text or icon colour for [tone].
+  Color toneInk(Tone tone) => switch (tone) {
+    Tone.neutral => inkSoft,
+    Tone.success => success,
+    Tone.warning => warning,
+    Tone.danger => danger,
+    Tone.info => info,
+  };
 
-  Color get panelElevated => isDark ? cardElevated : Colors.white;
-
-  Color get panelBorder =>
-      isDark ? usmGold.withValues(alpha: 0.12) : const Color(0xFFD5E4DC);
-
-  Color get softShadow => isDark
-      ? Colors.black.withValues(alpha: 0.20)
-      : const Color(0xFF0F172A).withValues(alpha: 0.08);
-
-  Color get quietIconSurface => isDark
-      ? Colors.white.withValues(alpha: 0.05)
-      : usmGold.withValues(alpha: 0.18);
-
-  Color get brandWash =>
-      isDark ? Colors.white.withValues(alpha: 0.05) : const Color(0xFFE6F5EC);
-
-  Color get goldWash =>
-      isDark ? Colors.white.withValues(alpha: 0.05) : const Color(0xFFFFF2C7);
-
-  Color get blueWash =>
-      isDark ? Colors.white.withValues(alpha: 0.05) : const Color(0xFFE7F0FF);
-
-  // --- Convenience accessor -------------------------------------------------
+  /// Background colour for [tone].
+  Color toneTint(Tone tone) => switch (tone) {
+    Tone.neutral => inset,
+    Tone.success => successTint,
+    Tone.warning => warningTint,
+    Tone.danger => dangerTint,
+    Tone.info => infoTint,
+  };
 
   /// Resolve the palette from the ambient [Theme].
-  static AppColors of(BuildContext context) {
-    return Theme.of(context).brightness == Brightness.dark
-        ? AppColors.dark
-        : AppColors.light;
-  }
+  static AppColors of(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark ? dark : light;
 }

@@ -2,338 +2,55 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../config/app_colors.dart';
-
+import '../../../../config/app_theme.dart';
+import '../../../../ui/brand.dart';
+import '../../../../ui/components.dart';
 import '../auth_controller.dart';
 
-/// Premium login screen that visually extends the splash-screen aesthetic:
-/// same radial gradient background, glowing icon, glassmorphic card, and
-/// staggered entrance animations for a seamless first-impression flow.
-class LoginScreen extends StatefulWidget {
+/// Sign-in screen, laid out like the web landing page: the USM gate, its gold
+/// seam, and one action. Like the landing page, it is light in both modes.
+class LoginScreen extends StatelessWidget {
   const LoginScreen({super.key, required this.controller});
 
   final AuthController controller;
 
   @override
-  State<LoginScreen> createState() => _LoginScreenState();
-}
-
-class _LoginScreenState extends State<LoginScreen>
-    with TickerProviderStateMixin {
-  // --- Brand tokens ---------------------------------------------------------
-  static const Color _accentGreen = AppColors.accentGreen;
-  static const Color _usmGold = AppColors.usmGold;
-  static const Color _usmGoldLight = AppColors.usmGoldLight;
-
-  // --- Animation controllers ------------------------------------------------
-  late final AnimationController _entranceController;
-  late final AnimationController _pulseController;
-
-  // --- Derived animations ---------------------------------------------------
-  late final Animation<double> _logoScale;
-  late final Animation<double> _logoOpacity;
-  late final Animation<double> _cardSlide;
-  late final Animation<double> _cardOpacity;
-  late final Animation<double> _footerOpacity;
-
-  @override
-  void initState() {
-    super.initState();
-
-    _entranceController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1200),
-    );
-
-    _logoScale = Tween<double>(begin: 0.7, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _entranceController,
-        curve: const Interval(0.0, 0.45, curve: Curves.easeOutBack),
-      ),
-    );
-    _logoOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _entranceController,
-        curve: const Interval(0.0, 0.35, curve: Curves.easeOut),
-      ),
-    );
-
-    _cardSlide = Tween<double>(begin: 40.0, end: 0.0).animate(
-      CurvedAnimation(
-        parent: _entranceController,
-        curve: const Interval(0.20, 0.65, curve: Curves.easeOutCubic),
-      ),
-    );
-    _cardOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _entranceController,
-        curve: const Interval(0.20, 0.55, curve: Curves.easeOut),
-      ),
-    );
-
-    _footerOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _entranceController,
-        curve: const Interval(0.60, 1.0, curve: Curves.easeOut),
-      ),
-    );
-
-    _pulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 2400),
-    )..repeat(reverse: true);
-
-    _entranceController.forward();
-  }
-
-  @override
-  void dispose() {
-    _entranceController.dispose();
-    _pulseController.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    SystemChrome.setSystemUIOverlayStyle(
-      const SystemUiOverlayStyle(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light.copyWith(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.light,
-        statusBarBrightness: Brightness.dark,
+        systemNavigationBarColor: AppColors.leaf,
+        systemNavigationBarIconBrightness: Brightness.dark,
       ),
-    );
-
-    return Scaffold(
-      resizeToAvoidBottomInset: false,
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: BoxDecoration(
-          gradient: RadialGradient(
-            center: Alignment(0.0, -0.45),
-            radius: 1.3,
-            colors: [
-              AppColors.brandGreen,
-              AppColors.brandGreenDark,
-              AppColors.dark.gradientEnd,
-            ],
-            stops: [0.0, 0.50, 1.0],
-          ),
-        ),
-        child: AnimatedBuilder(
-          animation: Listenable.merge([
-            _entranceController,
-            _pulseController,
-            widget.controller,
-          ]),
-          builder: (context, _) => SafeArea(
-            child: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 28),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 400),
+      child: Theme(
+        data: AppTheme.light,
+        child: Scaffold(
+          backgroundColor: AppColors.leaf,
+          body: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: IntrinsicHeight(
                   child: Column(
-                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const SizedBox(height: 32),
-                      _buildLogo(),
-                      const SizedBox(height: 24),
-                      _buildCard(),
-                      const SizedBox(height: 40),
-                      _buildFooter(),
-                      const SizedBox(height: 24),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  // ──────────────────────────────────────────────────────────────────────────
-  //  Logo with pulsing glow (shared aesthetic with splash)
-  // ──────────────────────────────────────────────────────────────────────────
-
-  Widget _buildLogo() {
-    final pulseValue = _pulseController.value;
-    final glowRadius = 50.0 + (pulseValue * 16.0);
-    final glowOpacity = 0.12 + (pulseValue * 0.08);
-    final goldGlowOpacity = 0.06 + (pulseValue * 0.05);
-
-    return Opacity(
-      opacity: _logoOpacity.value,
-      child: Transform.scale(
-        scale: _logoScale.value,
-        child: Column(
-          children: [
-            Stack(
-              alignment: Alignment.center,
-              children: [
-                // Glow — green + gold blend
-                Container(
-                  width: glowRadius * 2,
-                  height: glowRadius * 2,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: _accentGreen.withValues(alpha: glowOpacity),
-                        blurRadius: glowRadius,
-                        spreadRadius: 2,
-                      ),
-                      BoxShadow(
-                        color: _usmGoldLight.withValues(alpha: goldGlowOpacity),
-                        blurRadius: glowRadius * 0.7,
-                        spreadRadius: 1,
-                      ),
-                    ],
-                  ),
-                ),
-                // Icon ring — gold-tinted border
-                Container(
-                  width: 88,
-                  height: 88,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.white.withValues(alpha: 0.07),
-                    border: Border.all(
-                      color: _usmGold.withValues(alpha: 0.28),
-                      width: 1.5,
-                    ),
-                  ),
-                  child: const Icon(
-                    Icons.qr_code_scanner_rounded,
-                    size: 40,
-                    color: Colors.white,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              'Eventia',
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 26,
-                fontWeight: FontWeight.w800,
-                color: Colors.white,
-                letterSpacing: 1.2,
-                height: 1.1,
-              ),
-            ),
-            const SizedBox(height: 3),
-            Text(
-              'SCANNER',
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                color: _usmGold,
-                letterSpacing: 5.0,
-                height: 1.2,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // ──────────────────────────────────────────────────────────────────────────
-  //  Glassmorphic login card
-  // ──────────────────────────────────────────────────────────────────────────
-
-  Widget _buildCard() {
-    return Opacity(
-      opacity: _cardOpacity.value,
-      child: Transform.translate(
-        offset: Offset(0, _cardSlide.value),
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            color: Colors.white.withValues(alpha: 0.06),
-            border: Border.all(
-              color: _usmGold.withValues(alpha: 0.15),
-              width: 1,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.25),
-                blurRadius: 32,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(20),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Heading
-                  Text(
-                    'Welcome',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white.withValues(alpha: 0.92),
-                      letterSpacing: -0.3,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Sign in with your institutional account\nto view scanner assignments.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 13,
-                      fontWeight: FontWeight.w400,
-                      color: Colors.white.withValues(alpha: 0.50),
-                      height: 1.5,
-                    ),
-                  ),
-                  const SizedBox(height: 28),
-
-                  // Error card
-                  if (widget.controller.errorMessage != null) ...[
-                    _buildErrorBanner(widget.controller.errorMessage!),
-                    const SizedBox(height: 18),
-                  ],
-
-                  // Google sign-in button
-                  _buildGoogleButton(),
-
-                  const SizedBox(height: 20),
-
-                  // Hint
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        Icons.info_outline_rounded,
-                        size: 14,
-                        color: Colors.white.withValues(alpha: 0.30),
-                      ),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          'Scanner access is admin-granted per event.',
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 11,
-                            fontWeight: FontWeight.w400,
-                            color: Colors.white.withValues(alpha: 0.30),
+                      const Expanded(child: _GatePhoto()),
+                      SafeArea(
+                        top: false,
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 480),
+                            child: AnimatedBuilder(
+                              animation: controller,
+                              builder: (context, _) =>
+                                  _SignInPanel(controller: controller),
+                            ),
                           ),
                         ),
                       ),
                     ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
@@ -341,135 +58,69 @@ class _LoginScreenState extends State<LoginScreen>
       ),
     );
   }
+}
 
-  // ──────────────────────────────────────────────────────────────────────────
-  //  Google sign-in button
-  // ──────────────────────────────────────────────────────────────────────────
+class _GatePhoto extends StatelessWidget {
+  const _GatePhoto();
 
-  Widget _buildGoogleButton() {
-    final busy = widget.controller.busy;
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: busy ? null : widget.controller.signInWithGoogle,
-        borderRadius: BorderRadius.circular(14),
-        splashColor: _usmGold.withValues(alpha: 0.10),
-        highlightColor: Colors.white.withValues(alpha: 0.04),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOut,
-          height: 54,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: busy
-                  ? [
-                      Colors.white.withValues(alpha: 0.06),
-                      Colors.white.withValues(alpha: 0.04),
-                    ]
-                  : [
-                      Colors.white.withValues(alpha: 0.12),
-                      Colors.white.withValues(alpha: 0.06),
-                    ],
-            ),
-            border: Border.all(
-              color: busy
-                  ? Colors.white.withValues(alpha: 0.06)
-                  : Colors.white.withValues(alpha: 0.16),
-              width: 1,
-            ),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (busy)
-                SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.0,
-                    valueColor: AlwaysStoppedAnimation(
-                      Colors.white.withValues(alpha: 0.60),
-                    ),
-                  ),
-                )
-              else
-                // Google "G" icon replica via container
-                Container(
-                  width: 24,
-                  height: 24,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: const Center(
-                    child: Text(
-                      'G',
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF4285F4),
-                        height: 1.0,
-                      ),
-                    ),
-                  ),
-                ),
-              const SizedBox(width: 12),
-              Text(
-                busy ? 'Signing in…' : 'Sign in with Google',
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: busy
-                      ? Colors.white.withValues(alpha: 0.45)
-                      : Colors.white.withValues(alpha: 0.90),
-                  letterSpacing: 0.1,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  // ──────────────────────────────────────────────────────────────────────────
-  //  Error banner
-  // ──────────────────────────────────────────────────────────────────────────
-
-  Widget _buildErrorBanner(String message) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        color: const Color(0xFFDC2626).withValues(alpha: 0.12),
-        border: Border.all(
-          color: const Color(0xFFDC2626).withValues(alpha: 0.25),
-          width: 1,
-        ),
-      ),
-      child: Row(
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 180),
+      child: Stack(
+        fit: StackFit.expand,
         children: [
-          Icon(
-            Icons.error_outline_rounded,
-            size: 20,
-            color: const Color(0xFFFCA5A5).withValues(alpha: 0.90),
+          Image.asset(
+            'assets/brand/usm_gate.webp',
+            fit: BoxFit.cover,
+            alignment: const Alignment(-0.32, 0.76),
+            semanticLabel:
+                'The main gate of the University of Southern Mindanao',
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              message,
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 13,
-                fontWeight: FontWeight.w400,
-                color: Colors.white.withValues(alpha: 0.75),
-                height: 1.4,
+          // Keeps the status bar icons readable against the sky.
+          const Align(
+            alignment: Alignment.topCenter,
+            child: SizedBox(
+              height: 96,
+              width: double.infinity,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0xB30A3D25), Color(0x000A3D25)],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          SafeArea(
+            bottom: false,
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: Container(
+                margin: const EdgeInsets.all(12),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: AppColors.canopy.withValues(alpha: 0.85),
+                  borderRadius: BorderRadius.circular(3),
+                ),
+                child: const Text(
+                  'Photo by MAiC Photography',
+                  style: TextStyle(fontSize: 12, color: Colors.white),
+                ),
+              ),
+            ),
+          ),
+          const Positioned(
+            left: 0,
+            right: 0,
+            bottom: -1,
+            height: GateSeamPainter.height,
+            child: CustomPaint(
+              painter: GateSeamPainter(
+                fill: AppColors.leaf,
+                underline: AppColors.field,
               ),
             ),
           ),
@@ -477,51 +128,81 @@ class _LoginScreenState extends State<LoginScreen>
       ),
     );
   }
+}
 
-  // ──────────────────────────────────────────────────────────────────────────
-  //  Footer
-  // ──────────────────────────────────────────────────────────────────────────
+class _SignInPanel extends StatelessWidget {
+  const _SignInPanel({required this.controller});
 
-  Widget _buildFooter() {
-    return Opacity(
-      opacity: _footerOpacity.value,
+  final AuthController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final c = AppColors.of(context);
+    final busy = controller.busy;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 10, 24, 24),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Decorative divider — gold tinted
-          Container(
-            width: 40,
-            height: 1,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  Colors.transparent,
-                  _usmGold.withValues(alpha: 0.30),
-                  Colors.transparent,
+          Row(
+            children: [
+              const EventiaMark(width: 56),
+              const SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Eventia',
+                    style: text.headlineSmall?.copyWith(color: AppColors.field),
+                  ),
+                  Text(
+                    'Scanner',
+                    style: text.bodyMedium?.copyWith(color: c.inkSoft),
+                  ),
                 ],
               ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          Text('Scan attendance, even offline.', style: text.headlineLarge),
+          const SizedBox(height: 10),
+          Text(
+            'Sign in with your institutional account to view scanner assignments.',
+            style: text.bodyLarge?.copyWith(color: c.inkSoft),
+          ),
+          const SizedBox(height: 22),
+          if (controller.errorMessage != null) ...[
+            Notice(
+              tone: Tone.danger,
+              icon: Icons.error_outline_rounded,
+              title: controller.errorMessage!,
+            ),
+            const SizedBox(height: 14),
+          ],
+          OutlinedButton(
+            onPressed: busy ? null : controller.signInWithGoogle,
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(double.infinity, 56),
+              foregroundColor: const Color(0xFF1F1F1F),
+              textStyle: text.titleMedium,
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (busy) const ButtonSpinner() else const GoogleLogo(),
+                const SizedBox(width: 12),
+                Flexible(
+                  child: Text(busy ? 'Signing in…' : 'Sign in with Google'),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 10),
           Text(
-            'University of Southern Mindanao',
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 11,
-              fontWeight: FontWeight.w500,
-              color: _usmGold.withValues(alpha: 0.40),
-              letterSpacing: 0.5,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Event Attendance & Evaluation System',
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 10,
-              fontWeight: FontWeight.w400,
-              color: Colors.white.withValues(alpha: 0.18),
-              letterSpacing: 0.3,
-            ),
+            'Scanner access is admin-granted per event.',
+            style: text.bodySmall?.copyWith(color: c.inkSoft),
           ),
         ],
       ),

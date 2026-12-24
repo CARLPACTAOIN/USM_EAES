@@ -33,6 +33,17 @@ Navigation, page anatomy, pickers, modals, and feedback standards for the system
 - `.is-record`: `app.js` measures each `.data-table` and `.analytics-table` and turns one that does not fit into labeled records. Give new tables one of those classes.
 - A dialog names the event or person it changes under its title.
 
+## Scanner app
+
+The Flutter scanner in `Application/` uses the same identity.
+
+- Tokens live in `lib/config/app_colors.dart` and mirror `eventia.css`; the theme is `lib/config/app_theme.dart`. When a web token changes, change it there too. Shared widgets are in `lib/ui/`.
+- Mona Sans is bundled in `assets/fonts/` so the app looks right offline. `MonaSansWide` is for page and event titles.
+- Sign-in follows the landing page: gate photo with its credit, gold seam, one action. It stays light in both modes.
+- The app opens light and keeps a dark mode for dim venues. The web app is light only.
+- `Tone` sets status colors. A diamond marks the current tab and each readiness check: green is ready, gold needs a look.
+- Time-In is solid green and Time-Out is outlined, so an operator cannot mistake one for the other.
+
 ## Landing entrance
 
 One gesture: the gold seam is drawn, then its curve sweeps across and uncovers the panel. Everything follows that edge, so keep one clock and one easing (`--sweep`, `--sweep-at`, `--sweep-ease` in `landing.css`).

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../config/app_colors.dart';
+import '../../../../ui/components.dart';
 
 import '../../domain/offline_scan.dart';
 import '../../domain/scan_sync_status.dart';
@@ -52,71 +53,25 @@ class _ScanLogsScreenState extends State<ScanLogsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final c = AppColors.of(context);
-
     if (!widget.controller.hasSession) {
-      return _EmptyState(
-        icon: Icons.receipt_long_rounded,
-        title: 'No active session',
-        subtitle: 'Open a scanner session to view captured attendance logs.',
+      return _centered(
+        const EmptyState(
+          icon: Icons.receipt_long_outlined,
+          title: 'No active session',
+          message: 'Open a scanner session to view captured attendance logs.',
+        ),
       );
     }
 
-    if (_loading) {
-      return Center(child: CircularProgressIndicator(color: AppColors.usmGold));
-    }
+    if (_loading) return const Center(child: CircularProgressIndicator());
 
     if (_error != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: theme.colorScheme.error.withValues(alpha: 0.10),
-                ),
-                child: Icon(
-                  Icons.error_outline_rounded,
-                  size: 32,
-                  color: theme.colorScheme.error,
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Could not load logs',
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: c.onSurface,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                _error!,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 12,
-                  color: c.onSurfaceMuted,
-                  height: 1.4,
-                ),
-              ),
-              const SizedBox(height: 20),
-              FilledButton.icon(
-                onPressed: _loadScans,
-                icon: const Icon(Icons.refresh_rounded),
-                label: const Text('Retry'),
-                style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
-              ),
-            ],
-          ),
+      return _centered(
+        EmptyState(
+          icon: Icons.error_outline_rounded,
+          title: 'Could not load logs',
+          message: _error!,
+          action: _refreshButton('Retry'),
         ),
       );
     }
@@ -124,341 +79,139 @@ class _ScanLogsScreenState extends State<ScanLogsScreen> {
     final scans = _scans ?? [];
 
     if (scans.isEmpty) {
-      return _EmptyState(
-        icon: Icons.inbox_rounded,
-        title: 'No scans yet',
-        subtitle: 'Scans captured during this event will appear here.',
-        action: OutlinedButton.icon(
-          onPressed: _loadScans,
-          icon: const Icon(Icons.refresh_rounded, size: 18),
-          label: const Text('Refresh'),
-          style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
+      return _centered(
+        EmptyState(
+          icon: Icons.inbox_outlined,
+          title: 'No scans yet',
+          message: 'Scans captured during this event will appear here.',
+          action: _refreshButton('Refresh'),
         ),
       );
     }
 
+    final text = Theme.of(context).textTheme;
+    final c = AppColors.of(context);
     return RefreshIndicator(
       onRefresh: _loadScans,
-      color: AppColors.usmGold,
       child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
-          // Summary header
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
+            sliver: SliverToBoxAdapter(
               child: Row(
                 children: [
-                  Text(
-                    '${scans.length} scan${scans.length == 1 ? '' : 's'}',
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.usmGold.withValues(alpha: 0.70),
+                  Expanded(
+                    child: Text(
+                      '${scans.length} scan${scans.length == 1 ? '' : 's'}',
+                      style: text.titleLarge,
                     ),
                   ),
-                  const Spacer(),
                   Text(
                     'Pull to refresh',
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 11,
-                      color: c.onSurfaceMuted.withValues(alpha: 0.7),
-                    ),
+                    style: text.bodySmall?.copyWith(color: c.inkSoft),
                   ),
                 ],
               ),
             ),
           ),
-
-          // Scan list
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
-            sliver: SliverList.separated(
-              itemCount: scans.length,
-              separatorBuilder: (_, index) => const SizedBox(height: 8),
-              itemBuilder: (context, index) {
-                return _ScanLogTile(scan: scans[index]);
-              },
+            sliver: DecoratedSliver(
+              decoration: EventiaCard.decoration(c),
+              sliver: SliverList.separated(
+                itemCount: scans.length,
+                separatorBuilder: (_, _) => const Divider(),
+                itemBuilder: (context, index) =>
+                    _ScanLogTile(scan: scans[index]),
+              ),
             ),
           ),
         ],
       ),
     );
   }
-}
 
-// ---------------------------------------------------------------------------
-// Sub-widgets
-// ---------------------------------------------------------------------------
+  Widget _centered(Widget child) =>
+      Center(child: SingleChildScrollView(child: child));
 
-class _EmptyState extends StatelessWidget {
-  const _EmptyState({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    this.action,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final Widget? action;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(40),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 80,
-              height: 80,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: c.quietIconSurface,
-                border: Border.all(
-                  color: AppColors.usmGold.withValues(alpha: 0.12),
-                ),
-              ),
-              child: Icon(
-                icon,
-                size: 36,
-                color: AppColors.usmGold.withValues(alpha: 0.40),
-              ),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              title,
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: c.onSurface,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              subtitle,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 13,
-                color: c.onSurfaceMuted,
-                height: 1.5,
-              ),
-            ),
-            if (action != null) ...[const SizedBox(height: 24), action!],
-          ],
-        ),
-      ),
-    );
-  }
+  Widget _refreshButton(String label) => OutlinedButton.icon(
+    onPressed: _loadScans,
+    icon: const Icon(Icons.refresh_rounded, size: 20),
+    label: Text(label),
+    style: OutlinedButton.styleFrom(minimumSize: const Size(140, 48)),
+  );
 }
 
 class _ScanLogTile extends StatelessWidget {
   const _ScanLogTile({required this.scan});
   final OfflineScan scan;
 
-  static const Color _accentGreen = AppColors.accentGreen;
-  static const Color _accentBlue = AppColors.accentBlue;
-  static const Color _usmGold = AppColors.usmGold;
-
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
+    final text = Theme.of(context).textTheme;
     final isTimeIn = scan.scanType == ScanType.timeIn;
-    final isSynced = scan.syncedAt != null;
     final isFailed = scan.syncStatus == ScanSyncStatus.failed;
     final rejection = isFailed
         ? scanRejectionMessage(scan.failureReason ?? '')
         : null;
-    final isUnresolved = scan.resolutionStatus == 'pending_server_lookup';
-    final isManual = scan.manualEntry;
 
-    // Display name
-    final displayName = scan.studentId != null
-        ? scan.qrCodeValue
-        : 'Unresolved QR';
-
-    // Colours
-    final typeColor = isTimeIn ? _accentGreen : _accentBlue;
-
-    final syncColor = isFailed
-        ? Theme.of(context).colorScheme.error
-        : isSynced
-        ? _accentGreen
-        : isUnresolved
-        ? _usmGold
-        : c.onSurfaceMuted;
-
-    final syncLabel = rejection != null
-        ? 'Rejected'
+    final (statusLabel, statusTone) = rejection != null
+        ? ('Rejected', Tone.danger)
         : isFailed
-        ? 'Failed'
-        : isSynced
-        ? 'Synced'
-        : isUnresolved
-        ? 'Unresolved'
-        : 'Pending sync';
+        ? ('Failed', Tone.danger)
+        : scan.syncedAt != null
+        ? ('Synced', Tone.success)
+        : scan.resolutionStatus == 'pending_server_lookup'
+        ? ('Unresolved', Tone.warning)
+        : ('Pending sync', Tone.warning);
 
-    final syncIcon = isFailed
-        ? Icons.error_outline_rounded
-        : isSynced
-        ? Icons.cloud_done_rounded
-        : isUnresolved
-        ? Icons.manage_search_rounded
-        : Icons.cloud_off_rounded;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: c.isDark ? c.panel : null,
-        gradient: c.isDark
-            ? null
-            : LinearGradient(
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-                colors: [
-                  typeColor.withValues(alpha: 0.13),
-                  Colors.white,
-                  isUnresolved
-                      ? c.goldWash.withValues(alpha: 0.62)
-                      : c.blueWash.withValues(alpha: 0.38),
-                ],
-              ),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: c.isDark ? c.panelBorder : typeColor.withValues(alpha: 0.22),
-        ),
-      ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Scan type icon
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: typeColor.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(
-              isTimeIn ? Icons.login_rounded : Icons.logout_rounded,
-              color: typeColor,
-              size: 20,
-            ),
+          Icon(
+            isTimeIn ? Icons.login_rounded : Icons.logout_rounded,
+            color: c.accent,
+            size: 22,
           ),
-          const SizedBox(width: 12),
-
-          // Main content
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        displayName,
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: c.onSurface,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    if (isManual)
-                      Container(
-                        margin: const EdgeInsets.only(left: 6),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: _usmGold.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          'Manual',
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: _usmGold.withValues(alpha: 0.80),
-                          ),
-                        ),
-                      ),
-                  ],
+                Text(
+                  scan.studentId != null ? scan.qrCodeValue : 'Unresolved QR',
+                  style: text.titleSmall,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    // Type chip
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: typeColor.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        scan.scanType.label,
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: typeColor,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    // Timestamp
-                    Text(
-                      _formatTime(scan.scannedAt),
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 11,
-                        color: c.onSurfaceMuted,
-                      ),
-                    ),
-                  ],
+                const SizedBox(height: 2),
+                Text(
+                  '${scan.scanType.label}, ${_formatTime(scan.scannedAt)}',
+                  style: text.bodySmall?.copyWith(color: c.inkSoft),
                 ),
                 if (isFailed && scan.failureReason != null) ...[
                   const SizedBox(height: 4),
                   Text(
                     rejection ?? _failureMessage(scan.failureReason!),
-                    style: TextStyle(fontSize: 12, color: syncColor),
+                    style: text.bodySmall?.copyWith(color: c.danger),
                   ),
                 ],
               ],
             ),
           ),
-
           const SizedBox(width: 10),
-
-          // Sync status
           Column(
-            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Icon(syncIcon, size: 16, color: syncColor),
-              const SizedBox(height: 2),
-              Text(
-                syncLabel,
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 10,
-                  fontWeight: FontWeight.w500,
-                  color: syncColor,
-                ),
-              ),
+              StatusTag(statusLabel, tone: statusTone),
+              if (scan.manualEntry) ...[
+                const SizedBox(height: 4),
+                const StatusTag('Manual'),
+              ],
             ],
           ),
         ],

@@ -1,110 +1,44 @@
 import 'package:flutter/material.dart';
 
 import '../../../../config/app_colors.dart';
+import '../../../../ui/components.dart';
 import '../scanner_controller.dart';
-import 'technical_details_panel.dart';
 
 class SyncStatusPanel extends StatelessWidget {
-  const SyncStatusPanel({
-    super.key,
-    required this.controller,
-    this.compact = false,
-  });
+  const SyncStatusPanel({super.key, required this.controller});
 
   final ScannerController controller;
-  final bool compact;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final ctrl = controller;
     final c = AppColors.of(context);
+    final text = Theme.of(context).textTheme;
+    final hasUnsynced = ctrl.pendingCount > 0 || ctrl.failedCount > 0;
 
-    return Container(
-      padding: EdgeInsets.all(compact ? 14 : 20),
-      decoration: BoxDecoration(
-        color: c.isDark ? c.panel : null,
-        gradient: c.isDark
-            ? null
-            : LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Colors.white,
-                  c.blueWash.withValues(alpha: 0.62),
-                  c.brandWash.withValues(alpha: 0.74),
-                ],
-              ),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: c.isDark
-              ? c.panelBorder
-              : AppColors.accentBlue.withValues(alpha: 0.20),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: c.softShadow,
-            blurRadius: 12,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
+    return EventiaCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: c.isDark
-                      ? AppColors.usmGold.withValues(alpha: 0.12)
-                      : AppColors.accentBlue.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(
-                  Icons.cloud_sync_rounded,
-                  size: 19,
-                  color: c.isDark ? AppColors.usmGold : AppColors.accentBlue,
-                ),
+              Expanded(child: Text('Sync status', style: text.titleLarge)),
+              StatusTag(
+                ctrl.isOnline ? 'Online' : 'Offline',
+                tone: ctrl.isOnline ? Tone.success : Tone.warning,
               ),
-              const SizedBox(width: 10),
-              Text(
-                'Sync Status',
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: c.onSurface,
-                ),
-              ),
-              const Spacer(),
-              _NetworkChip(isOnline: ctrl.isOnline),
             ],
           ),
           const SizedBox(height: 14),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              _MetricChip(
-                label: 'Pending',
-                value: '${ctrl.pendingCount}',
-                color: ctrl.pendingCount > 0 ? AppColors.usmGold : null,
-              ),
-              _MetricChip(
-                label: 'Synced',
-                value: '${ctrl.syncedCount}',
-                color: AppColors.accentGreen,
-              ),
-              _MetricChip(
-                label: 'Failed',
-                value: '${ctrl.failedCount}',
-                color: ctrl.failedCount > 0 ? theme.colorScheme.error : null,
-              ),
+          _Ledger(
+            figures: [
+              ('Pending', ctrl.pendingCount, Tone.warning),
+              ('Synced', ctrl.syncedCount, null),
+              ('Failed', ctrl.failedCount, Tone.danger),
             ],
           ),
-          const SizedBox(height: 12),
-          _StatusLine(message: ctrl.syncStatusMessage),
+          const SizedBox(height: 14),
+          Text(ctrl.syncStatusMessage, style: text.titleSmall),
           if (ctrl.lastSyncAttempt != null)
             _MetaLine(
               label: 'Last sync attempt',
@@ -115,64 +49,32 @@ class SyncStatusPanel extends StatelessWidget {
               label: 'Last successful sync',
               value: _formatTime(ctrl.lastSuccessfulSync!),
             ),
-          if (ctrl.pendingCount > 0 || ctrl.failedCount > 0) ...[
-            const SizedBox(height: 8),
-            Text(
-              'Do not uninstall the app until all scans are synced.',
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: AppColors.usmGold.withValues(alpha: 0.80),
-              ),
+          if (hasUnsynced) ...[
+            const SizedBox(height: 14),
+            const Notice(
+              tone: Tone.warning,
+              icon: Icons.warning_amber_rounded,
+              title: 'Do not uninstall the app until all scans are synced.',
             ),
           ],
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed:
-                      (!ctrl.isOnline || ctrl.syncing || ctrl.failedCount == 0)
-                      ? null
-                      : ctrl.retryFailedScans,
-                  icon: const Icon(Icons.replay_rounded, size: 18),
-                  label: const Text('Retry Failed'),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed:
-                      (!ctrl.isOnline ||
-                          ctrl.syncing ||
-                          (ctrl.pendingCount == 0 && ctrl.failedCount == 0))
-                      ? null
-                      : ctrl.syncPending,
-                  icon: ctrl.syncing
-                      ? const SizedBox.square(
-                          dimension: 16,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Icon(Icons.cloud_upload_rounded, size: 18),
-                  label: Text(ctrl.syncing ? 'Syncing…' : 'Sync Pending'),
-                ),
-              ),
-            ],
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            onPressed: !ctrl.isOnline || ctrl.syncing || !hasUnsynced
+                ? null
+                : ctrl.syncPending,
+            icon: ctrl.syncing
+                ? ButtonSpinner(color: c.inkSoft)
+                : const Icon(Icons.cloud_upload_outlined, size: 20),
+            label: Text(ctrl.syncing ? 'Syncing…' : 'Sync Pending'),
           ),
-          if (ctrl.errorMessage != null) ...[
-            const SizedBox(height: 12),
-            Text(
-              ctrl.errorMessage!,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.error,
-              ),
-            ),
-            TechnicalDetailsPanel(details: ctrl.errorDetails ?? ''),
-          ],
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: !ctrl.isOnline || ctrl.syncing || ctrl.failedCount == 0
+                ? null
+                : ctrl.retryFailedScans,
+            icon: const Icon(Icons.replay_rounded, size: 20),
+            label: const Text('Retry Failed'),
+          ),
         ],
       ),
     );
@@ -183,115 +85,59 @@ class SyncStatusPanel extends StatelessWidget {
     final hour = local.hour % 12 == 0 ? 12 : local.hour % 12;
     final minute = local.minute.toString().padLeft(2, '0');
     final period = local.hour >= 12 ? 'PM' : 'AM';
-    return '${local.month}/${local.day}/${local.year} • $hour:$minute $period';
+    return '${local.month}/${local.day}/${local.year}, $hour:$minute $period';
   }
 }
 
-class _NetworkChip extends StatelessWidget {
-  const _NetworkChip({required this.isOnline});
+/// Related figures read as one line, not as cards. A figure takes its tone only
+/// when it is above zero and someone must act on it.
+class _Ledger extends StatelessWidget {
+  const _Ledger({required this.figures});
 
-  final bool isOnline;
-
-  static const Color _accentGreen = AppColors.accentGreen;
-  static const Color _usmGold = AppColors.usmGold;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = isOnline ? _accentGreen : _usmGold;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withValues(alpha: 0.25)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            isOnline ? Icons.wifi_rounded : Icons.wifi_off_rounded,
-            size: 13,
-            color: color,
-          ),
-          const SizedBox(width: 5),
-          Text(
-            isOnline ? 'Online' : 'Offline',
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: color,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _MetricChip extends StatelessWidget {
-  const _MetricChip({required this.label, required this.value, this.color});
-
-  final String label;
-  final String value;
-  final Color? color;
+  final List<(String, int, Tone?)> figures;
 
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final chipColor = color ?? AppColors.of(context).onSurfaceMuted;
-
+    final text = Theme.of(context).textTheme;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: chipColor.withValues(alpha: c.isDark ? 0.10 : 0.15),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: chipColor.withValues(alpha: c.isDark ? 0.20 : 0.28),
+        border: Border(
+          top: BorderSide(color: c.accent, width: 3),
+          bottom: BorderSide(color: c.border),
         ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 11,
-              fontWeight: FontWeight.w500,
-              color: chipColor.withValues(alpha: 0.80),
-            ),
-          ),
-          Text(
-            value,
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-              color: chipColor,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StatusLine extends StatelessWidget {
-  const _StatusLine({required this.message});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    return Text(
-      message,
-      style: TextStyle(
-        fontFamily: 'Inter',
-        fontSize: 12,
-        fontWeight: FontWeight.w600,
-        color: c.onSurfaceMuted,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (index, (label, value, tone)) in figures.indexed) ...[
+              if (index > 0) const VerticalDivider(width: 1),
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(index == 0 ? 0 : 14, 10, 8, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '$value',
+                        style: text.headlineMedium?.copyWith(
+                          color: tone != null && value > 0
+                              ? c.toneInk(tone)
+                              : c.heading,
+                        ),
+                      ),
+                      Text(
+                        label,
+                        style: text.bodyMedium?.copyWith(color: c.inkSoft),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -305,17 +151,13 @@ class _MetaLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
     return Padding(
       padding: const EdgeInsets.only(top: 4),
       child: Text(
         '$label: $value',
-        style: TextStyle(
-          fontFamily: 'Inter',
-          fontSize: 11,
-          fontWeight: FontWeight.w500,
-          color: c.onSurfaceMuted.withValues(alpha: c.isDark ? 0.65 : 0.88),
-        ),
+        style: Theme.of(
+          context,
+        ).textTheme.bodySmall?.copyWith(color: AppColors.of(context).inkSoft),
       ),
     );
   }

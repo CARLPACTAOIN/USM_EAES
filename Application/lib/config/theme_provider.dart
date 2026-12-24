@@ -12,7 +12,8 @@ class ThemeProvider extends ChangeNotifier {
 
   static const String _prefKey = 'eaes_theme_mode';
 
-  ThemeMode _themeMode = ThemeMode.dark;
+  // Light by default, to match the web app.
+  ThemeMode _themeMode = ThemeMode.light;
   ThemeMode get themeMode => _themeMode;
 
   bool get isDark => _themeMode == ThemeMode.dark;
@@ -21,11 +22,7 @@ class ThemeProvider extends ChangeNotifier {
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
     final stored = prefs.getString(_prefKey);
-    if (stored == 'light') {
-      _themeMode = ThemeMode.light;
-    } else {
-      _themeMode = ThemeMode.dark;
-    }
+    _themeMode = stored == 'dark' ? ThemeMode.dark : ThemeMode.light;
     notifyListeners();
   }
 

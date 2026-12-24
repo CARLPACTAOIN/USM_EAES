@@ -5,7 +5,8 @@ import 'package:flutter/material.dart';
 
 import '../../../config/app_colors.dart';
 import '../../../config/app_config.dart';
-import '../../../config/theme_provider.dart';
+import '../../../ui/brand.dart';
+import '../../../ui/components.dart';
 import '../domain/scan_sync_status.dart';
 import 'scanner_controller.dart';
 import 'screens/offline_tools_screen.dart';
@@ -97,62 +98,45 @@ class _ScannerHomeScreenState extends State<ScannerHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final c = AppColors.of(context);
-
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, _) {
-        return Container(
-          decoration: BoxDecoration(
-            gradient: RadialGradient(
-              center: const Alignment(0.0, -0.6),
-              radius: 1.4,
-              colors: isDark
-                  ? [c.gradientStart, c.gradientMid, c.gradientEnd]
-                  : [c.gradientStart, c.gradientMid, c.gradientEnd],
-              stops: const [0.0, 0.45, 1.0],
-            ),
+        return Scaffold(
+          appBar: EventiaAppBar(
+            title: Text(switch (_selectedTab) {
+              0 => AppConfig.appName,
+              1 => 'Offline Tools',
+              _ => 'Scan Logs',
+            }),
+            actions: const [ThemeToggleButton()],
           ),
-          child: Scaffold(
-            backgroundColor: Colors.transparent,
-            body: Column(
-              children: [
-                GlobalFeedbackBanner(
-                  feedback: _controller.globalFeedback,
-                  onDismiss: _controller.clearGlobalFeedback,
+          body: Column(
+            children: [
+              GlobalFeedbackBanner(
+                feedback: _controller.globalFeedback,
+                onDismiss: _controller.clearGlobalFeedback,
+              ),
+              Expanded(
+                child: IndexedStack(
+                  index: _selectedTab,
+                  children: [
+                    SessionSetupScreen(
+                      controller: _controller,
+                      onReturnToAssignments: () =>
+                          Navigator.of(context).maybePop(),
+                      onHydrate: _controller.hydrateRoster,
+                    ),
+                    OfflineToolsScreen(controller: _controller),
+                    ScanLogsScreen(controller: _controller),
+                  ],
                 ),
-                Expanded(
-                  child: IndexedStack(
-                    index: _selectedTab,
-                    children: [
-                      _TabScaffold(
-                        title: AppConfig.appName,
-                        child: SessionSetupScreen(
-                          controller: _controller,
-                          onReturnToAssignments: () =>
-                              Navigator.of(context).maybePop(),
-                          onHydrate: _controller.hydrateRoster,
-                        ),
-                      ),
-                      _TabScaffold(
-                        title: 'Offline Tools',
-                        child: OfflineToolsScreen(controller: _controller),
-                      ),
-                      _TabScaffold(
-                        title: 'Scan Logs',
-                        child: ScanLogsScreen(controller: _controller),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            bottomNavigationBar: _BottomNav(
-              selectedIndex: _selectedTab,
-              pendingCount: _controller.pendingCount + _controller.failedCount,
-              onTabSelected: (index) => setState(() => _selectedTab = index),
-            ),
+              ),
+            ],
+          ),
+          bottomNavigationBar: _BottomNav(
+            selectedIndex: _selectedTab,
+            pendingCount: _controller.pendingCount + _controller.failedCount,
+            onTabSelected: (index) => setState(() => _selectedTab = index),
           ),
         );
       },
@@ -160,62 +144,7 @@ class _ScannerHomeScreenState extends State<ScannerHomeScreen> {
   }
 }
 
-class _TabScaffold extends StatelessWidget {
-  const _TabScaffold({required this.title, required this.child});
-
-  final String title;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        foregroundColor: isDark ? Colors.white : AppColors.brandGreenDark,
-        titleTextStyle: TextStyle(
-          fontFamily: 'Inter',
-          fontSize: 18,
-          fontWeight: FontWeight.w700,
-          color: isDark ? Colors.white : AppColors.brandGreenDark,
-        ),
-        title: Text(title),
-        actions: [_ThemeToggleButton(), const SizedBox(width: 4)],
-      ),
-      body: child,
-    );
-  }
-}
-
-/// Animated sun/moon toggle in the app bar.
-class _ThemeToggleButton extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return IconButton(
-      tooltip: isDark ? 'Switch to light mode' : 'Switch to dark mode',
-      onPressed: () => ThemeProvider.instance.toggleTheme(),
-      icon: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 350),
-        transitionBuilder: (child, animation) {
-          return RotationTransition(
-            turns: Tween(begin: 0.75, end: 1.0).animate(animation),
-            child: FadeTransition(opacity: animation, child: child),
-          );
-        },
-        child: Icon(
-          isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-          key: ValueKey(isDark),
-          color: AppColors.usmGold,
-          size: 22,
-        ),
-      ),
-    );
-  }
-}
-
+/// Bottom tabs as on the web student portal: a gold diamond marks the place.
 class _BottomNav extends StatelessWidget {
   const _BottomNav({
     required this.selectedIndex,
@@ -227,57 +156,102 @@ class _BottomNav extends StatelessWidget {
   final int pendingCount;
   final ValueChanged<int> onTabSelected;
 
+  static const _tabs = [
+    ('Scanner', Icons.qr_code_scanner_rounded),
+    ('Offline', Icons.cloud_sync_outlined),
+    ('Logs', Icons.receipt_long_outlined),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final selectedColor = isDark ? AppColors.usmGold : AppColors.brandGreen;
-    final unselectedColor = isDark
-        ? Colors.white.withValues(alpha: 0.40)
-        : AppColors.brandGreen.withValues(alpha: 0.45);
-
-    return Container(
-      decoration: BoxDecoration(
-        color: c.navBarBg,
-        border: Border(top: BorderSide(color: c.navBarBorder, width: 1)),
+    return Material(
+      color: c.card,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: c.border)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Row(
+            children: [
+              for (final (index, (label, icon)) in _tabs.indexed)
+                Expanded(
+                  child: _NavTab(
+                    label: label,
+                    icon: icon,
+                    selected: index == selectedIndex,
+                    count: index == 1 ? pendingCount : 0,
+                    onTap: () => onTabSelected(index),
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
-      child: NavigationBar(
-        selectedIndex: selectedIndex,
-        onDestinationSelected: onTabSelected,
-        backgroundColor: Colors.transparent,
-        indicatorColor: selectedColor.withValues(alpha: 0.12),
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        destinations: [
-          NavigationDestination(
-            icon: Icon(Icons.qr_code_scanner_rounded, color: unselectedColor),
-            selectedIcon: Icon(
-              Icons.qr_code_scanner_rounded,
-              color: selectedColor,
+    );
+  }
+}
+
+class _NavTab extends StatelessWidget {
+  const _NavTab({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.count,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final color = selected ? c.accent : c.inkSoft;
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: InkWell(
+        onTap: onTap,
+        child: Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.topCenter,
+          children: [
+            if (selected)
+              const Positioned(
+                top: -5,
+                child: Diamond(color: AppColors.gold, size: 10),
+              ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 11, 4, 9),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Badge(
+                    isLabelVisible: count > 0,
+                    backgroundColor: AppColors.gold,
+                    textColor: AppColors.ink900,
+                    label: Text('$count'),
+                    child: Icon(icon, size: 24, color: color),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      color: color,
+                    ),
+                  ),
+                ],
+              ),
             ),
-            label: 'Scanner',
-          ),
-          NavigationDestination(
-            icon: Badge(
-              isLabelVisible: pendingCount > 0,
-              label: Text('$pendingCount'),
-              child: Icon(Icons.wifi_off_rounded, color: unselectedColor),
-            ),
-            selectedIcon: Badge(
-              isLabelVisible: pendingCount > 0,
-              label: Text('$pendingCount'),
-              child: Icon(Icons.wifi_off_rounded, color: selectedColor),
-            ),
-            label: 'Offline',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.receipt_long_rounded, color: unselectedColor),
-            selectedIcon: Icon(
-              Icons.receipt_long_rounded,
-              color: selectedColor,
-            ),
-            label: 'Logs',
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
