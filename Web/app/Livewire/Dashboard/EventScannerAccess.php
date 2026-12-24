@@ -5,6 +5,7 @@ namespace App\Livewire\Dashboard;
 use App\Models\Event;
 use App\Models\EventParticipationScope;
 use App\Models\EventScannerAssignment;
+use App\Models\RawScan;
 use App\Models\ScannerSession;
 use App\Models\User;
 use App\Services\AdminScopeService;
@@ -27,6 +28,8 @@ use Livewire\WithPagination;
 class EventScannerAccess extends Component
 {
     use WithoutUrlPagination, WithPagination;
+
+    public const RECENT_CONTACT_MINUTES = 15;
 
     #[Locked]
     public string $eventId;
@@ -330,6 +333,8 @@ class EventScannerAccess extends Component
         return view('livewire.dashboard.event-scanner-access', [
             'event' => $event,
             'scannerScopes' => $scannerScopes,
+            'readiness' => $this->readiness($event, $scannerScopes),
+            'live' => $this->liveStatus($event),
             'syncDeadline' => $deadline,
             'uploadStates' => $event->scannerSessions->mapWithKeys(
                 fn (ScannerSession $session) => [$session->id => $this->uploadState($session, $deadline, $scannerScopes, $eventAllowsSync)]
@@ -447,6 +452,60 @@ class EventScannerAccess extends Component
             ],
             default => ['Upload received', null],
         };
+    }
+
+    /**
+     * What an organizer checks before the event (final audit E-02).
+     *
+     * @return array{scanners: int, phones: int, registered: ?int}|null
+     */
+    private function readiness(Event $event, Collection $scopes): ?array
+    {
+        if ($event->status !== Event::STATUS_APPROVED || $scopes->isEmpty() || $event->end_date?->lt(today())) {
+            return null;
+        }
+
+        $participationScopes = app(ParticipationScopeService::class);
+        $assignments = $event->scannerAssignments->filter(fn (EventScannerAssignment $assignment) => $assignment->isActive());
+        // Employees are scanned by employee ID, so they have no QR to register.
+        $usesStudentQr = $event->event_domain !== 'hr' && $scopes->every(fn (EventParticipationScope $scope) => $scope->participant_type !== 'hr_unit');
+
+        return [
+            'scanners' => $assignments->count(),
+            'phones' => $this->activeSessions($event)->whereNotNull('roster_downloaded_at')
+                ->whereIn('assignment_id', $assignments->modelKeys())->unique('assignment_id')->count(),
+            'registered' => $usesStudentQr ? $scopes->sum(fn (EventParticipationScope $scope) => $participationScopes->audienceQuery($scope)->whereNotNull('users.qr_code_value')->count()) : null,
+        ];
+    }
+
+    /**
+     * What an organizer watches during the event (final audit E-01).
+     *
+     * @return array{phones: int, recent: int, last_contact: ?Carbon, processing: int, unlinked: int}|null
+     */
+    private function liveStatus(Event $event): ?array
+    {
+        if ($event->status !== Event::STATUS_APPROVED || ! today()->betweenIncluded($event->start_date, $event->end_date)) {
+            return null;
+        }
+
+        $active = $this->activeSessions($event);
+        $lastContact = $event->scannerSessions->max('last_seen_at');
+
+        return [
+            'phones' => $active->count(),
+            'recent' => $active->filter(fn (ScannerSession $session) => $session->last_seen_at?->gte(now()->subMinutes(self::RECENT_CONTACT_MINUTES)))->count(),
+            'last_contact' => $lastContact ? Carbon::parse($lastContact) : null,
+            'processing' => (int) $event->scannerSessions->sum('processing_scans_count'),
+            'unlinked' => RawScan::whereIn('scanner_session_id', $event->scannerSessions->modelKeys())
+                ->whereNull('student_id')->distinct()->count('qr_code_value'),
+        ];
+    }
+
+    private function activeSessions(Event $event): Collection
+    {
+        return $event->scannerSessions->filter(fn (ScannerSession $session) => $session->status === ScannerSession::STATUS_ACTIVE
+            && ! $session->expires_at?->isPast());
     }
 
     private function assignableScopes(EloquentCollection $managedScopes): Collection

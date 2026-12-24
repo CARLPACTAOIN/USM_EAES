@@ -53,6 +53,15 @@
     <section aria-labelledby="recent-attendance">
         <div class="section-head"><h2 id="recent-attendance">Recent attendance</h2></div>
         <ul class="record-list" role="list">
+            @foreach($processingScans as $scan)
+                <li><div class="record">
+                    <span class="record-main">
+                        <strong>{{ $scan->event->title }}</strong>
+                        <span>{{ $scan->scan_type === 'time_in' ? 'Time-In' : 'Time-Out' }} {{ $scan->scanned_at->format('M d, g:i A') }}</span>
+                    </span>
+                    <span class="record-badges"><span class="badge badge-pending">Scanned, still processing</span></span>
+                </div></li>
+            @endforeach
             @forelse($recentAttendance as $record)
                 <li><div class="record">
                     <span class="record-main">
@@ -73,7 +82,9 @@
                     </span>
                 </div></li>
             @empty
-                <li><div class="record-empty"><strong>No attendance records</strong>Attend events and scan your QR code to see your history here.</div></li>
+                @if($processingScans->isEmpty())
+                    <li><div class="record-empty"><strong>No attendance records</strong>Attend events and scan your QR code to see your history here.</div></li>
+                @endif
             @endforelse
         </ul>
     </section>

@@ -11,6 +11,7 @@ use App\Models\Evaluation;
 use App\Models\Event;
 use App\Models\Organization;
 use App\Models\Program;
+use App\Models\RawScan;
 use App\Models\SchoolYear;
 use App\Models\User;
 use App\Services\StudentProfileService;
@@ -47,8 +48,19 @@ class PortalController extends Controller
             ->take(5)
             ->get();
 
+        // Uploaded scans whose attendance is not recorded yet (final audit E-03)
+        $processingScans = RawScan::where('student_id', $user->id)
+            ->whereNull('processed_at')
+            ->whereNull('rejection_reason')
+            ->whereHas('event', fn ($query) => $query->whereIn('status', [Event::STATUS_APPROVED, Event::STATUS_COMPLETED]))
+            ->with('event')
+            ->latest('scanned_at')
+            ->take(5)
+            ->get()
+            ->unique(fn (RawScan $scan) => $scan->event_id.$scan->scan_type);
+
         return view('portal.index', compact(
-            'user', 'profileComplete', 'yearToConfirm', 'pendingEvalEvents', 'recentAttendance'
+            'user', 'profileComplete', 'yearToConfirm', 'pendingEvalEvents', 'recentAttendance', 'processingScans'
         ));
     }
 

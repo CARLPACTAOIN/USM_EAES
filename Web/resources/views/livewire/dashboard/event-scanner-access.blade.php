@@ -1,4 +1,56 @@
-<div>
+<div @if($live) wire:poll.60s.visible @endif>
+    @if($live)
+        <section class="mb-6" aria-labelledby="event-today-{{ $event->id }}">
+            <h4 id="event-today-{{ $event->id }}" class="mb-2 font-semibold">Scanning today</h4>
+            <dl class="metric-strip">
+                <div>
+                    <dt class="stat-label">Phones in contact</dt>
+                    <dd class="stat-value">{{ $live['recent'] }} of {{ $live['phones'] }}</dd>
+                    <dd class="text-sm text-(--color-text-secondary)">In the last {{ $this::RECENT_CONTACT_MINUTES }} minutes</dd>
+                </div>
+                <div>
+                    <dt class="stat-label">Last contact</dt>
+                    <dd class="stat-value">{{ $live['last_contact']?->format('g:i A') ?? 'None yet' }}</dd>
+                    @if($live['last_contact'])<dd class="text-sm text-(--color-text-secondary)">{{ $live['last_contact']->format('M j') }}</dd>@endif
+                </div>
+                <div>
+                    <dt class="stat-label">Scans processing</dt>
+                    <dd class="stat-value">{{ number_format($live['processing']) }}</dd>
+                    <dd class="text-sm text-(--color-text-secondary)">Received, not yet recorded</dd>
+                </div>
+                <div>
+                    <dt class="stat-label">Unlinked codes</dt>
+                    <dd class="stat-value">{{ number_format($live['unlinked']) }}</dd>
+                    <dd class="text-sm text-(--color-text-secondary)">Not matched to a person</dd>
+                </div>
+            </dl>
+            <p class="mt-2 text-sm text-(--color-text-secondary)">Updates every minute. Scans still on a phone appear here after it uploads them.</p>
+        </section>
+    @endif
+    @if($readiness)
+        <section class="mb-6" aria-labelledby="event-ready-{{ $event->id }}">
+            <h4 id="event-ready-{{ $event->id }}" class="mb-2 font-semibold">Ready to scan</h4>
+            <dl class="metric-strip">
+                <div>
+                    <dt class="stat-label">Scanners assigned</dt>
+                    <dd class="stat-value">{{ $readiness['scanners'] }}</dd>
+                    @if($readiness['scanners'] === 0)<dd class="text-sm text-(--color-warning)">Assign at least one below</dd>@endif
+                </div>
+                <div>
+                    <dt class="stat-label">Phones with the roster</dt>
+                    <dd class="stat-value">{{ $readiness['phones'] }} of {{ $readiness['scanners'] }}</dd>
+                    @if($readiness['phones'] < $readiness['scanners'])<dd class="text-sm text-(--color-warning)">Ask each scanner to open the event in the app while online</dd>@endif
+                </div>
+                @if($readiness['registered'] !== null)
+                    <div>
+                        <dt class="stat-label">Members who can be scanned</dt>
+                        <dd class="stat-value">{{ number_format($readiness['registered']) }}</dd>
+                        <dd class="text-sm text-(--color-text-secondary)">Compare with your member list. Students without a completed profile are not counted.</dd>
+                    </div>
+                @endif
+            </dl>
+        </section>
+    @endif
     <div class="proposal-modal-body min-w-0 grid-cols-1 space-y-4">
         <section class="proposal-modal-section min-w-0">
             <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">

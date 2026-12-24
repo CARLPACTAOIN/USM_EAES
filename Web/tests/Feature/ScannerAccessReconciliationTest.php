@@ -10,6 +10,7 @@ use App\Models\Event;
 use App\Models\EventParticipationScope;
 use App\Models\EventScannerAssignment;
 use App\Models\Organization;
+use App\Models\RawScan;
 use App\Models\ScannerSession;
 use App\Models\University;
 use App\Models\User;
@@ -399,5 +400,57 @@ class ScannerAccessReconciliationTest extends TestCase
 
         return $this->withToken($activation->json('token'))
             ->postJson('/api/v1/attendance/sync', ['event_id' => $event->id, 'scans' => $scans]);
+    }
+
+    public function test_organizer_sees_readiness_before_and_live_figures_during_the_event(): void
+    {
+        Queue::fake();
+        [$event, $scope] = $this->eventContext();
+        $admin = $this->scopeAdmin($scope->organization);
+        $panel = fn () => Livewire::actingAs($admin)->test(EventScannerAccess::class, ['eventId' => $event->id]);
+        [$scanner, $assignment] = $this->assignScanner($scope, $admin, 'East Gate');
+
+        $event->update(['start_date' => today()->addDay(), 'end_date' => today()->addDay()]);
+        $before = $panel()->assertSee('Ready to scan')->assertDontSee('Scanning today');
+        $this->assertSame([1, 0], [$before->viewData('readiness')['scanners'], $before->viewData('readiness')['phones']]);
+        $registered = $before->viewData('readiness')['registered'];
+        $scanner->update(['qr_code_value' => null]);
+        $this->assertSame($registered - 1, $panel()->viewData('readiness')['registered']);
+        $scanner->update(['qr_code_value' => 'EAST-GATE-QR']);
+
+        $event->update(['start_date' => today(), 'end_date' => today()]);
+        $activation = $this->activate($scanner, $assignment);
+        Auth::forgetGuards();
+        $this->withToken($activation->json('token'))->getJson("/api/v1/events/{$event->id}/hydrate")->assertOk();
+        $scan = $this->scan($activation, $scanner, 'known');
+        $this->upload($activation, $event, [$scan, [...$scan, 'dedup_key' => 'u1', 'qr_code_value' => 'UNKNOWN'], [...$scan, 'dedup_key' => 'u2', 'qr_code_value' => 'UNKNOWN']])->assertOk();
+
+        $during = $panel()->assertSee('Scanning today')->assertSee('1 of 1');
+        $this->assertSame(1, $during->viewData('readiness')['phones']);
+        $live = $during->viewData('live');
+        $this->assertSame([1, 1, 1, 1], [$live['phones'], $live['recent'], $live['processing'], $live['unlinked']]);
+        $this->travel(20)->minutes();
+        $this->assertSame(0, $panel()->viewData('live')['recent']);
+
+        $this->travel(2)->days();
+        $panel()->assertDontSee('Ready to scan')->assertDontSee('Scanning today');
+    }
+
+    public function test_student_sees_an_uploaded_scan_that_is_still_processing(): void
+    {
+        Queue::fake();
+        [$event, $scope] = $this->eventContext();
+        [$scanner, $assignment] = $this->assignScanner($scope, $this->scopeAdmin($scope->organization), 'East Gate');
+        $activation = $this->activate($scanner, $assignment);
+        $this->upload($activation, $event, [$this->scan($activation, $scanner, 'known')])->assertOk();
+
+        $other = User::factory()->create();
+        $other->assignRole('Student');
+        Auth::forgetGuards();
+        $this->actingAs($scanner)->get(route('portal'))->assertOk()->assertSee('Scanned, still processing')->assertDontSee('No attendance records');
+        $this->actingAs($other)->get(route('portal'))->assertOk()->assertDontSee('Scanned, still processing');
+
+        RawScan::query()->update(['processed_at' => now()]);
+        $this->actingAs($scanner)->get(route('portal'))->assertOk()->assertDontSee('Scanned, still processing');
     }
 }

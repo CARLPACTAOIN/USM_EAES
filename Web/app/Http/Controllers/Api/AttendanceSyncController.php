@@ -50,6 +50,7 @@ class AttendanceSyncController extends Controller
         /** @var EventParticipationScope $scope */
         $scope = $access['scope'];
         $students = $this->hydrationRoster($scope);
+        $access['session']?->forceFill(['roster_downloaded_at' => now()])->save();
 
         return response()->json([
             'success' => true,

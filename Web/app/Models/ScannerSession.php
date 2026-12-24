@@ -56,6 +56,7 @@ class ScannerSession extends Model
             'revoked_at' => 'datetime',
             'routine_closed_at' => 'datetime',
             'last_seen_at' => 'datetime',
+            'roster_downloaded_at' => 'datetime',
             'last_upload_rejected_count' => 'integer',
         ];
     }
